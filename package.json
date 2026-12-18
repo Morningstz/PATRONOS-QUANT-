@@ -1,0 +1,11 @@
+{
+  "name": "patronos-quant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PATRONOS QUANT desk server: Binance USD-M futures execution (testnet by default), account, calendar and news endpoints, plus the Percoco strategy engine.",
+  "type": "commonjs",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
