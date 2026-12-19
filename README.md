@@ -80,3 +80,9 @@ Nothing here is financial advice. Leveraged futures can lose more than the stop 
 ## Manual trading panel
 
 The desk's **Trade** panel works like the Binance order panel, through the same server and keys: USD-M futures (Isolated/Cross, leverage, Limit/Market, size in USDT or coin with 25–100% buttons, TP/SL, reduce-only) and Spot (Limit/Market buy and sell). Positions show entry, mark, liquidation, margin and PNL (ROE) with Market / 50% close and TP/SL edit; open orders and TP/SL can be cancelled; Assets shows balances and position mode. New futures positions pass the same margin, leverage and liquidation checks as the strategy, and every order is shown for confirmation first. API: `POST /api/order` with `manual:true` (see `lib/manual.js`).
+
+### Leverage follows Binance
+By default (Venues → Leverage & margin → *Follow Binance*) every futures order, from the autopilot or the Trade panel, uses the leverage and margin mode set on Binance for that coin at the moment the order is sent (`leverage:'binance'`, `marginType:'binance'`). Changing the leverage or margin mode in the Trade panel changes it on Binance itself (`action:'leverage'`). The server cap `MAX_LEVERAGE` still applies: a higher Binance setting is lowered to the cap for that order.
+
+### Live positions on the chart
+Open paper positions and the Binance futures positions (refreshed every 5 s) are shown above the top chart with live P&L, and the Binance entry, stop loss, take profit and liquidation levels are drawn on it.

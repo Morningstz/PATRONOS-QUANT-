@@ -17,7 +17,7 @@ const { config } = require('../lib/config');
 const { send, readJson, authorized } = require('../lib/http');
 const { createClient, floorStep, roundTick } = require('../lib/binance');
 const { createSpotClient, avgFill } = require('../lib/spot');
-const { plan } = require('../lib/margin');
+const { plan, followBinance } = require('../lib/margin');
 const manual = require('../lib/manual');
 
 const SIDES = new Set(['BUY', 'SELL']);
@@ -145,15 +145,15 @@ async function handle(body, cfg, bx) {
     if (tp != null && (long ? tp <= mark : tp >= mark)) return [400, { error: `Target ${tp} must be ${long ? 'above' : 'below'} the mark price ${mark}.` }];
   } else if (action === 'bracket') return [400, { error: 'A bracket needs a stop loss (sl).' }];
 
-  const [modeRes, amt, balRows, brackets] = await Promise.all([
-    bx.positionMode(), positionAmt(bx, symbol), bx.balances(), bx.leverageBracket(symbol).catch(() => []),
+  const [modeRes, amt, balRows, brackets, fb] = await Promise.all([
+    bx.positionMode(), positionAmt(bx, symbol), bx.balances(), bx.leverageBracket(symbol).catch(() => []), followBinance(bx, symbol, body),
   ]);
   if (modeRes && (modeRes.dualSidePosition === true || modeRes.dualSidePosition === 'true')) {
     return [409, { error: 'Your Binance Futures account is in Hedge mode. Patronos needs One-way mode: Binance Futures → ⚙ Preferences → Position mode → One-way.' }];
   }
   if (amt) return [409, { error: `There is already a ${amt > 0 ? 'long' : 'short'} ${symbol} position of ${Math.abs(amt)} on the exchange. Close it first; Patronos keeps one position per symbol.` }];
   const usdt = (balRows || []).find(b => b.asset === 'USDT') || {};
-  const p = plan({ cfg, info, mark, long, sl, tp, reqQty, sizing, leverage: body.leverage, marginType: body.marginType,
+  const p = plan({ cfg, info, mark, long, sl, tp, reqQty, sizing, leverage: fb.leverage, marginType: fb.marginType,
     balance: { wallet: +usdt.balance || 0, available: +usdt.availableBalance || 0 }, brackets });
   if (action === 'preview') return [p.error ? 422 : 200, { preview: true, ok: !p.error, ...(p.plan || p), error: p.error, testnet: cfg.testnet }];
   if (p.error) return [400, { error: p.error, plan: p.plan, testnet: cfg.testnet }];

@@ -106,3 +106,29 @@ test('spot sell is limited to the free balance', async () => {
   assert.equal(res.statusCode, 200, JSON.stringify(res.body));
   assert.deepEqual(calls[0], ['limit', 'SELL', 0.003, 51000]);
 });
+
+test('leverage "binance" uses the leverage and margin mode set on Binance', async () => {
+  const c = fx(); c.symbolSettings = async () => ({ leverage: 7, marginType: 'CROSSED' });
+  const r = await run({ action: 'order', side: 'BUY', type: 'MARKET', sizeUsd: 1000, leverage: 'binance', marginType: 'binance' }, c);
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.calls.slice(0, 2), [['margin', 'CROSSED'], ['lev', 7]]);
+  assert.equal(r.body.leverage, 7);
+});
+
+test('leverage action sets leverage on Binance and refuses above the limit', async () => {
+  const c = fx(); let cur = { leverage: 5, marginType: 'ISOLATED' };
+  c.symbolSettings = async () => cur;
+  c.setLeverage = async (s, l) => { c.calls.push(['lev', l]); cur = { ...cur, leverage: l }; return { leverage: l }; };
+  const ok = await run({ action: 'leverage', leverage: 15 }, c);
+  assert.equal(ok.code, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.leverage, 15);
+  const bad = await run({ action: 'leverage', leverage: 50 }, c);
+  assert.equal(bad.code, 400);
+  assert.match(bad.body.error, /limit of 20x/);
+});
+
+test('margin mode change is refused while a position is open', async () => {
+  const c = fx({ pos: 0.01 }); c.symbolSettings = async () => ({ leverage: 5, marginType: 'ISOLATED' });
+  const r = await run({ action: 'leverage', marginType: 'CROSSED' }, c);
+  assert.equal(r.code, 409);
+});

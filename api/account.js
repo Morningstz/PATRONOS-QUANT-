@@ -1,9 +1,9 @@
 'use strict';
 /* /api/account — read-only view of the connected futures account (header x-exec-token).
-   → { testnet, balance:{asset,wallet,available,unrealized}, positions:[{symbol,amt,entry,mark,pnl,leverage,liq}], stops:[{symbol,type,trigger,algoId}] } */
+   → { testnet, settings:{SYM:{leverage,marginType,max}}, balance:{asset,wallet,available,unrealized}, positions:[{symbol,amt,entry,mark,pnl,leverage,liq}], stops:[{symbol,type,trigger,algoId}] } */
 const { config } = require('../lib/config');
 const { send, authorized } = require('../lib/http');
-const { createClient } = require('../lib/binance');
+const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
 
 async function handler(req, res, deps = {}) {
@@ -32,13 +32,22 @@ async function handler(req, res, deps = {}) {
   }
   const bx = deps.client || createClient(cfg);
   try {
-    const [bal, pos, algos, orders, mode] = await Promise.all([
+    const [bal, pos, algos, orders, mode, brk] = await Promise.all([
       bx.balances(), bx.positions(), bx.openAlgos().catch(() => []), bx.openOrders().catch(() => []), bx.positionMode().catch(() => null),
+      bx.allBrackets ? bx.allBrackets().catch(() => ({})) : {},
     ]);
+    // Leverage and margin mode as set on Binance for each allowed symbol (positionRisk lists every symbol, open or not).
+    const settings = {};
+    for (const sym of cfg.symbols) {
+      const r = (pos || []).find(p => p.symbol === sym && (p.positionSide || 'BOTH') === 'BOTH');
+      const exMax = Math.max(0, ...((brk && brk[sym]) || []).map(b => +b.initialLeverage || 0)) || null;
+      settings[sym] = { leverage: r ? +r.leverage || null : null, marginType: r ? normMargin(r.marginType) : null, exchangeMax: exMax, max: Math.min(cfg.maxLeverage, exMax || cfg.maxLeverage) };
+    }
     const usdt = (bal || []).find(b => b.asset === 'USDT') || {};
     return send(res, 200, {
       testnet: cfg.testnet,
       symbols: cfg.symbols, maxLeverage: cfg.maxLeverage, maxNotional: cfg.maxNotional, marginType: cfg.marginType,
+      settings,
       oneWay: mode ? !(mode.dualSidePosition === true || mode.dualSidePosition === 'true') : null,
       balance: { asset: 'USDT', wallet: +usdt.balance || 0, available: +usdt.availableBalance || 0, unrealized: +usdt.crossUnPnl || 0 },
       positions: (pos || []).filter(p => +p.positionAmt).map(p => {

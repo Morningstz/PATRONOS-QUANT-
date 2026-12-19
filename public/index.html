@@ -55,6 +55,16 @@ button,input,select{font:inherit;color:inherit}
 .dot.sim{background:var(--amber)}
 .dot.off{background:var(--down)}
 @keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--up) 60%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.livepos{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}
+.livepos .lpnone{font-size:12px;color:var(--muted);padding:4px 0}
+.livepos .lp{flex:none;display:grid;grid-template-columns:auto auto;gap:1px 10px;align-items:baseline;text-align:left;border:1px solid var(--rule);border-left:3px solid var(--muted);border-radius:6px;padding:6px 10px;background:var(--panel);color:var(--ink);font:inherit;font-size:11.5px;cursor:pointer}
+.livepos .lp[aria-pressed=true]{box-shadow:0 0 0 1px var(--amber)}
+.livepos .lp.up{border-left-color:var(--up)}.livepos .lp.down{border-left-color:var(--down)}
+.livepos .lp b{font-weight:700}.livepos .lp i{font-style:normal;font-weight:700;font-size:10.5px;justify-self:end}
+.livepos .lp span{font-family:var(--mono);color:var(--muted);font-size:10.5px}
+.livepos .lp .v{grid-column:1/-1;font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums}
+.livepos .lp.up .v,.livepos .lp.up i.l{color:var(--up)}.livepos .lp.down .v{color:var(--down)}
+.livepos .lp em{grid-column:1/-1;font-style:normal;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .clock{font-family:var(--mono);font-size:13px;color:var(--muted)}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:999px;overflow:hidden;background:var(--panel)}
 .seg button{border:0;background:none;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:var(--mono)}
@@ -447,6 +457,7 @@ body.simple [data-wide]{grid-column:1/-1}
   <section class="p s6 hero">
     <header><h2 id="chartTitle">Chart</h2><div class="symtabs" id="symTabs"></div></header>
     <div class="chartbar"><div class="seg" id="tfSeg" role="group" aria-label="Timeframe"></div><div class="cbtns"><button class="chip-s" id="czOut" aria-label="Zoom out">−</button><button class="chip-s" id="czIn" aria-label="Zoom in">+</button><button class="chip-s" id="czLive">Live edge</button></div></div>
+    <div id="livePos" class="livepos" aria-live="off"></div>
     <canvas id="cvSetup" class="cchart"></canvas>
     <div class="legend" style="margin-top:8px">
       <span><i class="sw" style="background:color-mix(in srgb,var(--amber) 45%,transparent)"></i>Entry-timeframe gap</span>
@@ -486,7 +497,7 @@ body.simple [data-wide]{grid-column:1/-1}
     <div class="tdgrid">
       <div class="tdform">
         <div class="tdrow"><select id="tdSym" class="pmsel" aria-label="Symbol"></select><span class="cap" id="tdPx"></span></div>
-        <div class="tdrow" id="tdFutRow"><select id="tdMargin" class="pmsel" aria-label="Margin mode"><option value="ISOLATED">Isolated</option><option value="CROSSED">Cross</option></select><label class="cap" style="display:flex;align-items:center;gap:4px">Leverage <input id="tdLev" type="number" min="1" step="1" inputmode="numeric" class="tdnum" style="width:58px">×</label></div>
+        <div class="tdrow" id="tdFutRow"><select id="tdMargin" class="pmsel" aria-label="Margin mode"><option value="ISOLATED">Isolated</option><option value="CROSSED">Cross</option></select><label class="cap" style="display:flex;align-items:center;gap:4px">Leverage <input id="tdLev" type="number" min="1" step="1" inputmode="numeric" class="tdnum" style="width:58px">× <span id="tdLevSrc" class="cap"></span></label></div>
         <div class="seg" id="tdType" style="margin:6px 0"><button data-t="LIMIT">Limit</button><button data-t="MARKET">Market</button></div>
         <label class="tdf" id="tdPriceF"><span>Price</span><span class="tdin"><input id="tdPrice" type="number" step="any" inputmode="decimal"><i>USDT</i></span></label>
         <label class="tdf"><span>Size</span><span class="tdin"><input id="tdSize" type="number" step="any" inputmode="decimal"><select id="tdUnit" aria-label="Size unit"><option value="usd">USDT</option><option value="coin">BTC</option></select></span></label>
@@ -1154,7 +1165,7 @@ const PRESETS={
   swing:{label:'5m entry · 1h context',ltf:'5m',htf:'1h',ltfMs:3e5,htfMs:36e5,H:12,every:3},
   classic:{label:'1m entry · 15m context',ltf:'1m',htf:'15m',ltfMs:6e4,htfMs:9e5,H:30,every:5}
 };
-const S=Object.assign({preset:'swing',mode:'selective',runner:true,session:false,strat:true,quant:'shadow',riskPct:1,maxPos:4,lev:5,daily:3,qAlloc:20,minStop:.0025,pm:'off',pmEdge:.06,guard:true,mirror:false,exMarket:'futures',exMargin:'ISOLATED',exLev:3,exSize:'risk',exRisk:1,exMarginUsd:20,exConfirm:true,pcRiskUsd:0,pcMaxLoss:2,pcMaxTrades:3},store.get('settings',{}));
+const S=Object.assign({preset:'swing',mode:'selective',runner:true,session:false,strat:true,quant:'shadow',riskPct:1,maxPos:4,lev:5,daily:3,qAlloc:20,minStop:.0025,pm:'off',pmEdge:.06,guard:true,mirror:false,exMarket:'futures',exMargin:'ISOLATED',exLevMode:'binance',exLev:3,exSize:'risk',exRisk:1,exMarginUsd:20,exConfirm:true,pcRiskUsd:0,pcMaxLoss:2,pcMaxTrades:3},store.get('settings',{}));
 const saveS=()=>store.set('settings',S);
 if(!S.pmOffV1){ S.pm='off'; S.pmOffV1=true; saveS(); }
 const PR=()=>PRESETS[S.preset];
@@ -1638,20 +1649,25 @@ var exInfo=null, EXPOS=new Set(store.get('exPos',[]));
 function exMark(sym,on){ if(on) EXPOS.add(sym); else EXPOS.delete(sym); store.set('exPos',[...EXPOS]); }
 $('#exToken').insertAdjacentHTML('afterend','<div class="cap" style="margin:10px 0"><b>Trading account</b><br><select id="exMarket" style="margin-top:4px;max-width:100%"><option value="paper">Paper trading (no exchange)</option><option value="futures">Real account · Binance Futures (long + short)</option><option value="spot">Real account · Binance Spot (long only)</option></select></div>');
 $('#exMarket').closest('div').insertAdjacentHTML('afterend',`<fieldset id="exFut" style="border:1px solid var(--rule);border-radius:6px;padding:10px 12px;margin:0 0 10px"><legend class="cap" style="padding:0 4px"><b>Binance Futures order settings</b></legend>
-  <div class="exrow"><label for="exMargin">Margin mode</label><select id="exMargin"><option value="ISOLATED">Isolated</option><option value="CROSSED">Cross</option></select></div>
-  <div class="exrow"><label for="exLev">Leverage</label><span><input id="exLev" type="number" min="1" max="125" step="1" inputmode="numeric" style="width:70px">×<span class="cap" id="exLevMax"></span></span></div>
+  <div class="exrow"><label for="exLevMode">Leverage &amp; margin</label><select id="exLevMode"><option value="binance">Follow Binance (per coin)</option><option value="fixed">Set here</option></select></div>
+  <p class="cap" id="exBinLev" style="margin:0 0 6px"></p>
+  <div id="exFixed"><div class="exrow"><label for="exMargin">Margin mode</label><select id="exMargin"><option value="ISOLATED">Isolated</option><option value="CROSSED">Cross</option></select></div>
+  <div class="exrow"><label for="exLev">Leverage</label><span><input id="exLev" type="number" min="1" max="125" step="1" inputmode="numeric" style="width:70px">×<span class="cap" id="exLevMax"></span></span></div></div>
   <div class="exrow"><label for="exSize">Position size</label><select id="exSize"><option value="risk">Risk % of balance</option><option value="margin">Fixed margin (USDT)</option></select></div>
   <div class="exrow"><label for="exSizeV" id="exSizeL">Risk per trade (%)</label><input id="exSizeV" type="number" min="0.1" step="0.1" inputmode="decimal" style="width:90px"></div>
   <div class="cap" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="exConfirm" style="accent-color:var(--amber);width:auto;margin:2px 0 0;flex:none"><span>Confirm every real order (margin, size, liquidation price) before it is sent</span></div>
   <p class="cap" id="exFutSum" style="margin:6px 0 0"></p><p class="cap" style="margin:4px 0 0">Isolated: only the margin of that trade can be lost to liquidation. Cross: your whole futures balance backs every position.</p>
   <p class="cap" style="margin:4px 0 0">Binance must be in <b>One-way</b> position mode. Before each order the server checks your available margin, Binance's leverage limit for the size, and that the stop sits before the liquidation price. If any check fails, nothing is sent.</p></fieldset>`);
+function exSettings(){ let a=null; try{ a=TD.acct.futures; }catch(e){} return a&&a.settings||null; }
 function exFutRender(){ const f=$('#exFut'); if(!f) return; f.hidden=!(S.mirror&&S.exMarket!=='spot'); const mx=exInfo?exInfo.maxLeverage:20;
+  const fol=S.exLevMode==='binance', st=exSettings(); $('#exLevMode').value=fol?'binance':'fixed'; $('#exFixed').hidden=fol;
+  $('#exBinLev').innerHTML=fol?(st?'Binance now: '+Object.entries(st).filter(([,v])=>v.leverage).map(([k,v])=>`<b>${esc(k.replace(/USDT$/,''))} ${v.leverage}× ${v.marginType==='CROSSED'?'Cross':'Isolated'}</b>`).join(' · ')+`. Change it in Binance or in the Trade panel; every order uses it. Server max ${mx}×.`:'Every order uses the leverage and margin mode set on Binance for that coin (read when the order is sent).'):'';
   $('#exMargin').value=S.exMargin; $('#exLev').value=S.exLev; $('#exLev').max=mx; $('#exLevMax').textContent=` server max ${mx}×`; $('#exSize').value=S.exSize; $('#exConfirm').checked=!!S.exConfirm;
   $('#exSizeL').textContent=S.exSize==='risk'?`Risk per trade (% of balance${exInfo&&exInfo.maxRiskPct?', max '+exInfo.maxRiskPct+'%':''})`:'Margin per trade (USDT)'; $('#exSizeV').value=S.exSize==='risk'?S.exRisk:S.exMarginUsd;
-  $('#exFutSum').innerHTML=`Each futures order: <b>${S.exMargin==='ISOLATED'?'Isolated':'Cross'} · ${S.exLev}× · ${S.exSize==='risk'?S.exRisk+'% risk of balance':S.exMarginUsd+' USDT margin ('+usd(S.exMarginUsd*S.exLev,0)+' position)'}</b>${exInfo?` · capped at ${usd(exInfo.maxNotional,0)} per order`:''}`; }
-function exFutSave(){ const mx=exInfo?exInfo.maxLeverage:125; S.exMargin=$('#exMargin').value; S.exLev=Math.max(1,Math.min(mx,Math.round(+$('#exLev').value||1))); S.exSize=$('#exSize').value;
+  $('#exFutSum').innerHTML=`Each futures order: <b>${fol?'Binance leverage and margin':(S.exMargin==='ISOLATED'?'Isolated':'Cross')+' · '+S.exLev+'×'} · ${S.exSize==='risk'?S.exRisk+'% risk of balance':S.exMarginUsd+' USDT margin'+(fol?'':' ('+usd(S.exMarginUsd*S.exLev,0)+' position)')}</b>${exInfo?` · capped at ${usd(exInfo.maxNotional,0)} per order`:''}`; }
+function exFutSave(){ const mx=exInfo?exInfo.maxLeverage:125; S.exLevMode=$('#exLevMode').value; S.exMargin=$('#exMargin').value; S.exLev=Math.max(1,Math.min(mx,Math.round(+$('#exLev').value||1))); S.exSize=$('#exSize').value;
   const v=+$('#exSizeV').value; if(S.exSize==='risk'){ if(v>0) S.exRisk=Math.min(v,exInfo&&exInfo.maxRiskPct||10); } else if(v>0) S.exMarginUsd=v; S.exConfirm=$('#exConfirm').checked; saveS(); exFutRender(); }
-['#exMargin','#exLev','#exSize','#exSizeV','#exConfirm'].forEach(id=>$(id).addEventListener('change',exFutSave));
+['#exLevMode','#exMargin','#exLev','#exSize','#exSizeV','#exConfirm'].forEach(id=>$(id).addEventListener('change',exFutSave));
 exFutRender();
 document.body.insertAdjacentHTML('beforeend',`<dialog id="dlgOrder"><form method="dialog" class="dl"><h3 id="oqT">Confirm order</h3><div id="oqB"></div><p class="cap" id="oqTimer"></p>
   <div class="act"><button class="btn" value="cancel">Cancel</button><button class="btn amber" value="ok" id="oqOk">Place order</button></div></form></dialog>`);
@@ -1680,7 +1696,7 @@ async function checkExec(){ const el=$('#exStatus'); if(!onHost()){ el.textConte
 function exReady(){ if(!S.mirror) return false; if(!onHost()){ log('Mirror skipped: execution server only works on the deployed app.','mut'); return false; } return true; }
 async function exPost(body){ const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json','x-exec-token':exToken},body:JSON.stringify({market:S.exMarket||'futures',...body})}); const j=await r.json().catch(()=>({error:'bad response'})); return {ok:r.ok,j}; }
 async function mirrorEntry(sym,side,qty,sl,tp){ if(!exReady()) return; if(S.exMarket==='spot'&&side==='SELL'){ log(`Spot cannot short: this ${sym} short stays on paper. Use the Futures account for shorts.`,'mut'); return; } try{ const tgt=activeRunner()?undefined:tp; let body={action:'bracket',symbol:sym+'USDT',side,quantity:qty,sl,tp:tgt,leverage:S.lev};
-    if(S.exMarket!=='spot'){ body={action:'bracket',symbol:sym+'USDT',side,sl,tp:tgt,leverage:S.exLev,marginType:S.exMargin,sizing:S.exSize==='risk'?{mode:'risk',pct:S.exRisk}:{mode:'margin',usd:S.exMarginUsd}};
+    if(S.exMarket!=='spot'){ body={action:'bracket',symbol:sym+'USDT',side,sl,tp:tgt,leverage:S.exLevMode==='binance'?'binance':S.exLev,marginType:S.exLevMode==='binance'?'binance':S.exMargin,sizing:S.exSize==='risk'?{mode:'risk',pct:S.exRisk}:{mode:'margin',usd:S.exMarginUsd}};
       if(S.exConfirm){ const pv=await exPost({...body,action:'preview'}); if(!pv.ok||!pv.j.ok){ log(`Exchange check failed for ${side} ${sym}, nothing sent: ${pv.j.error}`,'down'); toast(`Order not sent: ${pv.j.error}`); return; }
         if(!(await confirmOrder(sym,side,pv.j))){ log(`Exchange ${side} ${sym} cancelled at confirmation; the trade stays on paper.`,'mut'); return; } } }
     const {ok,j}=await exPost(body);
@@ -1693,6 +1709,7 @@ async function mirrorClose(sym){ if(!EXPOS.has(sym)||!exReady()) return; exMark(
 function confirmBox(title,html,danger){ return new Promise(res=>{ const d=$('#dlgOrder'); $('#oqT').textContent=title; $('#oqT').style.color=danger?'var(--down)':''; $('#oqB').innerHTML=html; $('#oqTimer').textContent='';
   d.returnValue=''; d.onclose=()=>res(d.returnValue==='ok'); d.showModal(); }); }
 const TD={m:store.get('tdM','futures'),sym:store.get('tdSym','BTCUSDT'),type:store.get('tdType','LIMIT'),unit:store.get('tdUnit','usd'),view:'pos',acct:{futures:null,spot:null},err:'',busy:false,timer:null,visible:false,edit:null};
+const tdBin=()=>{ const st=TD.m==='futures'&&exSettings(); return st&&st[TD.sym]&&st[TD.sym].leverage?st[TD.sym]:null; }, tdLevNow=()=>{ const b=tdBin(); return b?b.leverage:S.exLev; };
 const tdBase=()=>TD.sym.replace(/USDT$/,''), tdPrice=()=>{ const m=M[tdBase()]; return m&&m.price||0; };
 const tdRow=(k,v)=>`<tr><td class="cap" style="padding:3px 14px 3px 0">${k}</td><td style="font-family:var(--mono);text-align:right">${v}</td></tr>`;
 function tdSyms(){ const list=(exInfo&&exInfo.symbols)||SYMS.map(s=>s+'USDT'); if(!list.includes(TD.sym)) TD.sym=list[0]; $('#tdSym').innerHTML=list.map(s=>`<option value="${esc(s)}">${esc(s.replace(/USDT$/,''))}/USDT ${TD.m==='futures'?'Perp':''}</option>`).join(''); $('#tdSym').value=TD.sym; }
@@ -1701,14 +1718,14 @@ function tdReady(){ if(!onHost()) return 'Manual trading works on your deployed 
 function tdRender(){ segSet('#tdMkt','m',TD.m); segSet('#tdType','t',TD.type); segSet('#tdTabs','v',TD.view); const fut=TD.m==='futures';
   $('#tdFutRow').hidden=!fut; $('#tdRoF').hidden=!fut; $('#tdPriceF').hidden=TD.type!=='LIMIT'; $('#tdTpslF').hidden=!fut; $('#tdTpslBox').hidden=!fut||!$('#tdTpsl').checked;
   $('#tdBuy').textContent=fut?'Buy / Long':'Buy '+tdBase(); $('#tdSell').textContent=fut?'Sell / Short':'Sell '+tdBase();
-  $('#tdMargin').value=S.exMargin; $('#tdLev').value=S.exLev; $('#tdLev').max=exInfo?exInfo.maxLeverage:125; $('#tdUnit').options[1].textContent=tdBase(); $('#tdUnit').value=TD.unit;
+  const bl=tdBin(); $('#tdMargin').value=bl&&bl.marginType||S.exMargin; if(document.activeElement!==$('#tdLev')) $('#tdLev').value=tdLevNow(); $('#tdLev').max=bl&&bl.max||(exInfo?exInfo.maxLeverage:125); $('#tdLevSrc').textContent=bl?'on Binance':''; $('#tdUnit').options[1].textContent=tdBase(); $('#tdUnit').value=TD.unit;
   const px=tdPrice(); $('#tdPx').textContent=px?`Last ${pfmt(px)}`:''; if(TD.type==='LIMIT'&&!$('#tdPrice').value&&px) $('#tdPrice').value=+pfmt(px).replace(/,/g,'');
   const a=TD.acct[TD.m]; $('#tdAcct').textContent=exInfo?(exInfo.testnet?'TESTNET':'LIVE MONEY')+(a?` · ${usd(a.balance.available)} available`:''):'Not connected'; $('#tdAcct').style.background=exInfo&&!exInfo.testnet?'var(--down)':exInfo?'var(--amber)':''; $('#tdAcct').style.color=exInfo?'#fff':'';
   const why=tdReady(); $('#tdBuy').disabled=$('#tdSell').disabled=!!why||TD.busy; if(why) $('#tdMsg').textContent=why; tdCost(); tdView(); }
 function tdQty(){ const v=+$('#tdSize').value||0, px=(TD.type==='LIMIT'?+$('#tdPrice').value:0)||tdPrice(); return TD.unit==='coin'?{quantity:v,usd:v*px}:{sizeUsd:v,usd:v,coin:px?v/px:0}; }
-function tdCost(){ const q=tdQty(); if(!q.usd){ $('#tdCost').textContent=''; return; } $('#tdCost').textContent=TD.m==='futures'?`Position ≈ ${usd(q.usd)} · margin ≈ ${usd(q.usd/Math.max(1,S.exLev))} at ${S.exLev}×`:`Total ≈ ${usd(q.usd)}`; }
+function tdCost(){ const q=tdQty(); if(!q.usd){ $('#tdCost').textContent=''; return; } $('#tdCost').textContent=TD.m==='futures'?`Position ≈ ${usd(q.usd)} · margin ≈ ${usd(q.usd/Math.max(1,tdLevNow()))} at ${tdLevNow()}×${tdBin()?' (Binance)':''}`:`Total ≈ ${usd(q.usd)}`; }
 function tdPct(p){ const a=TD.acct[TD.m]; if(!a){ $('#tdMsg').textContent='Load the account first (↻).'; return; } const px=(TD.type==='LIMIT'?+$('#tdPrice').value:0)||tdPrice(); let usdAmt;
-  if(TD.m==='futures') usdAmt=a.balance.available*S.exLev*p/100*.98; else { const h=(a.holdings||[]).find(x=>x.asset===tdBase()); usdAmt=a.balance.available*p/100; if(h&&TD.unit==='coin'){ $('#tdSize').value=+(h.free*p/100).toFixed(6); tdCost(); return; } }
+  if(TD.m==='futures') usdAmt=a.balance.available*tdLevNow()*p/100*.98; else { const h=(a.holdings||[]).find(x=>x.asset===tdBase()); usdAmt=a.balance.available*p/100; if(h&&TD.unit==='coin'){ $('#tdSize').value=+(h.free*p/100).toFixed(6); tdCost(); return; } }
   $('#tdSize').value=TD.unit==='coin'&&px?+(usdAmt/px).toFixed(6):+usdAmt.toFixed(2); tdCost(); }
 async function tdLoad(quiet){ if(tdReady()){ tdRender(); return; } try{ const r=await fetch(`/api/account?market=${TD.m}`,{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); TD.acct[TD.m]=j; TD.err=''; }
   catch(e){ TD.err='Could not load the account: '+e.message; } tdRender(); }
@@ -1724,10 +1741,18 @@ function tdView(){ const el=$('#tdView'), a=TD.acct[TD.m], why=tdReady(); if(why
     if(!rows.length){ el.innerHTML='<div class="tdview-empty">No open orders.</div>'; return; }
     el.innerHTML=`<table><thead><tr><th>Symbol</th><th>Type</th><th>Side</th><th class="r">Price</th><th class="r">Amount</th><th class="r">Filled</th><th></th></tr></thead><tbody>${rows.map(o=>`<tr><td>${esc(o.symbol)}</td><td>${esc(String(o.type).replace(/_/g,' ').toLowerCase())}${o.reduceOnly?' · reduce':''}</td><td class="${o.side==='BUY'?'tdup':'tddn'}">${esc(o.side||'')}</td><td class="r">${pfmt(o.price||o.stop||0)}</td><td class="r">${o.qty!=null?o.qty:'Close position'}</td><td class="r">${o.filled!=null?o.filled:'—'}</td><td><button class="chip-s" data-cancel="${esc(o.symbol)}" ${o.kind==='algo'?`data-algo="${esc(o.algoId)}"`:`data-oid="${esc(o.orderId)}"`}>Cancel</button></td></tr>`).join('')}</tbody></table>`; return; }
   const b=a.balance; el.innerHTML=`<table><tbody>${tdRow('Wallet balance',usd(b.wallet))}${tdRow('Available',usd(b.available))}${TD.m==='futures'?tdRow('Unrealized PNL',`<span class="${cls(b.unrealized)}">${sgn(b.unrealized)}</span>`)+tdRow('Position mode',a.oneWay===false?'<span class="tddn">Hedge (switch to One-way)</span>':'One-way'):''}${(a.holdings||[]).map(h=>tdRow(esc(h.asset),`${+(h.free+h.locked).toFixed(8)}${h.locked?` <span class="cap">(${+h.locked} in orders)</span>`:''}`)).join('')}</tbody></table>`; }
+/* Change the coin's leverage / margin mode on Binance itself, like Binance's leverage dialog. No order is sent. */
+async function tdSetBin(ch){ if(TD.busy) return; TD.busy=true; $('#tdMsg').textContent='Updating Binance…';
+  try{ const {ok,j}=await exPost({manual:true,market:'futures',action:'leverage',symbol:TD.sym,...ch});
+    if(!ok){ $('#tdMsg').textContent=j.error||'Binance refused the change.'; }
+    else { const st=exSettings(); if(st&&st[TD.sym]) Object.assign(st[TD.sym],{leverage:j.leverage||st[TD.sym].leverage,marginType:j.marginType||st[TD.sym].marginType});
+      $('#tdMsg').textContent=`${TD.sym} on Binance: ${j.leverage}× ${j.marginType==='CROSSED'?'Cross':'Isolated'}${j.testnet?' · testnet':''}. Autopilot and manual orders use this.`; log(`Binance ${TD.sym} set to ${j.leverage}× ${j.marginType==='CROSSED'?'cross':'isolated'} from the Trade panel.`,'mut'); } }
+  catch(e){ $('#tdMsg').textContent='Could not reach the server.'; }
+  TD.busy=false; tdRender(); exFutRender(); }
 async function tdSubmit(side){ const why=tdReady(); if(why){ $('#tdMsg').textContent=why; return; } const fut=TD.m==='futures', q=tdQty();
   if(!(q.quantity>0||q.sizeUsd>0)){ $('#tdMsg').textContent='Enter a size.'; return; } if(TD.type==='LIMIT'&&!(+$('#tdPrice').value>0)){ $('#tdMsg').textContent='Enter a limit price.'; return; }
   const body={manual:true,market:TD.m,action:'order',symbol:TD.sym,side,type:TD.type,price:TD.type==='LIMIT'?+$('#tdPrice').value:undefined,quantity:q.quantity,sizeUsd:q.sizeUsd};
-  if(fut){ Object.assign(body,{leverage:S.exLev,marginType:S.exMargin,reduceOnly:$('#tdRo').checked}); if($('#tdTpsl').checked){ body.tp=$('#tdTp').value||undefined; body.sl=$('#tdSl').value||undefined; } }
+  if(fut){ Object.assign(body,{leverage:tdBin()?'binance':S.exLev,marginType:tdBin()?'binance':S.exMargin,reduceOnly:$('#tdRo').checked}); if($('#tdTpsl').checked){ body.tp=$('#tdTp').value||undefined; body.sl=$('#tdSl').value||undefined; } }
   TD.busy=true; tdRender(); $('#tdMsg').textContent='Checking…';
   try{ const pv=await exPost({...body,preview:true}); if(!pv.ok||pv.j.ok===false){ $('#tdMsg').textContent=pv.j.error||'Check failed.'; return; }
     const v=pv.j, tag=v.testnet?'TESTNET':'REAL MONEY'; let go=true;
@@ -1747,8 +1772,9 @@ async function tdAct(body,title,html){ if(S.exConfirm&&!(await confirmBox(title,
   $('#tdTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(!b) return; TD.view=b.dataset.v; tdRender(); });
   $('#tdSym').onchange=e=>{ TD.sym=e.target.value; store.set('tdSym',TD.sym); $('#tdPrice').value=''; tdRender(); };
   $('#tdUnit').onchange=e=>{ TD.unit=e.target.value; store.set('tdUnit',TD.unit); $('#tdSize').value=''; tdCost(); };
-  $('#tdMargin').onchange=e=>{ S.exMargin=e.target.value; saveS(); exFutRender(); tdCost(); };
-  $('#tdLev').onchange=e=>{ const mx=exInfo?exInfo.maxLeverage:125; S.exLev=Math.max(1,Math.min(mx,Math.round(+e.target.value||1))); saveS(); exFutRender(); tdRender(); };
+  $('#tdMargin').onchange=e=>{ const bl=tdBin(); if(bl) return e.target.value===bl.marginType?null:tdSetBin({marginType:e.target.value}); S.exMargin=e.target.value; saveS(); exFutRender(); tdCost(); };
+  $('#tdLev').onchange=e=>{ const bl=tdBin(); if(bl){ const v=Math.max(1,Math.round(+e.target.value||1)); return v===bl.leverage?null:tdSetBin({leverage:v}); }
+    const mx=exInfo?exInfo.maxLeverage:125; S.exLev=Math.max(1,Math.min(mx,Math.round(+e.target.value||1))); saveS(); exFutRender(); tdRender(); };
   ['#tdSize','#tdPrice'].forEach(id=>$(id).addEventListener('input',tdCost)); $('#tdTpsl').onchange=tdRender;
   $('#tdPct').addEventListener('click',e=>{ const b=e.target.closest('[data-p]'); if(b) tdPct(+b.dataset.p); });
   $('#tdBuy').onclick=()=>tdSubmit('BUY'); $('#tdSell').onclick=()=>tdSubmit('SELL'); $('#tdRefresh').onclick=async()=>{ if(!exInfo) await checkExec(); tdSyms(); tdLoad(); };
@@ -1796,6 +1822,20 @@ function chartBars(s,tf){
 function chartMemo(s,tf){ const m=M[s], k=`${s}|${tf}|${feed}|${m.ltf.length}|${m.price}|${(m.data[tf]||[]).length}`; if(CH.memo.k!==k){ CH.memo={k,v:chartBars(s,tf)}; } return CH.memo.v; }
 function emaArr(a,n){ const k=2/(n+1); let v=a[0]; return a.map((x,i)=>i?(v=x*k+v*(1-k)):v); }
 const easeO=x=>1-Math.pow(1-x,3);
+/* Open positions, live: paper and the Binance account, refreshed every second above the top chart. */
+function exLivePos(){ const a=TD.acct.futures; return a&&a.positions||[]; }
+function exLivePnl(p){ const m=M[p.symbol.replace(/USDT$/,'')], px=m&&m.price||p.mark; return {px,pnl:(px-p.entry)*p.amt}; }
+const qfmt=q=>+(+q).toPrecision(5);
+function liveStrip(){ const el=$('#livePos'); if(!el) return; const out=[], a=TD.acct.futures;
+  positions.forEach(p=>{ const m=M[p.sym]; if(!m||!m.price) return; const pl=pnlOf(p), R=Math.abs(p.entry-(p.sl0||p.sl))||p.R||1, r=(m.price-p.entry)*p.dir/R;
+    out.push(`<button class="lp ${pl>=0?'up':'down'}" data-lsym="${p.sym}" aria-pressed="${p.sym===sel}"><b>${p.sym} ${p.dir>0?'Long':'Short'}</b><i>${r>=0?'+':''}${r.toFixed(2)}R</i><span>${qfmt(p.qty)} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(m.price)}</span><b class="v">${sgn(pl)}</b><em>Paper</em></button>`); });
+  exLivePos().forEach(p=>{ const b=p.symbol.replace(/USDT$/,''), {px,pnl}=exLivePnl(p), roe=p.margin?pnl/p.margin*100:0;
+    out.push(`<button class="lp ${pnl>=0?'up':'down'}" data-lsym="${esc(b)}" aria-pressed="${b===sel}"><b>${esc(b)} ${p.amt>0?'Long':'Short'} ${p.leverage}×</b><i>${roe>=0?'+':''}${roe.toFixed(2)}%</i><span>${qfmt(Math.abs(p.amt))} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(px)}</span><b class="v">${sgn(pnl)}</b><em>Binance ${a.testnet?'testnet':'LIVE'} · ${String(p.marginType||'').toLowerCase()==='cross'?'Cross':'Isolated'}${p.liq?' · liq '+pfmt(p.liq):''}</em></button>`); });
+  el.innerHTML=out.length?out.join(''):`<div class="lpnone">No open positions${a?` · Binance ${a.testnet?'testnet':'live'} connected`:''}</div>`; }
+$('#livePos').addEventListener('click',e=>{ const b=e.target.closest('[data-lsym]'); if(!b) return; const t=$(`#symTabs [data-sym="${b.dataset.lsym}"]`); if(t) t.click(); });
+async function exAcctPoll(){ if(!onHost()||!exToken||!exInfo||!exInfo.configured||TD.busy||document.hidden||(TD.visible&&TD.m==='futures')) return;
+  try{ const r=await fetch('/api/account?market=futures',{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(r.ok){ TD.acct.futures=j; exFutRender(); } }catch(e){} }
+setInterval(liveStrip,1000); setInterval(exAcctPoll,5000); setTimeout(()=>{ liveStrip(); exAcctPoll(); },2500);
 reg('cvSetup',(o,t)=>{
   const {ctx,w,h}=o, m=M[sel], tf=CH.tf, ms=TFMS[tf], p=PR();
   const bg=ctx.createRadialGradient(w*.5,h*.4,10,w*.5,h*.5,Math.max(w,h)*.8); bg.addColorStop(0,A(C.panel,0)); bg.addColorStop(1,A(C.ink,.07)); ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
@@ -1808,6 +1848,8 @@ reg('cvSetup',(o,t)=>{
   const onLtf=tf===p.ltf, extra=[...orders.filter(x=>x.sym===sel),...positions.filter(x=>x.sym===sel&&x.sl)];
   let lo=Infinity,hi=-Infinity; view.forEach(c=>{ lo=Math.min(lo,c.l); hi=Math.max(hi,c.h); });
   if(CH.off===0) extra.forEach(x=>{ lo=Math.min(lo,x.sl,x.tp||x.sl); hi=Math.max(hi,x.sl,x.tp||x.sl); });
+  const exP=CH.off===0?exLivePos().filter(p=>p.symbol===sel+'USDT'):[], exA=TD.acct.futures, exStops=sym=>((exA&&exA.stops)||[]).filter(s=>s.symbol===sym&&s.trigger);
+  exP.forEach(p=>[p.entry,...exStops(p.symbol).map(s=>s.trigger)].forEach(v=>{ lo=Math.min(lo,v); hi=Math.max(hi,v); }));
   const sp=(hi-lo)||hi*.001; lo-=sp*.06; hi+=sp*.06;
   const Y=v=>pad.t+(hi-v)/(hi-lo)*(priceB-pad.t), X=i=>pad.l+(i+.5)*cw, iT=tt=>Math.round((tt-view[0].t)/ms);
   const ap=Math.min(1,(performance.now()-CH.anim)/1000);
@@ -1842,10 +1884,17 @@ reg('cvSetup',(o,t)=>{
     if(x.tp){ const yt=Y(x.tp); ctx.fillStyle=A(C.up,.13); ctx.fillRect(x0,Math.min(ye,yt),xr-x0,Math.abs(yt-ye)); }
     const ys=Y(x.sl); ctx.fillStyle=A(C.down,.13); ctx.fillRect(x0,Math.min(ye,ys),xr-x0,Math.abs(ys-ye));
     const isPos=positions.includes(x), q=isPos?x.qty:null, Rr=Math.abs(x.entry-(x.sl0||x.sl))||x.R||1, side=x.dir>0?(isPos?'LONG':'BUY LIMIT'):(isPos?'SHORT':'SELL LIMIT');
-    [[x.entry,C.ink,`${side} · ENTRY ${pfmt(x.entry)}`],[x.tp,C.up,x.tp?`TAKE PROFIT ${pfmt(x.tp)} · +${(Math.abs(x.tp-x.entry)/Rr).toFixed(1)}R${q?` · +${usd(Math.abs(x.tp-x.entry)*q,0)}`:''}`:''],[x.sl,C.down,`${x.be?'STOP · BREAK-EVEN':'CUT LOSS'} ${pfmt(x.sl)}${x.be?'':` · −1R${q?` · −${usd(Math.abs(x.entry-x.sl)*q,0)}`:''}`}`]].forEach(([v,c2,l])=>{ if(!v) return; const y=Y(v), fg=v===x.entry?C.paper:'#fff';
+    [[x.entry,C.ink,`${side} · ENTRY ${pfmt(x.entry)}${isPos?` · P&L ${sgn(pnlOf(x))}`:''}`],[x.tp,C.up,x.tp?`TAKE PROFIT ${pfmt(x.tp)} · +${(Math.abs(x.tp-x.entry)/Rr).toFixed(1)}R${q?` · +${usd(Math.abs(x.tp-x.entry)*q,0)}`:''}`:''],[x.sl,C.down,`${x.be?'STOP · BREAK-EVEN':'CUT LOSS'} ${pfmt(x.sl)}${x.be?'':` · −1R${q?` · −${usd(Math.abs(x.entry-x.sl)*q,0)}`:''}`}`]].forEach(([v,c2,l])=>{ if(!v) return; const y=Y(v), fg=v===x.entry?C.paper:'#fff';
       ctx.strokeStyle=c2; ctx.lineWidth=2; ctx.setLineDash(v===x.entry?[]:[7,4]); ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(xr,y); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1;
       ctx.font='700 10.5px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+14; ctx.fillStyle=c2; rr(ctx,x0+4,y-19,tw,16,3); ctx.fill(); text(ctx,l,x0+11,y-7.5,fg,10.5,'left',700);
       ctx.fillStyle=c2; rr(ctx,xr+2,y-9,pad.r-4,18,3); ctx.fill(); text(ctx,pfmt(v),xr+2+(pad.r-4)/2,y+4,fg,10,'center',700); }); });
+  exP.forEach(p=>{ const {pnl}=exLivePnl(p), long=p.amt>0, tag=exA.testnet?'BINANCE TESTNET':'BINANCE', roe=p.margin?pnl/p.margin*100:0;
+    const rows=[[p.entry,C.flow,`${tag} ${long?'LONG':'SHORT'} ${qfmt(Math.abs(p.amt))} · ${p.leverage}× · ENTRY ${pfmt(p.entry)} · ${sgn(pnl)} (${roe>=0?'+':''}${roe.toFixed(1)}%)`,[]]];
+    exStops(p.symbol).forEach(s=>{ const tp=/TAKE/.test(s.type); rows.push([s.trigger,tp?C.up:C.down,`${tag} ${tp?'TAKE PROFIT':'STOP LOSS'} ${pfmt(s.trigger)} · ${sgn((s.trigger-p.entry)*p.amt)}`,[7,4]]); });
+    if(p.liq) rows.push([p.liq,'#B57EDC',`LIQUIDATION ${pfmt(p.liq)}`,[2,3]]);
+    rows.forEach(([v,c2,l,dash])=>{ if(!(v>lo&&v<hi)) return; const y=Y(v); ctx.strokeStyle=c2; ctx.lineWidth=2; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(xr,y); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1;
+      ctx.font='700 10.5px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+14, lx0=Math.max(pad.l+4,xr-tw-6); ctx.fillStyle=c2; rr(ctx,lx0,y+3,tw,16,3); ctx.fill(); text(ctx,l,lx0+7,y+14.5,'#fff',10.5,'left',700);
+      ctx.fillStyle=c2; rr(ctx,xr+2,y-9,pad.r-4,18,3); ctx.fill(); text(ctx,pfmt(v),xr+2+(pad.r-4)/2,y+4,'#fff',10,'center',700); }); });
   const last=view[view.length-1], lx=X(view.length-1), px=CH.off===0?(m.price||last.c):last.c, py=Math.max(pad.t+8,Math.min(priceB-8,Y(px))), col=px>=last.o?C.up:C.down;
   ctx.strokeStyle=A(col,.7); ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(pad.l,py); ctx.lineTo(xr,py); ctx.stroke(); ctx.setLineDash([]);
   if(CH.off===0){ const pu=(Math.sin(t*4)+1)/2; ctx.save(); ctx.shadowColor=col; ctx.shadowBlur=14+pu*12; ctx.fillStyle=col; ctx.beginPath(); ctx.arc(lx,py,3+pu*1.6,0,7); ctx.fill(); ctx.restore(); }
