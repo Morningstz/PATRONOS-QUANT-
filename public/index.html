@@ -1292,11 +1292,18 @@ function closeLtf(s,c){
   if(shifted) orders.forEach(o=>{ if(o.sym===s) o.e0--; });
   const a=pxStrategy(cs,e,m.ctx,activeMode(),activeOpt()); m.an=a;
   if(a&&a.brk){ const key=s+':'+cs[a.brk.k].t; const prev=funnel.get(key)||0; if(a.stage>prev) funnel.set(key,a.stage); if(!m.chochs.some(x=>x.t===cs[a.brk.k].t)){ m.chochs.push({t:cs[a.brk.k].t,from:cs[a.brk.from].t,level:a.brk.level,dir:a.brk.dir}); if(m.chochs.length>12) m.chochs.shift(); meshEvent('strategy','amber'); } if(funnel.size>600) funnel.delete(funnel.keys().next().value); }
+  if(a&&a.setup&&!m.used.has(a.setup.key)){ const why=!S.strat?'Patronos Strategy is switched off':whyBlocked(s,a.setup.dir); if(why&&lastBlock[s]!==why){ lastBlock[s]=why; log(`${s} setup found but not opened: ${why}.`,'mut'); } if(!why) lastBlock[s]=''; }
   if(a&&a.setup&&S.strat&&canOpen(s,a.setup.dir)&&!m.used.has(a.setup.key)){ m.used.add(a.setup.key); const st=a.setup; aiGate('Strategy',s,st,a,()=>{ if(canOpen(s,st.dir)){ placeOrder(s,st,M[s].ltf.length-1); funnel.set(s+':'+st.key,6); } }); }
   if(typeof labOnBar==='function') labOnBar(s);
   stats.scanUs=(performance.now()-t0)*1000;
   afterBar();
 }
+var lastBlock={};
+function whyBlocked(s,dir){ if(acct.killed) return 'Daily loss limit hit: autopilot paused for today'; if(!auto) return 'Autopilot is off'; if(!dayOk()) return 'Daily trade or loss limit reached';
+  const g=guardNow(); if(g.blocked) return `Event guard: paused for ${g.active.t}`; if(AI.pending.has(s)) return 'Waiting for the AI review'; if(VS[VEN[s]]==='off') return `Venue for ${s} is switched off`;
+  if(positions.some(p=>p.sym===s&&p.sleeve==='Strategy')) return `Already in a ${s} position`; if(orders.some(o=>o.sym===s)) return `A ${s} order is already working`;
+  if((positions.filter(p=>p.sleeve==='Strategy').length+orders.length)>=S.maxPos) return `Max ${S.maxPos} positions + orders reached (Risk settings)`;
+  if(dir!=null&&[...positions.filter(p=>p.sleeve==='Strategy'),...orders].filter(x=>x.dir===dir).length>=2) return `Already 2 ${dir>0?'longs':'shorts'} open (correlation cap)`; return ''; }
 function canOpen(s,dir){ return dayOk()&&!AI.pending.has(s)&&auto&&!acct.killed&&!guardNow().blocked&&(dir==null||[...positions.filter(p=>p.sleeve==='Strategy'),...orders].filter(x=>x.dir===dir).length<2)&&VS[VEN[s]]!=='off'&&(positions.filter(p=>p.sleeve==='Strategy').length+orders.length)<S.maxPos&&!positions.some(p=>p.sym===s&&p.sleeve==='Strategy')&&!orders.some(o=>o.sym===s); }
 function placeOrder(s,st,e){ const o={id:oid++,sym:s,...st,e0:e,created:Date.now()}; orders.push(o); stats.orders++;
   log(`LIMIT ${st.dir>0?'BUY':'SELL'} ${s} @ ${pfmt(st.entry)} · stop ${pfmt(st.sl)} · target ${pfmt(st.tp)} (${st.rr}R) · ${st.conf} confluence${st.conf===1?'':'s'}`); meshEvent('strategy','amber'); }
@@ -1454,6 +1461,7 @@ function renderSlow(){
   ob.className='orderbox'+(ps?' open':o?' armed':'');
   ob.textContent= ps?`${ps.dir>0?'Long':'Short'} open at ${pfmt(ps.entry)} · stop ${pfmt(ps.sl)}${ps.be?' (break-even)':''} · target ${pfmt(ps.tp)}`
     : o?`${o.dir>0?'Buy':'Sell'} limit at ${pfmt(o.entry)} · stop ${pfmt(o.sl)} · target ${pfmt(o.tp)} · risk ${usd(nav()*S.riskPct/100,0)}`
+    : a&&a.setup&&lastBlock[sel]?`Setup ready but not opened: ${lastBlock[sel]}.`
     : a&&a.reject==='risk'?'Setup found, but the stop would be too tight or too wide. Skipped.' : a&&a.reject?`Watching. Last setup skipped: ${a.reject}.` : 'Watching for a setup.';
   // HTF list
   const c=m.ctx; const fv=(c.fvgs||[]).slice(-4).reverse();
@@ -2402,7 +2410,8 @@ async function aiGate(kind,s,st,a,place){
   if(S.ai==='off') return place();
   AI.pending.add(s); try{ const r=await aiReview(kind,s,st,a); const ok=r.decision==='approve'&&r.confidence>=S.aiMin;
     log(`AI ${ok?'approved':'rejected'} ${kind} ${st.dir>0?'long':'short'} ${s} · ${r.confidence}% · ${r.summary}`,ok?'up':'down');
-    if(ok||S.ai==='advisory') place(); } finally{ AI.pending.delete(s); } }
+    AI.pending.delete(s); // the review is done: release the symbol before placing, or canOpen() would refuse it
+    if(ok||S.ai==='advisory') place(); else lastBlock[s]=`AI review rejected it (${r.confidence}%, needs ${S.aiMin}%)`; } finally{ AI.pending.delete(s); } }
 function renderAI(){ const el=$('#aiList'); if(!el) return;
   el.innerHTML=AI.reviews.slice(0,14).map(r=>`<li class="aiv ${r.decision==='approve'?'ok':'no'}"><div><b>${r.decision==='approve'?'Approved':'Rejected'}</b> ${r.kind} ${r.side} ${r.sym} · ${r.confidence}% <span class="mut">· ${new Date(r.t).toTimeString().slice(0,5)} · ${esc(r.model)}${r.cost?` · $${r.cost.toFixed(4)}`:''}</span></div><div>${esc(r.summary||'')}</div>${(r.reasons||[]).length?`<div class="up">+ ${r.reasons.map(esc).join(' · ')}</div>`:''}${(r.risks||[]).length?`<div class="down">− ${r.risks.map(esc).join(' · ')}</div>`:''}</li>`).join('')||'<li class="mut">No reviews yet. The agent reviews every setup the strategy or your Lab strategy produces.</li>';
   const n=AI.reviews.length, ap=AI.reviews.filter(r=>r.decision==='approve').length;
