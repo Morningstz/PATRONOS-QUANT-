@@ -522,7 +522,7 @@ body.simple [data-wide]{grid-column:1/-1}
   <section class="p s5">
     <header><h2>Strategy settings</h2><span class="cap">Changes apply to new setups</span></header>
     <div class="strat">
-      <div><b>PATRONOS DAY TRADE STRATEGY</b><small>New York open 9:30–11:30 · reaction off a 15m fair value gap · liquidity sweep · change of character · limit entry at the new gap's midpoint · stop beyond the gap candles · 4R target · stop to break-even when the leg extreme breaks · max 2 losses or 3 trades a day.</small></div>
+      <div><b>PATRONOS DAY TRADE STRATEGY</b><small>New York open 9:30–11:30 · reaction off a 15m fair value gap · liquidity sweep · change of character · limit entry at the new gap's midpoint · stop beyond the candles that built the gap · 4R target · stop to break-even when the leg extreme breaks · max 2 losses or 3 trades a day.</small></div>
       <input type="checkbox" class="switch" id="swStrategy" aria-label="Patronos Day Trade Strategy">
     </div>
     <div class="subopts" style="align-items:center"><span class="cap" style="min-width:74px">Timeframes</span>
@@ -896,8 +896,10 @@ const MODES={
   /* PATRONOS DAY TRADE STRATEGY (Craig Percoco's method): at the 9:30 NY open, price reacts off a higher-timeframe (15m) fair value gap
      without closing through its midpoint → liquidity sweep → decisive change of character on the entry timeframe that leaves a new FVG →
      limit entry at that FVG's midpoint, stop beyond the candles that created the gap, 4R minimum, break-even once the leg extreme breaks.
-     NY 9:30–11:30 only; max 2 losses / 3 trades a day. */
-  percoco:{label:'Patronos Day Trade',fib:[.40,.85],needHtf:true,minConf:2,sweep:true,disp:true,ote:true,window:[570,690],dayCap:[2,3],needReact:true,midEntry:true,gapStop:true}
+     NY 9:30–11:30 only; max 2 losses / 3 trades a day.
+     Tested on 90 days of Binance 5m/1h (Sep–Dec 2026): the exact-midpoint entry and the tight one-candle stop (midEntry, gapStop)
+     lost more than a fill just past the midpoint and a stop beyond the last 4 candles, so those two stay off by default. */
+  percoco:{label:'Patronos Day Trade',fib:[.40,.85],needHtf:true,minConf:2,sweep:true,disp:true,ote:true,window:[570,690],dayCap:[2,3],needReact:true,midEntry:false,gapStop:false}
 };
 function pxStrategy(cs,e,htf,mode,opt={}){
   if(e<130) return null;
