@@ -8,6 +8,7 @@
      { action:'preview', symbol, side, sl, tp, leverage, marginType, sizing }  checks only, sends nothing: margin, liquidation, loss at stop
      sizing: { mode:'risk', pct } (from the real wallet) | { mode:'margin', usd } | omitted = quantity
      marginType: 'ISOLATED' | 'CROSSED' (default MARGIN_TYPE env, ISOLATED). One-way position mode required.
+     manual:true → the order panel (see lib/manual.js): order (market/limit), tpsl, cancel, close with percent
      { action:'move-stop', symbol, sl }                                   replace the stop (break-even / trailing) — new stop first, then cancel the old one
      { action:'close', symbol }                                           flatten the position and cancel its stop/target
    Safety: testnet unless BINANCE_TESTNET=false AND LIVE_TRADING_CONFIRM=I_UNDERSTAND_REAL_MONEY;
@@ -17,6 +18,7 @@ const { send, readJson, authorized } = require('../lib/http');
 const { createClient, floorStep, roundTick } = require('../lib/binance');
 const { createSpotClient, avgFill } = require('../lib/spot');
 const { plan } = require('../lib/margin');
+const manual = require('../lib/manual');
 
 const SIDES = new Set(['BUY', 'SELL']);
 const opposite = s => (s === 'BUY' ? 'SELL' : 'BUY');
@@ -196,7 +198,9 @@ async function handler(req, res, deps = {}) {
   const spot = body && body.market === 'spot';
   if (spot && !cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured. Set BINANCE_SPOT_API_KEY and BINANCE_SPOT_API_SECRET (testnet.binance.vision keys on testnet).' });
   try {
-    const [code, out] = spot ? await handleSpot(body, cfg, deps.spot || createSpotClient(cfg)) : await handle(body, cfg, deps.client || createClient(cfg));
+    const [code, out] = body.manual
+      ? (spot ? await manual.spot(body, cfg, deps.spot || createSpotClient(cfg)) : await manual.futures(body, cfg, deps.client || createClient(cfg)))
+      : spot ? await handleSpot(body, cfg, deps.spot || createSpotClient(cfg)) : await handle(body, cfg, deps.client || createClient(cfg));
     return send(res, code, out);
   } catch (e) {
     return send(res, e.status && e.status < 500 ? 400 : 502, { error: e.message, code: e.code });

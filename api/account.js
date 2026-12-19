@@ -25,22 +25,30 @@ async function handler(req, res, deps = {}) {
         holdings: bal.filter(b => b.asset !== 'USDT'),
         positions: [],
         stops: (open || []).map(o => ({ symbol: o.symbol, type: o.type, trigger: +(o.stopPrice || o.price), algoId: o.orderId })),
+        orders: (open || []).map(o => ({ symbol: o.symbol, orderId: o.orderId, side: o.side, type: o.type, price: +o.price, stop: +o.stopPrice || null, qty: +o.origQty, filled: +o.executedQty, time: o.time })),
+        symbols: cfg.symbols, maxNotional: cfg.maxNotional,
       });
     } catch (e) { return send(res, 502, { error: e.message, code: e.code }); }
   }
   const bx = deps.client || createClient(cfg);
   try {
-    const [bal, pos, algos] = await Promise.all([
-      bx.balances(), bx.positions(), bx.openAlgos().catch(() => []),
+    const [bal, pos, algos, orders, mode] = await Promise.all([
+      bx.balances(), bx.positions(), bx.openAlgos().catch(() => []), bx.openOrders().catch(() => []), bx.positionMode().catch(() => null),
     ]);
     const usdt = (bal || []).find(b => b.asset === 'USDT') || {};
     return send(res, 200, {
       testnet: cfg.testnet,
+      symbols: cfg.symbols, maxLeverage: cfg.maxLeverage, maxNotional: cfg.maxNotional, marginType: cfg.marginType,
+      oneWay: mode ? !(mode.dualSidePosition === true || mode.dualSidePosition === 'true') : null,
       balance: { asset: 'USDT', wallet: +usdt.balance || 0, available: +usdt.availableBalance || 0, unrealized: +usdt.crossUnPnl || 0 },
-      positions: (pos || []).filter(p => +p.positionAmt).map(p => ({
-        symbol: p.symbol, amt: +p.positionAmt, entry: +p.entryPrice, mark: +p.markPrice, pnl: +p.unRealizedProfit, leverage: +p.leverage, liq: +p.liquidationPrice, marginType: p.marginType,
-      })),
-      stops: (Array.isArray(algos) ? algos : algos.orders || []).map(a => ({ symbol: a.symbol, type: a.orderType || a.type, trigger: +a.triggerPrice, algoId: a.algoId })),
+      positions: (pos || []).filter(p => +p.positionAmt).map(p => {
+        const amt = +p.positionAmt, entry = +p.entryPrice, lev = +p.leverage || 1;
+        const margin = +p.isolatedMargin || Math.abs(amt) * entry / lev;
+        return { symbol: p.symbol, amt, entry, mark: +p.markPrice, pnl: +p.unRealizedProfit, leverage: lev, liq: +p.liquidationPrice,
+          marginType: p.marginType, margin: +margin.toFixed(2), notional: +Math.abs(amt * +p.markPrice).toFixed(2), roe: margin ? +(+p.unRealizedProfit / margin * 100).toFixed(2) : 0 };
+      }),
+      orders: (orders || []).map(o => ({ symbol: o.symbol, orderId: o.orderId, side: o.side, type: o.type, price: +o.price, qty: +o.origQty, filled: +o.executedQty, reduceOnly: !!o.reduceOnly, time: o.time })),
+      stops: (Array.isArray(algos) ? algos : algos.orders || []).map(a => ({ symbol: a.symbol, side: a.side, type: a.orderType || a.type, trigger: +a.triggerPrice, algoId: a.algoId })),
     });
   } catch (e) {
     return send(res, 502, { error: e.message, code: e.code });

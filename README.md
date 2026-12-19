@@ -76,3 +76,7 @@ npm test
 ```
 
 Nothing here is financial advice. Leveraged futures can lose more than the stop if price gaps.
+
+## Manual trading panel
+
+The desk's **Trade** panel works like the Binance order panel, through the same server and keys: USD-M futures (Isolated/Cross, leverage, Limit/Market, size in USDT or coin with 25–100% buttons, TP/SL, reduce-only) and Spot (Limit/Market buy and sell). Positions show entry, mark, liquidation, margin and PNL (ROE) with Market / 50% close and TP/SL edit; open orders and TP/SL can be cancelled; Assets shows balances and position mode. New futures positions pass the same margin, leverage and liquidation checks as the strategy, and every order is shown for confirmation first. API: `POST /api/order` with `manual:true` (see `lib/manual.js`).

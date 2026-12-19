@@ -1,0 +1,108 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const order = require('../api/order');
+const { config } = require('../lib/config');
+
+const ENV = { BINANCE_API_KEY: 'k', BINANCE_API_SECRET: 's', EXEC_TOKEN: 'tok', MAX_NOTIONAL_USD: '5000', MAX_LEVERAGE: '20' };
+function fx({ pos = 0, marginType = 'isolated', hedge = false, avail = 1000 } = {}) {
+  const calls = [];
+  return {
+    calls,
+    symbolInfo: async () => ({ step: '0.001', minQty: 0.001, maxQty: 1000, tick: '0.1', minNotional: 5 }),
+    markPrice: async () => 50000,
+    positionMode: async () => ({ dualSidePosition: hedge }),
+    positions: async () => [{ symbol: 'BTCUSDT', positionSide: 'BOTH', positionAmt: String(pos), marginType }],
+    balances: async () => [{ asset: 'USDT', balance: String(avail), availableBalance: String(avail) }],
+    leverageBracket: async () => [{ initialLeverage: 125, notionalFloor: 0, notionalCap: 1e9, maintMarginRatio: 0.004, cum: 0 }],
+    setMarginType: async (s, m) => { calls.push(['margin', m]); },
+    setLeverage: async (s, l) => { calls.push(['lev', l]); return { leverage: l }; },
+    market: async (s, side, q, ro) => { calls.push(['market', side, q, !!ro]); return { orderId: 1, status: 'FILLED', executedQty: String(q), avgPrice: '50000' }; },
+    limit: async (s, side, q, px, ro) => { calls.push(['limit', side, q, px, !!ro]); return { orderId: 2, status: 'NEW', executedQty: '0', avgPrice: '0' }; },
+    conditional: async (s, side, type, px) => { calls.push(['cond', side, type, px]); return { algoId: 100 + calls.length }; },
+    openAlgos: async () => [{ algoId: 9, orderType: 'STOP_MARKET' }],
+    cancelAlgo: async id => { calls.push(['cancelAlgo', id]); },
+    cancelOrder: async (s, id) => { calls.push(['cancelOrder', id]); },
+    cancelAllAlgos: async () => { calls.push(['cancelAll']); },
+  };
+}
+function fakeRes() { return { headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(b) { this.body = JSON.parse(b); } }; }
+async function run(body, client = fx(), env = ENV) {
+  const res = fakeRes();
+  await order({ method: 'POST', headers: { 'x-exec-token': 'tok' }, body: { manual: true, symbol: 'BTCUSDT', ...body } }, res, { cfg: config(env), client });
+  return { code: res.statusCode, body: res.body, calls: client.calls };
+}
+
+test('manual limit long with TP/SL sets margin and leverage first', async () => {
+  const r = await run({ action: 'order', side: 'BUY', type: 'LIMIT', price: 49000, sizeUsd: 980, leverage: 10, marginType: 'CROSSED', sl: 48000, tp: 52000 });
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.calls.slice(0, 3).map(c => c[0]), ['margin', 'lev', 'limit']);
+  assert.equal(r.calls[0][1], 'CROSSED');
+  assert.deepEqual(r.calls[2].slice(1), ['BUY', 0.02, 49000, false]);
+  assert.deepEqual(r.calls.filter(c => c[0] === 'cond').map(c => c[2]), ['STOP_MARKET', 'TAKE_PROFIT_MARKET']);
+});
+
+test('manual preview sends nothing', async () => {
+  const r = await run({ action: 'order', side: 'SELL', type: 'MARKET', quantity: 0.01, leverage: 5, preview: true });
+  assert.equal(r.code, 200);
+  assert.equal(r.body.margin, 100);
+  assert.equal(r.calls.length, 0);
+});
+
+test('opening the other side is refused; reduce-only is allowed', async () => {
+  const c = fx({ pos: 0.02 });
+  assert.equal((await run({ action: 'order', side: 'SELL', type: 'MARKET', quantity: 0.01 }, c)).code, 409);
+  const r = await run({ action: 'order', side: 'SELL', type: 'MARKET', quantity: 0.5, reduceOnly: true }, c);
+  assert.equal(r.code, 200);
+  assert.deepEqual(c.calls.find(x => x[0] === 'market').slice(1), ['SELL', 0.02, true]); // never more than the position
+});
+
+test('adding to a position keeps its margin mode and does not try to change it', async () => {
+  const c = fx({ pos: 0.01, marginType: 'cross' });
+  const r = await run({ action: 'order', side: 'BUY', type: 'MARKET', quantity: 0.01, marginType: 'ISOLATED', leverage: 5 }, c);
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.equal(r.body.marginType, 'CROSSED');
+  assert.ok(!c.calls.some(x => x[0] === 'margin'));
+});
+
+test('close 50% sends a reduce-only market order for half', async () => {
+  const c = fx({ pos: -0.04 });
+  const r = await run({ action: 'close', percent: 50 }, c);
+  assert.equal(r.code, 200);
+  assert.deepEqual(c.calls[0].slice(1), ['BUY', 0.02, true]);
+});
+
+test('tpsl replaces the old stop after placing the new one', async () => {
+  const c = fx({ pos: 0.02 });
+  const r = await run({ action: 'tpsl', sl: 49000 }, c);
+  assert.equal(r.code, 200);
+  assert.deepEqual(c.calls.map(x => x[0]), ['cond', 'cancelAlgo']);
+  assert.equal((await run({ action: 'tpsl', sl: 51000 }, fx({ pos: 0.02 }))).code, 400);
+});
+
+test('cancel an order or a TP/SL', async () => {
+  const c = fx();
+  assert.equal((await run({ action: 'cancel', orderId: 55 }, c)).code, 200);
+  assert.equal((await run({ action: 'cancel', algoId: 66 }, c)).code, 200);
+  assert.deepEqual(c.calls, [['cancelOrder', 55], ['cancelAlgo', 66]]);
+});
+
+test('hedge mode refused for manual entries too', async () => {
+  const r = await run({ action: 'order', side: 'BUY', type: 'MARKET', quantity: 0.01 }, fx({ hedge: true }));
+  assert.equal(r.code, 409);
+  assert.equal(r.calls.length, 0);
+});
+
+test('spot sell is limited to the free balance', async () => {
+  const calls = [];
+  const sx = {
+    symbolInfo: async () => ({ base: 'BTC', step: '0.0001', minQty: 0.0001, maxQty: 100, tick: '0.01', minNotional: 5 }),
+    price: async () => 50000, free: async () => ({ free: 0.003, locked: 0 }),
+    market: async (s, side, q) => { calls.push(['market', side, q]); return { orderId: 3, status: 'FILLED', executedQty: String(q), cummulativeQuoteQty: String(q * 50000) }; },
+    limit: async (s, side, q, px) => { calls.push(['limit', side, q, px]); return { orderId: 4, status: 'NEW', executedQty: '0' }; },
+  };
+  const res = fakeRes();
+  await order({ method: 'POST', headers: { 'x-exec-token': 'tok' }, body: { manual: true, market: 'spot', action: 'order', symbol: 'BTCUSDT', side: 'SELL', type: 'LIMIT', price: 51000, quantity: 1 } }, res, { cfg: config(ENV), spot: sx });
+  assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+  assert.deepEqual(calls[0], ['limit', 'SELL', 0.003, 51000]);
+});

@@ -338,6 +338,17 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
 #pPro:fullscreen{overflow:auto;background:var(--panel)} #pPro:fullscreen .pcmain{height:calc(100vh - 330px)}
 .mrset{display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:10px}
 .mrset input[type=number]{width:70px;margin-left:6px;padding:4px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--paper);font-family:var(--mono);font-size:12px;color:var(--ink)}
+#pTrade [hidden]{display:none!important}
+.tdgrid{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:18px}.tdform{display:flex;flex-direction:column;gap:6px}.tdrow{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.tdf{display:flex;flex-direction:column;gap:3px;font-size:12px}.tdf>span:first-child{color:var(--mute,inherit);font-size:11.5px}.tdin{display:flex;border:1px solid var(--rule);border-radius:6px;background:var(--paper);overflow:hidden}
+.tdin input{flex:1;min-width:0;border:0;background:none;padding:7px 9px;font-family:var(--mono);font-size:13px;color:var(--ink)}.tdin i{font-style:normal;font-size:11.5px;padding:8px 9px;opacity:.7}.tdin select{border:0;background:none;font-size:12px;color:var(--ink);padding:0 6px}
+.tdnum{border:1px solid var(--rule);border-radius:6px;padding:4px 6px;background:var(--paper);color:var(--ink);font-family:var(--mono)}
+.tdpct{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.tdpct button{border:1px solid var(--rule);background:var(--panel);border-radius:4px;font-size:11px;padding:3px 0;cursor:pointer;color:var(--ink)}
+.tdchk{display:flex;gap:6px;align-items:center;font-size:12px}.tdchk input{accent-color:var(--amber)}.tdbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.tdbtns .btn{justify-content:center;padding:10px;color:#fff;border:0}.tdbuy{background:var(--up)!important}.tdsell{background:var(--down)!important}.tdbtns .btn[disabled]{opacity:.5;cursor:not-allowed}
+.tdacct{min-width:0}.tdacct .seg{margin-bottom:8px}#tdView td,#tdView th{white-space:nowrap}.tdup{color:var(--up)}.tddn{color:var(--down)}.tdview-empty{padding:18px 4px;font-size:12.5px;opacity:.8}
+.tdedit{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 0}.tdedit input{width:100px}
+@media (max-width:720px){ .tdgrid{grid-template-columns:1fr} }
 .exrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0}.exrow label{font-size:13px}.exrow select{max-width:62%}
 .pcom{min-height:260px;display:flex;align-items:center;justify-content:center;padding:24px}.pcomin{max-width:560px;text-align:center}.pcomh{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);margin-bottom:10px}.pcomin p{margin:0 0 10px}.pcomact{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
 #pPro.min>:not(header):not(#pcMinBar){display:none!important}.pcminbar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:12px;color:var(--mute,inherit);padding:6px 2px}.pcminbar[hidden]{display:none}
@@ -468,6 +479,31 @@ body.simple [data-wide]{grid-column:1/-1}
     <div id="pcOmBox" class="pcom" hidden></div>
     <div id="pcMinBar" class="pcminbar" hidden><span id="pcMinTxt"></span><button class="chip-s" id="pcRestore">Restore chart</button></div>
     <p class="fine">Patronos Pro runs on the TradingView Lightweight Charts™ engine. The TradingView tab is the official TradingView widget. OpenMarket opens in its own window with its order-flow tools (footprint, heatmap, DOM, CVD). Market data from Binance.</p>
+  </section>
+
+  <section class="p s12" id="pTrade">
+    <header><h2>Trade</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="seg" id="tdMkt" role="tablist"><button data-m="futures">USDⓈ-M Futures</button><button data-m="spot">Spot</button></div><span class="chip-s" id="tdAcct" style="font-weight:700">—</span><button class="chip-s" id="tdRefresh" title="Refresh account">↻</button></div></header>
+    <div class="tdgrid">
+      <div class="tdform">
+        <div class="tdrow"><select id="tdSym" class="pmsel" aria-label="Symbol"></select><span class="cap" id="tdPx"></span></div>
+        <div class="tdrow" id="tdFutRow"><select id="tdMargin" class="pmsel" aria-label="Margin mode"><option value="ISOLATED">Isolated</option><option value="CROSSED">Cross</option></select><label class="cap" style="display:flex;align-items:center;gap:4px">Leverage <input id="tdLev" type="number" min="1" step="1" inputmode="numeric" class="tdnum" style="width:58px">×</label></div>
+        <div class="seg" id="tdType" style="margin:6px 0"><button data-t="LIMIT">Limit</button><button data-t="MARKET">Market</button></div>
+        <label class="tdf" id="tdPriceF"><span>Price</span><span class="tdin"><input id="tdPrice" type="number" step="any" inputmode="decimal"><i>USDT</i></span></label>
+        <label class="tdf"><span>Size</span><span class="tdin"><input id="tdSize" type="number" step="any" inputmode="decimal"><select id="tdUnit" aria-label="Size unit"><option value="usd">USDT</option><option value="coin">BTC</option></select></span></label>
+        <div class="tdpct" id="tdPct"><button data-p="25">25%</button><button data-p="50">50%</button><button data-p="75">75%</button><button data-p="100">100%</button></div>
+        <div class="cap" id="tdCost"></div>
+        <label class="tdchk" id="tdTpslF"><input type="checkbox" id="tdTpsl"> TP/SL</label>
+        <div id="tdTpslBox" hidden><label class="tdf"><span>Take profit</span><span class="tdin"><input id="tdTp" type="number" step="any" inputmode="decimal"><i>USDT</i></span></label><label class="tdf"><span>Stop loss</span><span class="tdin"><input id="tdSl" type="number" step="any" inputmode="decimal"><i>USDT</i></span></label></div>
+        <label class="tdchk" id="tdRoF"><input type="checkbox" id="tdRo"> Reduce-only</label>
+        <div class="tdbtns"><button class="btn tdbuy" id="tdBuy">Buy / Long</button><button class="btn tdsell" id="tdSell">Sell / Short</button></div>
+        <p class="cap" id="tdMsg" aria-live="polite"></p>
+      </div>
+      <div class="tdacct">
+        <div class="seg" id="tdTabs"><button data-v="pos">Positions</button><button data-v="ord">Open orders</button><button data-v="bal">Assets</button></div>
+        <div id="tdView" class="scroll"></div>
+      </div>
+    </div>
+    <p class="fine">Orders go straight to your own Binance account through your Patronos server, testnet unless the server is switched to live. Futures entries are checked for margin, leverage and liquidation first, and you confirm each order before it is sent.</p>
   </section>
 
 <section class="p s7" id="pPos">
@@ -1634,6 +1670,78 @@ async function mirrorEntry(sym,side,qty,sl,tp){ if(!exReady()) return; if(S.exMa
   catch(e){ log(`Exchange call failed for ${sym}.`,'down'); } }
 async function mirrorStop(sym,sl){ if(!EXPOS.has(sym)||!exReady()) return; try{ const {ok,j}=await exPost({action:'move-stop',symbol:sym+'USDT',sl}); log(ok?`Exchange stop for ${sym} moved to ${pfmt(j.sl)}.`:`Exchange stop move failed for ${sym}: ${j.error}`,ok?'up':'down'); }catch(e){ log(`Exchange call failed for ${sym}.`,'down'); } }
 async function mirrorClose(sym){ if(!EXPOS.has(sym)||!exReady()) return; exMark(sym,false); try{ const {ok,j}=await exPost({action:'close',symbol:sym+'USDT'}); log(ok?(j.closed?`Exchange closed ${sym} · ${j.executedQty} @ ${pfmt(j.avgPrice)}`:`Exchange ${sym} was already flat (its stop or target fired).`):`Exchange close failed for ${sym}: ${j.error}`,ok?'up':'down'); }catch(e){ log(`Exchange call failed for ${sym}.`,'down'); } }
+/* ---------- manual trading panel (Binance-style): order form + positions / open orders / assets ---------- */
+function confirmBox(title,html,danger){ return new Promise(res=>{ const d=$('#dlgOrder'); $('#oqT').textContent=title; $('#oqT').style.color=danger?'var(--down)':''; $('#oqB').innerHTML=html; $('#oqTimer').textContent='';
+  d.returnValue=''; d.onclose=()=>res(d.returnValue==='ok'); d.showModal(); }); }
+const TD={m:store.get('tdM','futures'),sym:store.get('tdSym','BTCUSDT'),type:store.get('tdType','LIMIT'),unit:store.get('tdUnit','usd'),view:'pos',acct:{futures:null,spot:null},err:'',busy:false,timer:null,visible:false,edit:null};
+const tdBase=()=>TD.sym.replace(/USDT$/,''), tdPrice=()=>{ const m=M[tdBase()]; return m&&m.price||0; };
+const tdRow=(k,v)=>`<tr><td class="cap" style="padding:3px 14px 3px 0">${k}</td><td style="font-family:var(--mono);text-align:right">${v}</td></tr>`;
+function tdSyms(){ const list=(exInfo&&exInfo.symbols)||SYMS.map(s=>s+'USDT'); if(!list.includes(TD.sym)) TD.sym=list[0]; $('#tdSym').innerHTML=list.map(s=>`<option value="${esc(s)}">${esc(s.replace(/USDT$/,''))}/USDT ${TD.m==='futures'?'Perp':''}</option>`).join(''); $('#tdSym').value=TD.sym; }
+function tdReady(){ if(!onHost()) return 'Manual trading works on your deployed Patronos (your Vercel address).'; if(!exToken) return 'Add your execution token in Venues to trade from here.';
+  if(exInfo&&!exInfo.configured) return 'Exchange keys are not set on the server yet (BINANCE_API_KEY, BINANCE_API_SECRET, EXEC_TOKEN in Vercel).'; if(TD.m==='spot'&&exInfo&&!exInfo.spotConfigured) return 'Spot keys are not set on the server.'; return ''; }
+function tdRender(){ segSet('#tdMkt','m',TD.m); segSet('#tdType','t',TD.type); segSet('#tdTabs','v',TD.view); const fut=TD.m==='futures';
+  $('#tdFutRow').hidden=!fut; $('#tdRoF').hidden=!fut; $('#tdPriceF').hidden=TD.type!=='LIMIT'; $('#tdTpslF').hidden=!fut; $('#tdTpslBox').hidden=!fut||!$('#tdTpsl').checked;
+  $('#tdBuy').textContent=fut?'Buy / Long':'Buy '+tdBase(); $('#tdSell').textContent=fut?'Sell / Short':'Sell '+tdBase();
+  $('#tdMargin').value=S.exMargin; $('#tdLev').value=S.exLev; $('#tdLev').max=exInfo?exInfo.maxLeverage:125; $('#tdUnit').options[1].textContent=tdBase(); $('#tdUnit').value=TD.unit;
+  const px=tdPrice(); $('#tdPx').textContent=px?`Last ${pfmt(px)}`:''; if(TD.type==='LIMIT'&&!$('#tdPrice').value&&px) $('#tdPrice').value=+pfmt(px).replace(/,/g,'');
+  const a=TD.acct[TD.m]; $('#tdAcct').textContent=exInfo?(exInfo.testnet?'TESTNET':'LIVE MONEY')+(a?` · ${usd(a.balance.available)} available`:''):'Not connected'; $('#tdAcct').style.background=exInfo&&!exInfo.testnet?'var(--down)':exInfo?'var(--amber)':''; $('#tdAcct').style.color=exInfo?'#fff':'';
+  const why=tdReady(); $('#tdBuy').disabled=$('#tdSell').disabled=!!why||TD.busy; if(why) $('#tdMsg').textContent=why; tdCost(); tdView(); }
+function tdQty(){ const v=+$('#tdSize').value||0, px=(TD.type==='LIMIT'?+$('#tdPrice').value:0)||tdPrice(); return TD.unit==='coin'?{quantity:v,usd:v*px}:{sizeUsd:v,usd:v,coin:px?v/px:0}; }
+function tdCost(){ const q=tdQty(); if(!q.usd){ $('#tdCost').textContent=''; return; } $('#tdCost').textContent=TD.m==='futures'?`Position ≈ ${usd(q.usd)} · margin ≈ ${usd(q.usd/Math.max(1,S.exLev))} at ${S.exLev}×`:`Total ≈ ${usd(q.usd)}`; }
+function tdPct(p){ const a=TD.acct[TD.m]; if(!a){ $('#tdMsg').textContent='Load the account first (↻).'; return; } const px=(TD.type==='LIMIT'?+$('#tdPrice').value:0)||tdPrice(); let usdAmt;
+  if(TD.m==='futures') usdAmt=a.balance.available*S.exLev*p/100*.98; else { const h=(a.holdings||[]).find(x=>x.asset===tdBase()); usdAmt=a.balance.available*p/100; if(h&&TD.unit==='coin'){ $('#tdSize').value=+(h.free*p/100).toFixed(6); tdCost(); return; } }
+  $('#tdSize').value=TD.unit==='coin'&&px?+(usdAmt/px).toFixed(6):+usdAmt.toFixed(2); tdCost(); }
+async function tdLoad(quiet){ if(tdReady()){ tdRender(); return; } try{ const r=await fetch(`/api/account?market=${TD.m}`,{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); TD.acct[TD.m]=j; TD.err=''; }
+  catch(e){ TD.err='Could not load the account: '+e.message; } tdRender(); }
+function tdView(){ const el=$('#tdView'), a=TD.acct[TD.m], why=tdReady(); if(why||TD.err||!a){ el.innerHTML=`<div class="tdview-empty">${esc(why||TD.err||'Loading account…')}</div>`; return; }
+  const stopsFor=s=>(a.stops||[]).filter(x=>x.symbol===s), cls=n=>n>=0?'tdup':'tddn';
+  if(TD.view==='pos'){ if(TD.m==='spot'){ TD.view='bal'; return tdView(); }
+    if(!a.positions.length){ el.innerHTML='<div class="tdview-empty">No open positions.</div>'; return; }
+    el.innerHTML=`<table><thead><tr><th>Symbol</th><th class="r">Size</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">Liq.</th><th class="r">Margin</th><th class="r">PNL (ROE)</th><th>TP / SL</th><th>Close</th></tr></thead><tbody>${a.positions.map(p=>{ const st=stopsFor(p.symbol), sl=st.find(x=>/STOP/.test(x.type)), tp=st.find(x=>/TAKE/.test(x.type));
+      return `<tr><td><b class="${p.amt>0?'tdup':'tddn'}">${esc(p.symbol)}</b> <span class="cap">${p.amt>0?'Long':'Short'} · ${esc(String(p.marginType||'').replace(/^isolated$/i,'Isolated').replace(/^cross$/i,'Cross'))} ${p.leverage}×</span></td><td class="r">${Math.abs(p.amt)}</td><td class="r">${pfmt(p.entry)}</td><td class="r">${pfmt(p.mark)}</td><td class="r">${p.liq?pfmt(p.liq):'—'}</td><td class="r">${usd(p.margin)}</td><td class="r ${cls(p.pnl)}">${sgn(p.pnl)} (${p.roe>=0?'+':''}${p.roe}%)</td>
+      <td>${tp?pfmt(tp.trigger):'—'} / ${sl?pfmt(sl.trigger):'—'} <button class="chip-s" data-edit="${esc(p.symbol)}">Edit</button></td><td><button class="chip-s" data-close="${esc(p.symbol)}" data-pct="100">Market</button> <button class="chip-s" data-close="${esc(p.symbol)}" data-pct="50">50%</button></td></tr>`+
+      (TD.edit===p.symbol?`<tr><td colspan="9"><div class="tdedit"><span class="cap">Take profit</span><input class="tdnum" id="tdEtp" type="number" step="any" value="${tp?tp.trigger:''}"><span class="cap">Stop loss</span><input class="tdnum" id="tdEsl" type="number" step="any" value="${sl?sl.trigger:''}"><button class="chip-s" data-esave="${esc(p.symbol)}">Save TP/SL</button><button class="chip-s" data-ecancel="1">Cancel</button></div></td></tr>`:''); }).join('')}</tbody></table>`; return; }
+  if(TD.view==='ord'){ const rows=[...(a.orders||[]).map(o=>({...o,kind:'order'})),...(TD.m==='futures'?(a.stops||[]).map(s=>({symbol:s.symbol,side:s.side,type:s.type,price:s.trigger,algoId:s.algoId,kind:'algo'})):[])];
+    if(!rows.length){ el.innerHTML='<div class="tdview-empty">No open orders.</div>'; return; }
+    el.innerHTML=`<table><thead><tr><th>Symbol</th><th>Type</th><th>Side</th><th class="r">Price</th><th class="r">Amount</th><th class="r">Filled</th><th></th></tr></thead><tbody>${rows.map(o=>`<tr><td>${esc(o.symbol)}</td><td>${esc(String(o.type).replace(/_/g,' ').toLowerCase())}${o.reduceOnly?' · reduce':''}</td><td class="${o.side==='BUY'?'tdup':'tddn'}">${esc(o.side||'')}</td><td class="r">${pfmt(o.price||o.stop||0)}</td><td class="r">${o.qty!=null?o.qty:'Close position'}</td><td class="r">${o.filled!=null?o.filled:'—'}</td><td><button class="chip-s" data-cancel="${esc(o.symbol)}" ${o.kind==='algo'?`data-algo="${esc(o.algoId)}"`:`data-oid="${esc(o.orderId)}"`}>Cancel</button></td></tr>`).join('')}</tbody></table>`; return; }
+  const b=a.balance; el.innerHTML=`<table><tbody>${tdRow('Wallet balance',usd(b.wallet))}${tdRow('Available',usd(b.available))}${TD.m==='futures'?tdRow('Unrealized PNL',`<span class="${cls(b.unrealized)}">${sgn(b.unrealized)}</span>`)+tdRow('Position mode',a.oneWay===false?'<span class="tddn">Hedge (switch to One-way)</span>':'One-way'):''}${(a.holdings||[]).map(h=>tdRow(esc(h.asset),`${+(h.free+h.locked).toFixed(8)}${h.locked?` <span class="cap">(${+h.locked} in orders)</span>`:''}`)).join('')}</tbody></table>`; }
+async function tdSubmit(side){ const why=tdReady(); if(why){ $('#tdMsg').textContent=why; return; } const fut=TD.m==='futures', q=tdQty();
+  if(!(q.quantity>0||q.sizeUsd>0)){ $('#tdMsg').textContent='Enter a size.'; return; } if(TD.type==='LIMIT'&&!(+$('#tdPrice').value>0)){ $('#tdMsg').textContent='Enter a limit price.'; return; }
+  const body={manual:true,market:TD.m,action:'order',symbol:TD.sym,side,type:TD.type,price:TD.type==='LIMIT'?+$('#tdPrice').value:undefined,quantity:q.quantity,sizeUsd:q.sizeUsd};
+  if(fut){ Object.assign(body,{leverage:S.exLev,marginType:S.exMargin,reduceOnly:$('#tdRo').checked}); if($('#tdTpsl').checked){ body.tp=$('#tdTp').value||undefined; body.sl=$('#tdSl').value||undefined; } }
+  TD.busy=true; tdRender(); $('#tdMsg').textContent='Checking…';
+  try{ const pv=await exPost({...body,preview:true}); if(!pv.ok||pv.j.ok===false){ $('#tdMsg').textContent=pv.j.error||'Check failed.'; return; }
+    const v=pv.j, tag=v.testnet?'TESTNET':'REAL MONEY'; let go=true;
+    if(S.exConfirm){ go=fut&&!v.reduceOnly?await confirmOrder(tdBase(),side,{...v,mark:v.price||v.mark}):await confirmBox(`${side==='BUY'?'Buy':'Sell'} ${TD.sym} · ${tag}`,`<table style="width:100%">${tdRow('Type',TD.type==='LIMIT'?'Limit @ '+pfmt(v.price):'Market')}${tdRow('Amount',`${v.quantity} ${tdBase()}`)}${tdRow('Total ≈',usd(v.notional))}${v.reduceOnly?tdRow('Reduce-only','yes'):''}${v.capped&&v.capped.length?tdRow('Reduced by',esc(v.capped.join(', '))):''}</table>`,!v.testnet); }
+    if(!go){ $('#tdMsg').textContent='Cancelled. Nothing was sent.'; return; }
+    const r=await exPost(body); if(!r.ok){ $('#tdMsg').textContent=r.j.error||'Order rejected.'; log(`Manual ${side} ${TD.sym} rejected: ${r.j.error}`,'down'); return; }
+    const j=r.j, msg=`Manual ${TD.m} ${side} ${TD.sym} ${TD.type.toLowerCase()} ${j.quantity||j.executedQty}${j.avgPrice?' @ '+pfmt(j.avgPrice):j.price?' @ '+pfmt(j.price):''} · ${j.status||'sent'}${j.sl?' · SL '+pfmt(j.sl.price):''}${j.tp?' · TP '+pfmt(j.tp.price):''}${j.testnet?' · TESTNET':''}`;
+    $('#tdMsg').textContent=msg; log(msg,'up'); toast(msg); setTimeout(()=>tdLoad(true),600); }
+  catch(e){ $('#tdMsg').textContent='Could not reach the server.'; }
+  finally{ TD.busy=false; tdRender(); } }
+async function tdAct(body,title,html){ if(S.exConfirm&&!(await confirmBox(title,html,exInfo&&!exInfo.testnet))) return; const r=await exPost({manual:true,market:TD.m,...body}).catch(()=>({ok:false,j:{error:'Could not reach the server.'}}));
+  $('#tdMsg').textContent=r.ok?'Done.':r.j.error; log(r.ok?`Manual ${body.action} ${body.symbol} done.`:`Manual ${body.action} ${body.symbol} failed: ${r.j.error}`,r.ok?'up':'down'); if(r.ok) TD.edit=null; tdLoad(true); }
+(function wireTD(){
+  const sec=$('#pTrade'); if(!sec) return; tdSyms();
+  $('#tdMkt').addEventListener('click',e=>{ const b=e.target.closest('[data-m]'); if(!b) return; TD.m=b.dataset.m; store.set('tdM',TD.m); if(TD.m==='spot'&&TD.view==='pos') TD.view='bal'; tdSyms(); tdRender(); tdLoad(); });
+  $('#tdType').addEventListener('click',e=>{ const b=e.target.closest('[data-t]'); if(!b) return; TD.type=b.dataset.t; store.set('tdType',TD.type); tdRender(); });
+  $('#tdTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(!b) return; TD.view=b.dataset.v; tdRender(); });
+  $('#tdSym').onchange=e=>{ TD.sym=e.target.value; store.set('tdSym',TD.sym); $('#tdPrice').value=''; tdRender(); };
+  $('#tdUnit').onchange=e=>{ TD.unit=e.target.value; store.set('tdUnit',TD.unit); $('#tdSize').value=''; tdCost(); };
+  $('#tdMargin').onchange=e=>{ S.exMargin=e.target.value; saveS(); exFutRender(); tdCost(); };
+  $('#tdLev').onchange=e=>{ const mx=exInfo?exInfo.maxLeverage:125; S.exLev=Math.max(1,Math.min(mx,Math.round(+e.target.value||1))); saveS(); exFutRender(); tdRender(); };
+  ['#tdSize','#tdPrice'].forEach(id=>$(id).addEventListener('input',tdCost)); $('#tdTpsl').onchange=tdRender;
+  $('#tdPct').addEventListener('click',e=>{ const b=e.target.closest('[data-p]'); if(b) tdPct(+b.dataset.p); });
+  $('#tdBuy').onclick=()=>tdSubmit('BUY'); $('#tdSell').onclick=()=>tdSubmit('SELL'); $('#tdRefresh').onclick=async()=>{ if(!exInfo) await checkExec(); tdSyms(); tdLoad(); };
+  $('#tdView').addEventListener('click',e=>{ const t=e.target;
+    if(t.dataset.close){ const pct=+t.dataset.pct; return tdAct({action:'close',symbol:t.dataset.close,percent:pct},`Close ${pct===100?'':pct+'% of '}${t.dataset.close} at market?`,'<p>A reduce-only market order closes the position'+(pct===100?' and cancels its TP/SL.':' partly. TP/SL stay in place.')+'</p>'); }
+    if(t.dataset.edit){ TD.edit=TD.edit===t.dataset.edit?null:t.dataset.edit; return tdView(); } if(t.dataset.ecancel){ TD.edit=null; return tdView(); }
+    if(t.dataset.esave){ const tp=$('#tdEtp').value, sl=$('#tdEsl').value; return tdAct({action:'tpsl',symbol:t.dataset.esave,tp:tp||undefined,sl:sl||undefined},`Set TP/SL on ${t.dataset.esave}?`,`<table style="width:100%">${tdRow('Take profit',tp?pfmt(+tp):'unchanged')}${tdRow('Stop loss',sl?pfmt(+sl):'unchanged')}</table><p class="cap">Closes the whole position when triggered (mark price).</p>`); }
+    if(t.dataset.cancel){ return tdAct({action:'cancel',symbol:t.dataset.cancel,orderId:t.dataset.oid?+t.dataset.oid:undefined,algoId:t.dataset.algo?+t.dataset.algo:undefined},`Cancel this ${t.dataset.cancel} order?`,'<p>The order is removed from Binance.</p>'); } });
+  new IntersectionObserver(es=>{ TD.visible=es.some(x=>x.isIntersecting); },{threshold:.05}).observe(sec);
+  setInterval(()=>{ if(TD.visible&&!document.hidden&&!TD.busy&&!$('#dlgOrder').open&&!TD.edit&&!tdReady()) tdLoad(true); else if(TD.visible) $('#tdPx').textContent=tdPrice()?`Last ${pfmt(tdPrice())}`:''; },5000);
+  tdRender(); if(onHost()&&exToken) (exInfo?Promise.resolve():checkExec()).then(()=>{ tdSyms(); tdLoad(); });
+})();
 async function mirror(sym,side,qty,reduceOnly){ if(!S.mirror||(reduceOnly&&!EXPOS.has(sym))) return; if(!onHost()){ log('Mirror skipped: execution server only works on the deployed app.','mut'); return; }
   try{ const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json','x-exec-token':exToken},body:JSON.stringify({market:S.exMarket||'futures',symbol:sym+'USDT',side,quantity:qty,reduceOnly:!!reduceOnly})}); const j=await r.json();
     if(r.ok) log(`Exchange ${side} ${sym} ${j.executedQty||qty} ${reduceOnly?'(reduce) ':''}filled · order ${j.orderId}`,'up'); else log(`Exchange rejected ${side} ${sym}: ${j.error}`,'down'); }
