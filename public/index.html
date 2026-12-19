@@ -1831,8 +1831,17 @@ function liveStrip(){ const el=$('#livePos'); if(!el) return; const out=[], a=TD
     out.push(`<button class="lp ${pl>=0?'up':'down'}" data-lsym="${p.sym}" aria-pressed="${p.sym===sel}"><b>${p.sym} ${p.dir>0?'Long':'Short'}</b><i>${r>=0?'+':''}${r.toFixed(2)}R</i><span>${qfmt(p.qty)} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(m.price)}</span><b class="v">${sgn(pl)}</b><em>Paper</em></button>`); });
   exLivePos().forEach(p=>{ const b=p.symbol.replace(/USDT$/,''), {px,pnl}=exLivePnl(p), roe=p.margin?pnl/p.margin*100:0;
     out.push(`<button class="lp ${pnl>=0?'up':'down'}" data-lsym="${esc(b)}" aria-pressed="${b===sel}"><b>${esc(b)} ${p.amt>0?'Long':'Short'} ${p.leverage}×</b><i>${roe>=0?'+':''}${roe.toFixed(2)}%</i><span>${qfmt(Math.abs(p.amt))} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(px)}</span><b class="v">${sgn(pnl)}</b><em>Binance ${a.testnet?'testnet':'LIVE'} · ${String(p.marginType||'').toLowerCase()==='cross'?'Cross':'Isolated'}${p.liq?' · liq '+pfmt(p.liq):''}</em></button>`); });
-  el.innerHTML=out.length?out.join(''):`<div class="lpnone">No open positions${a?` · Binance ${a.testnet?'testnet':'live'} connected`:''}</div>`; }
-$('#livePos').addEventListener('click',e=>{ const b=e.target.closest('[data-lsym]'); if(!b) return; const t=$(`#symTabs [data-sym="${b.dataset.lsym}"]`); if(t) t.click(); });
+  el.innerHTML=out.length?out.join(''):`<div class="lpnone">No open positions${a?` · Binance ${a.testnet?'testnet':'live'} connected`:''}</div>`;
+  // When the bot opens a trade (or places its order) on another coin, both charts jump to it so its entry, cut loss and take profit lines are in view.
+  const keys=[...positions.map(p=>[p.sym,'P'+p.sym+p.entry]),...orders.map(o=>[o.sym,'O'+o.sym+o.entry]),...exLivePos().map(p=>[p.symbol.replace(/USDT$/,''),'X'+p.symbol+p.entry])];
+  if(lpSeen){ const fresh=keys.find(k=>!lpSeen.has(k[1])); if(fresh) followPos(fresh[0],true); }
+  else if(keys.length&&!keys.some(k=>k[0]===sel)) followPos(keys[0][0],false);
+  lpSeen=new Set(keys.map(k=>k[1])); }
+var lpSeen=null;
+function followPos(base,say){ let moved=false; if(base!==sel){ const t=$(`#symTabs [data-sym="${base}"]`); if(t){ t.click(); moved=true; } }
+  try{ if(PC.sym!==base+'USDT'){ PC.sym=base+'USDT'; store.set('pcSym',PC.sym); pcRender(); if(PC.tab==='pro') pcLoad(); moved=true; } else pcMarkers(); }catch(e){}
+  if(say&&moved) toast(`Chart switched to ${base}: new trade, its entry, cut loss and take profit are on the chart.`); }
+$('#livePos').addEventListener('click',e=>{ const b=e.target.closest('[data-lsym]'); if(b) followPos(b.dataset.lsym,false); });
 async function exAcctPoll(){ if(!onHost()||!exToken||!exInfo||!exInfo.configured||TD.busy||document.hidden||(TD.visible&&TD.m==='futures')) return;
   try{ const r=await fetch('/api/account?market=futures',{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(r.ok){ TD.acct.futures=j; exFutRender(); try{ pcMarkers(); }catch(e){} } }catch(e){} }
 setInterval(liveStrip,1000); setInterval(exAcctPoll,5000); setTimeout(()=>{ liveStrip(); exAcctPoll(); },2500);
@@ -1882,13 +1891,13 @@ reg('cvSetup',(o,t)=>{
   let poc=0; prof.forEach((v,k)=>{ if(v>prof[poc]) poc=k; }); const pmx=prof[poc]||1, pw=(xr-pad.l)*.15;
   prof.forEach((v,k)=>{ const y1=Y(lo+(k+1)*(hi-lo)/bins), y2=Y(lo+k*(hi-lo)/bins), bw=v/pmx*pw*easeO(ap); ctx.fillStyle=k===poc?A(C.amber,.38):A(C.ink,.075); ctx.fillRect(xr-bw,y1+.5,bw,Math.max(1,y2-y1-1)); });
   const pocY=Y(lo+(poc+.5)*(hi-lo)/bins); ctx.strokeStyle=A(C.amber,.5); ctx.setLineDash([2,4]); ctx.beginPath(); ctx.moveTo(pad.l,pocY); ctx.lineTo(xr,pocY); ctx.stroke(); ctx.setLineDash([]); text(ctx,'POC',xr-pw-4,pocY-3,A(C.amber,.95),9,'right',700);
-  if(CH.off===0) extra.forEach(x=>{ const cs=m.ltf, ei=x.e0!=null&&cs[Math.max(0,Math.min(x.e0,cs.length-1))], x0=ei?Math.max(pad.l,X(iT(ei.t))):pad.l, ye=Y(x.entry);
+  if(CH.off===0) extra.forEach(x=>{ const cs=m.ltf, ei=x.e0!=null&&cs[Math.max(0,Math.min(x.e0,cs.length-1))], x0=ei?Math.max(pad.l,Math.min(X(iT(ei.t)),xr-(xr-pad.l)*.3)):pad.l, ye=Y(x.entry);
     if(x.tp){ const yt=Y(x.tp); ctx.fillStyle=A(C.up,.13); ctx.fillRect(x0,Math.min(ye,yt),xr-x0,Math.abs(yt-ye)); }
     const ys=Y(x.sl); ctx.fillStyle=A(C.down,.13); ctx.fillRect(x0,Math.min(ye,ys),xr-x0,Math.abs(ys-ye));
     const isPos=positions.includes(x), q=isPos?x.qty:null, Rr=Math.abs(x.entry-(x.sl0||x.sl))||x.R||1, side=x.dir>0?(isPos?'LONG':'BUY LIMIT'):(isPos?'SHORT':'SELL LIMIT');
     [[x.entry,C.ink,`${side} · ENTRY ${pfmt(x.entry)}${isPos?` · P&L ${sgn(pnlOf(x))}`:''}`],[x.tp,C.up,x.tp?`TAKE PROFIT ${pfmt(x.tp)} · +${(Math.abs(x.tp-x.entry)/Rr).toFixed(1)}R${q?` · +${usd(Math.abs(x.tp-x.entry)*q,0)}`:''}`:''],[x.sl,C.down,`${x.be?'STOP · BREAK-EVEN':'CUT LOSS'} ${pfmt(x.sl)}${x.be?'':` · −1R${q?` · −${usd(Math.abs(x.entry-x.sl)*q,0)}`:''}`}`]].forEach(([v,c2,l])=>{ if(!v) return; const y=Y(v), fg=v===x.entry?C.paper:'#fff';
       ctx.strokeStyle=c2; ctx.lineWidth=2; ctx.setLineDash(v===x.entry?[]:[7,4]); ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(xr,y); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1;
-      ctx.font='700 10.5px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+14; ctx.fillStyle=c2; rr(ctx,x0+4,y-19,tw,16,3); ctx.fill(); text(ctx,l,x0+11,y-7.5,fg,10.5,'left',700);
+      ctx.font='700 10.5px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+14, lx0=Math.max(pad.l+2,Math.min(x0+4,xr-tw-4)); ctx.fillStyle=c2; rr(ctx,lx0,y-19,tw,16,3); ctx.fill(); text(ctx,l,lx0+7,y-7.5,fg,10.5,'left',700);
       ctx.fillStyle=c2; rr(ctx,xr+2,y-9,pad.r-4,18,3); ctx.fill(); text(ctx,pfmt(v),xr+2+(pad.r-4)/2,y+4,fg,10,'center',700); }); });
   if(plan){ const ye=Y(plan.entry), yt=Y(plan.tp), ys=Y(plan.sl), x0=pad.l+(xr-pad.l)*.55; ctx.fillStyle=A(C.up,.08); ctx.fillRect(x0,Math.min(ye,yt),xr-x0,Math.abs(yt-ye)); ctx.fillStyle=A(C.down,.08); ctx.fillRect(x0,Math.min(ye,ys),xr-x0,Math.abs(ys-ye));
     [[plan.entry,C.ink,`PLAN ${plan.dir>0?'BUY':'SELL'} · ENTRY ${pfmt(plan.entry)}`],[plan.tp,C.up,`PLAN TAKE PROFIT ${pfmt(plan.tp)} · +${plan.rr||4}R`],[plan.sl,C.down,`PLAN CUT LOSS ${pfmt(plan.sl)} · −1R`]].forEach(([v,c2,l])=>{ const y=Y(v);
@@ -2684,7 +2693,9 @@ function pcMarkers(){ if(!PC.main||!PC.bars.length) return; const base=PC.sym.re
   const mk=journal.filter(j=>j.sym===base).slice(0,60).map(j=>{ const tm=snap(j.t); return tm?{time:tm,position:j.pnl>=0?'aboveBar':'belowBar',color:j.pnl>=0?'#26A269':'#E0453D',shape:j.pnl>=0?'arrowDown':'arrowUp',text:`${j.pnl>=0?'+':''}${j.pnl.toFixed(0)}`}:null; }).filter(Boolean).sort((a,c)=>a.time-c.time);
   if(PC.main.setMarkers) PC.main.setMarkers(mk);
   PC.posLines.forEach(l=>{ try{ PC.main.removePriceLine(l); }catch(e){} }); PC.posLines=[];
-  if($('#pcOverlay').checked){ const L=(v,c,t,st=0,w=2)=>{ if(v) PC.posLines.push(PC.main.createPriceLine({price:v,color:c,lineWidth:w,lineStyle:st,axisLabelVisible:true,title:t})); };
+  PC.lvls=[]; const lastC=b[b.length-1].close;
+  if(!PC.main.__lvl){ PC.main.__lvl=1; PC.main.applyOptions({autoscaleInfoProvider:orig=>{ const r=orig(); if(!r||!r.priceRange||!(PC.lvls&&PC.lvls.length)) return r; return {priceRange:{minValue:Math.min(r.priceRange.minValue,...PC.lvls),maxValue:Math.max(r.priceRange.maxValue,...PC.lvls)},margins:r.margins}; }}); }
+  if($('#pcOverlay').checked){ const L=(v,c,t,st=0,w=2)=>{ if(!v) return; PC.posLines.push(PC.main.createPriceLine({price:v,color:c,lineWidth:w,lineStyle:st,axisLabelVisible:true,title:t})); if(!/LIQ/.test(t)&&Math.abs(v/lastC-1)<.15) PC.lvls.push(v); };
     const pp=positions.filter(p=>p.sym===base), oo=orders.filter(o=>o.sym===base), ex=(typeof exLivePos==='function'?exLivePos():[]).filter(p=>p.symbol===PC.sym), exA=TD.acct.futures;
     pp.forEach(p=>{ L(p.entry,'#9AA0A6',`${p.dir>0?'LONG':'SHORT'} ENTRY · P&L ${sgn(pnlOf(p))}`); L(p.tp,'#26A269','TAKE PROFIT',2); L(p.sl,'#E0453D',p.be?'STOP · BREAK-EVEN':'CUT LOSS',2); });
     oo.forEach(o=>{ L(o.entry,'#9AA0A6',`${o.dir>0?'BUY':'SELL'} LIMIT`,1); L(o.tp,'#26A269','TAKE PROFIT',2); L(o.sl,'#E0453D','CUT LOSS',2); });
