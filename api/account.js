@@ -4,12 +4,30 @@
 const { config } = require('../lib/config');
 const { send, authorized } = require('../lib/http');
 const { createClient } = require('../lib/binance');
+const { createSpotClient } = require('../lib/spot');
 
 async function handler(req, res, deps = {}) {
   const cfg = deps.cfg || config();
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
   if (!cfg.configured) return send(res, 503, { error: 'Account is not configured.' });
   if (!authorized(req, cfg.token)) return send(res, 401, { error: 'Bad or missing execution token.' });
+  const spot = /[?&]market=spot\b/.test(req.url || '');
+  if (spot) {
+    if (!cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured.' });
+    try {
+      const sx = deps.spot || createSpotClient(cfg);
+      const [acc, open] = await Promise.all([sx.account(), sx.openOrders().catch(() => [])]);
+      const bal = (acc.balances || []).map(b => ({ asset: b.asset, free: +b.free, locked: +b.locked })).filter(b => b.free + b.locked > 0);
+      const usdt = bal.find(b => b.asset === 'USDT') || { free: 0, locked: 0 };
+      return send(res, 200, {
+        testnet: cfg.testnet, market: 'spot',
+        balance: { asset: 'USDT', wallet: usdt.free + usdt.locked, available: usdt.free, unrealized: 0 },
+        holdings: bal.filter(b => b.asset !== 'USDT'),
+        positions: [],
+        stops: (open || []).map(o => ({ symbol: o.symbol, type: o.type, trigger: +(o.stopPrice || o.price), algoId: o.orderId })),
+      });
+    } catch (e) { return send(res, 502, { error: e.message, code: e.code }); }
+  }
   const bx = deps.client || createClient(cfg);
   try {
     const [bal, pos, algos] = await Promise.all([

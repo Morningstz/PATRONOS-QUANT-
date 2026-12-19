@@ -15,6 +15,7 @@ Percoco strategy rules and the calendar/news feeds the desk already asks for.
 | `api/calendar.js` | This week's economic calendar for the desk's event guard. |
 | `api/news.js` | Crypto headlines (CoinDesk, Cointelegraph, Decrypt RSS). |
 | `lib/percoco.js` | Craig Percoco's rules as pure functions (NY-open window, liquidity sweep, decisive break, 50–61.8% zone, fixed-$ sizing, daily stop). |
+| `lib/spot.js` | Binance Spot client (long only). After a buy, a SELL OCO (take profit + stop loss) or a lone stop rests on the exchange. |
 | `lib/binance.js` | Signed Binance client. Stops and targets use the Algo Order API (`/fapi/v1/algoOrder`), which Binance requires for conditional orders since Dec 2025. |
 | `public/index.html` | Put the desk HTML here (download it from the artifact). |
 
@@ -40,6 +41,13 @@ Percoco strategy rules and the calendar/news feeds the desk already asks for.
 6. Let it trade testnet for at least a few weeks. Compare the journal with the testnet account.
 7. Only then, if you choose: create a real futures key, set `BINANCE_TESTNET=false` and
    `LIVE_TRADING_CONFIRM=I_UNDERSTAND_REAL_MONEY`, keep `MAX_NOTIONAL_USD` small, redeploy.
+
+## Paper, Futures or Spot
+
+In the desk's Venues dialog, **Trading account** picks one of: Paper trading (nothing sent), Real · Binance Futures
+(long and short), or Real · Binance Spot (long only; shorts stay on paper because spot cannot short). The badge next to
+Autopilot always shows which one is active, and whether it is TESTNET or LIVE MONEY.
+Spot testnet keys come from https://testnet.binance.vision and go in `BINANCE_SPOT_API_KEY` / `BINANCE_SPOT_API_SECRET`.
 
 ## How the desk uses it
 

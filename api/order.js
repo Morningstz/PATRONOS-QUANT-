@@ -12,15 +12,71 @@
 const { config } = require('../lib/config');
 const { send, readJson, authorized } = require('../lib/http');
 const { createClient, floorStep, roundTick } = require('../lib/binance');
+const { createSpotClient, avgFill } = require('../lib/spot');
 
 const SIDES = new Set(['BUY', 'SELL']);
 const opposite = s => (s === 'BUY' ? 'SELL' : 'BUY');
 
 function status(cfg) {
   return {
-    configured: cfg.configured, venue: 'binance-usdm', testnet: cfg.testnet, liveBlocked: cfg.liveBlocked,
-    maxNotional: cfg.maxNotional, maxLeverage: cfg.maxLeverage, symbols: cfg.symbols,
+    configured: cfg.configured, spotConfigured: cfg.spotConfigured, venue: 'binance-usdm', markets: ['futures', 'spot'],
+    testnet: cfg.testnet, liveBlocked: cfg.liveBlocked, maxNotional: cfg.maxNotional, maxLeverage: cfg.maxLeverage, symbols: cfg.symbols,
   };
+}
+
+/* Spot: long only. Entry = market BUY, then a resting SELL OCO (target + stop) or a lone stop. */
+async function handleSpot(body, cfg, sx) {
+  const symbol = String(body.symbol || '').toUpperCase();
+  if (!cfg.symbols.includes(symbol)) return [400, { error: `Symbol ${symbol || '(none)'} is not allowed. Allowed: ${cfg.symbols.join(', ')}` }];
+  const info = await sx.symbolInfo(symbol);
+  const action = body.action || (body.reduceOnly ? 'reduce' : body.sl != null ? 'bracket' : 'market');
+  const sellable = async () => floorStep((await sx.free(info.base)).free, info.step);
+
+  if (action === 'close' || action === 'reduce') {
+    await sx.cancelAll(symbol).catch(() => null);
+    const px = await sx.price(symbol);
+    let qty = await sellable();
+    if (action === 'reduce') qty = Math.min(qty, floorStep(+body.quantity || 0, info.step));
+    if (!(qty >= info.minQty) || qty * px < info.minNotional) return [200, { closed: false, executedQty: 0, note: 'Nothing sellable above the exchange minimum.', testnet: cfg.testnet }];
+    const o = await sx.market(symbol, 'SELL', qty);
+    return [200, { closed: true, orderId: o.orderId, executedQty: +o.executedQty, avgPrice: avgFill(o), testnet: cfg.testnet }];
+  }
+
+  if (action === 'move-stop') {
+    const px = await sx.price(symbol), sl = roundTick(+body.sl, info.tick);
+    if (!(sl > 0) || sl >= px) return [400, { error: `Stop ${sl} must be below the price ${px}.` }];
+    await sx.cancelAll(symbol).catch(() => null);
+    const qty = await sellable();
+    if (!(qty >= info.minQty)) return [409, { error: 'No spot balance to protect.' }];
+    const o = await sx.stopLoss(symbol, qty, sl);
+    return [200, { sl, orderId: o.orderId, testnet: cfg.testnet }];
+  }
+
+  const side = String(body.side || '').toUpperCase();
+  if (side !== 'BUY') return [400, { error: 'Spot can only buy (go long). Use the futures account to short.' }];
+  const reqQty = +body.quantity;
+  if (!(reqQty > 0)) return [400, { error: 'quantity must be a positive number' }];
+  const px = await sx.price(symbol);
+  const qty = floorStep(Math.min(reqQty, cfg.maxNotional / px, info.maxQty), info.step);
+  if (!(qty >= info.minQty) || qty * px < info.minNotional) return [400, { error: `Order too small after the $${cfg.maxNotional} cap (exchange minimum $${info.minNotional}).` }];
+  let sl = null, tp = null;
+  if (action === 'bracket') {
+    sl = roundTick(+body.sl, info.tick); tp = body.tp != null ? roundTick(+body.tp, info.tick) : null;
+    if (!(sl > 0) || sl >= px) return [400, { error: `Stop ${sl} must be below the price ${px}.` }];
+    if (tp != null && tp <= px) return [400, { error: `Target ${tp} must be above the price ${px}.` }];
+  }
+  const o = await sx.market(symbol, 'BUY', qty);
+  const out = { orderId: o.orderId, executedQty: +o.executedQty, avgPrice: avgFill(o), capped: qty < reqQty, market: 'spot', testnet: cfg.testnet };
+  if (action !== 'bracket') return [200, out];
+  const held = Math.min(await sellable(), floorStep(+o.executedQty, info.step)); // fees may be taken in the base asset
+  try {
+    if (tp != null) { const r = await sx.oco(symbol, held, tp, sl); out.sl = { price: sl }; out.tp = { price: tp }; out.orderListId = r.orderListId; }
+    else { const r = await sx.stopLoss(symbol, held, sl); out.sl = { price: sl, orderId: r.orderId }; }
+  } catch (e) {
+    await sx.market(symbol, 'SELL', held).catch(() => null);
+    return [502, { error: `Stop loss was rejected (${e.message}); the buy was sold again.`, ...out, flattened: true }];
+  }
+  return [200, out];
 }
 
 async function positionAmt(bx, symbol) {
@@ -113,8 +169,10 @@ async function handler(req, res, deps = {}) {
   if (!authorized(req, cfg.token)) return send(res, 401, { error: 'Bad or missing execution token.' });
   let body;
   try { body = await readJson(req); } catch (e) { return send(res, 400, { error: 'Invalid JSON' }); }
+  const spot = body && body.market === 'spot';
+  if (spot && !cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured. Set BINANCE_SPOT_API_KEY and BINANCE_SPOT_API_SECRET (testnet.binance.vision keys on testnet).' });
   try {
-    const [code, out] = await handle(body, cfg, deps.client || createClient(cfg));
+    const [code, out] = spot ? await handleSpot(body, cfg, deps.spot || createSpotClient(cfg)) : await handle(body, cfg, deps.client || createClient(cfg));
     return send(res, code, out);
   } catch (e) {
     return send(res, e.status && e.status < 500 ? 400 : 502, { error: e.message, code: e.code });
@@ -123,3 +181,4 @@ async function handler(req, res, deps = {}) {
 
 module.exports = handler;
 module.exports.handle = handle;
+module.exports.handleSpot = handleSpot;
