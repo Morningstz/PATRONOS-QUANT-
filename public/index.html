@@ -501,7 +501,7 @@ body.simple [data-wide]{grid-column:1/-1}
   </section>
 
   <section class="p s12" id="pTrade">
-    <header><h2>Trade</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="seg" id="tdMkt" role="tablist"><button data-m="futures">USDⓈ-M Futures</button><button data-m="spot">Spot</button></div><span class="chip-s" id="tdAcct" style="font-weight:700">—</span><button class="chip-s" id="tdRefresh" title="Refresh account">↻</button></div></header>
+    <header><h2>Trade</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="seg" id="tdAcctSw" role="tablist" title="Paper: simulated at live prices. Binance: your exchange account."><button data-a="paper">Paper</button><button data-a="live">Binance</button></div><button class="chip-s" id="tdReset" title="Start the paper account again with 10,000 USDT">Reset paper</button><div class="seg" id="tdMkt" role="tablist"><button data-m="futures">USDⓈ-M Futures</button><button data-m="spot">Spot</button></div><span class="chip-s" id="tdAcct" style="font-weight:700">—</span><button class="chip-s" id="tdRefresh" title="Refresh account">↻</button></div></header>
     <div class="tdgrid">
       <div class="tdform">
         <div class="tdrow"><select id="tdSym" class="pmsel" aria-label="Symbol"></select><span class="cap" id="tdPx"></span></div>
@@ -522,7 +522,7 @@ body.simple [data-wide]{grid-column:1/-1}
         <div id="tdView" class="scroll"></div>
       </div>
     </div>
-    <p class="fine">Orders go straight to your own Binance account through your Patronos server, testnet unless the server is switched to live. Futures entries are checked for margin, leverage and liquidation first, and you confirm each order before it is sent.</p>
+    <p class="fine" id="tdFine">Orders go straight to your own Binance account through your Patronos server, testnet unless the server is switched to live. Futures entries are checked for margin, leverage and liquidation first, and you confirm each order before it is sent.</p>
   </section>
 
 <section class="p s7" id="pPos">
@@ -1666,7 +1666,7 @@ $('#exMarket').closest('div').insertAdjacentHTML('afterend',`<fieldset id="exFut
   <div class="cap" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="exConfirm" style="accent-color:var(--amber);width:auto;margin:2px 0 0;flex:none"><span>Confirm every real order (margin, size, liquidation price) before it is sent</span></div>
   <p class="cap" id="exFutSum" style="margin:6px 0 0"></p><p class="cap" style="margin:4px 0 0">Isolated: only the margin of that trade can be lost to liquidation. Cross: your whole futures balance backs every position.</p>
   <p class="cap" style="margin:4px 0 0">Binance must be in <b>One-way</b> position mode. Before each order the server checks your available margin, Binance's leverage limit for the size, and that the stop sits before the liquidation price. If any check fails, nothing is sent.</p></fieldset>`);
-function exSettings(){ let a=null; try{ a=TD.acct.futures; }catch(e){} return a&&a.settings||null; }
+function exSettings(){ let a=null; try{ a=TD.acct.futures; }catch(e){} return a&&!a.paper&&a.settings||null; }
 function exFutRender(){ const f=$('#exFut'); if(!f) return; f.hidden=!(S.mirror&&S.exMarket!=='spot'); const mx=exInfo?exInfo.maxLeverage:20;
   const fol=S.exLevMode==='binance', st=exSettings(); $('#exLevMode').value=fol?'binance':'fixed'; $('#exFixed').hidden=fol;
   $('#exBinLev').innerHTML=fol?(st?'Binance now: '+Object.entries(st).filter(([,v])=>v.leverage).map(([k,v])=>`<b>${esc(k.replace(/USDT$/,''))} ${v.leverage}× ${v.marginType==='CROSSED'?'Cross':'Isolated'}</b>`).join(' · ')+`. Change it in Binance or in the Trade panel; every order uses it. Server max ${mx}×.`:'Every order uses the leverage and margin mode set on Binance for that coin (read when the order is sent).'):'';
@@ -1680,7 +1680,7 @@ exFutRender();
 document.body.insertAdjacentHTML('beforeend',`<dialog id="dlgOrder"><form method="dialog" class="dl"><h3 id="oqT">Confirm order</h3><div id="oqB"></div><p class="cap" id="oqTimer"></p>
   <div class="act"><button class="btn" value="cancel">Cancel</button><button class="btn amber" value="ok" id="oqOk">Place order</button></div></form></dialog>`);
 function confirmOrder(sym,side,pv){ return new Promise(res=>{ const d=$('#dlgOrder'), long=side==='BUY';
-  $('#oqT').textContent=`${long?'Long':'Short'} ${sym}USDT · ${pv.testnet?'TESTNET':'REAL MONEY'}`; $('#oqT').style.color=pv.testnet?'':'var(--down)';
+  $('#oqT').textContent=`${long?'Long':'Short'} ${sym}USDT · ${pv.paper?'PAPER':pv.testnet?'TESTNET':'REAL MONEY'}`; $('#oqT').style.color=pv.testnet?'':'var(--down)';
   const row=(k,v)=>`<tr><td class="cap" style="padding:3px 14px 3px 0">${k}</td><td style="font-family:var(--mono);text-align:right">${v}</td></tr>`;
   $('#oqB').innerHTML=`<table style="width:100%;border-collapse:collapse">${row('Margin mode',pv.marginType==='ISOLATED'?'Isolated':'Cross')}${row('Leverage',pv.leverage+'×')}${row('Size',`${pv.quantity} ${sym} · ${usd(pv.notional)}`)}${row('Margin used',usd(pv.margin)+` of ${usd(pv.available)} available`)}${row('Entry (mark)',pfmt(pv.mark))}${row('Stop loss',pv.sl?pfmt(pv.sl):'—')}${row('Take profit',pv.tp?pfmt(pv.tp):'—')}${row('Liquidation ≈',pv.liqPrice?pfmt(pv.liqPrice):'—')}${row('Loss if stopped',pv.lossAtStop!=null?`${usd(pv.lossAtStop)} (${pv.lossPctOfWallet}% of balance)`:'—')}${row('Est. fees',usd(pv.fees))}</table>`+(pv.capped&&pv.capped.length?`<p class="cap" style="margin-top:8px">Reduced by: ${pv.capped.map(esc).join(', ')}.</p>`:'');
   let n=30; $('#oqTimer').textContent=`Cancels by itself in ${n}s.`; const t=setInterval(()=>{ n--; $('#oqTimer').textContent=`Cancels by itself in ${n}s.`; if(n<=0){ d.close('cancel'); } },1000);
@@ -1716,26 +1716,125 @@ async function mirrorClose(sym){ if(!EXPOS.has(sym)||!exReady()) return; exMark(
 /* ---------- manual trading panel (Binance-style): order form + positions / open orders / assets ---------- */
 function confirmBox(title,html,danger){ return new Promise(res=>{ const d=$('#dlgOrder'); $('#oqT').textContent=title; $('#oqT').style.color=danger?'var(--down)':''; $('#oqB').innerHTML=html; $('#oqTimer').textContent='';
   d.returnValue=''; d.onclose=()=>res(d.returnValue==='ok'); d.showModal(); }); }
-const TD={m:store.get('tdM','futures'),sym:store.get('tdSym','BTCUSDT'),type:store.get('tdType','LIMIT'),unit:store.get('tdUnit','usd'),view:'pos',acct:{futures:null,spot:null},err:'',busy:false,timer:null,visible:false,edit:null};
-const tdBin=()=>{ const st=TD.m==='futures'&&exSettings(); return st&&st[TD.sym]&&st[TD.sym].leverage?st[TD.sym]:null; }, tdLevNow=()=>{ const b=tdBin(); return b?b.leverage:S.exLev; };
+const TD={paper:store.get('tdPaper',true),m:store.get('tdM','futures'),sym:store.get('tdSym','BTCUSDT'),type:store.get('tdType','LIMIT'),unit:store.get('tdUnit','usd'),view:'pos',acct:{futures:null,spot:null},err:'',busy:false,timer:null,visible:false,edit:null};
+const tdBin=()=>{ const a=TD.m==='futures'&&TD.acct.futures, st=a&&a.settings; return st&&st[TD.sym]&&st[TD.sym].leverage?st[TD.sym]:null; }, tdLevNow=()=>{ const b=tdBin(); return b?b.leverage:S.exLev; };
 const tdBase=()=>TD.sym.replace(/USDT$/,''), tdPrice=()=>{ const m=M[tdBase()]; return m&&m.price||0; };
 const tdRow=(k,v)=>`<tr><td class="cap" style="padding:3px 14px 3px 0">${k}</td><td style="font-family:var(--mono);text-align:right">${v}</td></tr>`;
-function tdSyms(){ const list=(exInfo&&exInfo.symbols)||SYMS.map(s=>s+'USDT'); if(!list.includes(TD.sym)) TD.sym=list[0]; $('#tdSym').innerHTML=list.map(s=>`<option value="${esc(s)}">${esc(s.replace(/USDT$/,''))}/USDT ${TD.m==='futures'?'Perp':''}</option>`).join(''); $('#tdSym').value=TD.sym; }
-function tdReady(){ if(!onHost()) return 'Manual trading works on your deployed Patronos (your Vercel address).'; if(!exToken) return 'Add your execution token in Venues to trade from here.';
+/* Paper trading for the Trade panel: the same order form and tables, simulated at live prices. Nothing is sent to Binance.
+   Futures: one-way, isolated or cross, leverage 1-125x, market/limit, TP/SL, reduce-only, liquidation, margin add/remove. Spot: market/limit buy and sell. */
+const PT_DEF=()=>({fut:{wallet:10000,pos:{},orders:[],stops:[],set:{}},spot:{usdt:10000,hold:{},orders:[]},seq:1});
+let PT=Object.assign(PT_DEF(),store.get('paperTrade',{}));
+const ptSave=()=>store.set('paperTrade',PT), PT_FEE=.0005, PT_MMR=.004;
+const ptPx=sym=>{ const m=M[String(sym).replace(/USDT$/,'')]; return m&&m.price||0; };
+const ptSet=sym=>PT.fut.set[sym]||(PT.fut.set[sym]={leverage:10,marginType:'CROSSED'});
+const PT_STEP={fut:{BTC:.001,ETH:.001,SOL:.01,XRP:.1},spot:{BTC:.00001,ETH:.0001,SOL:.001,XRP:.1}}, ptStep=(q,base,spot)=>{ const st=(spot?PT_STEP.spot:PT_STEP.fut)[base]||.001, d=Math.max(0,-Math.floor(Math.log10(st)+1e-9)); return +(Math.floor(q/st+1e-9)*st).toFixed(d); };
+const ptQ=q=>+(+q).toPrecision(8), ptErr=e=>({ok:false,j:{error:e,paper:true}}), ptOk=j=>({ok:true,j:{paper:true,testnet:true,...j}});
+function ptU(p){ return (ptPx(p.symbol)-p.entry)*p.amt; }
+function ptIsoSum(){ return Object.values(PT.fut.pos).reduce((s,p)=>s+(p.marginType==='ISOLATED'?p.iso:0),0); }
+function ptCrossInit(){ return Object.values(PT.fut.pos).reduce((s,p)=>s+(p.marginType==='ISOLATED'?0:Math.abs(p.amt*ptPx(p.symbol))/p.leverage),0); }
+function ptOrderMargin(){ return PT.fut.orders.reduce((s,o)=>s+(o.reduceOnly?0:o.qty*o.price/o.leverage),0); }
+function ptCrossU(skip){ return Object.values(PT.fut.pos).reduce((s,p)=>s+(p.marginType==='ISOLATED'||p.symbol===skip?0:ptU(p)),0); }
+function ptAvail(){ const F=PT.fut; return F.wallet-ptIsoSum()-ptCrossInit()-ptOrderMargin()+Math.min(0,ptCrossU()); }
+function ptLiq(p){ const q=Math.abs(p.amt), sd=p.amt>0?1:-1, wb=p.marginType==='ISOLATED'?p.iso:PT.fut.wallet-ptIsoSum()+ptCrossU(p.symbol); const lp=(wb-sd*q*p.entry)/(q*PT_MMR-sd*q); return lp>0&&isFinite(lp)?lp:0; }
+function paperAcct(m){
+  if(m==='spot'){ const P=PT.spot, lock={}; let ul=0; P.orders.forEach(o=>{ if(o.side==='BUY') ul+=o.price*o.qty; else lock[o.base]=(lock[o.base]||0)+o.qty; });
+    const assets=[...new Set([...Object.keys(P.hold),...Object.keys(lock)])].filter(k=>(P.hold[k]||0)>1e-12||lock[k]);
+    return {paper:true,testnet:true,market:'spot',balance:{asset:'USDT',wallet:P.usdt+ul,available:P.usdt,unrealized:0},holdings:assets.map(k=>({asset:k,free:ptQ(P.hold[k]||0),locked:ptQ(lock[k]||0)})),
+      positions:[],stops:[],orders:P.orders.map(o=>({symbol:o.symbol,orderId:o.id,side:o.side,type:'LIMIT',price:o.price,qty:o.qty,filled:0,time:o.t})),symbols:SYMS.map(s=>s+'USDT'),maxNotional:1e12}; }
+  const F=PT.fut, list=Object.values(F.pos); let up=0, isoBal=0, cm=0;
+  list.forEach(p=>{ const u=ptU(p); up+=u; if(p.marginType==='ISOLATED') isoBal+=p.iso+u; else cm+=Math.abs(p.amt*ptPx(p.symbol))*PT_MMR; });
+  const mb=F.wallet+up, crossBal=mb-isoBal, cr=crossBal>0&&cm?cm/crossBal*100:null, r2=x=>x==null||!isFinite(x)?null:+x.toFixed(2);
+  const settings={}; SYMS.forEach(s=>{ const st=ptSet(s+'USDT'); settings[s+'USDT']={leverage:st.leverage,marginType:st.marginType,exchangeMax:125,max:125}; });
+  return {paper:true,testnet:true,oneWay:true,symbols:SYMS.map(s=>s+'USDT'),settings,maxLeverage:125,
+    balance:{asset:'USDT',wallet:r2(F.wallet),available:r2(Math.max(0,ptAvail())),unrealized:r2(up)},
+    account:{marginBalance:r2(mb),maintMargin:r2(list.reduce((s,p)=>s+Math.abs(p.amt*ptPx(p.symbol))*PT_MMR,0)),marginRatio:r2(cr)},
+    positions:list.map(p=>{ const mk=ptPx(p.symbol), u=ptU(p), n=Math.abs(p.amt*mk), iso=p.marginType==='ISOLATED', mm=n*PT_MMR, im=Math.abs(p.amt)*p.entry/p.leverage, sd=p.amt>0?1:-1;
+      return {symbol:p.symbol,amt:p.amt,entry:p.entry,breakEven:p.entry*(1+sd*PT_FEE*2),mark:mk,pnl:u,leverage:p.leverage,liq:ptLiq(p),marginType:iso?'isolated':'cross',
+        margin:r2(iso?p.iso+u:n/p.leverage),maintMargin:r2(mm),marginRatio:r2(iso?(p.iso+u>0?mm/(p.iso+u)*100:100):cr),notional:r2(n),roe:r2(u/(iso?p.iso:im)*100)}; }),
+    orders:F.orders.map(o=>({symbol:o.symbol,orderId:o.id,side:o.side,type:'LIMIT',price:o.price,qty:o.qty,filled:0,reduceOnly:!!o.reduceOnly,time:o.t})),
+    stops:F.stops.map(s=>({symbol:s.symbol,side:s.side,type:s.type,trigger:s.trigger,algoId:s.id}))}; }
+/* fill a futures order; returns realized PNL */
+function ptFill(sym,side,qty,px,lev,mt,why){ const F=PT.fut, sd=side==='BUY'?1:-1; let p=F.pos[sym], real=0; F.wallet-=qty*px*PT_FEE;
+  if(!p||Math.sign(p.amt)===sd){ if(!p) p=F.pos[sym]={symbol:sym,amt:0,entry:0,leverage:lev,marginType:mt,iso:0,t:Date.now()};
+    const na=p.amt+sd*qty; p.entry=(p.entry*Math.abs(p.amt)+px*qty)/Math.abs(na); p.amt=ptQ(na); if(p.marginType==='ISOLATED') p.iso+=qty*px/p.leverage; }
+  else { const cq=Math.min(qty,Math.abs(p.amt)); real=(px-p.entry)*cq*Math.sign(p.amt); F.wallet+=real; if(p.marginType==='ISOLATED') p.iso-=p.iso*cq/Math.abs(p.amt); p.amt=ptQ(p.amt+sd*cq);
+    if(Math.abs(p.amt)<1e-12){ delete F.pos[sym]; F.stops=F.stops.filter(s=>s.symbol!==sym); F.orders=F.orders.filter(o=>!(o.symbol===sym&&o.reduceOnly)); } }
+  log(`Paper ${why||'fill'}: ${side} ${qty} ${sym} @ ${pfmt(px)}${real?` · realized ${sgn(real)}`:''}`,real<0?'down':'up'); return real; }
+function ptStops(sym,closeSide,sl,tp){ const F=PT.fut; [['STOP_MARKET',sl],['TAKE_PROFIT_MARKET',tp]].forEach(([k,v])=>{ if(v==null||v==='') return; F.stops=F.stops.filter(s=>!(s.symbol===sym&&s.type===k)); F.stops.push({id:PT.seq++,symbol:sym,side:closeSide,type:k,trigger:+v}); }); }
+function paperApi(b){ try{ const sym=String(b.symbol||'').toUpperCase(), base=sym.replace(/USDT$/,''), mk=ptPx(sym);
+  if(!SYMS.includes(base)) return ptErr(`Paper trading covers ${SYMS.join(', ')}.`); if(!(mk>0)) return ptErr('No live price yet for '+sym+'.');
+  if(b.market==='spot'){ const P=PT.spot;
+    if(b.action==='cancel'){ const o=P.orders.find(x=>x.id===+b.orderId); if(!o) return ptErr('Order not found.'); P.orders=P.orders.filter(x=>x!==o); if(o.side==='BUY') P.usdt+=o.price*o.qty; else P.hold[base]=(P.hold[base]||0)+o.qty; ptSave(); return ptOk({cancelled:true}); }
+    const side=String(b.side).toUpperCase(), lim=b.type==='LIMIT', price=lim?+b.price:mk; if(lim&&!(price>0)) return ptErr('Enter a limit price.');
+    const qty=ptStep(b.quantity?+b.quantity:(+b.sizeUsd||0)/price,base,true); if(!(qty>0)) return ptErr('Enter a size.'); if(qty*price<5) return ptErr('Order too small (minimum $5).');
+    const fillNow=!lim||(side==='BUY'?price>=mk:price<=mk), fp=fillNow?mk:price;
+    if(side==='BUY'&&qty*fp*(1+PT_FEE)>P.usdt) return ptErr(`Not enough USDT: ${usd(P.usdt)} available.`);
+    if(side==='SELL'&&qty>(P.hold[base]||0)+1e-12) return ptErr(`Not enough ${base}: ${ptQ(P.hold[base]||0)} available.`);
+    if(b.preview) return ptOk({preview:true,ok:true,quantity:qty,notional:+(qty*fp).toFixed(2),price:lim?price:null,mark:mk});
+    if(fillNow){ if(side==='BUY'){ P.usdt-=qty*fp*(1+PT_FEE); P.hold[base]=ptQ((P.hold[base]||0)+qty); } else { P.hold[base]=ptQ(P.hold[base]-qty); P.usdt+=qty*fp*(1-PT_FEE); } log(`Paper spot ${side} ${qty} ${base} @ ${pfmt(fp)}`,'up'); ptSave(); return ptOk({status:'FILLED',quantity:qty,avgPrice:fp}); }
+    if(side==='BUY') P.usdt-=qty*price; else P.hold[base]=ptQ(P.hold[base]-qty);
+    P.orders.push({id:PT.seq++,symbol:sym,base,side,price,qty,t:Date.now()}); ptSave(); return ptOk({status:'NEW',quantity:qty,price}); }
+  const F=PT.fut, pos=F.pos[sym], st=ptSet(sym);
+  if(b.action==='leverage'){ if(b.marginType){ const mt=b.marginType==='CROSSED'?'CROSSED':'ISOLATED'; if(pos&&pos.marginType!==mt) return ptErr(`Close the ${sym} position before changing its margin mode.`); st.marginType=mt; }
+    if(b.leverage!=null){ const l=Math.floor(+b.leverage); if(!(l>=1&&l<=125)) return ptErr('Leverage must be 1x to 125x.'); st.leverage=l; } ptSave(); return ptOk({leverage:st.leverage,marginType:st.marginType}); }
+  if(b.action==='margin'){ if(!pos) return ptErr(`No open ${sym} position.`); if(pos.marginType!=='ISOLATED') return ptErr('Margin can only be added or removed on an Isolated position.'); const a=+b.amount; if(!(a>0)) return ptErr('Enter a margin amount above 0 USDT.');
+    if(b.type==='reduce'){ const min=Math.abs(pos.amt)*pos.entry/pos.leverage; if(pos.iso-a<min-1e-9) return ptErr(`You can remove at most ${usd(Math.max(0,pos.iso-min))}.`); pos.iso-=a; } else { if(a>ptAvail()) return ptErr(`Only ${usd(ptAvail())} is available.`); pos.iso+=a; } ptSave(); return ptOk({symbol:sym}); }
+  if(b.action==='tpsl'){ if(!pos) return ptErr('No open position to protect.'); const long=pos.amt>0, sl=b.sl!=null&&b.sl!==''?+b.sl:null, tp=b.tp!=null&&b.tp!==''?+b.tp:null;
+    if(sl!=null&&!(long?sl<mk:sl>mk)) return ptErr(`Stop ${sl} must be ${long?'below':'above'} the mark price ${pfmt(mk)}.`); if(tp!=null&&!(long?tp>mk:tp<mk)) return ptErr(`Take profit ${tp} must be ${long?'above':'below'} the mark price ${pfmt(mk)}.`);
+    ptStops(sym,long?'SELL':'BUY',sl,tp); ptSave(); return ptOk({sl:sl!=null?{price:sl}:undefined,tp:tp!=null?{price:tp}:undefined}); }
+  if(b.action==='cancel'){ if(b.algoId!=null) F.stops=F.stops.filter(s=>s.id!==+b.algoId); else F.orders=F.orders.filter(o=>o.id!==+b.orderId); ptSave(); return ptOk({cancelled:true}); }
+  if(b.action==='close'){ if(!pos) return ptOk({closed:false}); const pct=Math.max(1,Math.min(100,+b.percent||100)), q=pct===100?Math.abs(pos.amt):ptQ(Math.abs(pos.amt)*pct/100); ptFill(sym,pos.amt>0?'SELL':'BUY',q,mk,pos.leverage,pos.marginType,'close'); ptSave(); return ptOk({closed:true,executedQty:q,avgPrice:mk}); }
+  if(b.action!=='order') return ptErr('Unknown action.');
+  const side=String(b.side).toUpperCase(), long=side==='BUY', lim=b.type==='LIMIT', price=lim?+b.price:mk; if(lim&&!(price>0)) return ptErr('Enter a limit price.');
+  let qty=ptStep(b.quantity?+b.quantity:(+b.sizeUsd||0)/price,base,false); if(!(qty>0)) return ptErr('Enter a size (minimum '+PT_STEP.fut[base]+' '+base+').');
+  if(b.reduceOnly){ if(!pos||(pos.amt>0)===long) return ptErr(`Reduce-only needs an open ${long?'short':'long'} ${sym} position.`); qty=Math.min(qty,Math.abs(pos.amt));
+    if(b.preview) return ptOk({preview:true,ok:true,reduceOnly:true,quantity:qty,notional:+(qty*price).toFixed(2),price:lim?price:null,mark:mk});
+    if(!lim||(long?price>=mk:price<=mk)){ ptFill(sym,side,qty,mk,pos.leverage,pos.marginType,'reduce'); ptSave(); return ptOk({status:'FILLED',quantity:qty,avgPrice:mk}); }
+    F.orders.push({id:PT.seq++,symbol:sym,side,price,qty,leverage:pos.leverage,marginType:pos.marginType,reduceOnly:true,t:Date.now()}); ptSave(); return ptOk({status:'NEW',quantity:qty,price}); }
+  if(pos&&(pos.amt>0)!==long) return ptErr(`You have an open ${pos.amt>0?'long':'short'} ${sym}. Use Close or tick Reduce-only instead of opening the other side.`);
+  if(b.leverage!=null&&b.leverage!=='binance'){ const l=Math.floor(+b.leverage); if(l>=1&&l<=125&&!pos) st.leverage=l; }
+  if(b.marginType&&b.marginType!=='binance'&&!pos) st.marginType=b.marginType==='CROSSED'?'CROSSED':'ISOLATED';
+  const lev=pos?pos.leverage:st.leverage, mt=pos?pos.marginType:st.marginType, sl=b.sl!=null&&b.sl!==''?+b.sl:null, tp=b.tp!=null&&b.tp!==''?+b.tp:null;
+  if(sl!=null&&!(long?sl<price:sl>price)) return ptErr(`Stop ${sl} must be ${long?'below':'above'} the entry ${pfmt(price)}.`);
+  if(tp!=null&&!(long?tp>price:tp<price)) return ptErr(`Take profit ${tp} must be ${long?'above':'below'} the entry ${pfmt(price)}.`);
+  const notional=qty*price, margin=notional/lev, fees=notional*PT_FEE*2, avail=ptAvail(); if(notional<5) return ptErr('Order too small (minimum $5).');
+  if(margin+fees>avail) return ptErr(`Not enough margin: needs ${usd(margin+fees)}, available ${usd(avail)}. Lower the size or raise the leverage.`);
+  const tmp={symbol:sym,amt:(long?1:-1)*(Math.abs(pos?pos.amt:0)+qty),entry:pos?(pos.entry*Math.abs(pos.amt)+price*qty)/(Math.abs(pos.amt)+qty):price,leverage:lev,marginType:mt,iso:(pos?pos.iso:0)+margin}, liq=ptLiq(tmp);
+  if(sl!=null&&liq&&(long?sl<=liq:sl>=liq)) return ptErr(`Stop ${pfmt(sl)} is past the liquidation price ≈ ${pfmt(liq)}. Lower the leverage.`);
+  const lossAtStop=sl!=null?Math.abs(price-sl)*qty+fees:null;
+  if(b.preview) return ptOk({preview:true,ok:true,marginType:mt,leverage:lev,quantity:qty,notional:+notional.toFixed(2),margin:+margin.toFixed(2),fees:+fees.toFixed(2),available:+avail.toFixed(2),mark:price,price:lim?price:null,sl,tp,liqPrice:liq,lossAtStop,lossPctOfWallet:lossAtStop!=null?+(lossAtStop/PT.fut.wallet*100).toFixed(2):null,capped:[]});
+  if(!lim||(long?price>=mk:price<=mk)){ ptFill(sym,side,qty,mk,lev,mt,'manual'); if(sl!=null||tp!=null) ptStops(sym,long?'SELL':'BUY',sl,tp); ptSave(); return ptOk({status:'FILLED',quantity:qty,avgPrice:mk,leverage:lev,marginType:mt,sl:sl!=null?{price:sl}:undefined,tp:tp!=null?{price:tp}:undefined}); }
+  F.orders.push({id:PT.seq++,symbol:sym,side,price,qty,leverage:lev,marginType:mt,sl,tp,t:Date.now()}); ptSave(); return ptOk({status:'NEW',quantity:qty,price,leverage:lev,marginType:mt}); }
+  catch(e){ return ptErr('Paper engine error: '+e.message); } }
+/* every second: limit fills, TP/SL triggers and liquidations at the live price */
+function ptTick(){ const F=PT.fut, P=PT.spot; let ch=false;
+  F.orders.slice().forEach(o=>{ const px=ptPx(o.symbol); if(!px||!(o.side==='BUY'?px<=o.price:px>=o.price)) return; F.orders=F.orders.filter(x=>x!==o); ch=true; const pos=F.pos[o.symbol];
+    if(o.reduceOnly&&(!pos||(pos.amt>0)===(o.side==='BUY'))) return; ptFill(o.symbol,o.side,o.reduceOnly?Math.min(o.qty,Math.abs(pos.amt)):o.qty,o.price,o.leverage,o.marginType,'limit filled'); if(!o.reduceOnly&&(o.sl!=null||o.tp!=null)) ptStops(o.symbol,o.side==='BUY'?'SELL':'BUY',o.sl,o.tp); });
+  F.stops.slice().forEach(s=>{ const px=ptPx(s.symbol), pos=F.pos[s.symbol]; if(!px||!pos) return; const sell=s.side==='SELL', hit=s.type==='STOP_MARKET'?(sell?px<=s.trigger:px>=s.trigger):(sell?px>=s.trigger:px<=s.trigger);
+    if(hit){ ch=true; ptFill(s.symbol,s.side,Math.abs(pos.amt),px,pos.leverage,pos.marginType,s.type==='STOP_MARKET'?'stop loss':'take profit'); } });
+  Object.values(F.pos).forEach(p=>{ const px=ptPx(p.symbol), lq=ptLiq(p); if(px&&lq&&(p.amt>0?px<=lq:px>=lq)){ ch=true; ptFill(p.symbol,p.amt>0?'SELL':'BUY',Math.abs(p.amt),lq,p.leverage,p.marginType,'LIQUIDATED'); toast(`Paper ${p.symbol} position was liquidated.`); } });
+  P.orders.slice().forEach(o=>{ const px=ptPx(o.symbol); if(!px||!(o.side==='BUY'?px<=o.price:px>=o.price)) return; P.orders=P.orders.filter(x=>x!==o); ch=true;
+    if(o.side==='BUY'){ P.hold[o.base]=ptQ((P.hold[o.base]||0)+o.qty); P.usdt-=o.qty*o.price*PT_FEE; } else P.usdt+=o.qty*o.price*(1-PT_FEE); log(`Paper spot limit ${o.side} ${o.qty} ${o.base} filled @ ${pfmt(o.price)}`,'up'); });
+  if(ch) ptSave();
+  if(TD.paper){ TD.acct.futures=paperAcct('futures'); TD.acct.spot=paperAcct('spot'); if(TD.visible&&!TD.edit&&!TD.busy&&!document.hidden&&(ch||!$('#tdView').matches(':hover'))) tdView(); } }
+const tdPost=b=>TD.paper?Promise.resolve(paperApi(b)):exPost(b);
+function tdSyms(){ const list=(!TD.paper&&exInfo&&exInfo.symbols)||SYMS.map(s=>s+'USDT'); if(!list.includes(TD.sym)) TD.sym=list[0]; $('#tdSym').innerHTML=list.map(s=>`<option value="${esc(s)}">${esc(s.replace(/USDT$/,''))}/USDT ${TD.m==='futures'?'Perp':''}</option>`).join(''); $('#tdSym').value=TD.sym; }
+function tdReady(){ if(TD.paper) return ''; if(!onHost()) return 'Manual trading works on your deployed Patronos (your Vercel address).'; if(!exToken) return 'Add your execution token in Venues to trade from here.';
   if(exInfo&&!exInfo.configured) return 'Exchange keys are not set on the server yet (BINANCE_API_KEY, BINANCE_API_SECRET, EXEC_TOKEN in Vercel).'; if(TD.m==='spot'&&exInfo&&!exInfo.spotConfigured) return 'Spot keys are not set on the server.'; return ''; }
 function tdRender(){ segSet('#tdMkt','m',TD.m); segSet('#tdType','t',TD.type); segSet('#tdTabs','v',TD.view); const fut=TD.m==='futures';
   $('#tdFutRow').hidden=!fut; $('#tdRoF').hidden=!fut; $('#tdPriceF').hidden=TD.type!=='LIMIT'; $('#tdTpslF').hidden=!fut; $('#tdTpslBox').hidden=!fut||!$('#tdTpsl').checked;
   $('#tdBuy').textContent=fut?'Buy / Long':'Buy '+tdBase(); $('#tdSell').textContent=fut?'Sell / Short':'Sell '+tdBase();
-  const bl=tdBin(); $('#tdMargin').value=bl&&bl.marginType||S.exMargin; if(document.activeElement!==$('#tdLev')) $('#tdLev').value=tdLevNow(); $('#tdLev').max=bl&&bl.max||(exInfo?exInfo.maxLeverage:125); $('#tdLevSrc').textContent=bl?'on Binance':''; $('#tdUnit').options[1].textContent=tdBase(); $('#tdUnit').value=TD.unit;
+  const bl=tdBin(); $('#tdMargin').value=bl&&bl.marginType||S.exMargin; if(document.activeElement!==$('#tdLev')) $('#tdLev').value=tdLevNow(); $('#tdLev').max=bl&&bl.max||(exInfo?exInfo.maxLeverage:125); $('#tdLevSrc').textContent=bl?(TD.paper?'paper':'on Binance'):''; $('#tdUnit').options[1].textContent=tdBase(); $('#tdUnit').value=TD.unit;
   const px=tdPrice(); $('#tdPx').textContent=px?`Last ${pfmt(px)}`:''; if(TD.type==='LIMIT'&&!$('#tdPrice').value&&px) $('#tdPrice').value=+pfmt(px).replace(/,/g,'');
-  const a=TD.acct[TD.m]; $('#tdAcct').textContent=exInfo?(exInfo.testnet?'TESTNET':'LIVE MONEY')+(a?` · ${usd(a.balance.available)} available`:''):'Not connected'; $('#tdAcct').style.background=exInfo&&!exInfo.testnet?'var(--down)':exInfo?'var(--amber)':''; $('#tdAcct').style.color=exInfo?'#fff':'';
+  segSet('#tdAcctSw','a',TD.paper?'paper':'live'); $('#tdReset').hidden=!TD.paper; if(!$('#tdFine').dataset.live) $('#tdFine').dataset.live=$('#tdFine').innerHTML; $('#tdFine').innerHTML=TD.paper?'Paper mode: orders are simulated at live Binance prices with the same margin, leverage, fee (0.05%) and liquidation rules. Nothing is sent to Binance. Switch to Binance to trade your exchange account.':$('#tdFine').dataset.live;
+  const a=TD.acct[TD.m]; $('#tdAcct').textContent=TD.paper?'PAPER'+(a?` · ${usd(a.balance.available)} available`:''):exInfo?(exInfo.testnet?'TESTNET':'LIVE MONEY')+(a?` · ${usd(a.balance.available)} available`:''):'Not connected'; $('#tdAcct').style.background=TD.paper?'var(--flow)':exInfo&&!exInfo.testnet?'var(--down)':exInfo?'var(--amber)':''; $('#tdAcct').style.color=TD.paper||exInfo?'#fff':'';
   const why=tdReady(); $('#tdBuy').disabled=$('#tdSell').disabled=!!why||TD.busy; if(why) $('#tdMsg').textContent=why; tdCost(); tdView(); }
 function tdQty(){ const v=+$('#tdSize').value||0, px=(TD.type==='LIMIT'?+$('#tdPrice').value:0)||tdPrice(); return TD.unit==='coin'?{quantity:v,usd:v*px}:{sizeUsd:v,usd:v,coin:px?v/px:0}; }
-function tdCost(){ const q=tdQty(); if(!q.usd){ $('#tdCost').textContent=''; return; } $('#tdCost').textContent=TD.m==='futures'?`Position ≈ ${usd(q.usd)} · margin ≈ ${usd(q.usd/Math.max(1,tdLevNow()))} at ${tdLevNow()}×${tdBin()?' (Binance)':''}`:`Total ≈ ${usd(q.usd)}`; }
+function tdCost(){ const q=tdQty(); if(!q.usd){ $('#tdCost').textContent=''; return; } $('#tdCost').textContent=TD.m==='futures'?`Position ≈ ${usd(q.usd)} · margin ≈ ${usd(q.usd/Math.max(1,tdLevNow()))} at ${tdLevNow()}×${tdBin()?(TD.paper?' (paper)':' (Binance)'):''}`:`Total ≈ ${usd(q.usd)}`; }
 function tdPct(p){ const a=TD.acct[TD.m]; if(!a){ $('#tdMsg').textContent='Load the account first (↻).'; return; } const px=(TD.type==='LIMIT'?+$('#tdPrice').value:0)||tdPrice(); let usdAmt;
   if(TD.m==='futures') usdAmt=a.balance.available*tdLevNow()*p/100*.98; else { const h=(a.holdings||[]).find(x=>x.asset===tdBase()); usdAmt=a.balance.available*p/100; if(h&&TD.unit==='coin'){ $('#tdSize').value=+(h.free*p/100).toFixed(6); tdCost(); return; } }
   $('#tdSize').value=TD.unit==='coin'&&px?+(usdAmt/px).toFixed(6):+usdAmt.toFixed(2); tdCost(); }
-async function tdLoad(quiet){ if(tdReady()){ tdRender(); return; } try{ const r=await fetch(`/api/account?market=${TD.m}`,{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); TD.acct[TD.m]=j; TD.err=''; }
+async function tdLoad(quiet){ if(TD.paper){ TD.acct.futures=paperAcct('futures'); TD.acct.spot=paperAcct('spot'); TD.err=''; tdRender(); return; } if(tdReady()){ tdRender(); return; } try{ const r=await fetch(`/api/account?market=${TD.m}`,{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); TD.acct[TD.m]=j; TD.err=''; }
   catch(e){ TD.err='Could not load the account: '+e.message; } tdRender(); }
 function tdView(){ const el=$('#tdView'), a=TD.acct[TD.m], why=tdReady(); if(why||TD.err||!a){ el.innerHTML=`<div class="tdview-empty">${esc(why||TD.err||'Loading account…')}</div>`; return; }
   const stopsFor=s=>(a.stops||[]).filter(x=>x.symbol===s), cls=n=>n>=0?'tdup':'tddn';
@@ -1756,10 +1855,10 @@ function tdView(){ const el=$('#tdView'), a=TD.acct[TD.m], why=tdReady(); if(why
   const b=a.balance; el.innerHTML=`<table><tbody>${tdRow('Wallet balance',usd(b.wallet))}${tdRow('Available',usd(b.available))}${TD.m==='futures'?tdRow('Unrealized PNL',`<span class="${cls(b.unrealized)}">${sgn(b.unrealized)}</span>`)+tdRow('Position mode',a.oneWay===false?'<span class="tddn">Hedge (switch to One-way)</span>':'One-way'):''}${(a.holdings||[]).map(h=>tdRow(esc(h.asset),`${+(h.free+h.locked).toFixed(8)}${h.locked?` <span class="cap">(${+h.locked} in orders)</span>`:''}`)).join('')}</tbody></table>`; }
 /* Change the coin's leverage / margin mode on Binance itself, like Binance's leverage dialog. No order is sent. */
 async function tdSetBin(ch){ if(TD.busy) return; TD.busy=true; $('#tdMsg').textContent='Updating Binance…';
-  try{ const {ok,j}=await exPost({manual:true,market:'futures',action:'leverage',symbol:TD.sym,...ch});
+  try{ const {ok,j}=await tdPost({manual:true,market:'futures',action:'leverage',symbol:TD.sym,...ch});
     if(!ok){ $('#tdMsg').textContent=j.error||'Binance refused the change.'; }
     else { const st=exSettings(); if(st&&st[TD.sym]) Object.assign(st[TD.sym],{leverage:j.leverage||st[TD.sym].leverage,marginType:j.marginType||st[TD.sym].marginType});
-      $('#tdMsg').textContent=`${TD.sym} on Binance: ${j.leverage}× ${j.marginType==='CROSSED'?'Cross':'Isolated'}${j.testnet?' · testnet':''}. Autopilot and manual orders use this.`; log(`Binance ${TD.sym} set to ${j.leverage}× ${j.marginType==='CROSSED'?'cross':'isolated'} from the Trade panel.`,'mut'); } }
+      $('#tdMsg').textContent=`${TD.sym} on Binance: ${j.leverage}× ${j.marginType==='CROSSED'?'Cross':'Isolated'}${j.paper?' · paper':j.testnet?' · testnet':''}.${j.paper?'':' Autopilot and manual orders use this.'}`; log(`Binance ${TD.sym} set to ${j.leverage}× ${j.marginType==='CROSSED'?'cross':'isolated'} from the Trade panel.`,'mut'); } }
   catch(e){ $('#tdMsg').textContent='Could not reach the server.'; }
   TD.busy=false; tdRender(); exFutRender(); }
 async function tdSubmit(side){ const why=tdReady(); if(why){ $('#tdMsg').textContent=why; return; } const fut=TD.m==='futures', q=tdQty();
@@ -1767,16 +1866,16 @@ async function tdSubmit(side){ const why=tdReady(); if(why){ $('#tdMsg').textCon
   const body={manual:true,market:TD.m,action:'order',symbol:TD.sym,side,type:TD.type,price:TD.type==='LIMIT'?+$('#tdPrice').value:undefined,quantity:q.quantity,sizeUsd:q.sizeUsd};
   if(fut){ Object.assign(body,{leverage:tdBin()?'binance':S.exLev,marginType:tdBin()?'binance':S.exMargin,reduceOnly:$('#tdRo').checked}); if($('#tdTpsl').checked){ body.tp=$('#tdTp').value||undefined; body.sl=$('#tdSl').value||undefined; } }
   TD.busy=true; tdRender(); $('#tdMsg').textContent='Checking…';
-  try{ const pv=await exPost({...body,preview:true}); if(!pv.ok||pv.j.ok===false){ $('#tdMsg').textContent=pv.j.error||'Check failed.'; return; }
-    const v=pv.j, tag=v.testnet?'TESTNET':'REAL MONEY'; let go=true;
+  try{ const pv=await tdPost({...body,preview:true}); if(!pv.ok||pv.j.ok===false){ $('#tdMsg').textContent=pv.j.error||'Check failed.'; return; }
+    const v=pv.j, tag=v.paper?'PAPER':v.testnet?'TESTNET':'REAL MONEY'; let go=true;
     if(S.exConfirm){ go=fut&&!v.reduceOnly?await confirmOrder(tdBase(),side,{...v,mark:v.price||v.mark}):await confirmBox(`${side==='BUY'?'Buy':'Sell'} ${TD.sym} · ${tag}`,`<table style="width:100%">${tdRow('Type',TD.type==='LIMIT'?'Limit @ '+pfmt(v.price):'Market')}${tdRow('Amount',`${v.quantity} ${tdBase()}`)}${tdRow('Total ≈',usd(v.notional))}${v.reduceOnly?tdRow('Reduce-only','yes'):''}${v.capped&&v.capped.length?tdRow('Reduced by',esc(v.capped.join(', '))):''}</table>`,!v.testnet); }
     if(!go){ $('#tdMsg').textContent='Cancelled. Nothing was sent.'; return; }
-    const r=await exPost(body); if(!r.ok){ $('#tdMsg').textContent=r.j.error||'Order rejected.'; log(`Manual ${side} ${TD.sym} rejected: ${r.j.error}`,'down'); return; }
-    const j=r.j, msg=`Manual ${TD.m} ${side} ${TD.sym} ${TD.type.toLowerCase()} ${j.quantity||j.executedQty}${j.avgPrice?' @ '+pfmt(j.avgPrice):j.price?' @ '+pfmt(j.price):''} · ${j.status||'sent'}${j.sl?' · SL '+pfmt(j.sl.price):''}${j.tp?' · TP '+pfmt(j.tp.price):''}${j.testnet?' · TESTNET':''}`;
+    const r=await tdPost(body); if(!r.ok){ $('#tdMsg').textContent=r.j.error||'Order rejected.'; log(`Manual ${side} ${TD.sym} rejected: ${r.j.error}`,'down'); return; }
+    const j=r.j, msg=`Manual ${TD.m} ${side} ${TD.sym} ${TD.type.toLowerCase()} ${j.quantity||j.executedQty}${j.avgPrice?' @ '+pfmt(j.avgPrice):j.price?' @ '+pfmt(j.price):''} · ${j.status||'sent'}${j.sl?' · SL '+pfmt(j.sl.price):''}${j.tp?' · TP '+pfmt(j.tp.price):''}${j.paper?' · PAPER':j.testnet?' · TESTNET':''}`;
     $('#tdMsg').textContent=msg; log(msg,'up'); toast(msg); setTimeout(()=>tdLoad(true),600); }
   catch(e){ $('#tdMsg').textContent='Could not reach the server.'; }
   finally{ TD.busy=false; tdRender(); } }
-async function tdAct(body,title,html){ if(S.exConfirm&&!(await confirmBox(title,html,exInfo&&!exInfo.testnet))) return; const r=await exPost({manual:true,market:TD.m,...body}).catch(()=>({ok:false,j:{error:'Could not reach the server.'}}));
+async function tdAct(body,title,html){ if(S.exConfirm&&!(await confirmBox(title,html,!TD.paper&&exInfo&&!exInfo.testnet))) return; const r=await tdPost({manual:true,market:TD.m,...body}).catch(()=>({ok:false,j:{error:'Could not reach the server.'}}));
   $('#tdMsg').textContent=r.ok?'Done.':r.j.error; log(r.ok?`Manual ${body.action} ${body.symbol} done.`:`Manual ${body.action} ${body.symbol} failed: ${r.j.error}`,r.ok?'up':'down'); if(r.ok) TD.edit=null; tdLoad(true); }
 (function wireTD(){
   const sec=$('#pTrade'); if(!sec) return; tdSyms();
@@ -1801,7 +1900,10 @@ async function tdAct(body,title,html){ if(S.exConfirm&&!(await confirmBox(title,
     if(t.dataset.cancel){ return tdAct({action:'cancel',symbol:t.dataset.cancel,orderId:t.dataset.oid?+t.dataset.oid:undefined,algoId:t.dataset.algo?+t.dataset.algo:undefined},`Cancel this ${t.dataset.cancel} order?`,'<p>The order is removed from Binance.</p>'); } });
   new IntersectionObserver(es=>{ TD.visible=es.some(x=>x.isIntersecting); },{threshold:.05}).observe(sec);
   setInterval(()=>{ if(TD.visible&&!document.hidden&&!TD.busy&&!$('#dlgOrder').open&&!TD.edit&&!tdReady()) tdLoad(true); else if(TD.visible) $('#tdPx').textContent=tdPrice()?`Last ${pfmt(tdPrice())}`:''; },5000);
-  tdRender(); if(onHost()&&exToken) (exInfo?Promise.resolve():checkExec()).then(()=>{ tdSyms(); tdLoad(); });
+  $('#tdAcctSw').addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b) return; TD.paper=b.dataset.a==='paper'; store.set('tdPaper',TD.paper); TD.acct={futures:null,spot:null}; TD.err=''; TD.edit=null; tdSyms(); tdLoad(); });
+  $('#tdReset').addEventListener('click',async()=>{ if(!(await confirmBox('Reset the paper account?','<p>Closes every paper position and order and starts again with 10,000 USDT for futures and 10,000 USDT for spot.</p>',false))) return; PT=PT_DEF(); ptSave(); tdLoad(); toast('Paper account reset.'); });
+  setInterval(ptTick,1000);
+  tdRender(); if(TD.paper){ tdSyms(); tdLoad(); } else if(onHost()&&exToken) (exInfo?Promise.resolve():checkExec()).then(()=>{ tdSyms(); tdLoad(); });
 })();
 async function mirror(sym,side,qty,reduceOnly){ if(!S.mirror||(reduceOnly&&!EXPOS.has(sym))) return; if(!onHost()){ log('Mirror skipped: execution server only works on the deployed app.','mut'); return; }
   try{ const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json','x-exec-token':exToken},body:JSON.stringify({market:S.exMarket||'futures',symbol:sym+'USDT',side,quantity:qty,reduceOnly:!!reduceOnly})}); const j=await r.json();
@@ -1846,8 +1948,8 @@ function liveStrip(){ const el=$('#livePos'); if(!el) return; const out=[], a=TD
   positions.forEach(p=>{ const m=M[p.sym]; if(!m||!m.price) return; const pl=pnlOf(p), R=Math.abs(p.entry-(p.sl0||p.sl))||p.R||1, r=(m.price-p.entry)*p.dir/R;
     out.push(`<button class="lp ${pl>=0?'up':'down'}" data-lsym="${p.sym}" aria-pressed="${p.sym===sel}"><b>${p.sym} ${p.dir>0?'Long':'Short'}</b><i>${r>=0?'+':''}${r.toFixed(2)}R</i><span>${qfmt(p.qty)} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(m.price)}</span><b class="v">${sgn(pl)}</b><em>Paper</em></button>`); });
   exLivePos().forEach(p=>{ const b=p.symbol.replace(/USDT$/,''), {px,pnl}=exLivePnl(p), roe=p.margin?pnl/p.margin*100:0;
-    out.push(`<button class="lp ${pnl>=0?'up':'down'}" data-lsym="${esc(b)}" aria-pressed="${b===sel}"><b>${esc(b)} ${p.amt>0?'Long':'Short'} ${p.leverage}×</b><i>${roe>=0?'+':''}${roe.toFixed(2)}%</i><span>${qfmt(Math.abs(p.amt))} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(px)}</span><b class="v">${sgn(pnl)}</b><span>Margin ${usd(p.margin)}</span><span>Ratio ${p.marginRatio!=null?p.marginRatio.toFixed(2)+'%':'—'}</span><em>Binance ${a.testnet?'testnet':'LIVE'} · ${String(p.marginType||'').toLowerCase()==='cross'?'Cross':'Isolated'}${p.liq?' · liq '+pfmt(p.liq):''}</em></button>`); });
-  el.innerHTML=out.length?out.join(''):`<div class="lpnone">No open positions${a?` · Binance ${a.testnet?'testnet':'live'} connected`:''}</div>`;
+    out.push(`<button class="lp ${pnl>=0?'up':'down'}" data-lsym="${esc(b)}" aria-pressed="${b===sel}"><b>${esc(b)} ${p.amt>0?'Long':'Short'} ${p.leverage}×</b><i>${roe>=0?'+':''}${roe.toFixed(2)}%</i><span>${qfmt(Math.abs(p.amt))} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(px)}</span><b class="v">${sgn(pnl)}</b><span>Margin ${usd(p.margin)}</span><span>Ratio ${p.marginRatio!=null?p.marginRatio.toFixed(2)+'%':'—'}</span><em>${a.paper?'Paper manual':'Binance '+(a.testnet?'testnet':'LIVE')} · ${String(p.marginType||'').toLowerCase()==='cross'?'Cross':'Isolated'}${p.liq?' · liq '+pfmt(p.liq):''}</em></button>`); });
+  el.innerHTML=out.length?out.join(''):`<div class="lpnone">No open positions${a&&!a.paper?` · Binance ${a.testnet?'testnet':'live'} connected`:''}</div>`;
   // When the bot opens a trade (or places its order) on another coin, both charts jump to it so its entry, cut loss and take profit lines are in view.
   const keys=[...positions.map(p=>[p.sym,'P'+p.sym+p.entry]),...orders.map(o=>[o.sym,'O'+o.sym+o.entry]),...exLivePos().map(p=>[p.symbol.replace(/USDT$/,''),'X'+p.symbol+p.entry])];
   if(lpSeen){ const fresh=keys.find(k=>!lpSeen.has(k[1])); if(fresh) followPos(fresh[0],true); }
@@ -1858,7 +1960,7 @@ function followPos(base,say){ let moved=false; if(base!==sel){ const t=$(`#symTa
   try{ if(PC.sym!==base+'USDT'){ PC.sym=base+'USDT'; store.set('pcSym',PC.sym); pcRender(); if(PC.tab==='pro') pcLoad(); moved=true; } else pcMarkers(); }catch(e){}
   if(say&&moved) toast(`Chart switched to ${base}: new trade, its entry, cut loss and take profit are on the chart.`); }
 $('#livePos').addEventListener('click',e=>{ const b=e.target.closest('[data-lsym]'); if(b) followPos(b.dataset.lsym,false); });
-async function exAcctPoll(){ if(!onHost()||!exToken||!exInfo||!exInfo.configured||TD.busy||document.hidden||(TD.visible&&TD.m==='futures')) return;
+async function exAcctPoll(){ if(TD.paper||!onHost()||!exToken||!exInfo||!exInfo.configured||TD.busy||document.hidden||(TD.visible&&TD.m==='futures')) return;
   try{ const r=await fetch('/api/account?market=futures',{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(r.ok){ TD.acct.futures=j; exFutRender(); try{ pcMarkers(); }catch(e){} } }catch(e){} }
 setInterval(liveStrip,1000); setInterval(exAcctPoll,5000); setTimeout(()=>{ liveStrip(); exAcctPoll(); },2500);
 reg('cvSetup',(o,t)=>{
@@ -1920,7 +2022,7 @@ reg('cvSetup',(o,t)=>{
       ctx.strokeStyle=A(c2,.8); ctx.lineWidth=1.5; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(xr,y); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1;
       ctx.font='700 10px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+12; ctx.fillStyle=A(c2,.85); rr(ctx,x0+4,y-17,tw,15,3); ctx.fill(); text(ctx,l,x0+10,y-6.5,v===plan.entry?C.paper:'#fff',10,'left',700);
       ctx.fillStyle=A(c2,.85); rr(ctx,xr+2,y-9,pad.r-4,18,3); ctx.fill(); text(ctx,pfmt(v),xr+2+(pad.r-4)/2,y+4,v===plan.entry?C.paper:'#fff',10,'center',700); }); }
-  exP.forEach(p=>{ const {pnl}=exLivePnl(p), long=p.amt>0, tag=exA.testnet?'BINANCE TESTNET':'BINANCE', roe=p.margin?pnl/p.margin*100:0;
+  exP.forEach(p=>{ const {pnl}=exLivePnl(p), long=p.amt>0, tag=exA.paper?'PAPER':exA.testnet?'BINANCE TESTNET':'BINANCE', roe=p.margin?pnl/p.margin*100:0;
     const rows=[[p.entry,C.flow,`${tag} ${long?'LONG':'SHORT'} ${qfmt(Math.abs(p.amt))} · ${p.leverage}× · ENTRY ${pfmt(p.entry)} · ${sgn(pnl)} (${roe>=0?'+':''}${roe.toFixed(1)}%)`,[]]];
     exStops(p.symbol).forEach(s=>{ const tp=/TAKE/.test(s.type); rows.push([s.trigger,tp?C.up:C.down,`${tag} ${tp?'TAKE PROFIT':'STOP LOSS'} ${pfmt(s.trigger)} · ${sgn((s.trigger-p.entry)*p.amt)}`,[7,4]]); });
     if(p.liq) rows.push([p.liq,'#B57EDC',`LIQUIDATION ${pfmt(p.liq)}`,[2,3]]);
@@ -2715,7 +2817,7 @@ function pcMarkers(){ if(!PC.main||!PC.bars.length) return; const base=PC.sym.re
     const pp=positions.filter(p=>p.sym===base), oo=orders.filter(o=>o.sym===base), ex=(typeof exLivePos==='function'?exLivePos():[]).filter(p=>p.symbol===PC.sym), exA=TD.acct.futures;
     pp.forEach(p=>{ L(p.entry,'#9AA0A6',`${p.dir>0?'LONG':'SHORT'} ENTRY · P&L ${sgn(pnlOf(p))}`); L(p.tp,'#26A269','TAKE PROFIT',2); L(p.sl,'#E0453D',p.be?'STOP · BREAK-EVEN':'CUT LOSS',2); });
     oo.forEach(o=>{ L(o.entry,'#9AA0A6',`${o.dir>0?'BUY':'SELL'} LIMIT`,1); L(o.tp,'#26A269','TAKE PROFIT',2); L(o.sl,'#E0453D','CUT LOSS',2); });
-    ex.forEach(p=>{ const {pnl}=exLivePnl(p); L(p.entry,'#5B8DEF',`BINANCE ${p.amt>0?'LONG':'SHORT'} ${p.leverage}× · ${sgn(pnl)}`); ((exA&&exA.stops)||[]).filter(x=>x.symbol===PC.sym).forEach(x=>{ const tp=/TAKE/.test(x.type); L(x.trigger,tp?'#26A269':'#E0453D',`BINANCE ${tp?'TAKE PROFIT':'CUT LOSS'}`,2); }); L(p.liq,'#B57EDC','LIQUIDATION',3,1); });
+    ex.forEach(p=>{ const {pnl}=exLivePnl(p); L(p.entry,'#5B8DEF',`${exA&&exA.paper?'PAPER':'BINANCE'} ${p.amt>0?'LONG':'SHORT'} ${p.leverage}× · ${sgn(pnl)}`); ((exA&&exA.stops)||[]).filter(x=>x.symbol===PC.sym).forEach(x=>{ const tp=/TAKE/.test(x.type); L(x.trigger,tp?'#26A269':'#E0453D',`${exA&&exA.paper?'PAPER':'BINANCE'} ${tp?'TAKE PROFIT':'CUT LOSS'}`,2); }); L(p.liq,'#B57EDC','LIQUIDATION',3,1); });
     const mm=M[base], pl=!pp.length&&!oo.length&&!ex.length&&mm&&mm.an&&mm.an.setup;
     if(pl){ L(pl.entry,'#9AA0A6',`PLAN ${pl.dir>0?'BUY':'SELL'} ENTRY`,2,1); L(pl.tp,'#26A269',`PLAN TAKE PROFIT +${pl.rr||4}R`,2,1); L(pl.sl,'#E0453D','PLAN CUT LOSS',2,1); } } }
 function pcLegend(param){ const b=PC.bars; if(!b.length) return; let x=b[b.length-1]; if(param&&param.time){ const f=b.find(y=>y.time===param.time); if(f) x=f; } const ch=(x.close/x.open-1)*100;
