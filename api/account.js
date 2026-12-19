@@ -38,7 +38,7 @@ async function handler(req, res, deps = {}) {
       testnet: cfg.testnet,
       balance: { asset: 'USDT', wallet: +usdt.balance || 0, available: +usdt.availableBalance || 0, unrealized: +usdt.crossUnPnl || 0 },
       positions: (pos || []).filter(p => +p.positionAmt).map(p => ({
-        symbol: p.symbol, amt: +p.positionAmt, entry: +p.entryPrice, mark: +p.markPrice, pnl: +p.unRealizedProfit, leverage: +p.leverage, liq: +p.liquidationPrice,
+        symbol: p.symbol, amt: +p.positionAmt, entry: +p.entryPrice, mark: +p.markPrice, pnl: +p.unRealizedProfit, leverage: +p.leverage, liq: +p.liquidationPrice, marginType: p.marginType,
       })),
       stops: (Array.isArray(algos) ? algos : algos.orders || []).map(a => ({ symbol: a.symbol, type: a.orderType || a.type, trigger: +a.triggerPrice, algoId: a.algoId })),
     });

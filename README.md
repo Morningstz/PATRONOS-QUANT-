@@ -24,6 +24,7 @@ Percoco strategy rules and the calendar/news feeds the desk already asks for.
 - Testnet unless `BINANCE_TESTNET=false` **and** `LIVE_TRADING_CONFIRM=I_UNDERSTAND_REAL_MONEY`.
 - Every request needs the `x-exec-token` header to match `EXEC_TOKEN` (constant-time compare).
 - Symbol whitelist (`ALLOWED_SYMBOLS`), max notional per entry (`MAX_NOTIONAL_USD`, default $200), leverage cap (`MAX_LEVERAGE`, default 5).
+- Binance-style pre-trade checks on every futures entry (nothing is sent if one fails): One-way position mode required; one position per symbol; margin mode set first (`MARGIN_TYPE`, default ISOLATED, or chosen in the desk); leverage set and verified, and lowered to Binance's bracket limit for the size; size from the real balance (risk % capped by `MAX_RISK_PCT`, default 2) or a fixed USDT margin; initial margin + fees must fit the available balance; the stop must sit before the estimated liquidation price. `action:'preview'` returns these numbers without trading, and the desk shows them for confirmation.
 - A bracket is checked before anything is sent: the stop must be on the losing side of the mark price.
 - If the exchange rejects the stop, the entry is closed again at once. A position is never left without a stop.
 - Moving a stop places the new stop first and cancels the old one after, so there is no unprotected gap.

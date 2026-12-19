@@ -5,6 +5,9 @@
    POST (header x-exec-token) body:
      { symbol, side:'BUY'|'SELL', quantity, reduceOnly }                 market order (the desk's original contract)
      { action:'bracket', symbol, side, quantity, sl, tp, leverage }      market entry + exchange-side stop loss and take profit
+     { action:'preview', symbol, side, sl, tp, leverage, marginType, sizing }  checks only, sends nothing: margin, liquidation, loss at stop
+     sizing: { mode:'risk', pct } (from the real wallet) | { mode:'margin', usd } | omitted = quantity
+     marginType: 'ISOLATED' | 'CROSSED' (default MARGIN_TYPE env, ISOLATED). One-way position mode required.
      { action:'move-stop', symbol, sl }                                   replace the stop (break-even / trailing) — new stop first, then cancel the old one
      { action:'close', symbol }                                           flatten the position and cancel its stop/target
    Safety: testnet unless BINANCE_TESTNET=false AND LIVE_TRADING_CONFIRM=I_UNDERSTAND_REAL_MONEY;
@@ -13,6 +16,7 @@ const { config } = require('../lib/config');
 const { send, readJson, authorized } = require('../lib/http');
 const { createClient, floorStep, roundTick } = require('../lib/binance');
 const { createSpotClient, avgFill } = require('../lib/spot');
+const { plan } = require('../lib/margin');
 
 const SIDES = new Set(['BUY', 'SELL']);
 const opposite = s => (s === 'BUY' ? 'SELL' : 'BUY');
@@ -21,6 +25,7 @@ function status(cfg) {
   return {
     configured: cfg.configured, spotConfigured: cfg.spotConfigured, venue: 'binance-usdm', markets: ['futures', 'spot'],
     testnet: cfg.testnet, liveBlocked: cfg.liveBlocked, maxNotional: cfg.maxNotional, maxLeverage: cfg.maxLeverage, symbols: cfg.symbols,
+    marginType: cfg.marginType, maxRiskPct: cfg.maxRiskPct,
   };
 }
 
@@ -114,7 +119,8 @@ async function handle(body, cfg, bx) {
   const side = String(body.side || '').toUpperCase();
   if (!SIDES.has(side)) return [400, { error: 'side must be BUY or SELL' }];
   const reqQty = +body.quantity;
-  if (!(reqQty > 0)) return [400, { error: 'quantity must be a positive number' }];
+  const sizing = body.sizing && typeof body.sizing === 'object' ? body.sizing : null;
+  if (!sizing && !(reqQty > 0)) return [400, { error: 'quantity must be a positive number' }];
   const reduceOnly = !!body.reduceOnly;
   const mark = await bx.markPrice(symbol);
 
@@ -126,24 +132,42 @@ async function handle(body, cfg, bx) {
     return [200, { orderId: o.orderId, executedQty: +o.executedQty, avgPrice: +o.avgPrice, testnet: cfg.testnet }];
   }
 
-  // Entry: cap the notional, then validate the bracket before sending anything.
-  const qty = floorStep(Math.min(reqQty, cfg.maxNotional / mark, info.maxQty), info.step);
-  if (!(qty >= info.minQty) || qty * mark < info.minNotional) {
-    return [400, { error: `Order too small after the $${cfg.maxNotional} cap: ${qty} ${symbol} ≈ $${(qty * mark).toFixed(2)} (exchange minimum $${info.minNotional}).` }];
-  }
+  // Entry. Check the account the way the Binance order panel does, before anything is sent.
   const long = side === 'BUY';
+  const isBracket = action === 'bracket' || action === 'preview';
   let sl = null, tp = null;
-  if (action === 'bracket') {
+  if (isBracket && body.sl != null) {
     sl = roundTick(+body.sl, info.tick);
     tp = body.tp != null ? roundTick(+body.tp, info.tick) : null;
     if (!(sl > 0) || (long ? sl >= mark : sl <= mark)) return [400, { error: `Stop ${sl} must be ${long ? 'below' : 'above'} the mark price ${mark}.` }];
     if (tp != null && (long ? tp <= mark : tp >= mark)) return [400, { error: `Target ${tp} must be ${long ? 'above' : 'below'} the mark price ${mark}.` }];
+  } else if (action === 'bracket') return [400, { error: 'A bracket needs a stop loss (sl).' }];
+
+  const [modeRes, amt, balRows, brackets] = await Promise.all([
+    bx.positionMode(), positionAmt(bx, symbol), bx.balances(), bx.leverageBracket(symbol).catch(() => []),
+  ]);
+  if (modeRes && (modeRes.dualSidePosition === true || modeRes.dualSidePosition === 'true')) {
+    return [409, { error: 'Your Binance Futures account is in Hedge mode. Patronos needs One-way mode: Binance Futures → ⚙ Preferences → Position mode → One-way.' }];
   }
-  const lev = Math.max(1, Math.min(cfg.maxLeverage, Math.floor(+body.leverage || cfg.maxLeverage)));
-  await bx.setLeverage(symbol, lev).catch(() => null);
+  if (amt) return [409, { error: `There is already a ${amt > 0 ? 'long' : 'short'} ${symbol} position of ${Math.abs(amt)} on the exchange. Close it first; Patronos keeps one position per symbol.` }];
+  const usdt = (balRows || []).find(b => b.asset === 'USDT') || {};
+  const p = plan({ cfg, info, mark, long, sl, tp, reqQty, sizing, leverage: body.leverage, marginType: body.marginType,
+    balance: { wallet: +usdt.balance || 0, available: +usdt.availableBalance || 0 }, brackets });
+  if (action === 'preview') return [p.error ? 422 : 200, { preview: true, ok: !p.error, ...(p.plan || p), error: p.error, testnet: cfg.testnet }];
+  if (p.error) return [400, { error: p.error, plan: p.plan, testnet: cfg.testnet }];
+  const qty = p.quantity, lev = p.leverage;
+
+  // Apply margin mode and leverage on the exchange; if either fails, nothing is ordered.
+  try { await bx.setMarginType(symbol, p.marginType); }
+  catch (e) { return [400, { error: `Could not set ${p.marginType === 'ISOLATED' ? 'Isolated' : 'Cross'} margin on ${symbol}: ${e.message}`, code: e.code }]; }
+  let levRes;
+  try { levRes = await bx.setLeverage(symbol, lev); }
+  catch (e) { return [400, { error: `Could not set ${lev}x leverage on ${symbol}: ${e.message}`, code: e.code }]; }
+  if (levRes && levRes.leverage != null && +levRes.leverage !== lev) return [400, { error: `Binance set ${levRes.leverage}x instead of ${lev}x on ${symbol}; order not sent.` }];
 
   const o = await bx.market(symbol, side, qty, false);
-  const out = { orderId: o.orderId, executedQty: +o.executedQty, avgPrice: +o.avgPrice, capped: qty < reqQty, leverage: lev, testnet: cfg.testnet };
+  const out = { orderId: o.orderId, executedQty: +o.executedQty, avgPrice: +o.avgPrice, capped: p.capped.length > 0, cappedBy: p.capped, leverage: lev, marginType: p.marginType,
+    margin: p.margin, liqPrice: p.liqPrice, lossAtStop: p.lossAtStop, testnet: cfg.testnet };
   if (action !== 'bracket') return [200, out];
 
   try {
