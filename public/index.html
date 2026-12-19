@@ -654,7 +654,7 @@ body.simple [data-wide]{grid-column:1/-1}
 
   <section class="p s6">
     <header><h2>Backtest</h2><span class="cap" id="btSrc">Walk-forward on the loaded candles</span></header>
-    <div class="controls" style="margin-bottom:0"><button class="btn amber" id="btnBT">Run backtest</button><span class="cap" id="btNote" style="align-self:center">Uses your timeframes, selectivity and fees (0.07% round trip).</span></div>
+    <div class="controls" style="margin-bottom:0"><button class="btn amber" id="btnBT">Run backtest</button><select id="btDays" class="pmsel" aria-label="Backtest period"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select><span class="cap" id="btNote" style="align-self:center">Uses your timeframes, selectivity and fees (0.07% round trip).</span></div>
     <div class="btres">
       <div><span>Trades</span><b id="btN">—</b></div>
       <div><span>Win rate</span><b id="btW">—</b></div>
@@ -663,7 +663,7 @@ body.simple [data-wide]{grid-column:1/-1}
     </div>
     <canvas id="cvBT" style="height:150px"></canvas>
     <div class="scroll" style="margin-top:10px"><table class="rob" id="robTbl"></table></div>
-    <div class="note" style="margin-top:10px" id="research" data-adv></div>
+    <div id="research"></div>
   </section>
 
   <section class="p s6">
@@ -1498,10 +1498,14 @@ function renderSlow(){
 
 /* ---------- backtest ---------- */
 const BT={};
-async function btData(){ const p=PR(); if(feed!=='live') return s=>({cs:M[s].data[p.ltf],h:M[s].data[p.htf]});
-  const key=p.ltf; if(!BT[key]){ BT[key]={}; await Promise.all(SYMS.map(async s=>{ let cs=M[s].data[p.ltf].slice(); for(let i=0;i<4;i++){ const more=await fetchK(s,p.ltf,1000,cs[0].t-1).catch(()=>[]); if(!more.length) break; cs=more.concat(cs); } let h=M[s].data[p.htf].slice(); const more=await fetchK(s,p.htf,1000,h[0].t-1).catch(()=>[]); h=more.concat(h); BT[key][s]={cs,h}; })); }
+async function btPages(sym,tf,bars){ let out=[], end=null; while(out.length<bars){ const r=await fetch(`${REST}?symbol=${sym}USDT&interval=${tf}&limit=1000${end?'&endTime='+end:''}`); if(!r.ok) throw new Error('http '+r.status);
+    let k=(await r.json()).map(kl); if(end==null) k=k.slice(0,-1); if(!k.length) break; out=k.concat(out); end=k[0].t-1; if(k.length<900) break; } return out.slice(-bars); }
+async function btData(){ const p=PR(); if(!onHost()&&feed!=='live') return s=>({cs:M[s].data[p.ltf],h:M[s].data[p.htf],sample:true});
+  const days=S.btDays||30, ltfBars=Math.min(Math.round(days*864e5/p.ltfMs),40000), htfBars=Math.round(days*864e5/p.htfMs)+300, key=`${p.ltf}:${days}:${Math.floor(Date.now()/36e5)}`;
+  if(!BT[key]){ const out={}; for(const s of SYMS){ const [cs,h]=await Promise.all([btPages(s,p.ltf,ltfBars),btPages(s,p.htf,htfBars)]); if(cs.length<200) throw new Error('no data'); out[s]={cs,h}; } BT[key]=out; }
   return s=>BT[key][s]; }
-$('#btnBT').onclick=async()=>{ const b=$('#btnBT'); b.disabled=true; b.textContent=feed==='live'?'Loading history…':'Running…'; try{ const src=await btData(); b.textContent='Running…'; await new Promise(r=>setTimeout(r,30)); runBT(src); }catch(e){ toast('Backtest failed to load history. Try again.'); } finally{ b.disabled=false; b.textContent='Run backtest'; } };
+$('#btDays').value=String(S.btDays||30); $('#btDays').onchange=e=>{ S.btDays=+e.target.value; saveS(); };
+$('#btnBT').onclick=async()=>{ const b=$('#btnBT'); b.disabled=true; b.textContent=onHost()||feed==='live'?'Loading latest Binance data…':'Running…'; try{ const src=await btData(); b.textContent='Running…'; await new Promise(r=>setTimeout(r,30)); runBT(src); }catch(e){ toast('Backtest failed to load history. Try again.'); } finally{ b.disabled=false; b.textContent='Run backtest'; } };
 let btCurve=null;
 function runBT(src){
   const p=PR(), res={}, cols=Object.keys(MODES).concat(AG.champ?['agent']:[]), lab=md=>md==='agent'?'Agent':MODES[md].label;
@@ -1510,13 +1514,13 @@ function runBT(src){
   $('#btN').textContent=r.n; $('#btW').textContent=r.n?(r.win*100).toFixed(0)+'%':'—';
   const R=$('#btR'); R.textContent=(r.totalR>=0?'+':'')+r.totalR.toFixed(1)+'R'; R.className=cls(r.totalR); $('#btPF').textContent=r.n?(r.pf>=99?'∞':r.pf.toFixed(2)):'—';
   btCurve=r.curve;
-  const d0=src('BTC').cs; $('#btSrc').textContent=`${d0.length.toLocaleString()} ${p.ltf} candles per asset · ${new Date(d0[0].t).toISOString().slice(5,16).replace('T',' ')} → ${new Date(d0[d0.length-1].t).toISOString().slice(5,16).replace('T',' ')} UTC`;
+  const d0=src('BTC').cs; $('#btSrc').textContent=`${src('BTC').sample?'Offline sample · ':'Latest Binance data · '}${d0.length.toLocaleString()} ${p.ltf} candles per asset · ${new Date(d0[0].t).toISOString().slice(0,16).replace('T',' ')} → ${new Date(d0[d0.length-1].t).toISOString().slice(0,16).replace('T',' ')} UTC`;
   $('#robTbl').innerHTML=`<thead><tr><th style="text-align:left">Total R</th>${cols.map(md=>`<th>${lab(md)}</th>`).join('')}</tr></thead><tbody>`+SYMS.map(s=>`<tr><td>${s}</td>${cols.map(md=>{ const x=summR(res[md][s]); const k=Math.min(1,Math.abs(x.totalR)/8); return `<td style="background:${A(x.totalR>=0?C.flow:C.down,.08+k*.6)};${k>.6?'color:#fff':''}">${x.n?(x.totalR>=0?'+':'')+x.totalR.toFixed(1)+'R · '+x.n:'no trades'}</td>`; }).join('')}</tr>`).join('')+'</tbody>';
-  $('#btNote').textContent=r.n<30?`Only ${r.n} trades: too few to judge.${feed==='live'?'':' The live app loads 5× more history.'}`:`${r.n} trades · avg ${(r.avgR>=0?'+':'')+r.avgR.toFixed(2)}R · max drawdown ${r.maxDD.toFixed(1)}R`;
+  $('#btNote').textContent=r.n<30?`Only ${r.n} trades: too few to judge. Try a longer period.`:`${r.n} trades · avg ${(r.avgR>=0?'+':'')+r.avgR.toFixed(2)}R · max drawdown ${r.maxDD.toFixed(1)}R`;
   log(`Backtest: ${r.n} trades, ${(r.totalR>=0?'+':'')+r.totalR.toFixed(1)}R on ${lab(cur)}.`);
 }
 
-$('#research').innerHTML='<b>Research run, 15–29 Sep 2026, 4 assets, 20,000 real 1-minute candles each, fees included.</b> 1m/15m Patronos Strategy lost money at every selectivity (median stop only 0.1% of price, so fees ate ~0.7R per trade); with the NY session filter and a 0.25% minimum stop it was roughly break-even (+0.02R, 112 trades). 5m/1h Selective with a 0.25% minimum stop made +0.32R per trade (73 trades, profit factor 1.57), which is why it is the default. The quant sleeve lost 4.5% behind its gate, so it stays in shadow. Two weeks is a small, in-sample window. <b>Percoco mode (added Dec 2026)</b> adds Craig Percoco\'s New York-open rules on top: trade only 9:30–11:30 NY time, require a liquidity sweep before the change of character, a decisive (big-bodied) close-through, and a gap overlapping the 50–61.8% retracement; fixed-dollar risk and a stop after 2 losses or 3 trades a day. He reports a win rate in the high 30s to 40s, carried by 1:4 targets. It has not been validated on this data yet: run the backtest (it now has a Percoco column) before trading it.';
+$('#research').remove();
 
 /* ---------- canvases ---------- */
 const CV=[];
