@@ -338,6 +338,11 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
 #pPro:fullscreen{overflow:auto;background:var(--panel)} #pPro:fullscreen .pcmain{height:calc(100vh - 330px)}
 .mrset{display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:10px}
 .mrset input[type=number]{width:70px;margin-left:6px;padding:4px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--paper);font-family:var(--mono);font-size:12px;color:var(--ink)}
+.pcom{min-height:260px;display:flex;align-items:center;justify-content:center;padding:24px}.pcomin{max-width:560px;text-align:center}.pcomh{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);margin-bottom:10px}.pcomin p{margin:0 0 10px}.pcomact{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+#pPro.min>:not(header):not(#pcMinBar){display:none!important}.pcminbar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:12px;color:var(--mute,inherit);padding:6px 2px}.pcminbar[hidden]{display:none}
+body.simple [data-adv]{display:none!important}
+#pcProTools[hidden]{display:none}
+body.simple [data-wide]{grid-column:1/-1}
 @media (max-width:720px){ .pcmain{height:380px} .pcsub{height:120px} .pctv{height:520px} }
 @media (max-width:1180px){ .s3,.s4,.s5{grid-column:span 6}.s6,.s7,.s8{grid-column:span 12} .hstats{order:3;width:100%;justify-content:space-between} }
 @media (max-width:720px){
@@ -352,48 +357,35 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
 <body>
 <div class="intro" id="intro" role="dialog" aria-modal="true" aria-label="Patronos">
   <canvas id="cvIntro" aria-hidden="true"></canvas>
-  <div class="ibar"><span><span class="blip"></span>Patronos · Systematic trading collective · <b>Access controlled</b></span><span id="iClock">—</span></div>
+  <div class="ibar"><span><span class="blip"></span>Patronos · Quant Trading Desk</span><span id="iClock">—</span></div>
   <section class="ihero">
     <div>
       <div class="ilogo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 326.000000 440.000000"><g transform="translate(0.000000,440.000000) scale(0.100000,-0.100000)" fill="currentColor"><path d="M1618 4259 l-77 -64 0 -387 -1 -388 85 0 85 0 -1 423 c-1 232 -4 435 -8 451 l-6 29 -77 -64z M1353 3936 l-73 -51 0 -287 c0 -159 2 -288 4 -288 3 0 39 18 80 41 l76 41 0 293 c0 162 -3 296 -7 298 -5 2 -41 -19 -80 -47z M1822 3685 l3 -296 73 -40 72 -40 0 290 0 290 -64 45 c-35 26 -69 46 -75 46 -8 0 -11 -80 -9 -295z M1015 3736 c-711 -350 -877 -1289 -320 -1814 81 -76 226 -172 261 -172 44 0 154 77 154 109 0 4 -26 19 -57 35 -236 115 -426 364 -479 625 -23 115 -15 324 16 431 76 265 259 491 487 603 l63 31 0 103 c0 57 -3 103 -8 103 -4 0 -57 -24 -117 -54z M2120 3687 l0 -104 42 -19 c120 -54 263 -177 346 -297 321 -466 199 -1080 -271 -1352 -47 -27 -86 -55 -87 -61 0 -20 77 -82 118 -94 34 -11 44 -10 83 10 117 59 255 185 338 309 361 534 192 1281 -365 1618 -52 31 -183 93 -198 93 -4 0 -6 -47 -6 -103z M1549 3319 c-288 -42 -579 -335 -619 -621 -24 -169 22 -305 163 -491 143 -187 154 -332 36 -461 -98 -107 -244 -132 -434 -72 -117 36 -257 46 -336 22 -251 -72 -367 -372 -229 -590 38 -59 44 -56 24 9 -34 108 3 233 92 314 99 91 200 103 399 47 66 -18 147 -37 180 -40 191 -22 392 82 482 249 27 50 33 55 33 34 1 -90 -79 -240 -172 -324 -92 -85 -160 -112 -433 -174 -227 -52 -373 -189 -407 -381 -37 -212 135 -423 346 -424 88 -1 92 11 17 57 -185 115 -232 321 -104 458 56 60 110 82 261 104 346 51 572 239 649 540 l18 70 6 -605 c5 -575 7 -609 27 -694 27 -111 74 -256 83 -256 3 0 21 48 38 108 65 222 63 204 70 852 4 382 9 579 15 551 56 -289 292 -506 602 -557 163 -26 223 -42 266 -71 195 -133 149 -386 -97 -529 -38 -21 -7 -37 64 -32 128 9 246 89 303 206 48 97 49 234 2 332 -79 163 -194 237 -457 290 -222 46 -357 125 -442 260 -36 57 -75 165 -75 209 0 35 0 35 27 -20 36 -73 133 -169 207 -203 141 -67 257 -68 479 -5 185 53 309 31 401 -71 74 -82 98 -177 72 -280 -20 -76 -17 -82 17 -33 101 146 80 355 -49 493 -116 124 -259 149 -502 86 -156 -40 -232 -45 -308 -19 -142 47 -221 159 -212 301 5 84 35 150 117 262 112 151 151 254 151 400 0 380 -411 753 -771 699z m-374 -895 c139 -65 226 -165 241 -278 l7 -46 -94 49 c-154 81 -205 140 -224 259 -8 50 -4 51 70 16z m975 -4 c0 -79 -72 -193 -145 -230 -16 -8 -61 -32 -99 -53 -38 -20 -71 -36 -73 -33 -9 8 20 104 45 149 34 63 97 118 185 162 85 42 87 43 87 5z M1375 1123 c-22 -31 -80 -92 -130 -137 -234 -211 -283 -275 -307 -403 -37 -201 132 -390 340 -381 75 3 89 19 40 44 -92 47 -159 129 -179 220 -23 102 10 180 134 322 92 106 141 213 151 335 5 70 1 70 -49 0z M1830 1153 c1 -120 59 -253 166 -378 130 -153 159 -257 101 -371 -27 -53 -104 -132 -155 -158 -101 -52 77 -66 188 -14 125 57 185 154 185 298 0 159 -32 208 -291 446 -60 56 -125 125 -144 153 -40 58 -50 63 -50 24z"/></g></svg></div>
       <h2 class="iname">PATRONOS</h2>
-      <div class="itag">Eight arms · one mind</div>
+      <div class="itag">Systematic crypto trading · paper, futures and spot</div>
       <div class="iboot" id="iBoot" aria-live="polite"></div>
-      <div class="iact"><button class="ibtn go" id="iEnter">Enter the desk</button><button class="ibtn" id="iDoss">Read the dossier</button></div>
+      <div class="iact"><button class="ibtn go" id="iEnter">Open the desk</button><button class="ibtn" id="iDoss">About Patronos</button></div>
       <div class="ihint">Press Enter to continue</div>
     </div>
   </section>
   <div class="idoss" id="iDossier">
-    <div class="isec"><h3>Who we are</h3><div>
-      <p class="lead">Patronos is a private collective of systematic traders and the machines they build.</p>
-      <p>We do not sell signals or promises. We run strategies, measure every one of them in the open, and let the numbers decide what survives. Members are called operators. Every operator runs the same desk: one strategy doctrine, an agent that never stops searching for better settings, and a risk layer nobody can switch off.</p>
+    <div class="isec"><h3>What it is</h3><div>
+      <p class="lead">Patronos is a trading desk for crypto that finds setups, sizes risk and manages every trade by the same rules.</p>
+      <p>It watches Binance markets in real time, checks each setup against a written strategy, and shows entry, take profit and stop loss on the chart before anything is placed. Start on paper, move to the Binance testnet, and trade your own account only when you choose to.</p>
     </div></div>
-    <div class="isec"><h3>The doctrine</h3><div>
-      <p>Most trading tools give you more: more indicators, more alerts, more noise. Patronos starts from the opposite idea. Fewer rules, executed the same way every time, judged honestly.</p>
-      <p>The octopus is that idea in one shape. Eight arms work on their own: a price-action strategy, a quant core, a prediction-market desk, an agent, a news and calendar watch. One mind decides where capital goes, and the risk layer can pull every arm back at once. The three bars above its head are the growth we work toward, earned one measured trade at a time.</p>
-      <p>Nothing is trusted until it is tested. Every configuration the agent proposes is backtested on real exchange data with fees, then judged on data it has never seen. Most are killed. The few that survive go to paper first.</p>
+    <div class="isec"><h3>Features</h3><div class="igrid">
+      <div><i>01</i><b>Strategies</b><span>Patronos Strategy and a New York open session mode: liquidity sweep, displacement, 50–61.8% entry, 4R target.</span></div>
+      <div><i>02</i><b>Pro charts</b><span>Patronos Pro with indicators and drawing tools, plus TradingView and OpenMarket.</span></div>
+      <div><i>03</i><b>Binance futures and spot</b><span>Long and short on USD-M futures, long on spot. Every order goes out with its stop and target.</span></div>
+      <div><i>04</i><b>Backtest and journal</b><span>Walk-forward tests on real candles with fees, an equity curve and a trade journal you can export.</span></div>
     </div></div>
-    <div class="isec"><h3>Principles</h3><div class="igrid">
-      <div><i>01</i><b>Structure before signals</b><span>Trades begin with a change of character on the chart, not with an indicator crossing.</span></div>
-      <div><i>02</i><b>Every trade in R</b><span>Risk is fixed before entry. Wins and losses are measured as multiples of it.</span></div>
-      <div><i>03</i><b>Capital follows proof</b><span>A configuration earns allocation only after it wins on data it has not seen.</span></div>
-      <div><i>04</i><b>The kill switch is sacred</b><span>A daily loss limit and an event guard can stop the whole desk, and nothing overrides them.</span></div>
-    </div></div>
-    <div class="isec"><h3>The system</h3><div class="igrid">
-      <div><i>Arm 1</i><b>Patronos Strategy</b><span>Higher-timeframe context, change of character, fair value gap at the 61.8% retracement, 4R target.</span></div>
-      <div><i>Arm 2</i><b>The Agent</b><span>Generates strategy configurations, backtests them, kills the weak and deploys the champion. Around the clock.</span></div>
-      <div><i>Arm 3</i><b>Quant core</b><span>Momentum, mean reversion and order flow, blended by live information coefficient under an online learner.</span></div>
-      <div><i>Arm 4</i><b>Prediction desk</b><span>Crypto prediction markets priced against a volatility model; only clear, short-dated mispricings.</span></div>
-      <div><i>Arm 5</i><b>Event watch</b><span>Economic calendar and headlines. Trading pauses around high-impact releases.</span></div>
-      <div><i>Oversight</i><b>Risk layer</b><span>Correlation cap, daily loss limit, per-order size limits. It answers to no one.</span></div>
-    </div></div>
-    <div class="isec"><h3>Access</h3><div class="igrid">
-      <div><i>Circle I</i><b>Observer</b><span>The full desk on paper. Watch the agent work before trusting it.</span></div>
-      <div><i>Circle II</i><b>Operator</b><span>Live venues. The champion configuration trades your own account through your own keys.</span></div>
-      <div><i>Circle III</i><b>Syndicate</b><span>Shared strategy vaults with profit share. By invitation, once the track record exists.</span></div>
-      <div><i>Rule</i><b>No guarantees</b><span>Nobody here promises returns. Markets can take everything; size accordingly.</span></div>
+    <div class="isec"><h3>Risk controls</h3><div class="igrid">
+      <div><i>R</i><b>Risk set before entry</b><span>Every trade is sized from its stop. Results are measured in R.</span></div>
+      <div><i>Day</i><b>Daily limits</b><span>A daily loss limit and a trade cap stop the desk for the day.</span></div>
+      <div><i>News</i><b>Event guard</b><span>Trading pauses around high-impact economic releases.</span></div>
+      <div><i>Keys</i><b>Keys stay on your server</b><span>Exchange keys never touch the browser. Order size and leverage are capped on the server.</span></div>
     </div>
-      <div class="ifoot" style="margin-top:24px"><span>Patronos · Identity withheld</span><span>Paper trading · not investment advice</span></div>
+      <div class="ifoot" style="margin-top:24px"><span>Patronos Quant</span><span>Trading involves risk · not investment advice</span></div>
     </div></div>
   </div>
 </div>
@@ -410,13 +402,14 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     <button class="btn" id="feedPill" title="Market data source"><span class="dot sim" id="feedDot"></span><span id="feedTxt">Connecting…</span></button>
     <div class="seg" id="speedSeg" role="group" aria-label="Replay speed"><button data-sp="1" aria-pressed="false">1×</button><button data-sp="4" aria-pressed="true">4×</button><button data-sp="12" aria-pressed="false">12×</button></div>
     <button class="btn solid" id="autoBtn" aria-pressed="true">Autopilot on</button>
-    <button class="btn" id="btnComms">Comms</button>
-    <button class="btn" id="btnHQ">HQ</button>
-    <button class="btn" id="btnLive">Go live</button>
+    <button class="btn" id="btnComms" data-adv>Comms</button>
+    <button class="btn" id="btnHQ" data-adv>HQ</button>
+    <button class="btn" id="btnLive" data-adv>Go live</button>
     <button class="btn" id="btnVenues">Venues</button>
     <button class="btn" id="btnRisk">Risk</button>
     <button class="btn" id="btnPlans">Plans</button>
     <button class="btn amber" id="btnInstall" hidden>Install app</button>
+    <button class="btn" id="btnView" title="Switch between the simple desk and the full research desk">Full desk</button>
     <button class="btn" id="btnTheme" aria-label="Toggle theme">◐</button>
     <span class="clock" id="clock">--:--:--</span>
   </div>
@@ -458,7 +451,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
   </section>
 
     <section class="p s12" id="pPro">
-    <header><h2>Pro chart</h2><div class="seg" id="pcTabs" role="tablist"><button data-tab="pro">Patronos Pro</button><button data-tab="tv">TradingView</button></div></header>
+    <header><h2>Pro chart</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="seg" id="pcTabs" role="tablist"><button data-tab="pro">Patronos Pro</button><button data-tab="tv">TradingView</button><button data-tab="om">OpenMarket</button></div><button class="chip-s" id="pcMin" aria-expanded="true" title="Minimize this chart">— Minimize</button></div></header>
     <div class="pcbar">
       <input id="pcSym" list="pcSymList" class="pmsel" style="width:120px" aria-label="Symbol" spellcheck="false"><datalist id="pcSymList"></datalist>
       <div class="seg" id="pcTf" role="group" aria-label="Timeframe"></div>
@@ -471,7 +464,9 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     </div>
     <div id="pcProBox"><div class="pcwrap"><div id="pcLegend" class="pclegend"></div><div id="pcMain" class="pcmain"></div></div><div id="pcSub" class="pcsub"></div><div class="cap" id="pcState"></div></div>
     <div id="pcTvBox" class="pctv" hidden></div>
-    <p class="fine">Charts by TradingView: Lightweight Charts™ engine for Patronos Pro, and the official TradingView widget in the second tab. Market data from Binance.</p>
+    <div id="pcOmBox" class="pcom" hidden></div>
+    <div id="pcMinBar" class="pcminbar" hidden><span id="pcMinTxt"></span><button class="chip-s" id="pcRestore">Restore chart</button></div>
+    <p class="fine">Patronos Pro runs on the TradingView Lightweight Charts™ engine. The TradingView tab is the official TradingView widget. OpenMarket opens in its own window with its order-flow tools (footprint, heatmap, DOM, CVD). Market data from Binance.</p>
   </section>
 
 <section class="p s7" id="pPos">
@@ -508,7 +503,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     <p class="fine">Shadow mode tracks quant P&amp;L without putting capital behind it.</p>
   </section>
 
-  <section class="p s12" id="pAI">
+  <section class="p s12" id="pAI" data-adv>
     <header><h2>AI confirmation agent</h2><span class="cap" id="aiSrc">—</span></header>
     <div class="controls" style="align-items:center">
       <div class="seg" id="aiSeg" role="group" aria-label="AI confirmation mode"><button data-ai="off">Off</button><button data-ai="advisory">Advisory</button><button data-ai="gate">Gate</button></div>
@@ -519,7 +514,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     <ul class="ailist" id="aiList"></ul>
   </section>
 
-  <section class="p s12 hero" id="pPM">
+  <section class="p s12 hero" id="pPM" data-adv>
     <header><h2>Prediction terminal</h2><span class="cap" id="pmSrc">Polymarket · Kalshi · Manifold</span></header>
     <div class="controls" style="align-items:center;margin-bottom:10px">
       <input id="pmQ" class="pmq" placeholder="Search every venue: fed rate, bitcoin 100k, election…" aria-label="Search prediction markets">
@@ -540,7 +535,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
   </section>
 
 
-    <section class="p s12 hero" id="pMR">
+    <section class="p s12 hero" id="pMR" data-adv>
     <header><h2>Meme radar</h2><span class="cap" id="mrSrc">Scanning…</span></header>
     <div class="controls" style="align-items:center;margin-bottom:8px">
       <div class="seg" id="mrTabs" role="tablist"><button data-tab="wallets">Smart wallets</button><button data-tab="feed">Copy feed</button><button data-tab="copies">My copies</button><button data-tab="pools">Trending</button></div>
@@ -565,7 +560,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     <p class="fine">How wallets are ranked: we read every trade above $20 in the eight busiest trending Solana meme pools (GeckoTerminal), rebuild each wallet's buys and sells, and score profit in that window, win rate on closed positions and breadth across tokens. Wallets trading in the same block both ways are flagged as bots. The window is short (about an hour), so a "smart" wallet here can be lucky, an insider or a bundler. Real copies use Jupiter and are signed by you in Phantom; Patronos never holds your keys. Meme coins can go to zero in minutes.</p>
   </section>
 
-<section class="p s8" id="pLab">
+<section class="p s8" id="pLab" data-adv>
     <header><h2>Strategy Lab</h2><div class="controls" style="margin:0;align-items:center"><select id="labTpl" class="pmsel" aria-label="Templates"></select><div class="seg" id="labMode" role="group" aria-label="Editor"><button data-mode="rules">Rules</button><button data-mode="code">Code</button></div></div></header>
     <div class="fld" style="max-width:360px"><label for="labName">Strategy name</label><input id="labName" maxlength="40"></div>
     <div id="labRules">
@@ -579,7 +574,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     <div id="labRes" style="margin-top:8px"></div>
   </section>
 
-  <section class="p s4" id="pCal">
+  <section class="p s4" id="pCal" data-wide>
     <header><h2>Economic calendar</h2><span class="cap" id="calSrc">This week</span></header>
     <div class="kill" id="guardBox" style="margin:0 0 10px"><span>Event guard</span><span id="guardTxt" style="font-family:var(--mono)">—</span></div>
     <ul class="check" id="calList" style="max-height:360px;overflow:auto"></ul>
@@ -592,13 +587,13 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     <div id="newsList" class="news"></div>
   </section>
 
-  <section class="p s8" id="pQuant">
+  <section class="p s8" id="pQuant" data-adv>
     <header><h2>Quant core</h2><span class="cap" id="qHdr">Signals per asset · refreshed on every bar close</span></header>
     <div class="scroll"><table id="qTbl"><thead><tr><th>Asset</th><th>Regime</th><th class="r">P(up)</th><th class="r">ML</th><th class="r">Mom</th><th class="r">MeanRev</th><th class="r">Flow</th><th class="r">Blend α</th><th class="r">Target</th></tr></thead><tbody></tbody></table></div>
     <div class="foot"><div><span>Allocation gate</span><b id="qGate">—</b></div><div><span>Shadow P&amp;L</span><b id="qShadow">—</b></div><div><span>Horizon</span><b id="qH">—</b></div><div><span>Rebalances</span><b id="qReb">0</b></div></div>
   </section>
 
-  <section class="p s4">
+  <section class="p s4" data-adv>
     <header><h2>Learner</h2><span class="cap">Online logistic model, scored before it learns</span></header>
     <div class="stat4">
       <div><span>Samples</span><b id="lrN">0</b></div>
@@ -610,12 +605,12 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     <div class="cap" style="margin-top:6px">Bars: live information coefficient per alpha. Only positive-IC alphas get weight.</div>
   </section>
 
-  <section class="p s8">
+  <section class="p s8" data-adv>
     <header><h2>Neural shell</h2><span class="cap">Live features → learned weights → probability the price is higher next horizon</span></header>
     <canvas id="cvNeural" style="height:330px"></canvas>
   </section>
 
-  <section class="p s4">
+  <section class="p s4" data-adv>
     <header><h2>Higher-timeframe context</h2><span class="cap" id="htfTf">1h</span></header>
     <ul class="check" id="htfList"></ul>
   </section>
@@ -631,7 +626,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     </div>
     <canvas id="cvBT" style="height:150px"></canvas>
     <div class="scroll" style="margin-top:10px"><table class="rob" id="robTbl"></table></div>
-    <div class="note" style="margin-top:10px" id="research"></div>
+    <div class="note" style="margin-top:10px" id="research" data-adv></div>
   </section>
 
   <section class="p s6">
@@ -640,7 +635,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     <div class="empty" id="jEmpty">Closed trades land here with their R multiple, so you can measure the strategy.</div>
   </section>
 
-  <section class="p s12 hero" id="pAgent">
+  <section class="p s12 hero" id="pAgent" data-adv>
     <header><h2>The Agent</h2><div class="controls" style="margin:0"><button class="btn amber" id="agRun">Start the agent</button><label class="cap" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="agAuto" style="accent-color:var(--amber)">Auto-deploy champion</label></div></header>
     <div class="cap" style="margin:-4px 0 8px">Self-improving loop: it breeds strategy configurations, backtests each on real candles, judges them on validation data, confirms on an untouched holdout, kills the losers and deploys the champion to paper.</div>
     <div class="agstages" id="agStages"></div>
@@ -657,7 +652,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     <div class="scroll"><table id="agTbl"><thead><tr><th>#</th><th>Family</th><th>Retracement</th><th class="r">Target</th><th class="r">Min stop</th><th class="r">Expiry</th><th>Runner</th><th class="r">In-sample</th><th class="r">Validation</th><th class="r">Holdout</th><th>Status</th></tr></thead><tbody></tbody></table></div>
   </section>
 
-  <section class="p s4">
+  <section class="p s4" data-adv>
     <header><h2>The loop</h2><span class="cap">Last setup scanned, step by step</span></header>
     <div class="loop" id="loop"></div>
     <div class="cap" style="margin-bottom:10px" id="loopNow">Waiting for the first change of character.</div>
@@ -671,13 +666,13 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     <div class="funnel" id="funnel"></div>
   </section>
 
-  <section class="p s4">
+  <section class="p s4" data-wide>
     <header><h2>Equity curve</h2><span class="cap">Net of fees · drawdown below</span></header>
     <canvas id="cvEq" style="height:180px"></canvas>
     <div class="foot"><div><span>Net</span><b id="eNet">—</b></div><div><span>Max DD</span><b id="eDD">—</b></div><div><span>Profit factor</span><b id="ePF">—</b></div></div>
   </section>
 
-  <section class="p s4">
+  <section class="p s4" data-adv>
     <header><h2>Volatility surface</h2><span class="cap">Realized vol by asset and lookback</span></header>
     <canvas id="cvVol" style="height:180px"></canvas>
     <div class="foot"><div><span>BTC vol</span><b id="vBtc">—</b></div><div><span>Most volatile</span><b id="vTop">—</b></div><div><span>Short vs long</span><b id="vTerm">—</b></div></div>
@@ -689,7 +684,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
   </section>
 </main>
 
-<p class="disc">Paper trading only. Replay mode plays back real Binance candles; live mode streams Binance public data when the app is hosted outside Claude. Backtests and paper results do not predict live results. Leveraged crypto trading can lose more than you expect. Patronos is software, not investment advice.</p>
+<p class="disc">Paper trading by default. Real orders go only through your own Patronos server and exchange keys, testnet first. Replay mode plays back real Binance candles; live mode streams Binance market data. Backtests and paper results do not predict live results. Leveraged crypto trading can lose more than you expect. Patronos is software, not investment advice.</p>
 <div class="ticker" aria-hidden="true"><div class="tk" id="tk"></div></div>
 <div class="hqv" id="hqView" role="dialog" aria-label="Patronos HQ"></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
@@ -776,6 +771,9 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
     if(!RM) requestAnimationFrame(draw); };
   requestAnimationFrame(draw);
   const enter=()=>{ if(el.classList.contains('gone')) return; el.classList.add('gone'); run=false; clearInterval(ci); setTimeout(()=>{ el.style.display='none'; window.dispatchEvent(new Event('px:entered')); },700); };
+  (function view(){ const b=document.getElementById('btnView'); let adv=false; try{ adv=localStorage.getItem('patronos.view')==='full'; }catch(e){}
+    const set=()=>{ document.body.classList.toggle('simple',!adv); b.textContent=adv?'Simple view':'Full desk'; b.setAttribute('aria-pressed',adv); };
+    b.onclick=()=>{ adv=!adv; try{ localStorage.setItem('patronos.view',adv?'full':'simple'); }catch(e){} set(); dispatchEvent(new Event('resize')); }; set(); })();
   document.getElementById('iEnter').onclick=enter;
   document.getElementById('iDoss').onclick=()=>document.getElementById('iDossier').scrollIntoView({behavior:RM?'auto':'smooth'});
   addEventListener('keydown',e=>{ if(e.key==='Enter'&&!el.classList.contains('gone')&&document.activeElement.id!=='iDoss') enter(); });
@@ -1595,7 +1593,7 @@ async function loadAcct(){ const el=$('#exAcct'); if(!onHost()){ el.textContent=
   try{ const r=await fetch(`/api/account?market=${S.exMarket==='spot'?'spot':'futures'}`,{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
     el.innerHTML=`<b>${j.testnet?'TESTNET':'LIVE MONEY'} · wallet ${usd(j.balance.wallet)} · available ${usd(j.balance.available)} · unrealized ${sgn(j.balance.unrealized)}</b><br>`+(j.holdings&&j.holdings.length?'Holdings: '+j.holdings.map(h=>`${esc(h.asset)} ${+(h.free+h.locked).toFixed(6)}`).join(' · ')+'<br>':'')+(j.positions.length?j.positions.map(p=>`${esc(p.symbol)} ${p.amt>0?'long':'short'} ${Math.abs(p.amt)} @ ${pfmt(p.entry)} · P&L ${sgn(p.pnl)}`).join('<br>'):'No open positions.')+(j.stops.length?'<br>'+j.stops.map(s=>`${esc(s.symbol)} ${esc(s.type)} @ ${pfmt(s.trigger)}`).join('<br>'):''); }
   catch(e){ el.textContent='Could not load the account: '+e.message; } }
-async function checkExec(){ const el=$('#exStatus'); if(!onHost()){ el.textContent='The execution server runs on your deployed Patronos (Vercel). Not reachable from this preview.'; return false; }
+async function checkExec(){ const el=$('#exStatus'); if(!onHost()){ el.textContent='The execution server runs on your deployed Patronos (Vercel). Not reachable offline.'; return false; }
   try{ const j=await getJSON('/api/order'); exInfo=j; acctBadge(); if(S.exMarket==='spot'&&!j.spotConfigured){ el.textContent='Spot keys are not set. Add BINANCE_SPOT_API_KEY and BINANCE_SPOT_API_SECRET in Vercel.'; return false; } el.textContent=j.configured?`Connected: ${j.venue}${j.testnet?' · TESTNET':' · LIVE MONEY'} · max ${j.maxNotional} USDT per order`:'Server is up but keys are not set. Add BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN in Vercel settings.'; return j.configured; }
   catch(e){ el.textContent='Execution server not reachable.'; return false; } }
 /* exchange-side protection: entries go out as a bracket (market + stop on the exchange), stop moves and closes follow the desk */
@@ -1901,7 +1899,7 @@ function renderPMX(){
     body.innerHTML=rows.map(r=>`<tr><td>${plat(r.platform)}</td><td style="font-family:var(--sans);white-space:normal;min-width:240px">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" style="color:inherit">${esc(r.q)}</a>`:esc(r.q)}</td><td class="r">${exp(r.end)}</td><td class="r">${cents(r.bid)} / ${cents(r.ask)}</td><td class="r">${pctc(r.fair)}</td><td class="r ${r.edge>0?'up':'down'}">${r.edge>=0?'+':''}${(r.edge*100).toFixed(1)}¢</td><td>${r.sig?`<span class="tone ${r.sig==='YES'?'p':'n'}">Buy ${r.sig}</span>`:'<span class="mut">—</span>'}</td></tr>`).join('')||'<tr><td colspan="7" class="mut">No crypto markets loaded.</td></tr>';
   } else if(PMX.tab==='search'){
     head.innerHTML='<tr><th>Venue</th><th>Market</th><th class="r">Closes</th><th class="r">Price</th><th class="r">Cross-venue view</th><th class="r">Gap</th><th class="r">Volume</th></tr>';
-    body.innerHTML=PMX.searching?'<tr><td colspan="7" class="mut">Searching Polymarket, Kalshi and Manifold…</td></tr>':PMX.results.length?PMX.results.map(r=>`<tr><td>${plat(r.platform)}${r.play?' <span class="mut" style="font-size:10px">play money</span>':''}</td><td style="font-family:var(--sans);white-space:normal;min-width:240px"><a href="${esc(r.url||'#')}" target="_blank" rel="noopener noreferrer" style="color:inherit">${esc(r.q)}</a></td><td class="r">${r.end?exp(r.end):'—'}</td><td class="r">${r.bid===r.ask?pctc(r.mid):`${cents(r.bid)} / ${cents(r.ask)}`}</td><td class="r">${r.view==null?'<span class="mut">no match</span>':`${pctc(r.view)} <span class="mut" style="font-size:10px">${r.model!=null?'model':r.peers+' venue'+(r.peers>1?'s':'')}</span>`}</td><td class="r ${r.gap==null?'mut':Math.abs(r.gap)>=.08?(r.gap>0?'up':'down'):''}">${r.gap==null?'—':(r.gap>=0?'+':'')+(r.gap*100).toFixed(1)+'¢'}</td><td class="r">${Math.round(r.vol).toLocaleString()}</td></tr>`).join(''):`<tr><td colspan="7" class="mut">${PMX.q?'No open markets matched.':'Type a question above: an event, an asset, a rate decision.'}${PMX.failed===3?' Search needs the live app; this preview blocks outside connections.':''}</td></tr>`;
+    body.innerHTML=PMX.searching?'<tr><td colspan="7" class="mut">Searching Polymarket, Kalshi and Manifold…</td></tr>':PMX.results.length?PMX.results.map(r=>`<tr><td>${plat(r.platform)}${r.play?' <span class="mut" style="font-size:10px">play money</span>':''}</td><td style="font-family:var(--sans);white-space:normal;min-width:240px"><a href="${esc(r.url||'#')}" target="_blank" rel="noopener noreferrer" style="color:inherit">${esc(r.q)}</a></td><td class="r">${r.end?exp(r.end):'—'}</td><td class="r">${r.bid===r.ask?pctc(r.mid):`${cents(r.bid)} / ${cents(r.ask)}`}</td><td class="r">${r.view==null?'<span class="mut">no match</span>':`${pctc(r.view)} <span class="mut" style="font-size:10px">${r.model!=null?'model':r.peers+' venue'+(r.peers>1?'s':'')}</span>`}</td><td class="r ${r.gap==null?'mut':Math.abs(r.gap)>=.08?(r.gap>0?'up':'down'):''}">${r.gap==null?'—':(r.gap>=0?'+':'')+(r.gap*100).toFixed(1)+'¢'}</td><td class="r">${Math.round(r.vol).toLocaleString()}</td></tr>`).join(''):`<tr><td colspan="7" class="mut">${PMX.q?'No open markets matched.':'Type a question above: an event, an asset, a rate decision.'}${PMX.failed===3?' Search needs an internet connection.':''}</td></tr>`;
   } else if(PMX.tab==='arb'){
     head.innerHTML='<tr><th>Buy YES on</th><th>Buy NO on</th><th>Market</th><th class="r">Cost per pair</th><th class="r">Locked profit</th><th class="r">Expires</th></tr>';
     body.innerHTML=PMX.arbs.length?PMX.arbs.slice(0,20).map(x=>`<tr><td>${plat(x.a.platform)} ${cents(x.a.ask)}</td><td>${plat(x.b.platform)} ${cents(1-x.b.bid)}</td><td style="font-family:var(--sans);white-space:normal;min-width:240px">${esc(x.a.asset)} above ${pfmt(x.a.K)} ≈ ${pfmt(x.b.K)}</td><td class="r">${(x.cost*100).toFixed(1)}¢</td><td class="r up">+${(x.profit*100).toFixed(1)}¢</td><td class="r">${exp(x.a.end)}</td></tr>`).join(''):'<tr><td colspan="7" class="mut">No cross-venue pair costs less than $1 after fees right now. The scan runs every minute; strikes must match within 0.25% and expiries within 3 hours, and settlement sources can still differ.</td></tr>';
@@ -2220,7 +2218,7 @@ reg('cvStream',(o,t)=>{ const {ctx,w,h}=o, W=CX.watch, f=W&&W.frame; ctx.fillSty
   const steps=(t,list)=>{ $('#insTxt').textContent=t; $('#insSteps').innerHTML=list.map(x=>`<li>${x}</li>`).join(''); const d=$('#dlgInstall'); d.returnValue=''; d.showModal(); };
   btn.onclick=async()=>{
     if(deferred){ deferred.prompt(); const r=await deferred.userChoice.catch(()=>null); deferred=null; if(!r||r.outcome!=='accepted') btn.hidden=false; return; }
-    if(!onHost()) return steps('Install works on the live site, not inside this preview.',['Open <b>patronos-quant.vercel.app</b> on your phone.','Tap <b>Install app</b> at the top.']);
+    if(!onHost()) return steps('Install works from the desk\'s web address.',['Open the desk\'s web address on your phone.','Tap <b>Install app</b> at the top.']);
     if(iOS) return steps('On iPhone and iPad, install from Safari:',['Open this page in <b>Safari</b>.','Tap the <b>Share</b> button (square with an arrow).','Choose <b>Add to Home Screen</b>, then <b>Add</b>.']);
     steps('On Android, install from Chrome:',['Open this page in <b>Chrome</b>.','Tap the <b>⋮</b> menu.','Choose <b>Install app</b> (or <b>Add to Home screen</b>).']);
   };
@@ -2272,7 +2270,7 @@ function renderAI(){ const el=$('#aiList'); if(!el) return;
   el.innerHTML=AI.reviews.slice(0,14).map(r=>`<li class="aiv ${r.decision==='approve'?'ok':'no'}"><div><b>${r.decision==='approve'?'Approved':'Rejected'}</b> ${r.kind} ${r.side} ${r.sym} · ${r.confidence}% <span class="mut">· ${new Date(r.t).toTimeString().slice(0,5)} · ${esc(r.model)}${r.cost?` · $${r.cost.toFixed(4)}`:''}</span></div><div>${esc(r.summary||'')}</div>${(r.reasons||[]).length?`<div class="up">+ ${r.reasons.map(esc).join(' · ')}</div>`:''}${(r.risks||[]).length?`<div class="down">− ${r.risks.map(esc).join(' · ')}</div>`:''}</li>`).join('')||'<li class="mut">No reviews yet. The agent reviews every setup the strategy or your Lab strategy produces.</li>';
   const n=AI.reviews.length, ap=AI.reviews.filter(r=>r.decision==='approve').length;
   $('#aiStats').textContent=`${n} reviews · ${n?Math.round(ap/n*100):0}% approved · spent $${AI.spent.toFixed(3)} on the model`;
-  $('#aiSrc').textContent=AI.server&&AI.server.configured?`Claude (${AI.server.model}) on your server`:onHost()?'Local rules · add ANTHROPIC_API_KEY in Vercel to use Claude':'Local rules in this preview'; }
+  $('#aiSrc').textContent=AI.server&&AI.server.configured?`Claude (${AI.server.model}) on your server`:onHost()?'Local rules · add ANTHROPIC_API_KEY in Vercel to use Claude':'Local rules'; }
 async function checkAI(){ if(!onHost()){ AI.server=null; renderAI(); return; } try{ AI.server=await getJSON('/api/confirm'); }catch(e){ AI.server=null; } renderAI(); }
 segSet('#aiSeg','ai',S.ai); $('#aiMin').value=String(S.aiMin);
 $('#aiSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-ai]'); if(!b) return; S.ai=b.dataset.ai; saveS(); segSet('#aiSeg','ai',S.ai); toast({off:'AI confirmation off: setups go straight to orders.',advisory:'Advisory: the agent reviews every setup and logs its view, but never blocks.',gate:'Gate: an order is placed only if the agent approves it.'}[S.ai]); });
@@ -2425,7 +2423,7 @@ function renderMR(){ const d=MR.data; segSet('#mrTabs','tab',MR.tab); segSet('#m
 
 /* ================= PRO CHART · TradingView Lightweight Charts + official TradingView widget ================= */
 const PC={sym:store.get('pcSym','BTCUSDT'),tf:store.get('pcTf','15m'),type:store.get('pcType','candles'),ind:Object.assign({ema20:true,ema50:true,ema200:false,bb:false,vwap:false,vol:true,rsi:true,macd:false},store.get('pcInd',{})),
-  log:false,tool:'cross',draw:store.get('pcDraw',{}),bars:[],chart:null,sub:null,main:null,s:{},subS:{},ws:null,tab:'pro',pending:null,ready:false,live:false,lines:[],trendSeries:[],posLines:[]};
+  log:false,tool:'cross',draw:store.get('pcDraw',{}),bars:[],chart:null,sub:null,main:null,s:{},subS:{},ws:null,tab:store.get('pcTab','pro'),min:store.get('pcMin',false),pending:null,ready:false,live:false,lines:[],trendSeries:[],posLines:[]};
 const PCTF=['1m','3m','5m','15m','30m','1h','2h','4h','1d','1w'], TVI={'1m':'1','3m':'3','5m':'5','15m':'15','30m':'30','1h':'60','2h':'120','4h':'240','1d':'D','1w':'W'};
 const PCSYMS=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','SUIUSDT','PEPEUSDT','WIFUSDT','TONUSDT','TRXUSDT','LTCUSDT','NEARUSDT','APTUSDT','ARBUSDT','OPUSDT','INJUSDT'];
 function loadLW(){ return new Promise((res,rej)=>{ if(window.LightweightCharts) return res(); const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js'; s.onload=()=>res(); s.onerror=()=>rej(new Error('chart library failed to load')); document.head.appendChild(s); }); }
@@ -2491,19 +2489,27 @@ function pcStream(){ if(PC.ws){ try{ PC.ws.close(); }catch(e){} PC.ws=null; } if
     const now=Date.now(); if(k.x||now-lastFull>1500){ lastFull=now; pcSetData(false); } else { const t=PC.type; PC.main.update(t==='line'||t==='area'?{time:bar.time,value:bar.close}:t==='heikin'?heikin(b).pop():bar); } };
   ws.onclose=()=>{ if(PC.ws===ws) setTimeout(()=>{ if(PC.ws===ws) pcStream(); },3000); }; }
 async function pcLoad(){ $('#pcState').textContent='Loading…'; try{ await loadLW(); }catch(e){ $('#pcState').textContent='The chart library could not load.'; return; }
-  PC.bars=await pcFetch(PC.sym,PC.tf); if(!PC.bars.length){ $('#pcState').textContent=`No ${PC.tf} data for ${PC.sym} in this preview. The live app loads any Binance symbol and timeframe.`; if(PC.chart) PC.main.setData([]); return; }
+  PC.bars=await pcFetch(PC.sym,PC.tf); if(!PC.bars.length){ $('#pcState').textContent=`No ${PC.tf} data for ${PC.sym} offline. Online, the desk loads any Binance symbol and timeframe.`; if(PC.chart) PC.main.setData([]); return; }
   $('#pcState').textContent=''; if(!PC.ready){ PC.ready=true; pcBuild(); } else pcSetData(true); pcDrawings(); pcStream(); }
 function pcRender(){ segSet('#pcTf','tf',PC.tf); segSet('#pcTabs','tab',PC.tab); $('#pcType').value=PC.type; $('#pcSym').value=PC.sym;
   document.querySelectorAll('#pcInd [data-ind]').forEach(b=>b.setAttribute('aria-pressed',!!PC.ind[b.dataset.ind])); document.querySelectorAll('#pcTools [data-tool]').forEach(b=>b.setAttribute('aria-pressed',PC.tool===b.dataset.tool));
-  $('#pcProBox').hidden=PC.tab!=='pro'; $('#pcTvBox').hidden=PC.tab!=='tv'; if(PC.tab==='tv') pcTV(); }
-function pcTV(){ const box=$('#pcTvBox'); if(!onHost()){ box.innerHTML='<p class="cap" style="padding:20px">The official TradingView chart opens on the live app (patronos-quant.vercel.app). This preview cannot load outside pages.</p>'; return; }
+  $('#pcProBox').hidden=PC.tab!=='pro'; $('#pcTvBox').hidden=PC.tab!=='tv'; $('#pcOmBox').hidden=PC.tab!=='om'; $('#pcProTools').hidden=PC.tab!=='pro'; if(PC.tab==='tv') pcTV(); if(PC.tab==='om') pcOM(); pcMinSet(); }
+function pcOM(){ const box=$('#pcOmBox'), base=PC.sym.replace(/USDT$/,'');
+  box.innerHTML=`<div class="pcomin"><div class="pcomh">OpenMarket</div><p>Order-flow charting for ${esc(base)}/USDT: footprint candles, liquidity heatmap, DOM and cumulative volume delta across 29 crypto exchanges.</p><p class="cap">OpenMarket does not allow other apps to embed its chart, so it opens in its own window next to this desk. Your Patronos positions, entries and stops stay on the Patronos Pro tab.</p><div class="pcomact"><button class="btn solid" id="pcOmGo">Open ${esc(base)} in OpenMarket ↗</button><button class="btn" id="pcOmBack">Back to Patronos Pro</button></div></div>`;
+  $('#pcOmGo').onclick=()=>{ const w=window.open('https://openmarket.xyz/','openmarket','width=1440,height=900'); if(w) try{ w.opener=null; }catch(e){} };
+  $('#pcOmBack').onclick=()=>{ PC.tab='pro'; pcRender(); if(!PC.ready) pcLoad(); }; }
+function pcMinSet(){ const m=!!PC.min, w=$('#pPro'); w.classList.toggle('min',m); $('#pcMin').textContent=m?'▢ Restore':'— Minimize'; $('#pcMin').setAttribute('aria-expanded',!m); $('#pcMinBar').hidden=!m;
+  $('#pcMinTxt').textContent=m?`${PC.sym.replace(/USDT$/,'')}/USDT · ${PC.tf} · ${PC.tab==='tv'?'TradingView':PC.tab==='om'?'OpenMarket':'Patronos Pro'} (minimized)`:''; }
+function pcTV(){ const box=$('#pcTvBox'); if(!onHost()){ box.innerHTML='<p class="cap" style="padding:20px">The TradingView chart needs an internet connection to tradingview.com. It loads when the desk runs on its web address.</p>'; return; }
   const dark=pcTheme().dark, src=`https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent('BINANCE:'+PC.sym+'.P')}&interval=${TVI[PC.tf]}&theme=${dark?'dark':'light'}&style=1&timezone=Etc%2FUTC&withdateranges=1&hide_side_toolbar=0&allow_symbol_change=1&save_image=1&details=1&calendar=0&locale=en`;
   if(box.dataset.src!==src){ box.dataset.src=src; box.innerHTML=`<iframe title="TradingView chart" src="${src}" style="width:100%;height:100%;border:0" allowfullscreen></iframe>`; } }
 (function wirePC(){
   $('#pcTf').innerHTML=PCTF.map(t=>`<button data-tf="${t}">${t==='1d'?'1D':t==='1w'?'1W':t}</button>`).join('');
   $('#pcSymList').innerHTML=PCSYMS.map(s=>`<option value="${s}">`).join('');
   $('#pcTf').addEventListener('click',e=>{ const b=e.target.closest('[data-tf]'); if(!b) return; PC.tf=b.dataset.tf; store.set('pcTf',PC.tf); pcRender(); if(PC.tab==='pro') pcLoad(); });
-  $('#pcTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-tab]'); if(!b) return; PC.tab=b.dataset.tab; pcRender(); if(PC.tab==='pro'&&!PC.ready) pcLoad(); });
+  $('#pcTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-tab]'); if(!b) return; PC.tab=b.dataset.tab; store.set('pcTab',PC.tab); if(PC.min){ PC.min=false; store.set('pcMin',false); } pcRender(); if(PC.tab==='pro'&&!PC.ready) pcLoad(); });
+  const pcToggleMin=()=>{ PC.min=!PC.min; store.set('pcMin',PC.min); pcRender(); if(!PC.min&&PC.tab==='pro'){ if(!PC.ready) pcLoad(); else setTimeout(()=>{ try{ PC.chart&&PC.chart.timeScale().fitContent(); dispatchEvent(new Event('resize')); }catch(e){} },30); } };
+  $('#pcMin').onclick=pcToggleMin; $('#pcRestore').onclick=pcToggleMin;
   $('#pcSym').addEventListener('change',e=>{ const v=e.target.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''); if(!v) return; PC.sym=v.endsWith('USDT')?v:v+'USDT'; store.set('pcSym',PC.sym); pcRender(); if(PC.tab==='pro') pcLoad(); });
   $('#pcType').onchange=e=>{ PC.type=e.target.value; store.set('pcType',PC.type); if(PC.ready) pcBuild(); };
   $('#pcInd').addEventListener('click',e=>{ const b=e.target.closest('[data-ind]'); if(!b) return; const k=b.dataset.ind; PC.ind[k]=!PC.ind[k]; if(k==='rsi'&&PC.ind.rsi) PC.ind.macd=false; if(k==='macd'&&PC.ind.macd) PC.ind.rsi=false; store.set('pcInd',PC.ind); pcRender(); if(PC.ready) pcBuild(); });
@@ -2531,7 +2537,7 @@ function onboard(){ const d=$('#dlgWelcome'); d.returnValue='';
   catch(e){ if(typeof SNAP!=='undefined'&&SNAP) startReplay(); else { $('#feedTxt').textContent='Binance unreachable · retrying'; $('#feedDot').className='dot off'; setTimeout(()=>location.reload(),15000); return; } }
   renderFast(); renderSlow(); requestAnimationFrame(frame);
   await Promise.all([loadCal(),loadNews(),loadMk(),loadKalshi()]); renderExt(); guardTick();
-  boot('Prediction markets priced',pmRows.length+' contracts'); const gN=guardNow(); boot('Event guard',gN.next?'next: '+gN.next.t:'armed'); boot('Desk ready','press Enter');
+  if(S.pm&&S.pm!=='off') boot('Prediction markets priced',pmRows.length+' contracts'); const gN=guardNow(); boot('Event guard',gN.next?'next: '+gN.next.t:'armed'); boot('Desk ready','press Enter');
   setInterval(()=>{ renderExt(); guardTick(); },5000); setInterval(()=>{ loadMk(); loadKalshi(); },60000); setInterval(()=>{ loadCal(); loadNews(); },600000);
   if(S.mirror) checkExec();
   if(!store.get('onboarded',false)&&!VIA_LINK){ if(window.__pxIntro&&window.__pxIntro()) window.addEventListener('px:entered',()=>setTimeout(onboard,200),{once:true}); else setTimeout(onboard,400); }
