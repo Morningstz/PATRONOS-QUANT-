@@ -23,7 +23,7 @@ Percoco strategy rules and the calendar/news feeds the desk already asks for.
 
 - Testnet unless `BINANCE_TESTNET=false` **and** `LIVE_TRADING_CONFIRM=I_UNDERSTAND_REAL_MONEY`.
 - Every request needs the `x-exec-token` header to match `EXEC_TOKEN` (constant-time compare).
-- Symbol whitelist (`ALLOWED_SYMBOLS`), max notional per entry (`MAX_NOTIONAL_USD`, default $200), leverage cap (`MAX_LEVERAGE`, default 5).
+- Symbol whitelist (`ALLOWED_SYMBOLS`), max notional per entry (`MAX_NOTIONAL_USD`, default $200), leverage up to Binance's own limit per coin and size (leverage brackets); `MAX_LEVERAGE` can set a lower cap (default 125).
 - Binance-style pre-trade checks on every futures entry (nothing is sent if one fails): One-way position mode required; one position per symbol; margin mode set first (`MARGIN_TYPE`, default ISOLATED, or chosen in the desk); leverage set and verified, and lowered to Binance's bracket limit for the size; size from the real balance (risk % capped by `MAX_RISK_PCT`, default 2) or a fixed USDT margin; initial margin + fees must fit the available balance; the stop must sit before the estimated liquidation price. `action:'preview'` returns these numbers without trading, and the desk shows them for confirmation.
 - A bracket is checked before anything is sent: the stop must be on the losing side of the mark price.
 - If the exchange rejects the stop, the entry is closed again at once. A position is never left without a stop.
@@ -82,7 +82,7 @@ Nothing here is financial advice. Leveraged futures can lose more than the stop 
 The desk's **Trade** panel works like the Binance order panel, through the same server and keys: USD-M futures (Isolated/Cross, leverage, Limit/Market, size in USDT or coin with 25–100% buttons, TP/SL, reduce-only) and Spot (Limit/Market buy and sell). Positions show entry, mark, liquidation, margin and PNL (ROE) with Market / 50% close and TP/SL edit; open orders and TP/SL can be cancelled; Assets shows balances and position mode. New futures positions pass the same margin, leverage and liquidation checks as the strategy, and every order is shown for confirmation first. API: `POST /api/order` with `manual:true` (see `lib/manual.js`).
 
 ### Leverage follows Binance
-By default (Venues → Leverage & margin → *Follow Binance*) every futures order, from the autopilot or the Trade panel, uses the leverage and margin mode set on Binance for that coin at the moment the order is sent (`leverage:'binance'`, `marginType:'binance'`). Changing the leverage or margin mode in the Trade panel changes it on Binance itself (`action:'leverage'`). The server cap `MAX_LEVERAGE` still applies: a higher Binance setting is lowered to the cap for that order.
+By default (Venues → Leverage & margin → *Follow Binance*) every futures order, from the autopilot or the Trade panel, uses the leverage and margin mode set on Binance for that coin at the moment the order is sent (`leverage:'binance'`, `marginType:'binance'`). Changing the leverage or margin mode in the Trade panel changes it on Binance itself (`action:'leverage'`). Leverage can go as high as Binance allows for that coin and size. If you set `MAX_LEVERAGE`, a higher Binance setting is lowered to it for that order.
 
 ### Live positions on the chart
 Open paper positions and the Binance futures positions (refreshed every 5 s) are shown above the top chart with live P&L, and the Binance entry, stop loss, take profit and liquidation levels are drawn on it.
