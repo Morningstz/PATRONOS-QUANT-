@@ -32,10 +32,24 @@ async function handler(req, res, deps = {}) {
   }
   const bx = deps.client || createClient(cfg);
   try {
-    const [bal, pos, algos, orders, mode, brk] = await Promise.all([
+    const [bal, pos, algos, orders, mode, brk, acc] = await Promise.all([
       bx.balances(), bx.positions(), bx.openAlgos().catch(() => []), bx.openOrders().catch(() => []), bx.positionMode().catch(() => null),
-      bx.allBrackets ? bx.allBrackets().catch(() => ({})) : {},
+      bx.allBrackets ? bx.allBrackets().catch(() => ({})) : {}, bx.accountInfo ? bx.accountInfo().catch(() => null) : null,
     ]);
+    const open = (pos || []).filter(p => +p.positionAmt);
+    const accPos = sym => ((acc && acc.positions) || []).find(x => x.symbol === sym && (x.positionSide || 'BOTH') === 'BOTH') || {};
+    // Margin ratio the way Binance shows it: maintenance margin / margin balance.
+    // Isolated: per position (isolated wallet + unrealized PNL). Cross: shared by all cross positions.
+    const isIso = p => String(p.marginType || '').toLowerCase() === 'isolated';
+    let crossMaint = 0, isoBalance = 0;
+    for (const p of open) {
+      const mm = +accPos(p.symbol).maintMargin || 0;
+      if (isIso(p)) isoBalance += (+p.isolatedWallet || 0) + (+p.unRealizedProfit || 0); else crossMaint += mm;
+    }
+    const marginBalance = acc ? +acc.totalMarginBalance || 0 : null;
+    const crossBalance = marginBalance != null ? marginBalance - isoBalance : null;
+    const crossRatio = crossBalance > 0 ? crossMaint / crossBalance * 100 : null;
+    const r2 = x => (x == null || !isFinite(x) ? null : +x.toFixed(2));
     // Leverage and margin mode as set on Binance for each allowed symbol (positionRisk lists every symbol, open or not).
     const settings = {};
     for (const sym of cfg.symbols) {
@@ -50,11 +64,17 @@ async function handler(req, res, deps = {}) {
       settings,
       oneWay: mode ? !(mode.dualSidePosition === true || mode.dualSidePosition === 'true') : null,
       balance: { asset: 'USDT', wallet: +usdt.balance || 0, available: +usdt.availableBalance || 0, unrealized: +usdt.crossUnPnl || 0 },
-      positions: (pos || []).filter(p => +p.positionAmt).map(p => {
-        const amt = +p.positionAmt, entry = +p.entryPrice, lev = +p.leverage || 1;
-        const margin = +p.isolatedMargin || Math.abs(amt) * entry / lev;
-        return { symbol: p.symbol, amt, entry, mark: +p.markPrice, pnl: +p.unRealizedProfit, leverage: lev, liq: +p.liquidationPrice,
-          marginType: p.marginType, margin: +margin.toFixed(2), notional: +Math.abs(amt * +p.markPrice).toFixed(2), roe: margin ? +(+p.unRealizedProfit / margin * 100).toFixed(2) : 0 };
+      account: { marginBalance: r2(marginBalance), maintMargin: acc ? r2(+acc.totalMaintMargin) : null, initialMargin: acc ? r2(+acc.totalInitialMargin) : null, marginRatio: r2(crossRatio) },
+      positions: open.map(p => {
+        const amt = +p.positionAmt, entry = +p.entryPrice, lev = +p.leverage || 1, pnl = +p.unRealizedProfit, a = accPos(p.symbol);
+        const iso = isIso(p), notional = Math.abs(amt * +p.markPrice), maint = +a.maintMargin || null;
+        const initMargin = +a.initialMargin || notional / lev;
+        const isoMargin = (+p.isolatedWallet || 0) + pnl;
+        const margin = iso ? isoMargin : initMargin;
+        const ratio = iso ? (isoMargin > 0 && maint ? maint / isoMargin * 100 : null) : crossRatio;
+        return { symbol: p.symbol, amt, entry, breakEven: +p.breakEvenPrice || null, mark: +p.markPrice, pnl, leverage: lev, liq: +p.liquidationPrice,
+          marginType: p.marginType, margin: r2(margin), maintMargin: r2(maint), marginRatio: r2(ratio), notional: r2(notional),
+          roe: initMargin ? r2(pnl / (iso ? (+p.isolatedWallet || initMargin) : initMargin) * 100) : 0 };
       }),
       orders: (orders || []).map(o => ({ symbol: o.symbol, orderId: o.orderId, side: o.side, type: o.type, price: +o.price, qty: +o.origQty, filled: +o.executedQty, reduceOnly: !!o.reduceOnly, time: o.time })),
       stops: (Array.isArray(algos) ? algos : algos.orders || []).map(a => ({ symbol: a.symbol, side: a.side, type: a.orderType || a.type, trigger: +a.triggerPrice, algoId: a.algoId })),

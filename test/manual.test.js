@@ -132,3 +132,14 @@ test('margin mode change is refused while a position is open', async () => {
   const r = await run({ action: 'leverage', marginType: 'CROSSED' }, c);
   assert.equal(r.code, 409);
 });
+
+test('add isolated margin goes to Binance; cross is refused', async () => {
+  const c = fx({ pos: 0.01, marginType: 'isolated' }); c.positionMargin = async (s, a, t) => { c.calls.push(['pm', a, t]); return { code: 200 }; };
+  const r = await run({ action: 'margin', amount: 25, type: 'add' }, c);
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.calls.find(x => x[0] === 'pm'), ['pm', 25, 1]);
+  const big = await run({ action: 'margin', amount: 5000, type: 'add' }, c);
+  assert.equal(big.code, 400);
+  const x = fx({ pos: 0.01, marginType: 'cross' }); x.positionMargin = async () => ({});
+  assert.equal((await run({ action: 'margin', amount: 10 }, x)).code, 409);
+});
