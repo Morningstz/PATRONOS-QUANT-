@@ -143,3 +143,35 @@ test('add isolated margin goes to Binance; cross is refused', async () => {
   const x = fx({ pos: 0.01, marginType: 'cross' }); x.positionMargin = async () => ({});
   assert.equal((await run({ action: 'margin', amount: 10 }, x)).code, 409);
 });
+
+function fxSmart(opts) {
+  const c = fx(opts);
+  c.conditionalQty = async (s, side, type, px, q) => { c.calls.push(['condQty', side, type, px, q]); return { algoId: 200 + c.calls.length }; };
+  c.trailing = async (s, side, q, rate, act) => { c.calls.push(['trail', side, q, rate, act]); return { algoId: 300 + c.calls.length }; };
+  return c;
+}
+
+test('smart trade: risk sizing, 3 TP rungs that add up to the position, trailing stop', async () => {
+  const r = await run({ action: 'order', side: 'BUY', type: 'MARKET', riskUsd: 50, sl: 49500, leverage: 10, marginType: 'ISOLATED',
+    tps: [{ price: 51000, pct: 20 }, { price: 50500, pct: 50 }, { price: 52000, pct: 30 }], trail: { rate: 1.2 } }, fxSmart());
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  const mkt = r.calls.find(c => c[0] === 'market');
+  assert.equal(mkt[2], 0.1); // 50 USDT / 500 stop distance
+  const rungs = r.calls.filter(c => c[0] === 'condQty');
+  assert.deepEqual(rungs.map(c => c[3]), [50500, 51000, 52000]); // sorted nearest first
+  assert.deepEqual(rungs.map(c => c[4]), [0.05, 0.02, 0.03]);
+  assert.ok(r.calls.some(c => c[0] === 'cond' && c[2] === 'STOP_MARKET' && c[3] === 49500));
+  const tr = r.calls.find(c => c[0] === 'trail');
+  assert.deepEqual(tr.slice(1, 4), ['SELL', 0.1, 1.2]);
+  assert.equal(r.body.tps.length, 3);
+});
+
+test('smart trade refuses rungs above 100% and a rung below the minimum quantity', async () => {
+  let r = await run({ action: 'order', side: 'BUY', type: 'MARKET', sizeUsd: 500, leverage: 5, tps: [{ price: 51000, pct: 70 }, { price: 52000, pct: 40 }] }, fxSmart());
+  assert.equal(r.code, 400); assert.match(r.body.error, /100%/);
+  r = await run({ action: 'order', side: 'BUY', type: 'MARKET', sizeUsd: 100, leverage: 5, tps: [{ price: 51000, pct: 10 }, { price: 52000, pct: 90 }] }, fxSmart());
+  assert.equal(r.code, 400); assert.match(r.body.error, /minimum/);
+  assert.ok(!r.calls.some(c => c[0] === 'market'));
+  r = await run({ action: 'order', side: 'SELL', type: 'MARKET', riskUsd: 20, leverage: 5 }, fxSmart());
+  assert.equal(r.code, 400); assert.match(r.body.error, /stop loss/);
+});

@@ -77,7 +77,7 @@ async function handler(req, res, deps = {}) {
           roe: initMargin ? r2(pnl / (iso ? (+p.isolatedWallet || initMargin) : initMargin) * 100) : 0 };
       }),
       orders: (orders || []).map(o => ({ symbol: o.symbol, orderId: o.orderId, side: o.side, type: o.type, price: +o.price, qty: +o.origQty, filled: +o.executedQty, reduceOnly: !!o.reduceOnly, time: o.time })),
-      stops: (Array.isArray(algos) ? algos : algos.orders || []).map(a => ({ symbol: a.symbol, side: a.side, type: a.orderType || a.type, trigger: +a.triggerPrice, algoId: a.algoId })),
+      stops: (Array.isArray(algos) ? algos : algos.orders || []).map(a => ({ symbol: a.symbol, side: a.side, type: a.orderType || a.type, trigger: +a.triggerPrice || +a.activatePrice || null, qty: +a.quantity || null, callbackRate: +a.callbackRate || null, algoId: a.algoId })),
     });
   } catch (e) {
     return send(res, 502, { error: e.message, code: e.code });
