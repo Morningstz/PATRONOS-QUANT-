@@ -122,3 +122,10 @@ Alert message example:
 ```json
 { "secret": "YOUR_SIGNAL_SECRET", "symbol": "{{ticker}}", "action": "{{strategy.order.action}}", "slPct": 1.5, "tpPct": 4, "riskPct": 0.5 }
 ```
+
+
+## Free AI review and agent chat (optional)
+
+Set `GEMINI_API_KEY` (free key from aistudio.google.com) in Vercel; `GEMINI_MODEL` defaults to `gemini-flash-latest`.
+`/api/confirm` then gives the desk an AI second opinion before a trade, and `/api/ask` answers HQ agent chat.
+Hard rules are applied on top of the AI (high-impact event within the hour, entry into an opposing higher-timeframe gap, under 1.5R → always rejected), so the AI can only make the desk more careful. The AI never places orders and never skips the risk engine. Without the key the desk uses its local rule check.

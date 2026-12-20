@@ -85,3 +85,30 @@ test('memes: pools mapped, wallet P&L from trades, bots and losers dropped', asy
   assert.ok(!('qty' in d.recent[0]));
   assert.match(d.source, /GeckoTerminal/);
 });
+
+test('confirm: Gemini answer is cleaned, hard rules can only make it stricter, needs auth', async () => {
+  const confirm = require('../api/confirm');
+  const llm = { configured: true, key: 'k', model: 'gemini-test' };
+  const cfg = { token: 'tok', owners: [] };
+  let sent;
+  const fetch = async (url, o) => { sent = { url, o }; return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '{"decision":"approve","confidence":91,"summary":"ok","reasons":["trend"],"risks":[]}' }] } }] }) }; };
+  const ctx = { symbol: 'BTCUSDT', side: 'long', rewardToRisk: 4, eventRisk: { highImpactNext12h: [] }, checklist: {} };
+  let res = mockRes();
+  await confirm({ method: 'POST', headers: { 'x-exec-token': 'tok' }, body: ctx }, res, { llm, cfg, fetch });
+  assert.equal(res.statusCode, 200); assert.equal(res.json().decision, 'approve'); assert.equal(res.json().confidence, 91);
+  assert.match(sent.url, /gemini-test:generateContent$/); assert.equal(sent.o.headers['x-goog-api-key'], 'k');
+  res = mockRes();
+  await confirm({ method: 'POST', headers: { 'x-exec-token': 'tok' }, body: { ...ctx, eventRisk: { highImpactNext12h: [{ title: 'CPI', minutesFromNow: 20 }] } } }, res, { llm, cfg, fetch });
+  assert.equal(res.json().decision, 'reject'); assert.ok(res.json().confidence <= 20); assert.match(res.json().risks[0], /CPI/);
+  res = mockRes();
+  await confirm({ method: 'POST', headers: {}, body: ctx }, res, { llm, cfg, fetch });
+  assert.equal(res.statusCode, 401);
+});
+
+test('ask: answer text from Gemini', async () => {
+  const ask = require('../api/ask');
+  const res = mockRes();
+  await ask({ method: 'POST', headers: { 'x-exec-token': 'tok' }, body: { agent: { name: 'Risk' }, question: 'How are we?' } }, res,
+    { llm: { configured: true, key: 'k', model: 'm' }, cfg: { token: 'tok', owners: [] }, fetch: async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'All calm.' }] } }] }) }) });
+  assert.equal(res.json().answer, 'All calm.');
+});
