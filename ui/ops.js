@@ -10,7 +10,7 @@
     wrap.innerHTML='<button class="btn" id="plMenuBtn" aria-haspopup="true" aria-expanded="false">Menu ▾</button><div class="pop" id="plPop" hidden></div>';
     var clock=$('#clock'); tools.insertBefore(wrap,clock||null);
     var pop=$('#plPop'), btn=$('#plMenuBtn');
-    var groups=[['View',['btnView','btnMinAll','btnTheme']],['Account',['btnVenues','btnRisk','btnPlans']],['Advanced',['btnLive','btnComms','btnHQ']]];
+    var groups=[['View',['btnView','btnMinAll','btnTheme','btnInstall']],['Account',['btnVenues','btnRisk','btnPlans']],['Advanced',['btnLive','btnComms','btnHQ']]];
     groups.forEach(function(g){ var l=document.createElement('div'); l.className='lbl'; l.textContent=g[0]; if(g[0]==='Advanced') l.setAttribute('data-adv',''); pop.appendChild(l);
       g[1].forEach(function(id){ var b=document.getElementById(id); if(b) pop.appendChild(b); }); });
     var th=$('#btnTheme'); if(th&&!th.dataset.pl){ th.dataset.pl='1'; th.textContent='◐ Light / dark'; }
