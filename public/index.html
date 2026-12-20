@@ -1770,7 +1770,7 @@ function rStats(){ const tr=journal.filter(j=>j.sleeve==='Strategy'&&j.R!=null).
 function rMult(){ if(!S.ladder) return 1; const r=rStats(); return r.mult*(r.cut?.5:1); }
 function rbRender(){ const L=$('#rbList'); if(!L) return; const md=MODES.percoco, mm=nyMinutes(Date.now()), open=mm>=md.window[0]&&mm<md.window[1], wd=new Date().getUTCDay(), day=nyDay(Date.now()),
     td=journal.filter(j=>j.sleeve==='Strategy'&&nyDay(j.t)===day), lost=td.filter(j=>j.pnl<0).length, mxL=S.pcMaxLoss||md.dayCap[0], mxT=S.pcMaxTrades||md.dayCap[1], eq=nav(), k=rMult(),
-    oneR=(S.bSize==='usd'||activeMode().sweep)&&S.pcRiskUsd>0?S.pcRiskUsd*k:eq*S.riskPct/100*k, loc=m=>{ const d=new Date(); const off=(nyMinutes(d.getTime())-(d.getUTCHours()*60+d.getUTCMinutes())+1440)%1440; const u=(m-off+1440)%1440, l=(u-d.getTimezoneOffset()+1440)%1440; return String(Math.floor(l/60)).padStart(2,'0')+':'+String(l%60).padStart(2,'0'); };
+    oneR=S.bSize==='usd'&&S.pcRiskUsd>0?S.pcRiskUsd*k:eq*S.riskPct/100*k, loc=m=>{ const d=new Date(); const off=(nyMinutes(d.getTime())-(d.getUTCHours()*60+d.getUTCMinutes())+1440)%1440; const u=(m-off+1440)%1440, l=(u-d.getTimezoneOffset()+1440)%1440; return String(Math.floor(l/60)).padStart(2,'0')+':'+String(l%60).padStart(2,'0'); };
   const it=(st,t,d,v)=>`<li><span class="${st===true?'ok':st===false?'no':'nt'}">${st===true?'✓':st===false?'✕':'•'}</span><span><b>${t}</b><br><span class="cap">${d}</span></span><span class="v">${v||''}</span></li>`;
   L.innerHTML=(S.nyOnly===false?it(true,'Trades at any hour (New York open filter off)',`The strategy only trades 09:30–11:30 New York (${loc(570)}–${loc(690)} your time). You switched that off in Bot settings, so the bot looks for setups around the clock. The daily stop still applies.`,'24h'):it(open,'Only the New York open, 09:30–11:30',`That is ${loc(570)}–${loc(690)} your time. Outside it the bot does not open trades. You can switch this off in Bot settings.`,open?'open now':'closed'))+
     it(null,`Fixed risk: every loss is −1R = ${usd(oneR,2)}`,(S.pcRiskUsd>0?'Fixed dollar risk':`${S.riskPct}% of the balance`)+(S.ladder?` · ladder ×${k.toFixed(2)}`:'')+'. Size = 1R ÷ distance to the stop, never by feel.',usd(oneR,0))+
@@ -1787,10 +1787,10 @@ function nav(){ return START+acct.realized+unreal()+(typeof pmPnl==='function'?p
 function fill(o){ orders=orders.filter(x=>x!==o);
   const eq=nav(), maxN=eq*S.lev; let qty;
   if(S.bSize==='margin'){ qty=eq*S.bMarginPct/100*S.lev/o.entry; const cap=eq*.02/o.R; if(qty>cap) qty=cap; } /* Binance-style margin % x leverage; loss at stop kept to 2% */
-  else { const risk=((S.bSize==='usd'||activeMode().sweep)&&S.pcRiskUsd>0?S.pcRiskUsd:eq*S.riskPct/100)*rMult(); qty=risk/o.R; }
+  else { const risk=(S.bSize==='usd'&&S.pcRiskUsd>0?S.pcRiskUsd:eq*S.riskPct/100)*rMult(); qty=risk/o.R; }
   if(qty*o.entry>maxN) qty=maxN/o.entry;
   const p={id:o.id,sym:o.sym,sleeve:'Strategy',dir:o.dir,entry:o.entry,sl:o.sl,sl0:o.sl,tp:o.tp,R:o.R,beLevel:o.beLevel,qty,qty0:qty,riskUsd:qty*o.R,fees:qty*o.entry*.0002,be:false,part:false,realized:0,openT:Date.now()};
-  positions.push(p); mirrorEntry(o.sym,o.dir>0?'BUY':'SELL',qty,o.sl,o.tp); log(`FILLED ${o.dir>0?'long':'short'} ${o.sym} ${fmt(qty,qty<1?4:2)} @ ${pfmt(o.entry)} · risking ${usd(p.riskUsd)}`,'up'); meshEvent('strategy','amber'); }
+  positions.push(p); mirrorEntry(o.sym,o.dir>0?'BUY':'SELL',qty,o.sl,o.tp); log(`FILLED ${o.dir>0?'long':'short'} ${o.sym} ${fmt(qty,qty<1?4:2)} @ ${pfmt(o.entry)} · risking ${usd(p.riskUsd)} · margin ${usd(qty*o.entry/Math.max(1,S.lev))} at ${S.lev}× (${S.bSize==='margin'?S.bMarginPct+'% margin':S.bSize==='usd'&&S.pcRiskUsd>0?usd(S.pcRiskUsd)+' risk':S.riskPct+'% risk'})`,'up'); meshEvent('strategy','amber'); }
 function pnlOf(p){ const m=M[p.sym].price; return (m-p.entry)*p.qty*p.dir - p.fees + p.realized; }
 function unreal(){ return positions.reduce((s,p)=>s+((M[p.sym].price-p.entry)*p.qty*p.dir-p.fees),0); }
 function partial(p,px){ mirror(p.sym,p.dir>0?'SELL':'BUY',p.qty/2,true).then(()=>mirrorStop(p.sym,p.sl)); const q=p.qty/2, pl=(px-p.entry)*q*p.dir-q*px*.0005-p.fees/2; p.fees/=2; p.qty-=q; p.realized+=pl; acct.realized+=pl; acct.perReal+=pl; p.part=true;
@@ -1842,7 +1842,7 @@ $('#posTbl').addEventListener('click',e=>{ const b=e.target.closest('[data-close
 $('#speedSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-sp]'); if(!b) return; speed=+b.dataset.sp; [...$('#speedSeg').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); });
 function segSet(id,attr,val){ [...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x.dataset[attr]===val)); }
 (()=>{ const ref=document.querySelector('#modeSeg [data-mode="active"]')||document.querySelector('#modeSeg [data-mode]'); if(ref&&!document.querySelector('#modeSeg [data-mode="percoco"]')){ const b=ref.cloneNode(true); b.dataset.mode='percoco'; b.textContent='Patronos Day Trade'; ref.after(b); }
-  $('#modeSeg').insertAdjacentHTML('afterend','<div id="pcBox" class="cap" style="margin-top:8px;display:none;line-height:2">Day Trade rules: risk $<input id="pcRisk" type="number" min="0" step="1" style="width:72px" aria-label="Fixed dollar risk per trade"> per trade (0 uses your risk %), stop for the day after <input id="pcLoss" type="number" min="1" max="5" style="width:46px" aria-label="Losses per day"> losses or <input id="pcTrades" type="number" min="1" max="10" style="width:46px" aria-label="Trades per day"> trades (New York day).</div>');
+  $('#modeSeg').insertAdjacentHTML('afterend','<div id="pcBox" class="cap" style="margin-top:8px;display:none;line-height:2"><input id="pcRisk" type="number" hidden aria-hidden="true">Day Trade rules: position size comes from Bot settings. Stop for the day after <input id="pcLoss" type="number" min="1" max="5" style="width:46px" aria-label="Losses per day"> losses or <input id="pcTrades" type="number" min="1" max="10" style="width:46px" aria-label="Trades per day"> trades (New York day).</div>');
   $('#pcRisk').value=S.pcRiskUsd; $('#pcLoss').value=S.pcMaxLoss; $('#pcTrades').value=S.pcMaxTrades;
   $('#pcRisk').onchange=e=>{ S.pcRiskUsd=Math.max(0,+e.target.value||0); saveS(); }; $('#pcLoss').onchange=e=>{ S.pcMaxLoss=clamp(+e.target.value||2,1,5); saveS(); }; $('#pcTrades').onchange=e=>{ S.pcMaxTrades=clamp(+e.target.value||3,1,10); saveS(); }; })();
 function pcShow(){ const b=$('#pcBox'); if(b) b.style.display=S.mode==='percoco'?'':'none'; }
@@ -1943,7 +1943,7 @@ function renderSlow(){
   $('#checklist').innerHTML=h;
   const ob=$('#orderBox'), o=orders.find(x=>x.sym===sel), ps=positions.find(x=>x.sym===sel&&x.sleeve==='Strategy');
   ob.className='orderbox'+(ps?' open':o?' armed':'');
-  const eqN=nav(), bR=((S.bSize==='usd'||activeMode().sweep)&&S.pcRiskUsd>0?S.pcRiskUsd:eqN*S.riskPct/100)*rMult(), qOf=x=>{ let q=S.bSize==='margin'?Math.min(eqN*S.bMarginPct/100*S.lev/x.entry,eqN*.02/x.R):bR/x.R; return Math.min(q,eqN*S.lev/x.entry); },
+  const eqN=nav(), bR=(S.bSize==='usd'&&S.pcRiskUsd>0?S.pcRiskUsd:eqN*S.riskPct/100)*rMult(), qOf=x=>{ let q=S.bSize==='margin'?Math.min(eqN*S.bMarginPct/100*S.lev/x.entry,eqN*.02/x.R):bR/x.R; return Math.min(q,eqN*S.lev/x.entry); },
     szTxt=(q,x)=>` · size ${+q.toPrecision(4)} ${sel} (${usd(q*x.entry,0)}) · margin ${usd(q*x.entry/S.lev,0)} at ${S.lev}× · risk ${usd(q*x.R,0)} (${(q*x.R/eqN*100).toFixed(2)}%)`;
   ob.textContent= ps?`${ps.dir>0?'Long':'Short'} open at ${pfmt(ps.entry)} · stop ${pfmt(ps.sl)}${ps.be?' (break-even)':''} · target ${pfmt(ps.tp)} · size ${+ps.qty.toPrecision(4)} ${sel} (${usd(ps.qty*ps.entry,0)}) · risk ${usd(ps.riskUsd||0,0)}`
     : o?`${o.dir>0?'Buy':'Sell'} limit at ${pfmt(o.entry)} · stop ${pfmt(o.sl)} · target ${pfmt(o.tp)}${szTxt(qOf(o),o)}`
