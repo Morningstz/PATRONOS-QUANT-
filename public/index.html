@@ -730,7 +730,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
     </div></div>
     <div class="isec"><h3>Features</h3><div class="igrid">
       <div><i>01</i><b>Strategies</b><span>Patronos Day Trade Strategy and a New York open session mode: liquidity sweep, displacement, 50–61.8% entry, 4R target.</span></div>
-      <div><i>02</i><b>Pro charts</b><span>Patronos Pro with indicators and drawing tools, plus TradingView and OpenMarket.</span></div>
+      <div><i>02</i><b>Pro charts</b><span>Patronos Pro with indicators and drawing tools, plus TradingView.</span></div>
       <div><i>03</i><b>Binance futures and spot</b><span>Long and short on USD-M futures, long on spot. Every order goes out with its stop and target.</span></div>
       <div><i>04</i><b>Backtest and journal</b><span>Walk-forward tests on real candles with fees, an equity curve and a trade journal you can export.</span></div>
     </div></div>
@@ -807,7 +807,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
   </section>
 
     <section class="p s12" id="pPro">
-    <header><h2>Pro chart</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="seg" id="pcTabs" role="tablist"><button data-tab="pro">Patronos Pro</button><button data-tab="tv">TradingView</button><button data-tab="om">OpenMarket</button></div><button class="chip-s" id="pcMin" aria-expanded="true" title="Minimize this chart">— Minimize</button></div></header>
+    <header><h2>Pro chart</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="seg" id="pcTabs" role="tablist"><button data-tab="pro">Patronos Pro</button><button data-tab="tv">TradingView</button></div><button class="chip-s" id="pcMin" aria-expanded="true" title="Minimize this chart">— Minimize</button></div></header>
     <div class="pcbar">
       <input id="pcSym" list="pcSymList" class="pmsel" style="width:120px" aria-label="Symbol" spellcheck="false"><datalist id="pcSymList"></datalist>
       <div class="seg" id="pcTf" role="group" aria-label="Timeframe"></div>
@@ -822,7 +822,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
     <div id="pcTvBox" class="pctv" hidden></div>
     <div id="pcOmBox" class="pcom" hidden></div>
     <div id="pcMinBar" class="pcminbar" hidden><span id="pcMinTxt"></span><button class="chip-s" id="pcRestore">Restore chart</button></div>
-    <p class="fine">Patronos Pro runs on the TradingView Lightweight Charts™ engine. The TradingView tab is the official TradingView widget. OpenMarket opens in its own window with its order-flow tools (footprint, heatmap, DOM, CVD). Market data from Binance.</p>
+    <p class="fine">Patronos Pro runs on the TradingView Lightweight Charts™ engine. The TradingView tab is the official TradingView widget. Market data from Binance.</p>
   </section>
 
   <section class="p s12" id="pTrade">
@@ -3178,7 +3178,7 @@ function renderMR(){ const d=MR.data; segSet('#mrTabs','tab',MR.tab); segSet('#m
 
 /* ================= PRO CHART · TradingView Lightweight Charts + official TradingView widget ================= */
 const PC={sym:store.get('pcSym','BTCUSDT'),tf:store.get('pcTf','15m'),type:store.get('pcType','candles'),ind:Object.assign({ema20:true,ema50:true,ema200:false,bb:false,vwap:false,vol:true,rsi:true,macd:false},store.get('pcInd',{})),
-  log:false,tool:'cross',draw:store.get('pcDraw',{}),bars:[],chart:null,sub:null,main:null,s:{},subS:{},ws:null,tab:store.get('pcTab','pro'),min:store.get('pcMin',false),pending:null,ready:false,live:false,lines:[],trendSeries:[],posLines:[]};
+  log:false,tool:'cross',draw:store.get('pcDraw',{}),bars:[],chart:null,sub:null,main:null,s:{},subS:{},ws:null,tab:(store.get('pcTab','pro')==='om'?'pro':store.get('pcTab','pro')),min:store.get('pcMin',false),pending:null,ready:false,live:false,lines:[],trendSeries:[],posLines:[]};
 const PCTF=['1m','3m','5m','15m','30m','1h','2h','4h','1d','1w'], TVI={'1m':'1','3m':'3','5m':'5','15m':'15','30m':'30','1h':'60','2h':'120','4h':'240','1d':'D','1w':'W'};
 const PCSYMS=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','SUIUSDT','PEPEUSDT','WIFUSDT','TONUSDT','TRXUSDT','LTCUSDT','NEARUSDT','APTUSDT','ARBUSDT','OPUSDT','INJUSDT'];
 function loadLW(){ return new Promise((res,rej)=>{ if(window.LightweightCharts) return res(); const s=document.createElement('script'); s.src='vendor/lightweight-charts-4.2.3.js'; s.onload=()=>res(); s.onerror=()=>rej(new Error('chart library failed to load')); document.head.appendChild(s); }); }
@@ -3256,7 +3256,7 @@ async function pcLoad(){ $('#pcState').textContent='Loading…'; try{ await load
   $('#pcState').textContent=''; if(!PC.ready){ PC.ready=true; pcBuild(); } else pcSetData(true); pcDrawings(); pcStream(); }
 function pcRender(){ segSet('#pcTf','tf',PC.tf); segSet('#pcTabs','tab',PC.tab); $('#pcType').value=PC.type; $('#pcSym').value=PC.sym;
   document.querySelectorAll('#pcInd [data-ind]').forEach(b=>b.setAttribute('aria-pressed',!!PC.ind[b.dataset.ind])); document.querySelectorAll('#pcTools [data-tool]').forEach(b=>b.setAttribute('aria-pressed',PC.tool===b.dataset.tool));
-  $('#pcProBox').hidden=PC.tab!=='pro'; $('#pcTvBox').hidden=PC.tab!=='tv'; $('#pcOmBox').hidden=PC.tab!=='om'; $('#pcProTools').hidden=PC.tab!=='pro'; if(PC.tab==='tv') pcTV(); if(PC.tab==='om') pcOM(); pcMinSet(); }
+  $('#pcProBox').hidden=PC.tab!=='pro'; $('#pcTvBox').hidden=PC.tab!=='tv'; $('#pcOmBox').hidden=PC.tab!=='om'; $('#pcProTools').hidden=PC.tab!=='pro'; if(PC.tab==='tv') pcTV(); if(PC.tab==='om'){ PC.tab='pro'; } pcMinSet(); }
 function pcOM(){ const box=$('#pcOmBox'), base=PC.sym.replace(/USDT$/,'');
   box.innerHTML=`<div class="pcomin"><div class="pcomh">OpenMarket</div><p>Order-flow charting for ${esc(base)}/USDT: footprint candles, liquidity heatmap, DOM and cumulative volume delta across 29 crypto exchanges.</p><p class="cap">OpenMarket does not allow other apps to embed its chart, so it opens in its own window next to this desk. Your Patronos positions, entries and stops stay on the Patronos Pro tab.</p><div class="pcomact"><button class="btn solid" id="pcOmGo">Open ${esc(base)} in OpenMarket ↗</button><button class="btn" id="pcOmBack">Back to Patronos Pro</button></div></div>`;
   $('#pcOmGo').onclick=()=>{ const w=window.open('https://openmarket.xyz/','openmarket','width=1440,height=900'); if(w) try{ w.opener=null; }catch(e){} };
