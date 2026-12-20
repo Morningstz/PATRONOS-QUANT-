@@ -62,12 +62,12 @@ const GL=[
 const GLMAP=new Map(GL.map(([k,v])=>[k.toLowerCase(),v]));
 
 /* tap/hover a technical word on the desk for a short explanation */
-const tip=document.createElement('div'); tip.className='ob-tip'; tip.setAttribute('role','tooltip'); document.body.appendChild(tip);
+const tip=document.createElement('div'); tip.className='ob-tip'; tip.setAttribute('role','tooltip'); tip.setAttribute('aria-hidden','true'); document.body.appendChild(tip);
 let tipFor=null, tipPinned=false;
-function tipShow(el){ const v=GLMAP.get(el.dataset.obTerm); if(!v) return; tipFor=el; tipY=scrollY; tip.innerHTML=`<b>${esc(el.textContent.trim())}</b>${esc(v)}`; tip.classList.add('on');
+function tipShow(el){ const v=GLMAP.get(el.dataset.obTerm); if(!v) return; tipFor=el; tipY=scrollY; tip.innerHTML=`<b>${esc(el.textContent.trim())}</b>${esc(v)}`; tip.classList.add('on'); tip.removeAttribute('aria-hidden');
   const r=el.getBoundingClientRect(), w=Math.min(280,innerWidth-24); tip.style.width=w+'px';
   tip.style.left=Math.max(12,Math.min(innerWidth-w-12,r.left))+'px'; const th=tip.offsetHeight; tip.style.top=(r.bottom+8+th>innerHeight?r.top-th-8:r.bottom+8)+'px'; }
-const tipHide=()=>{ tip.classList.remove('on'); tipFor=null; tipPinned=false; };
+const tipHide=()=>{ tip.classList.remove('on'); tip.setAttribute('aria-hidden','true'); tipFor=null; tipPinned=false; };
 function termScan(){ if(store.get('ob.tips',true)===false) return;
   qa('main .hstat span, header .hstat span, main h2, main b, main .k, main dt, main th').forEach(el=>{ if(el.dataset.obTerm||el.children.length) return;
     const k=el.textContent.trim().toLowerCase(); if(GLMAP.has(k)){ el.dataset.obTerm=k; el.classList.add('ob-term'); el.tabIndex=0; } }); }
@@ -261,3 +261,7 @@ q('#obAcctBtn').onclick=()=>{ acRender(); q('#dlgAcct').showModal(); if(AC.user)
 if(onHost()&&/access_token|type=signup|type=magiclink|code=/.test(location.hash+location.search)) acInit().then(()=>whenIdle(()=>{ acRender(); q('#dlgAcct').showModal(); }));
 topLabels();
 })();
+
+/* Accessibility: segmented controls use toggle buttons (aria-pressed), so their container is a labelled group, not a tablist. */
+(function a11y(){ const fix=()=>document.querySelectorAll('[role=tablist]').forEach(l=>{ if(l.querySelector(':scope>button[aria-pressed]')) l.setAttribute('role','group'); });
+  fix(); new MutationObserver(()=>{ clearTimeout(a11y.t); a11y.t=setTimeout(fix,200); }).observe(document.body,{subtree:true,childList:true}); })();

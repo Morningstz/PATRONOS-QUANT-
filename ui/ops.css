@@ -16,6 +16,8 @@
 .pl .seg button[aria-pressed="true"]{background:var(--amber);color:var(--on-accent)}
 .pl .chip-s{border-radius:3px;background:var(--panel)}
 .pl .chip-s:hover{border-color:var(--amber)}
+.pl .chip-s[aria-pressed="true"]{background:var(--amber);color:var(--on-accent);border-color:var(--amber)}
+.pl .p>header .cap,.pl .p>header .mut,.pl .p>header .pill,.pl .p>header #bxGuardPill{color:color-mix(in srgb,var(--muted) 82%,var(--ink))}
 .pl .dot.sim{background:var(--warn)}
 
 /* overflow menu */
@@ -66,3 +68,6 @@
   .pl .btn{padding:6px 9px;font-size:12px}
   .pl .hstat span{font-size:10px}.pl .hstat b{font-size:13px}
 }
+
+/* touch screens: small chips get a finger-sized hit area (about 32 px) */
+@media (pointer:coarse){.pl .chip-s{min-height:32px;min-width:32px}.pl .seg button{min-height:32px}}
