@@ -1,14 +1,13 @@
-// Builds public/motion.html = public/index.html + motion layer (desk code untouched).
+// Injects the motion layer into public/index.html (the main desk).
+// Re-runnable: earlier injections between <!--mo:...--> markers are replaced.
+// Desk code itself is never touched.
 import { readFileSync, writeFileSync } from 'node:fs';
-const here = new URL('.', import.meta.url), pub = new URL('../public/', import.meta.url);
-let h = readFileSync(new URL('index.html', pub), 'utf8');
-const css = readFileSync(new URL('motion-layer.css', here), 'utf8');
-const js = readFileSync(new URL('motion-layer.js', here), 'utf8');
-const pre = readFileSync(new URL('preloader.html', here), 'utf8');
+const here = new URL('.', import.meta.url), file = new URL('../public/index.html', import.meta.url);
+const rd = n => readFileSync(new URL(n, here), 'utf8');
+let h = readFileSync(file, 'utf8').replace(/<!--mo:(\w+)-->[\s\S]*?<!--\/mo:\1-->\n?/g, '');
 const one = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('marker not unique: ' + a); return s.replace(a, b); };
-h = one(h, '<title>Patronos — Quant Trading Desk</title>', '<title>Patronos — Motion preview</title>\n<meta name="claude:search" content="Motion preview of the Patronos crypto trading desk: the same paper, futures and spot desk with charts, strategy checklist and trade panel, redesigned with a loading counter, cursor follower, spotlight panels, magnetic buttons, staggered panel entrances and live number flashes. Dark and light themes.">');
-h = one(h, '</head>', `<style id="moCss">\n${css}</style>\n</head>`);
-h = one(h, '<body>\n', `<body>\n${pre}\n`);
-h = one(h, '</body>', `<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>\n<script id="moJs">\n${js}</script>\n</body>`);
-writeFileSync(new URL('motion.html', pub), h);
-console.log('public/motion.html', h.length, 'bytes');
+h = one(h, '</head>', `<!--mo:css--><style id="moCss">\n${rd('motion-layer.css')}</style><!--/mo:css-->\n</head>`);
+h = one(h, '<body>\n', `<body>\n<!--mo:pre-->${rd('preloader.html')}<!--/mo:pre-->\n`);
+h = one(h, '</body>', `<!--mo:js--><script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>\n<script id="moJs">\n${rd('motion-layer.js')}</script><!--/mo:js-->\n</body>`);
+writeFileSync(file, h);
+console.log('public/index.html', h.length, 'bytes');
