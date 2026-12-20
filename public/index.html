@@ -3833,9 +3833,25 @@ function botStop(id){ const b=BOTS.find(x=>x.id===+id); if(!b) return; const s=b
     else { const cy=s.cy; if(cy){ const ef=cy.qty*p*B.FEE, pnl=s.c.dir*(p*cy.qty-cy.cost)-cy.fees-ef; s.profit+=pnl; s.cy=null; botRec(b,{entry:cy.cost/cy.qty,exit:p,qty:cy.qty,pnl,why:'stopped by you'}); } s.done=true; s.why='Stopped by you'; log(`DCA bot ${b.sym} stopped · realized ${sgn(s.profit)}.`,s.profit>=0?'up':'down'); }
     botSave(); botsList(); return; }
   BOTS=BOTS.filter(x=>x!==b); botSave(); botsList(); }
-function botRec(b,e){ try{ recTrade({acct:'paper',strat:b.kind==='grid'?'Grid bot':'DCA bot',sleeve:'Bots',sym:b.sym,dir:b.kind==='grid'?1:b.s.c.dir,entry:e.entry,exit:e.exit,qty:e.qty,pnl:e.pnl,why:e.why||(b.kind==='grid'?'grid round trip':'DCA take profit')}); }catch(err){} }
+function botRec(b,e,t){ try{ recTrade({...(t?{t}:{}),acct:'paper',strat:b.kind==='grid'?'Grid bot':'DCA bot',sleeve:'Bots',sym:b.sym,dir:b.kind==='grid'?1:b.s.c.dir,entry:e.entry,exit:e.exit,qty:e.qty,pnl:e.pnl,why:(e.why||(b.kind==='grid'?'grid round trip':'DCA take profit'))+(t?' (while the app was closed)':'')}); }catch(err){} }
 let botDirty=false;
-function botTick(){ const blocked=!!rgState().locked;
+/* Grid/DCA paper bots keep going while the app is closed: on return, the missed Binance candles (1m up to 2 days,
+   5m up to 30 days) are replayed through the same bot engine. Path inside a candle: open, nearer extreme, other extreme, close. */
+let BSEEN=store.get('bots.seen',Date.now()), BHOLD=false;
+async function botCatchUp(){ const from=BSEEN, gap=Date.now()-from, live=BOTS.filter(b=>!b.s.done);
+  if(BHOLD||gap<120e3||!live.length||!onHost()){ BSEEN=Date.now(); store.set('bots.seen',BSEEN); return; }
+  BHOLD=true; let n=0; const blocked=!!rgState().locked;
+  try{ const iv=gap<=2*864e5?'1m':'5m', ms=iv==='1m'?6e4:3e5, days=Math.min(30,Math.max(1,Math.ceil(gap/864e5)));
+    for(const sym of [...new Set(live.map(b=>b.sym))]){ const r=await fetch(`/api/klines?symbol=${String(sym).toUpperCase().replace(/USDT$/,'')}USDT&interval=${iv}&days=${days}`); if(!r.ok) throw new Error('candles '+r.status); const j=await r.json();
+      for(const k of j.candles||[]){ if(k[0]+ms<=from) continue; const [t,o,h,l,c]=k;
+        (c>=o?[o,l,h,c]:[o,h,l,c]).forEach((p,i)=>{ const tt=t+Math.round(ms*i/3);
+          live.forEach(b=>{ const s=b.s; if(b.sym!==sym||s.done) return; const ev=b.kind==='grid'?B.gridStep(s,p,{noBuys:blocked}):B.dcaStep(s,p,{noStart:blocked,t:tt});
+            ev.forEach(e=>{ if(e.type==='round'){ botRec(b,e,tt); n++; } if(e.type==='close'){ botRec(b,{...e,why:s.why},tt); n++; } }); }); }); } }
+    BSEEN=Date.now(); store.set('bots.seen',BSEEN); botSave(); botsList();
+    if(n) toast(`While the app was closed: your Grid/DCA paper bots closed ${n} trade${n>1?'s':''} at real prices. See Results.`);
+  }catch(e){ log('Bot catch-up skipped: '+e.message,'mut'); }
+  finally{ BHOLD=false; } }
+function botTick(){ if(BHOLD) return; if(Date.now()-BSEEN>15e3){ BSEEN=Date.now(); store.set('bots.seen',BSEEN); } const blocked=!!rgState().locked;
   BOTS.forEach(b=>{ const s=b.s; if(s.done) return; const p=px(b.sym); if(!p) return;
     const ev=b.kind==='grid'?B.gridStep(s,p,{noBuys:blocked}):B.dcaStep(s,p,{noStart:blocked,t:now()});
     ev.forEach(e=>{ botDirty=true;
@@ -3899,7 +3915,8 @@ function bxRender(){ const body=$u('#bxBody'); if(!body) return; segSet('#bxTabs
     if(t.dataset.copy){ const el=$u(t.dataset.copy); try{ await navigator.clipboard.writeText(el.textContent); t.textContent='Copied'; setTimeout(()=>t.textContent='Copy',1500); }catch(err){ toast('Copy failed; select the text instead.'); } } });
   bxRender();
   let vis=false; new IntersectionObserver(es=>{ vis=es.some(x=>x.isIntersecting); },{threshold:.05}).observe(sec);
-  setInterval(()=>{ botTick(); twTick(); }, 1000);
+  setInterval(()=>{ botTick(); twTick(); }, 1000); botCatchUp();
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) store.set('bots.seen',Date.now()); else if(Date.now()-BSEEN>120e3) botCatchUp(); });
   setInterval(()=>{ rgWatch(); if(vis&&!document.hidden&&(BX.view==='grid'||BX.view==='dca')&&!sec.contains(document.activeElement)) botsList(); if(vis&&BX.view==='guard'){ const st=$u('#rgStats'); if(st) st.innerHTML=guardStats(); } }, 3000);
   rgWatch(); twList();
 })();
