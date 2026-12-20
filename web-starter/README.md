@@ -49,6 +49,17 @@ marquee yang miring mengikuti kecepatan scroll, teks menyala saat scroll, sectio
 kartu menu tilt yang "tumbuh" menjadi modal (Motion layoutId), kartu bertumpuk saat scroll, dan footer huruf raksasa.
 Kodenya di `src/kopi/`.
 
+## 2c. Showcase MCP: komponen Magic UI lewat shadcn
+
+Buka http://localhost:5173/mcp.html. Semua komponen di halaman ini (globe, bento grid, animated beam, terminal, dock, confetti, dll)
+dipasang dengan satu perintah, sama seperti yang dilakukan MCP shadcn / Magic UI untuk Claude:
+
+```bash
+npx shadcn@latest add @magicui/globe @magicui/bento-grid @magicui/animated-beam
+```
+
+Hasilnya masuk ke `src/components/ui/`. Daftar lengkap komponen: https://magicui.design/docs
+
 ## 3. Struktur folder
 
 ```
