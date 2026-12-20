@@ -2084,11 +2084,14 @@ const tdRow=(k,v)=>`<tr><td class="cap" style="padding:3px 14px 3px 0">${k}</td>
 const PT_DEF=()=>({fut:{wallet:10000,pos:{},orders:[],stops:[],set:{}},spot:{usdt:10000,hold:{},orders:[]},seq:1});
 let PT=Object.assign(PT_DEF(),store.get('paperTrade',{}));
 const ptSave=()=>store.set('paperTrade',PT), PT_FEE=.0005, PT_MMR=.004;
-const ptPx=sym=>{ const m=M[String(sym).replace(/USDT$/,'')]; return m&&m.price||0; };
+/* PT_RP is set while the desk replays the candles it missed (app closed or phone asleep): prices then come from those candles. */
+let PT_RP=null;
+const ptPx=sym=>{ if(PT_RP) return PT_RP.sym===sym?PT_RP.px:0; const m=M[String(sym).replace(/USDT$/,'')]; return m&&m.price||0; };
+const ptSx=(trig,px)=>PT_RP&&!PT_RP.open?trig:px;
 const ptSet=sym=>PT.fut.set[sym]||(PT.fut.set[sym]={leverage:10,marginType:'CROSSED'});
 const PT_STEP={fut:{BTC:.001,ETH:.001,SOL:.01,XRP:.1},spot:{BTC:.00001,ETH:.0001,SOL:.001,XRP:.1}}, ptStep=(q,base,spot)=>{ const st=(spot?PT_STEP.spot:PT_STEP.fut)[base]||.001, d=Math.max(0,-Math.floor(Math.log10(st)+1e-9)); return +(Math.floor(q/st+1e-9)*st).toFixed(d); };
 const ptQ=q=>+(+q).toPrecision(8), ptErr=e=>({ok:false,j:{error:e,paper:true}}), ptOk=j=>({ok:true,j:{paper:true,testnet:true,...j}});
-function ptU(p){ return (ptPx(p.symbol)-p.entry)*p.amt; }
+function ptU(p){ const x=ptPx(p.symbol); return x?(x-p.entry)*p.amt:0; }
 function ptIsoSum(){ return Object.values(PT.fut.pos).reduce((s,p)=>s+(p.marginType==='ISOLATED'?p.iso:0),0); }
 function ptCrossInit(){ return Object.values(PT.fut.pos).reduce((s,p)=>s+(p.marginType==='ISOLATED'?0:Math.abs(p.amt*ptPx(p.symbol))/p.leverage),0); }
 function ptOrderMargin(){ return PT.fut.orders.reduce((s,o)=>s+(o.reduceOnly?0:o.qty*o.price/o.leverage),0); }
@@ -2116,7 +2119,7 @@ function paperAcct(m){
 function ptFill(sym,side,qty,px,lev,mt,why){ const F=PT.fut, sd=side==='BUY'?1:-1; let p=F.pos[sym], real=0; F.wallet-=qty*px*PT_FEE;
   if(!p||Math.sign(p.amt)===sd){ if(!p) p=F.pos[sym]={symbol:sym,amt:0,entry:0,leverage:lev,marginType:mt,iso:0,t:Date.now()};
     const na=p.amt+sd*qty; p.entry=(p.entry*Math.abs(p.amt)+px*qty)/Math.abs(na); p.amt=ptQ(na); if(p.marginType==='ISOLATED') p.iso+=qty*px/p.leverage; }
-  else { const cq=Math.min(qty,Math.abs(p.amt)); real=(px-p.entry)*cq*Math.sign(p.amt); F.wallet+=real; try{ recTrade({acct:'paper',strat:'Manual (Trade panel)',sym:sym.replace(/USDT$/,''),dir:Math.sign(p.amt),entry:p.entry,exit:px,qty:cq,lev:p.leverage,pnl:real-cq*(px+p.entry)*PT_FEE,R:null,why:why||'Closed',openT:p.t}); }catch(e){} if(p.marginType==='ISOLATED') p.iso-=p.iso*cq/Math.abs(p.amt); p.amt=ptQ(p.amt+sd*cq);
+  else { const cq=Math.min(qty,Math.abs(p.amt)); real=(px-p.entry)*cq*Math.sign(p.amt); F.wallet+=real; try{ recTrade({acct:'paper',strat:'Manual (Trade panel)',sym:sym.replace(/USDT$/,''),dir:Math.sign(p.amt),entry:p.entry,exit:px,qty:cq,lev:p.leverage,pnl:real-cq*(px+p.entry)*PT_FEE,R:null,why:(why||'Closed')+(PT_RP?' (while the app was closed)':''),openT:p.t,...(PT_RP?{t:PT_RP.t}:{})}); }catch(e){} if(p.marginType==='ISOLATED') p.iso-=p.iso*cq/Math.abs(p.amt); p.amt=ptQ(p.amt+sd*cq);
     if(Math.abs(p.amt)<1e-12){ delete F.pos[sym]; F.stops=F.stops.filter(s=>s.symbol!==sym); F.orders=F.orders.filter(o=>!(o.symbol===sym&&o.reduceOnly)); } }
   log(`Paper ${why||'fill'}: ${side} ${qty} ${sym} @ ${pfmt(px)}${real?` · realized ${sgn(real)}`:''}`,real<0?'down':'up'); return real; }
 function ptStops(sym,closeSide,sl,tp){ const F=PT.fut; [['STOP_MARKET',sl],['TAKE_PROFIT_MARKET',tp]].forEach(([k,v])=>{ if(v==null||v==='') return; F.stops=F.stops.filter(s=>!(s.symbol===sym&&s.type===k)); F.stops.push({id:PT.seq++,symbol:sym,side:closeSide,type:k,trigger:+v}); }); }
@@ -2181,20 +2184,37 @@ function paperApi(b){ try{ const sym=String(b.symbol||'').toUpperCase(), base=sy
   F.orders.push({id:PT.seq++,symbol:sym,side,price,qty,leverage:lev,marginType:mt,sl,tp,sm,t:Date.now()}); ptSave(); return ptOk({status:'NEW',quantity:qty,price,leverage:lev,marginType:mt}); }
   catch(e){ return ptErr('Paper engine error: '+e.message); } }
 /* every second: limit fills, TP/SL triggers and liquidations at the live price */
-function ptTick(){ const F=PT.fut, P=PT.spot; let ch=false;
+/* Paper keeps going while the app is closed: on return the desk replays the real Binance candles it missed
+   (1m up to 2 days, 5m up to 30 days) through the same paper rules, so limits, TP/SL, trailing stops and liquidations
+   fill at the time and price they would have. Inside one candle the path is open, then the nearer extreme, then the other, then close. */
+let PT_SEEN=store.get('pt.seen',Date.now()), PT_HOLD=false;
+function ptOpenSyms(){ const F=PT.fut, P=PT.spot, s=new Set(); Object.keys(F.pos).forEach(k=>s.add(k)); F.orders.forEach(o=>s.add(o.symbol)); F.stops.forEach(o=>s.add(o.symbol)); P.orders.forEach(o=>s.add(o.symbol)); return [...s]; }
+async function ptCatchUp(){ const from=PT_SEEN, gap=Date.now()-from, syms=ptOpenSyms();
+  if(PT_HOLD||gap<120e3||!syms.length||!onHost()){ PT_SEEN=Date.now(); store.set('pt.seen',PT_SEEN); return; }
+  PT_HOLD=true; let before=null, n=0;
+  try{ const iv=gap<=2*864e5?'1m':'5m', ms=iv==='1m'?6e4:3e5, days=Math.min(30,Math.max(1,Math.ceil(gap/864e5)));
+    for(const sym of syms){ const r=await fetch(`/api/klines?symbol=${sym}&interval=${iv}&days=${days}`); if(!r.ok) throw new Error('candles '+r.status); const j=await r.json(); if(before==null) before=REC.paper.length;
+      for(const k of j.candles||[]){ if(k[0]+ms<=from) continue; const [t,o,h,l,c]=k, up=c>=o, path=up?[o,l,h,c]:[o,h,l,c];
+        path.forEach((px,i)=>{ PT_RP={sym,px,t:t+Math.round(ms*i/3),open:i===0}; if(ptTick()) n++; }); PT_RP=null; } }
+    PT_SEEN=Date.now(); store.set('pt.seen',PT_SEEN); ptSave();
+    const done=before==null?0:REC.paper.length-before; if(n) toast(done?`While the app was closed: ${done} paper trade${done>1?'s':''} closed at real prices. See Results.`:'While the app was closed: paper orders were updated at real prices.');
+  }catch(e){ log('Paper catch-up skipped: '+e.message,'mut'); }
+  finally{ PT_RP=null; PT_HOLD=false; } }
+function ptTick(){ if(PT_HOLD&&!PT_RP) return; const F=PT.fut, P=PT.spot; let ch=false; if(!PT_RP&&Date.now()-PT_SEEN>15e3){ PT_SEEN=Date.now(); store.set('pt.seen',PT_SEEN); }
   F.orders.slice().forEach(o=>{ const px=ptPx(o.symbol); if(!px||!(o.side==='BUY'?px<=o.price:px>=o.price)) return; F.orders=F.orders.filter(x=>x!==o); ch=true; const pos=F.pos[o.symbol];
     if(o.reduceOnly&&(!pos||(pos.amt>0)===(o.side==='BUY'))) return; ptFill(o.symbol,o.side,o.reduceOnly?Math.min(o.qty,Math.abs(pos.amt)):o.qty,o.price,o.leverage,o.marginType,'limit filled'); if(!o.reduceOnly&&(o.sl!=null||o.tp!=null)) ptStops(o.symbol,o.side==='BUY'?'SELL':'BUY',o.sl,o.tp); if(!o.reduceOnly&&o.sm) ptLadder(o.symbol,o.side==='BUY'?'SELL':'BUY',o.sm,o.qty); });
   F.stops.slice().forEach(s=>{ const px=ptPx(s.symbol), pos=F.pos[s.symbol]; if(!px||!pos||!F.stops.includes(s)) return; const sell=s.side==='SELL';
     if(s.type==='TRAILING_STOP_MARKET'){ if(s.act&&s.ext==null&&!(sell?px>=s.act:px<=s.act)) return; const e0=s.ext; s.ext=s.ext==null?px:sell?Math.max(s.ext,px):Math.min(s.ext,px); if(s.ext!==e0) ch=true; s.trigger=s.ext*(1+(sell?-1:1)*s.rate/100);
-      if(sell?px<=s.trigger:px>=s.trigger){ ch=true; F.stops=F.stops.filter(x=>x!==s); ptFill(s.symbol,s.side,Math.min(s.qty||Infinity,Math.abs(pos.amt)),px,pos.leverage,pos.marginType,'trailing stop'); } return; }
+      if(sell?px<=s.trigger:px>=s.trigger){ ch=true; F.stops=F.stops.filter(x=>x!==s); ptFill(s.symbol,s.side,Math.min(s.qty||Infinity,Math.abs(pos.amt)),ptSx(s.trigger,px),pos.leverage,pos.marginType,'trailing stop'); } return; }
     const hit=s.type==='STOP_MARKET'?(sell?px<=s.trigger:px>=s.trigger):(sell?px>=s.trigger:px<=s.trigger); if(!hit) return; ch=true;
-    if(s.qty){ F.stops=F.stops.filter(x=>x!==s); const q=Math.min(s.qty,Math.abs(pos.amt)), e=pos.entry, be=pos.be1&&s.n===1; ptFill(s.symbol,s.side,q,px,pos.leverage,pos.marginType,`take profit ${s.n?'TP'+s.n:''}`);
+    if(s.qty){ F.stops=F.stops.filter(x=>x!==s); const q=Math.min(s.qty,Math.abs(pos.amt)), e=pos.entry, be=pos.be1&&s.n===1; ptFill(s.symbol,s.side,q,ptSx(s.trigger,px),pos.leverage,pos.marginType,`take profit ${s.n?'TP'+s.n:''}`);
       if(be&&F.pos[s.symbol]){ const sl=F.stops.find(x=>x.symbol===s.symbol&&x.type==='STOP_MARKET'); if(sl) sl.trigger=e; else F.stops.push({id:PT.seq++,symbol:s.symbol,side:s.side,type:'STOP_MARKET',trigger:e}); F.pos[s.symbol].be1=false; log(`Paper ${s.symbol}: TP1 hit, stop moved to break-even ${pfmt(e)}.`,'up'); } return; }
-    ptFill(s.symbol,s.side,Math.abs(pos.amt),px,pos.leverage,pos.marginType,s.type==='STOP_MARKET'?'stop loss':'take profit'); });
+    ptFill(s.symbol,s.side,Math.abs(pos.amt),ptSx(s.trigger,px),pos.leverage,pos.marginType,s.type==='STOP_MARKET'?'stop loss':'take profit'); });
   Object.values(F.pos).forEach(p=>{ const px=ptPx(p.symbol), lq=ptLiq(p); if(px&&lq&&(p.amt>0?px<=lq:px>=lq)){ ch=true; ptFill(p.symbol,p.amt>0?'SELL':'BUY',Math.abs(p.amt),lq,p.leverage,p.marginType,'LIQUIDATED'); toast(`Paper ${p.symbol} position was liquidated.`); } });
   P.orders.slice().forEach(o=>{ const px=ptPx(o.symbol); if(!px||!(o.side==='BUY'?px<=o.price:px>=o.price)) return; P.orders=P.orders.filter(x=>x!==o); ch=true;
     if(o.side==='BUY'){ P.hold[o.base]=ptQ((P.hold[o.base]||0)+o.qty); P.usdt-=o.qty*o.price*PT_FEE; } else P.usdt+=o.qty*o.price*(1-PT_FEE); log(`Paper spot limit ${o.side} ${o.qty} ${o.base} filled @ ${pfmt(o.price)}`,'up'); });
   if(ch) ptSave();
+  if(PT_RP) return ch;
   if(TD.paper){ TD.acct.futures=paperAcct('futures'); TD.acct.spot=paperAcct('spot'); if(TD.visible&&!TD.edit&&!TD.busy&&!document.hidden&&(ch||!$('#tdView').matches(':hover'))) tdView(); } }
 const tdPost=b=>TD.paper?Promise.resolve(paperApi(b)):exPost(b);
 function tdSyms(){ const list=(!TD.paper&&exInfo&&exInfo.symbols)||SYMS.map(s=>s+'USDT'); if(!list.includes(TD.sym)) TD.sym=list[0]; $('#tdSym').innerHTML=list.map(s=>`<option value="${esc(s)}">${esc(s.replace(/USDT$/,''))}/USDT ${TD.m==='futures'?'Perp':''}</option>`).join(''); $('#tdSym').value=TD.sym; }
@@ -2300,7 +2320,9 @@ async function tdAct(body,title,html){ if(S.exConfirm&&!(await confirmBox(title,
   setInterval(()=>{ if(TD.visible&&!document.hidden&&!TD.busy&&!$('#dlgOrder').open&&!TD.edit&&!tdReady()) tdLoad(true); else if(TD.visible) $('#tdPx').textContent=tdPrice()?`Last ${pfmt(tdPrice())}`:''; },5000);
   $('#tdAcctSw').addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b) return; TD.paper=b.dataset.a==='paper'; store.set('tdPaper',TD.paper); TD.acct={futures:null,spot:null}; TD.err=''; TD.edit=null; tdSyms(); tdLoad(); });
   $('#tdReset').addEventListener('click',async()=>{ if(!(await confirmBox('Reset the paper account?','<p>Closes every paper position and order and starts again with 10,000 USDT for futures and 10,000 USDT for spot.</p>',false))) return; PT=PT_DEF(); ptSave(); tdLoad(); toast('Paper account reset.'); });
-  setInterval(ptTick,1000);
+  ptCatchUp().finally(()=>setInterval(ptTick,1000));
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden){ store.set('pt.seen',Date.now()); } else if(Date.now()-PT_SEEN>120e3) ptCatchUp(); });
+  addEventListener('pagehide',()=>store.set('pt.seen',Date.now()));
   tdRender(); if(TD.paper){ tdSyms(); tdLoad(); } else if(onHost()&&exToken) (exInfo?Promise.resolve():checkExec()).then(()=>{ tdSyms(); tdLoad(); });
 })();
 async function mirror(sym,side,qty,reduceOnly){ if(!S.mirror||(reduceOnly&&!EXPOS.has(sym))) return; if(!onHost()){ log('Mirror skipped: execution server only works on the deployed app.','mut'); return; }
@@ -4093,7 +4115,13 @@ async function syncNow(full){ if(!AC.sb||!AC.user||AC.busy) return; AC.busy=true
   finally{ AC.busy=false; if(q('#dlgAcct').open) acRender(); } }
 async function botLoad(){ if(!AC.sb||!AC.user) return;
   const [c,t]=await Promise.all([AC.sb.from('bot_config').select('*').maybeSingle(),AC.sb.from('bot_trades').select('*').order('closed_at',{ascending:false}).limit(200)]);
-  AC.bot=c.data||null; AC.trades=t.data||[]; acctLabel(); }
+  AC.bot=c.data||null; AC.trades=t.data||[]; acctLabel(); srvToResults();
+  if(!(AC.bot&&AC.bot.enabled)&&!store.get('ob.botNudge',false)){ store.set('ob.botNudge',true); toast(T('Mau paper tetap jalan saat apps ditutup? Buka Akun dan nyalakan Bot server 24/7.','Want paper trading to keep running with the app closed? Open Account and turn on the 24/7 server bot.')); } }
+/* The 24/7 server bot's closed trades also go into Results (paper account), once each, tagged as the server bot. */
+function srvToResults(){ try{ if(!AC.trades.length) return; const have=new Set(REC.paper.filter(r=>r.sid).map(r=>r.sid)); let add=0;
+    AC.trades.forEach(x=>{ const sid='srv:'+x.id; if(have.has(sid)) return; add++; REC.paper.push({t:Date.parse(x.closed_at)||Date.now(),acct:'paper',src:'live',sid,strat:'Patronos Day Trade (server 24/7)',sym:x.symbol,dir:+x.dir,entry:+x.entry,exit:+x.exit,pnl:+(+x.pnl).toFixed(4),R:+(+x.r).toFixed(4),why:x.why||'Server bot',openT:Date.parse(x.opened_at)||null}); });
+    if(!add) return; REC.paper.sort((a,b)=>b.t-a.t); if(REC.paper.length>REC_MAX) REC.paper.length=REC_MAX; recSave(); if(q('#dlgRes')&&q('#dlgRes').open) resRender();
+    toast(T(`${add} trade dari bot server 24/7 masuk ke Results.`,`${add} trade${add>1?'s':''} from the 24/7 server bot added to Results.`)); }catch(e){} }
 async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct}:{},patch,{updated_at:new Date().toISOString()});
   const {error}=await AC.sb.from('bot_config').upsert(row); if(error) throw error; await botLoad(); }
 async function acInit(){ if(!onHost()){ acctLabel(); return; }
@@ -4116,13 +4144,19 @@ function acRender(){ const B=q('#acBody');
     <label class="cap" for="acPw" style="margin-top:8px;display:block">${T('Kata sandi (min. 8 karakter)','Password (at least 8 characters)')}</label><input id="acPw" type="password" autocomplete="current-password" minlength="8">
     <p class="cap ob-msg" id="acMsg">${esc(AC.err)}</p>
     <div class="act"><button type="button" class="btn" id="acLink">${T('Kirim link login','Email me a sign-in link')}</button><button type="button" class="btn" id="acUp">${T('Daftar','Sign up')}</button><button type="button" class="btn amber" id="acIn">${T('Masuk','Sign in')}</button></div>
+    <p class="cap" id="acResendRow" hidden><button type="button" class="chip-s" id="acResend">${T('Kirim ulang email konfirmasi','Resend the confirmation email')}</button></p>
     <p class="fine">${T('Kami hanya menyimpan email, pengaturan desk dan hasil trade. Token server dan API key Binance tidak pernah diunggah.','We store only your email, desk settings and trade results. Server tokens and Binance API keys are never uploaded.')}</p>`;
     const em=()=>q('#acEmail').value.trim(), pw=()=>q('#acPw').value, msg=(t,bad)=>{ const m=q('#acMsg'); m.textContent=t; m.classList.toggle('bad',!!bad); };
     const run=async(fn)=>{ if(!/^\S+@\S+\.\S+$/.test(em())) return msg(T('Isi email yang benar.','Enter a valid email.'),1); qa('#acBody .act .btn').forEach(b=>b.disabled=true); try{ await fn(); }catch(e){ msg(String(e.message||e),1); } finally{ qa('#acBody .act .btn').forEach(b=>b.disabled=false); } };
-    q('#acIn').onclick=()=>run(async()=>{ if(pw().length<8) return msg(T('Kata sandi minimal 8 karakter.','Password needs 8+ characters.'),1); const {error}=await AC.sb.auth.signInWithPassword({email:em(),password:pw()}); if(error) throw error; toast(T('Berhasil masuk.','Signed in.')); });
+    q('#acIn').onclick=()=>run(async()=>{ if(pw().length<8) return msg(T('Kata sandi minimal 8 karakter.','Password needs 8+ characters.'),1); const {error}=await AC.sb.auth.signInWithPassword({email:em(),password:pw()});
+      if(error&&(error.code==='email_not_confirmed'||/not confirmed/i.test(error.message))){ q('#acResendRow').hidden=false; return msg(T('Email belum dikonfirmasi. Buka email dari Supabase dan klik link-nya (kalau halaman yang terbuka kosong atau error, abaikan saja), lalu kembali ke sini dan tekan Masuk.','Email not confirmed yet. Open the email from Supabase and click its link (if the page it opens is blank or shows an error, ignore it), then come back here and press Sign in.'),1); }
+      if(error&&(error.code==='invalid_credentials'||/invalid login/i.test(error.message))) return msg(T('Email atau kata sandi salah. Belum punya akun? Tekan Daftar.','Wrong email or password. No account yet? Press Sign up.'),1);
+      if(error) throw error; toast(T('Berhasil masuk.','Signed in.')); });
+    q('#acResend').onclick=()=>run(async()=>{ const {error}=await AC.sb.auth.resend({type:'signup',email:em(),options:{emailRedirectTo:location.origin}}); if(error) throw error; msg(T('Email konfirmasi dikirim ulang. Cek juga folder Spam/Promosi.','Confirmation email sent again. Check Spam/Promotions too.')); });
     q('#acUp').onclick=()=>run(async()=>{ if(pw().length<8) return msg(T('Kata sandi minimal 8 karakter.','Password needs 8+ characters.'),1); const {data,error}=await AC.sb.auth.signUp({email:em(),password:pw(),options:{emailRedirectTo:location.origin}}); if(error) throw error;
-      msg(data.session?T('Akun dibuat.','Account created.'):T('Cek email kamu dan klik link konfirmasi, lalu kembali ke sini dan tekan Masuk.','Check your email and click the confirmation link, then come back and press Sign in.')); });
-    q('#acLink').onclick=()=>run(async()=>{ const {error}=await AC.sb.auth.signInWithOtp({email:em(),options:{emailRedirectTo:location.origin}}); if(error) throw error; msg(T('Link login terkirim. Buka email di perangkat ini.','Sign-in link sent. Open the email on this device.')); });
+      if(!data.session&&data.user&&Array.isArray(data.user.identities)&&!data.user.identities.length){ q('#acResendRow').hidden=false; return msg(T('Email ini sudah terdaftar. Tekan Masuk dengan kata sandimu.','This email already has an account. Press Sign in with your password.'),1); }
+      msg(data.session?T('Akun dibuat.','Account created.'):T('Cek email kamu (juga folder Spam/Promosi) dan klik link konfirmasi. Kalau halaman yang terbuka kosong atau error, tidak apa-apa: akunmu tetap aktif. Kembali ke sini dan tekan Masuk.','Check your email (also Spam/Promotions) and click the confirmation link. If the page it opens is blank or shows an error, that is fine: your account is still confirmed. Come back here and press Sign in.')); });
+    q('#acLink').onclick=()=>run(async()=>{ const {error}=await AC.sb.auth.signInWithOtp({email:em(),options:{emailRedirectTo:location.origin}}); if(error) throw error; msg(T('Link login terkirim. Buka email di perangkat ini. Lebih mudah: pakai email + kata sandi lalu tekan Masuk.','Sign-in link sent. Open the email on this device. Easier: use email + password and press Sign in.')); });
     return; }
   const b=AC.bot||{enabled:false,symbols:['BTC','ETH','SOL','XRP'],capital:10000,risk_pct:1}, st=botStats(), syms=['BTC','ETH','SOL','XRP'];
   B.innerHTML=`<div class="ob-hd"><h3>${T('Akun kamu','Your account')}</h3><span class="bx-pill">${esc(AC.user.email||'')}</span></div>
