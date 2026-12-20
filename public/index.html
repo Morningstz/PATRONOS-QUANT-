@@ -18,7 +18,7 @@
 <style>
 :root{
   --paper:#EFE9DB; --panel:#F6F1E6; --ink:#1C1813; --muted:#6F665A; --rule:#D6CCB8; --grid:#E4DCCB;
-  --amber:#B6721A; --up:#3E7B3A; --down:#A5312C; --flow:#3C63A6; --olive:#7D7A2A; --on-accent:#FFF9EE;
+  --amber:#965C10; --up:#3E7B3A; --down:#A5312C; --flow:#3C63A6; --olive:#7D7A2A; --on-accent:#FFF9EE;
   --sans:"Schibsted Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); color-scheme:light;
@@ -3187,6 +3187,19 @@ $('#resFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; 
   recSave(); resRender(); toast(`Restored ${added} trade${added===1?'':'s'} from the backup.`); }catch(err){ toast('That file is not a Patronos results backup.'); } };
 $('#resClr').onclick=async()=>{ const a=RES.acct||acctNow(); $('#dlgRes').close(); const ok=await confirmBox(`Reset the ${a} record?`,`<p>Deletes all ${REC[a].length} saved ${a} trades on this device. Download a backup first if you may want them back.</p>`,a==='real'); if(ok){ REC[a]=[]; recSave(); if(a==='paper') store.set('recBase',Date.now()); toast(`The ${a} record is empty.`); } resOpen(); };
 
+/* bot paper positions survive closing the app: saved every few seconds, restored once live prices are in */
+const BP_KEY='botPos.v1'; let bpRestored=false;
+function bpSave(){ if(!bpRestored||acctNow()!=='paper'||feed!=='live') return; store.set(BP_KEY,{t:Date.now(),pos:positions.filter(p=>p.sleeve==='Strategy'||p.sleeve==='Custom'||p.sleeve==='Quant').map(p=>Object.assign({},p))}); }
+function bpRestore(){ if(bpRestored) return; const saved=store.get(BP_KEY,null);
+  if(feed!=='live'||acctNow()!=='paper'){ if(feed!=='connecting') bpRestored=true; return; }
+  if(!saved||!saved.pos||!saved.pos.length){ bpRestored=true; return; }
+  if(!saved.pos.every(p=>M[p.sym]&&M[p.sym].price>0)) return; bpRestored=true; let n=0, shut=0;
+  saved.pos.forEach(p=>{ if(positions.some(x=>x.sym===p.sym&&x.sleeve===p.sleeve)) return; positions.push(p); n++; const px=M[p.sym].price;
+    if(p.sl&&(p.dir>0?px<=p.sl:px>=p.sl)){ closePos(p,p.sl,'Stop hit while the app was closed'); shut++; }
+    else if(p.tp&&(p.dir>0?px>=p.tp:px<=p.tp)){ closePos(p,p.tp,'Target hit while the app was closed'); shut++; } });
+  if(n){ log(`Restored ${n} open paper position${n===1?'':'s'} from your last visit${shut?`; ${shut} closed at its stop or target, which was hit while the app was closed`:''}.`,'mut'); toast(`Restored ${n} open paper position${n===1?'':'s'}.`); } }
+setInterval(()=>{ bpRestore(); bpSave(); },3000);
+addEventListener('visibilitychange',()=>{ if(document.hidden) bpSave(); }); addEventListener('pagehide',bpSave);
 let acctAsked=false;
 function acctFirst(){ if(acctAsked||VIA_LINK) return; acctAsked=true; const go=()=>{ if(store.get('onboarded',false)) return; if(acctNow()==='real'){ S.mode='percoco'; saveS(); store.set('onboarded',true); return; } onboard(); };
   if(!ACCT){ if($('#dlgMode').open) return; modeOpen().then(go); } else go(); }
