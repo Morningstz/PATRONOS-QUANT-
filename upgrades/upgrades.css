@@ -1,0 +1,39 @@
+/* Patronos upgrades: Bots panel, Scale/TWAP, Risk guard. Uses the desk's tokens only. */
+.tdalgo{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--rule);border-radius:10px;padding:8px}
+.bx2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end}
+.tdalgolist{display:flex;flex-direction:column;gap:6px}
+.tdalgojob{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;font-size:12px;border:1px solid var(--rule);border-radius:8px;padding:6px 8px}
+.tdalgojob .bxbar{grid-column:1/-1}
+.bxbar{height:4px;border-radius:4px;background:color-mix(in srgb,var(--rule) 70%,transparent);overflow:hidden}
+.bxbar i{display:block;height:100%;background:var(--amber);transition:width .4s ease}
+#pBots>header .seg{margin-bottom:0}
+.bx-pill{font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid var(--rule);color:var(--muted)}
+.bx-pill.bx-ok{color:var(--up);border-color:color-mix(in srgb,var(--up) 50%,var(--rule))}
+.bx-pill.bx-lock{color:#fff;background:var(--down);border-color:var(--down);animation:bxPulse 1.6s ease-in-out infinite}
+@keyframes bxPulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--down) 18%,transparent)}}
+.bxgrid,.bxsig{display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:18px}
+.bxform{display:flex;flex-direction:column;gap:8px;min-width:0}
+.bxbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.bxh{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px;font-weight:600}
+.bxresbox{min-height:40px}
+.bxres{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;background:linear-gradient(180deg,rgba(247,147,26,.06),transparent 55%);animation:bxIn .35s ease both}
+.bxreshead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:4px}
+.bxspark{width:100%;height:54px;display:block;margin:4px 0 8px;color:var(--ink)}
+.bxstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px 12px}
+.bxstats>div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.bxstats span{font-size:11px;color:var(--muted)}
+.bxstats b{font-family:var(--mono);font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.bxstats small{font-weight:400;font-size:11px}
+.bxbot{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:8px;animation:bxIn .35s ease both}
+.bxbothead{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.bxbothead .chip-s{margin-left:auto}
+.bxcopy{display:flex;gap:6px;align-items:flex-start}
+.bxcopy code,.bxcopy pre{flex:1;min-width:0;margin:0;font-family:var(--mono);font-size:11.5px;background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:6px 8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.bxsteps{margin:6px 0 0 18px;padding:0;display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.bxsteps code,.bxsig .fine code{font-family:var(--mono);font-size:11px}
+@keyframes bxIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (max-width:760px){.bxgrid,.bxsig{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.bxres,.bxbot{animation:none}.bx-pill.bx-lock{animation:none}}
+.bx2>*,.bxform>*{min-width:0}
+.bxform .tdin input,.tdalgo .tdin input{flex:1;min-width:0;width:100%}
+.bxform .tdin i,.tdalgo .tdin i{flex:none}

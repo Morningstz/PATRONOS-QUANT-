@@ -86,3 +86,37 @@ By default (Venues → Leverage & margin → *Follow Binance*) every futures ord
 
 ### Live positions on the chart
 Open paper positions and the Binance futures positions (refreshed every 5 s) are shown above the top chart with live P&L, and the Binance entry, stop loss, take profit and liquidation levels are drawn on it.
+
+## Upgrades from competitor research (Dec 2026)
+
+Built after studying 3Commas, Pionex, Cryptohopper, Bitsgap, Hyperliquid/Hyperdash, Binance/Bybit/OKX tools, Freqtrade and Hummingbot.
+The desk code lives in `upgrades/` and is injected into `public/index.html` by `node upgrades/build.mjs` (re-runnable, `up:*` markers).
+
+| Feature | Where | What it does |
+| --- | --- | --- |
+| Scale orders | Trade panel → Scale | A ladder of 2–20 limit orders between two prices (even, more at the lower price, or more at the higher price), one confirmation for all. |
+| TWAP | Trade panel → TWAP | Splits a size into 2–60 market slices over 1–240 minutes while the desk is open; resumes after a reload, stops itself on an error. |
+| Grid bot | Bots → Grid | Spot grid (arithmetic) on the paper account at live prices, optional stop/take, Auto range from the last 7 days, backtest 7/30 days. |
+| DCA bot | Bots → DCA | Long or short with safety orders (deviation, step scale, volume scale), take profit from the average, optional stop; repeats cycles; backtest. |
+| Risk guard | Bots → Risk guard | Daily loss limit, losing streak stop, cooldown after a loss, max drawdown lock. Blocks every new entry (autopilot, Trade panel, Scale, TWAP, bots); closes and reduce-only still work. |
+| Signals | `api/signal.js`, Bots → Signals | TradingView webhook. Dry run by default. |
+| Telegram | `lib/notify.js` | Optional alerts for every signal. |
+
+Bot fills and round trips are saved in Results (paper account, strategy "Grid bot" / "DCA bot").
+
+### Signal webhook environment variables
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SIGNAL_SECRET` | (empty = signals off) | Shared secret in the alert JSON (`secret`) or the `x-signal-secret` header. Separate from `EXEC_TOKEN`. |
+| `SIGNAL_DRY_RUN` | `true` | Check and log only. Set `false` to send orders (still testnet unless the server is switched to live). |
+| `SIGNAL_REQUIRE_SL` | `true` | Refuse entries without `sl` or `slPct`. |
+| `SIGNAL_ALLOW_REVERSE` | `true` | Close an opposite position before entering. |
+| `SIGNAL_RISK_PCT` | `0.5` | Default risk per trade (capped by `MAX_RISK_PCT`). |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | (empty) | Telegram alerts. |
+
+Alert message example:
+
+```json
+{ "secret": "YOUR_SIGNAL_SECRET", "symbol": "{{ticker}}", "action": "{{strategy.order.action}}", "slPct": 1.5, "tpPct": 4, "riskPct": 0.5 }
+```
