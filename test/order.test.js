@@ -158,6 +158,22 @@ test('margin sizing: fixed USDT margin times leverage', async () => {
   assert.equal(r.body.margin, 50);
 });
 
+test('marginPct sizing: % of the available balance times leverage, loss at stop kept to MAX_RISK_PCT', async () => {
+  const env = { ...ENV, MAX_NOTIONAL_USD: '100000', MAX_RISK_PCT: '2' };
+  const r = await run({ action: 'preview', symbol: 'BTCUSDT', side: 'BUY', sl: 49500, leverage: 5, sizing: { mode: 'marginPct', pct: 10 } }, { env });
+  assert.equal(r.body.ok, true);
+  assert.ok(r.body.quantity > 0);
+  const far = await run({ action: 'preview', symbol: 'BTCUSDT', side: 'BUY', sl: 40000, leverage: 2, sizing: { mode: 'marginPct', pct: 100 } }, { env });
+  assert.ok(far.body.lossAtStop == null || far.body.lossAtStop <= 1000 * 0.02 * 1.05 + 1);
+  assert.ok((far.body.capped || []).some(c => /loss at the stop/.test(c)));
+});
+
+test('riskUsd sizing: fixed dollars at the stop, capped by MAX_RISK_PCT', async () => {
+  const env = { ...ENV, MAX_NOTIONAL_USD: '100000', MAX_RISK_PCT: '1' };
+  const r = await run({ action: 'preview', symbol: 'BTCUSDT', side: 'BUY', sl: 49500, leverage: 5, sizing: { mode: 'riskUsd', usd: 500 } }, { env });
+  assert.equal(r.body.riskUsd, 10);
+});
+
 test('risk per trade is capped by MAX_RISK_PCT', async () => {
   const env = { ...ENV, MAX_NOTIONAL_USD: '100000', MAX_RISK_PCT: '1' };
   const r = await run({ action: 'preview', symbol: 'BTCUSDT', side: 'BUY', sl: 49500, leverage: 5, sizing: { mode: 'risk', pct: 5 } }, { env });

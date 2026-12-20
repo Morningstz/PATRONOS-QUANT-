@@ -6,7 +6,7 @@
      { symbol, side:'BUY'|'SELL', quantity, reduceOnly }                 market order (the desk's original contract)
      { action:'bracket', symbol, side, quantity, sl, tp, leverage }      market entry + exchange-side stop loss and take profit
      { action:'preview', symbol, side, sl, tp, leverage, marginType, sizing }  checks only, sends nothing: margin, liquidation, loss at stop
-     sizing: { mode:'risk', pct } (from the real wallet) | { mode:'margin', usd } | omitted = quantity
+     sizing: { mode:'risk', pct } (from the real wallet) | { mode:'riskUsd', usd } | { mode:'margin', usd } | { mode:'marginPct', pct } (of the available balance) | omitted = quantity
      marginType: 'ISOLATED' | 'CROSSED' (default MARGIN_TYPE env, ISOLATED). One-way position mode required.
      manual:true → the order panel (see lib/manual.js): order (market/limit), tpsl, cancel, close with percent
      { action:'move-stop', symbol, sl }                                   replace the stop (break-even / trailing) — new stop first, then cancel the old one
