@@ -27,6 +27,10 @@ function devApi(env) {
 export default defineConfig(({ mode }) => ({
   // Untuk GitHub Pages isi VITE_BASE=/nama-repo/ saat build
   base: process.env.VITE_BASE || '/',
-  build: { chunkSizeWarningLimit: 1200 },
+  build: {
+    chunkSizeWarningLimit: 1200,
+    // Dua halaman: index.html (starter) dan kopi.html (contoh website lengkap)
+    rollupOptions: { input: { main: 'index.html', kopi: 'kopi.html' } },
+  },
   plugins: [react(), tailwindcss(), devApi(loadEnv(mode, process.cwd(), ''))],
 }))

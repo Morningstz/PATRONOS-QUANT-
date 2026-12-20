@@ -41,6 +41,14 @@ npm run dev
 
 Buka http://localhost:5173 di browser. Setiap kali kamu menyimpan file, halaman langsung berubah.
 
+## 2b. Contoh website lengkap: Kopi Senja
+
+Buka http://localhost:5173/kopi.html saat `npm run dev`. Ini contoh website brand fiktif yang dibuat mengikuti skill `modern-motion-web`, isinya:
+preloader angka 0-100 + tirai, kursor kustom, smooth scroll (Lenis), judul dengan mask reveal, cangkir kopi 3D dengan uap (React Three Fiber),
+marquee yang miring mengikuti kecepatan scroll, teks menyala saat scroll, section pin horizontal dengan ilustrasi SVG (GSAP),
+kartu menu tilt yang "tumbuh" menjadi modal (Motion layoutId), kartu bertumpuk saat scroll, dan footer huruf raksasa.
+Kodenya di `src/kopi/`.
+
 ## 3. Struktur folder
 
 ```

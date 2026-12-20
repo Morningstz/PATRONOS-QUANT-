@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+/* Arah visual: "poster pasar malam tropis". Hijau hutan + kuning saffron + aksen tomat. */
+@theme {
+  --color-forest: #0d2b1f;
+  --color-moss: #164534;
+  --color-saffron: #f4b81c;
+  --color-tomato: #ff5a36;
+  --color-milk: #fbf6ea;
+  --font-display: 'Unbounded', system-ui, sans-serif;
+  --font-sans: 'Instrument Sans', system-ui, sans-serif;
+}
+
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+
+body { background: var(--color-forest); color: var(--color-milk); font-family: var(--font-sans); overflow-x: clip; }
+::selection { background: var(--color-saffron); color: var(--color-forest); }
+
+.grain::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: .07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (hover: none) { .cursor { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
