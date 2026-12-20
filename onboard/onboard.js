@@ -279,6 +279,7 @@ setInterval(raPoll,15000); setTimeout(raPoll,2500);
 if(typeof resRender==='function'){ const rr0=resRender; resRender=function(){ rr0.apply(this,arguments); try{ const a=(typeof RES!=='undefined'&&RES.acct)||acctNow(), d=RA.data, el=q('#resSub');
   if(a==='real'&&el&&d&&d.pnl) el.textContent+=` Binance realized P&L (fees and funding included): today ${sgn(d.pnl.today)}, this week ${sgn(d.pnl.week)}.`; }catch(e){} }; }
 function raPaint(){ const real=acctNow()==='real', cap=q('#pNav>header .cap'), big=q('#pnlBig'), lbl=big&&big.previousElementSibling;
+  const pc=q('#pPos>header .cap'); if(pc) pc.textContent=real?'Desk prices of the trades it mirrors · exact Binance numbers are in Trade':'Manual override is always available';
   if(!real){ if(cap) cap.textContent='Paper account'; if(lbl) lbl.textContent='All-time P&L'; return; }
   const d=RA.data; if(cap) cap.textContent=d?`Binance ${d.mkt==='spot'?'Spot (USDT)':'Futures'}${d.testnet?' · testnet':' · real money'}`:'Real account · connecting';
   ['#wPer','#wQ','#wAvg'].forEach(k=>{ const e=q(k); if(e){ e.textContent='—'; e.title='Real trade results are in Results'; } });
