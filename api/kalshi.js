@@ -36,7 +36,7 @@ async function getJ(f, path) {
 async function cryptoMarkets(f) {
   const lists = await Promise.all(Object.keys(SERIES).map(s =>
     getJ(f, `/markets?series_ticker=${s}&status=open&limit=200`).then(j => (j.markets || []).map(m => mapMarket(m, SERIES[s]))).catch(() => [])));
-  return lists.flat().filter(m => m && m.type === 'above' && m.bid != null && m.ask != null && m.ask > 0)
+  return lists.flat().filter(m => m && m.type === 'above' && m.bid != null && m.ask != null && m.ask > 0 && m.vol > 0)
     .sort((a, b) => b.vol - a.vol).slice(0, 120);
 }
 

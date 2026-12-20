@@ -15,7 +15,7 @@
            symbol whitelist; notional cap per entry; leverage cap; the stop must sit on the losing side of the mark price. */
 const { config } = require('../lib/config');
 const { send, readJson, authorized } = require('../lib/http');
-const { createClient, floorStep, roundTick } = require('../lib/binance');
+const { createClient, floorStep, roundTick, cidFrom } = require('../lib/binance');
 const { createSpotClient, avgFill } = require('../lib/spot');
 const { plan, followBinance } = require('../lib/margin');
 const manual = require('../lib/manual');
@@ -198,9 +198,19 @@ async function handler(req, res, deps = {}) {
   const spot = body && body.market === 'spot';
   if (spot && !cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured. Set BINANCE_SPOT_API_KEY and BINANCE_SPOT_API_SECRET (testnet.binance.vision keys on testnet).' });
   try {
+    const client = spot ? deps.spot || createSpotClient(cfg) : deps.client || createClient(cfg);
+    /* Same clientId again (a retry after a lost answer): report the order that already exists, send nothing. */
+    const cid = cidFrom(body.clientId), symbol = String(body.symbol || '').toUpperCase();
+    if (cid && /^[A-Z0-9]{2,20}$/.test(symbol) && client.orderByCid) {
+      const prev = await client.orderByCid(symbol, cid);
+      if (prev && prev.orderId != null) return send(res, 200, { duplicate: true, orderId: prev.orderId, status: prev.status, executedQty: +prev.executedQty || 0,
+        avgPrice: +prev.avgPrice || (+prev.executedQty ? +prev.cummulativeQuoteQty / +prev.executedQty : 0), testnet: cfg.testnet,
+        note: 'This order was already sent; nothing new was placed.' });
+      if (client.useCid) client.useCid(cid);
+    }
     const [code, out] = body.manual
-      ? (spot ? await manual.spot(body, cfg, deps.spot || createSpotClient(cfg)) : await manual.futures(body, cfg, deps.client || createClient(cfg)))
-      : spot ? await handleSpot(body, cfg, deps.spot || createSpotClient(cfg)) : await handle(body, cfg, deps.client || createClient(cfg));
+      ? (spot ? await manual.spot(body, cfg, client) : await manual.futures(body, cfg, client))
+      : spot ? await handleSpot(body, cfg, client) : await handle(body, cfg, client);
     return send(res, code, out);
   } catch (e) {
     return send(res, e.status && e.status < 500 ? 400 : 502, { error: e.message, code: e.code });

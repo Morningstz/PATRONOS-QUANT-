@@ -1953,7 +1953,11 @@ async function checkExec(){ const el=$('#exStatus'); if(!onHost()){ el.textConte
   catch(e){ el.textContent='Execution server not reachable.'; return false; } }
 /* exchange-side protection: entries go out as a bracket (market + stop on the exchange), stop moves and closes follow the desk */
 function exReady(){ if(!S.mirror) return false; if(!onHost()){ log('Mirror skipped: execution server only works on the deployed app.','mut'); return false; } return true; }
-async function exPost(body){ const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json','x-exec-token':exToken},body:JSON.stringify({market:S.exMarket||'futures',...body})}); const j=await r.json().catch(()=>({error:'bad response'})); return {ok:r.ok,j}; }
+async function exPost(body){ const isEntry=!body.reduceOnly&&(body.manual?body.action==='order':(!body.action||body.action==='bracket'||body.action==='market'));
+  const b={market:S.exMarket||'futures',...body}; if(isEntry&&!b.clientId) b.clientId='d'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+  const send=()=>fetch('/api/order',{method:'POST',headers:{'content-type':'application/json','x-exec-token':exToken},body:JSON.stringify(b)});
+  let r; try{ r=await send(); }catch(e){ if(!b.clientId) throw e; await new Promise(z=>setTimeout(z,1500)); r=await send(); } /* same clientId: the server never places it twice */
+  const j=await r.json().catch(()=>({error:'bad response'})); if(j&&j.duplicate) log(`${b.symbol}: order was already sent, not repeated.`,'mut'); return {ok:r.ok,j}; }
 async function mirrorEntry(sym,side,qty,sl,tp){ if(!exReady()) return; if(S.exMarket==='spot'&&side==='SELL'){ log(`Spot cannot short: this ${sym} short stays on paper. Use the Futures account for shorts.`,'mut'); return; } try{ const tgt=activeRunner()?undefined:tp; let body={action:'bracket',symbol:sym+'USDT',side,quantity:qty,sl,tp:tgt,leverage:S.lev};
     if(S.exMarket!=='spot'){ body={action:'bracket',symbol:sym+'USDT',side,sl,tp:tgt,leverage:S.exLevMode==='binance'?'binance':S.exLev,marginType:S.exLevMode==='binance'?'binance':S.exMargin,sizing:S.exSize==='risk'?{mode:'risk',pct:S.exRisk}:{mode:'margin',usd:S.exMarginUsd}};
       if(S.exConfirm){ const pv=await exPost({...body,action:'preview'}); if(!pv.ok||!pv.j.ok){ log(`Exchange check failed for ${side} ${sym}, nothing sent: ${pv.j.error}`,'down'); toast(`Order not sent: ${pv.j.error}`); return; }
@@ -2196,7 +2200,7 @@ async function tdAct(body,title,html){ if(S.exConfirm&&!(await confirmBox(title,
   tdRender(); if(TD.paper){ tdSyms(); tdLoad(); } else if(onHost()&&exToken) (exInfo?Promise.resolve():checkExec()).then(()=>{ tdSyms(); tdLoad(); });
 })();
 async function mirror(sym,side,qty,reduceOnly){ if(!S.mirror||(reduceOnly&&!EXPOS.has(sym))) return; if(!onHost()){ log('Mirror skipped: execution server only works on the deployed app.','mut'); return; }
-  try{ const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json','x-exec-token':exToken},body:JSON.stringify({market:S.exMarket||'futures',symbol:sym+'USDT',side,quantity:qty,reduceOnly:!!reduceOnly})}); const j=await r.json();
+  try{ const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json','x-exec-token':exToken},body:JSON.stringify({market:S.exMarket||'futures',symbol:sym+'USDT',side,quantity:qty,reduceOnly:!!reduceOnly,clientId:reduceOnly?undefined:'m'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)})}); const j=await r.json();
     if(r.ok) log(`Exchange ${side} ${sym} ${j.executedQty||qty} ${reduceOnly?'(reduce) ':''}filled · order ${j.orderId}`,'up'); else log(`Exchange rejected ${side} ${sym}: ${j.error}`,'down'); }
   catch(e){ log(`Exchange call failed for ${sym}.`,'down'); } }
 
