@@ -14,7 +14,8 @@
    Safety: testnet unless BINANCE_TESTNET=false AND LIVE_TRADING_CONFIRM=I_UNDERSTAND_REAL_MONEY;
            symbol whitelist; notional cap per entry; leverage cap; the stop must sit on the losing side of the mark price. */
 const { config } = require('../lib/config');
-const { send, readJson, authorized } = require('../lib/http');
+const { send, readJson } = require('../lib/http');
+const { allowed } = require('../lib/auth');
 const { createClient, floorStep, roundTick, cidFrom } = require('../lib/binance');
 const { createSpotClient, avgFill } = require('../lib/spot');
 const { plan, followBinance } = require('../lib/margin');
@@ -27,7 +28,7 @@ function status(cfg) {
   return {
     configured: cfg.configured, spotConfigured: cfg.spotConfigured, venue: 'binance-usdm', markets: ['futures', 'spot'],
     testnet: cfg.testnet, liveBlocked: cfg.liveBlocked, maxNotional: cfg.maxNotional, maxLeverage: cfg.maxLeverage, symbols: cfg.symbols,
-    marginType: cfg.marginType, maxRiskPct: cfg.maxRiskPct,
+    marginType: cfg.marginType, maxRiskPct: cfg.maxRiskPct, accountLogin: cfg.owners.length > 0,
   };
 }
 
@@ -191,8 +192,8 @@ async function handler(req, res, deps = {}) {
   const cfg = deps.cfg || config();
   if (req.method === 'GET') return send(res, 200, status(cfg));
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN.' });
-  if (!authorized(req, cfg.token)) return send(res, 401, { error: 'Bad or missing execution token.' });
+  if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET, and EXEC_OWNERS (owner account) or EXEC_TOKEN.' });
+  if (!(await allowed(req, cfg, deps.fetch)).ok) return send(res, 401, { error: 'Sign in with an owner account, or add the execution token.' });
   let body;
   try { body = await readJson(req); } catch (e) { return send(res, 400, { error: 'Invalid JSON' }); }
   const spot = body && body.market === 'spot';

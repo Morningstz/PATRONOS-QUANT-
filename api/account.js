@@ -2,7 +2,8 @@
 /* /api/account — read-only view of the connected futures account (header x-exec-token).
    → { testnet, settings:{SYM:{leverage,marginType,max}}, balance:{asset,wallet,available,unrealized}, positions:[{symbol,amt,entry,mark,pnl,leverage,liq}], stops:[{symbol,type,trigger,algoId}] } */
 const { config } = require('../lib/config');
-const { send, authorized } = require('../lib/http');
+const { send } = require('../lib/http');
+const { allowed } = require('../lib/auth');
 const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
 
@@ -10,7 +11,7 @@ async function handler(req, res, deps = {}) {
   const cfg = deps.cfg || config();
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
   if (!cfg.configured) return send(res, 503, { error: 'Account is not configured.' });
-  if (!authorized(req, cfg.token)) return send(res, 401, { error: 'Bad or missing execution token.' });
+  if (!(await allowed(req, cfg, deps.fetch)).ok) return send(res, 401, { error: 'Sign in with an owner account, or add the execution token.' });
   const spot = /[?&]market=spot\b/.test(req.url || '');
   if (spot) {
     if (!cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured.' });

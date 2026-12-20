@@ -4052,6 +4052,12 @@ const hash=s=>{ let h=2166136261; s=String(s); for(let i=0;i<s.length;i++){ h^=s
 const META=()=>Object.assign({uid:null,pushed:{},at:0},store.get('cloud.meta',{}));
 function acctLabel(){ const u=AC.user; q('#obAcctTxt').textContent=u?(AC.bot&&AC.bot.enabled?T('Bot 24/7 ON','24/7 bot on'):T('Akun','Account')):T('Masuk','Sign in');
   q('#obAv').textContent=u?(u.email||'?')[0].toUpperCase():''; q('#obAv').hidden=!u; q('#obAcctBtn').classList.toggle('ob-in',!!u); }
+/* Signed-in owner accounts can use the execution server without a pasted token: every call to /api/order and
+   /api/account carries the account's access token, and the server checks it against EXEC_OWNERS. */
+function acctExec(){ if(AC.user&&!store.get('exToken','')) exToken='account'; else if(!AC.user&&exToken==='account') exToken=''; }
+(function(){ const f0=window.fetch.bind(window);
+  window.fetch=async(u,o)=>{ try{ const url=typeof u==='string'?u:(u&&u.url)||''; if(AC.sb&&AC.user&&/^\/api\/(order|account)\b/.test(url)){ const {data}=await AC.sb.auth.getSession(); const t=data&&data.session&&data.session.access_token;
+      if(t){ o=Object.assign({},o||{}); const h=new Headers(o.headers||{}); h.set('authorization','Bearer '+t); if(exToken==='account') h.delete('x-exec-token'); o.headers=h; } } }catch(e){} return f0(u,o); }; })();
 function loadSb(){ if(AC.sb) return Promise.resolve(AC.sb); if(!onHost()) return Promise.reject(new Error('not on host'));
   return new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='/vendor/supabase-2.120.1.js'; s.onload=()=>{ try{ AC.sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'patronos.cloud.auth'}}); ok(AC.sb); }catch(e){ no(e); } }; s.onerror=()=>no(new Error('could not load sign-in')); document.head.appendChild(s); }); }
 
@@ -4079,8 +4085,8 @@ async function botLoad(){ if(!AC.sb||!AC.user) return;
 async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct}:{},patch,{updated_at:new Date().toISOString()});
   const {error}=await AC.sb.from('bot_config').upsert(row); if(error) throw error; await botLoad(); }
 async function acInit(){ if(!onHost()){ acctLabel(); return; }
-  try{ const sb=await loadSb(); const {data}=await sb.auth.getSession(); AC.user=data.session?data.session.user:null;
-    sb.auth.onAuthStateChange((ev,s)=>{ const was=AC.user&&AC.user.id; AC.user=s?s.user:null; acctLabel(); if(AC.user&&AC.user.id!==was){ syncNow(true); botLoad(); } if(q('#dlgAcct').open) acRender(); });
+  try{ const sb=await loadSb(); const {data}=await sb.auth.getSession(); AC.user=data.session?data.session.user:null; acctExec();
+    sb.auth.onAuthStateChange((ev,s)=>{ const was=AC.user&&AC.user.id; AC.user=s?s.user:null; acctExec(); acctLabel(); if(AC.user&&AC.user.id!==was){ syncNow(true); botLoad(); } if(q('#dlgAcct').open) acRender(); });
     acctLabel(); if(AC.user){ await syncNow(true); await botLoad(); }
     setInterval(()=>syncNow(false),20000); addEventListener('pagehide',()=>syncNow(false)); document.addEventListener('visibilitychange',()=>{ if(document.hidden) syncNow(false); });
   }catch(e){ AC.err=String(e.message||e); acctLabel(); } }
