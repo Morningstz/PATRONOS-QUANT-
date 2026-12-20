@@ -1,0 +1,18 @@
+/* Minimize for every panel (same look as the Pro chart's Minimize button) */
+.p>header .uimin{order:99;margin-left:auto;align-self:center;font-family:var(--mono);line-height:1.2}
+.p>header .uimin:hover{border-color:var(--ink)}
+.p>header h2{cursor:pointer;user-select:none}
+.p.uimin-on{padding-top:9px;padding-bottom:9px}
+.p.uimin-on>:not(header){display:none!important}
+.p.uimin-on>header{margin-bottom:0;align-items:center}
+.p.uimin-on>header>:not(h2):not(.uimin){display:none!important}
+.p.uimin-on>header h2::before{background:var(--amber)}
+.p.uimin-on>header h2::after{content:"minimized";font-family:var(--mono);font-size:10.5px;font-weight:500;color:var(--muted);letter-spacing:.02em;margin-left:4px}
+.btn.uiall[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
+/* Pro chart: same folded look as the other panels */
+#pPro.min{padding-top:9px;padding-bottom:9px}
+#pPro.min>header{margin-bottom:0;align-items:center}
+#pPro.min>header>div{margin-left:auto}
+#pPro.min #pcTabs,#pPro.min #pcMinBar{display:none!important}
+#pPro.min>header h2::before{background:var(--amber)}
+#pPro.min>header h2::after{content:"minimized";font-family:var(--mono);font-size:10.5px;font-weight:500;color:var(--muted);letter-spacing:.02em;margin-left:4px}
