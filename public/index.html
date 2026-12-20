@@ -623,6 +623,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 .pl .plmenu>.pop{position:fixed;left:8px;top:64px;z-index:60;width:230px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--rule);border-radius:3px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:6px;display:grid;gap:0}
 .pl .plmenu>.pop[hidden]{display:none}
 .pl .plmenu>.pop .btn{justify-content:flex-start;width:100%;border-color:transparent;background:none;padding:9px 10px;min-height:40px}
+.pl .plmenu>.pop .btn.amber{color:var(--ink)}
 .pl .plmenu>.pop .btn:hover{background:var(--hd)}
 .pl .plmenu>.pop .lbl{font-size:10.5px;color:var(--muted);padding:6px 10px 2px}
 
@@ -4365,7 +4366,7 @@ topLabels();
     wrap.innerHTML='<button class="btn" id="plMenuBtn" aria-haspopup="true" aria-expanded="false">Menu ▾</button><div class="pop" id="plPop" hidden></div>';
     var clock=$('#clock'); tools.insertBefore(wrap,clock||null);
     var pop=$('#plPop'), btn=$('#plMenuBtn');
-    var groups=[['View',['btnView','btnMinAll','btnTheme']],['Account',['btnVenues','btnRisk','btnPlans']],['Advanced',['btnLive','btnComms','btnHQ']]];
+    var groups=[['View',['btnView','btnMinAll','btnTheme','btnInstall']],['Account',['btnVenues','btnRisk','btnPlans']],['Advanced',['btnLive','btnComms','btnHQ']]];
     groups.forEach(function(g){ var l=document.createElement('div'); l.className='lbl'; l.textContent=g[0]; if(g[0]==='Advanced') l.setAttribute('data-adv',''); pop.appendChild(l);
       g[1].forEach(function(id){ var b=document.getElementById(id); if(b) pop.appendChild(b); }); });
     var th=$('#btnTheme'); if(th&&!th.dataset.pl){ th.dataset.pl='1'; th.textContent='◐ Light / dark'; }
