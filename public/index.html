@@ -1116,7 +1116,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
   <div class="note">Keys are never stored in this browser. They live as environment variables on your Patronos server, which signs orders.</div>
   <h4 style="margin:16px 0 6px;font-size:14px">Execution server</h4>
   <p style="margin:0 0 8px" id="exStatus">Not checked yet.</p>
-  <div class="fld"><label for="exToken">Execution token</label><input id="exToken" type="password" autocomplete="off" placeholder="EXEC_TOKEN from your Vercel settings"><span class="hint">Only needed on your deployed Patronos. Stored on this device only.</span></div>
+  <div class="fld"><label for="exToken">Execution token</label><input id="exToken" type="password" autocomplete="off" placeholder="EXEC_TOKEN from your Vercel settings"><span class="hint">Not needed if you sign in with the owner account listed in EXEC_OWNERS on the server. Otherwise paste EXEC_TOKEN; it stays on this device only.</span></div>
   <label class="cap" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="exMirror" style="accent-color:var(--amber)">Mirror Patronos Day Trade Strategy fills to Binance USD-M futures (testnet by default)</label>
   <div style="margin-top:8px"><button class="btn" type="button" id="exCheck">Check server</button></div>
   <div class="act"><button class="btn" value="cancel">Close</button><button class="btn amber" value="ok">Save connection</button></div>
