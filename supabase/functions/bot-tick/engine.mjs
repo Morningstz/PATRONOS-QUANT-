@@ -61,8 +61,8 @@ const MODES={
   selective:{label:'Selective',fib:[.55,.75],needHtf:true, minConf:2},
   standard:{label:'Standard', fib:[.45,.85],needHtf:false,minConf:1},
   active:{label:'Active',     fib:[.30,1.0],needHtf:false,minConf:0},
-  /* Craig Percoco's NY-open rules: liquidity sweep → decisive close-through (CHoCH) → gap overlapping 50–61.8% → 4R; 9:30–11:30 NY only; max 2 losses / 3 trades a day */
-  /* PATRONOS DAY TRADE STRATEGY (Craig Percoco's method): at the 9:30 NY open, price reacts off a higher-timeframe (15m) fair value gap
+  /* Patronos Day Trade NY-open rules: liquidity sweep → decisive close-through (CHoCH) → gap overlapping 50–61.8% → 4R; 9:30–11:30 NY only; max 2 losses / 3 trades a day */
+  /* PATRONOS DAY TRADE STRATEGY: at the 9:30 NY open, price reacts off a higher-timeframe (15m) fair value gap
      without closing through its midpoint → liquidity sweep → decisive change of character on the entry timeframe that leaves a new FVG →
      limit entry at that FVG's midpoint, stop beyond the candles that created the gap, 4R minimum, break-even once the leg extreme breaks.
      NY 9:30–11:30 only; max 2 losses / 3 trades a day.

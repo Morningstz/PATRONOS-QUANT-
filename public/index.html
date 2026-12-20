@@ -949,10 +949,10 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
   </section>
 
   <section class="p s12" id="pRules">
-    <header><h2>Percoco rulebook</h2><span class="cap">What the bot enforces on every trade, and your record in R</span></header>
+    <header><h2>Day Trade rulebook</h2><span class="cap">What the bot enforces on every trade, and your record in R</span></header>
     <div class="rbgrid"><ul class="rblist" id="rbList"></ul><div class="rbstats" id="rbStats"></div></div>
-    <label class="tdchk" style="margin-top:12px;align-items:flex-start"><input type="checkbox" id="rbLadder" style="margin-top:3px"> <span><b>Risk ladder</b> · grow the risk only after the results come, the way Percoco went from $100 to $2,000 per trade: 1R goes up 25% after every +10R of new profit, is halved after an 8R drawdown, and is back to normal at a new high. Never more than 4× the base risk.</span></label>
-    <p class="fine">Percoco's own backtest: about 36% winners at 4R. An independent test of 3,807 trades: 33% winners, a small but real edge. This bot on 90 days of Binance data: about 20% winners, slightly positive. Losing 10 or more trades in a row is normal for this method, so the edge can only be judged after about 100 trades. Keep 1R small.</p>
+    <label class="tdchk" style="margin-top:12px;align-items:flex-start"><input type="checkbox" id="rbLadder" style="margin-top:3px"> <span><b>Risk ladder</b> · grow the risk only after the results come, the way a disciplined day trader scales up: 1R goes up 25% after every +10R of new profit, is halved after an 8R drawdown, and is back to normal at a new high. Never more than 4× the base risk.</span></label>
+    <p class="fine">The original method's backtest: about 36% winners at 4R. An independent test of 3,807 trades: 33% winners, a small but real edge. This bot on 90 days of Binance data: about 20% winners, slightly positive. Losing 10 or more trades in a row is normal for this method, so the edge can only be judged after about 100 trades. Keep 1R small.</p>
   </section>
 
   <section class="p s5">
@@ -967,7 +967,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
       <div class="seg" id="modeSeg" role="group" aria-label="Strategy"><button data-mode="percoco" title="NY open 9:30–11:30 · 15m gap reaction · liquidity sweep · change of character · entry at the new gap's midpoint · 4R · max 2 losses a day">Patronos Day Trade</button></div></div>
     <div class="subopts">
       <label><input type="checkbox" id="optRunner">Take half at 4R, run the rest</label>
-      <label title="Percoco's rule: only 09:30–11:30 New York. Untick to let the bot trade at any hour."><input type="checkbox" id="optSession">New York open only (09:30–11:30 NY)</label>
+      <label title="Strategy rule: only 09:30–11:30 New York. Untick to let the bot trade at any hour."><input type="checkbox" id="optSession">New York open only (09:30–11:30 NY)</label>
     </div>
     <div class="strat" style="border-top:1px solid color-mix(in srgb,var(--rule) 60%,transparent);margin-top:8px">
       <div><b>Quant sleeve</b><small id="qGateTxt">Trades only after its signals beat a baseline out of sample</small></div>
@@ -1328,8 +1328,8 @@ const MODES={
   selective:{label:'Selective',fib:[.55,.75],needHtf:true, minConf:2},
   standard:{label:'Standard', fib:[.45,.85],needHtf:false,minConf:1},
   active:{label:'Active',     fib:[.30,1.0],needHtf:false,minConf:0},
-  /* Craig Percoco's NY-open rules: liquidity sweep → decisive close-through (CHoCH) → gap overlapping 50–61.8% → 4R; 9:30–11:30 NY only; max 2 losses / 3 trades a day */
-  /* PATRONOS DAY TRADE STRATEGY (Craig Percoco's method): at the 9:30 NY open, price reacts off a higher-timeframe (15m) fair value gap
+  /* Patronos Day Trade NY-open rules: liquidity sweep → decisive close-through (CHoCH) → gap overlapping 50–61.8% → 4R; 9:30–11:30 NY only; max 2 losses / 3 trades a day */
+  /* PATRONOS DAY TRADE STRATEGY: at the 9:30 NY open, price reacts off a higher-timeframe (15m) fair value gap
      without closing through its midpoint → liquidity sweep → decisive change of character on the entry timeframe that leaves a new FVG →
      limit entry at that FVG's midpoint, stop beyond the candles that created the gap, 4R minimum, break-even once the leg extreme breaks.
      NY 9:30–11:30 only; max 2 losses / 3 trades a day.
@@ -1752,7 +1752,7 @@ function canOpen(s,dir){ return dayOk()&&!AI.pending.has(s)&&auto&&!acct.killed&
 function placeOrder(s,st,e){ const o={id:oid++,sym:s,...st,e0:e,created:Date.now()}; orders.push(o); stats.orders++;
   log(`LIMIT ${st.dir>0?'BUY':'SELL'} ${s} @ ${pfmt(st.entry)} · stop ${pfmt(st.sl)} · target ${pfmt(st.tp)} (${st.rr}R) · ${st.conf} confluence${st.conf===1?'':'s'}`); meshEvent('strategy','amber'); }
 function cancelOrder(o,why){ orders=orders.filter(x=>x!==o); log(`${o.sym} order cancelled: ${why}.`,'mut'); }
-/* Percoco-style money management: 1R is fixed; the risk ladder only raises it after new profit and cuts it in drawdowns. */
+/* Day-trade money management: 1R is fixed; the risk ladder only raises it after new profit and cuts it in drawdowns. */
 function nyLocal(m){ const d=new Date(), off=(nyMinutes(d.getTime())-(d.getUTCHours()*60+d.getUTCMinutes())+1440)%1440, l=((m-off-d.getTimezoneOffset())%1440+1440)%1440; return String(Math.floor(l/60)).padStart(2,'0')+':'+String(l%60).padStart(2,'0'); }
 function rStats(){ const tr=journal.filter(j=>j.sleeve==='Strategy'&&j.R!=null).slice().reverse(); let cum=0,peak=0,dd=0,ls=0,mls=0,cur=0,w=0,step=0,mult=1;
   tr.forEach(j=>{ cum+=j.R; if(j.R>0.05){ w++; ls=0; cur=cur>0?cur+1:1; } else { ls++; mls=Math.max(mls,ls); cur=cur<0?cur-1:-1; } if(cum>=step+10){ mult=Math.min(4,mult*1.25); step=cum; } peak=Math.max(peak,cum); dd=Math.max(dd,peak-cum); });
@@ -1762,7 +1762,7 @@ function rbRender(){ const L=$('#rbList'); if(!L) return; const md=MODES.percoco
     td=journal.filter(j=>j.sleeve==='Strategy'&&nyDay(j.t)===day), lost=td.filter(j=>j.pnl<0).length, mxL=S.pcMaxLoss||md.dayCap[0], mxT=S.pcMaxTrades||md.dayCap[1], eq=nav(), k=rMult(),
     oneR=(S.bSize==='usd'||activeMode().sweep)&&S.pcRiskUsd>0?S.pcRiskUsd*k:eq*S.riskPct/100*k, loc=m=>{ const d=new Date(); const off=(nyMinutes(d.getTime())-(d.getUTCHours()*60+d.getUTCMinutes())+1440)%1440; const u=(m-off+1440)%1440, l=(u-d.getTimezoneOffset()+1440)%1440; return String(Math.floor(l/60)).padStart(2,'0')+':'+String(l%60).padStart(2,'0'); };
   const it=(st,t,d,v)=>`<li><span class="${st===true?'ok':st===false?'no':'nt'}">${st===true?'✓':st===false?'✕':'•'}</span><span><b>${t}</b><br><span class="cap">${d}</span></span><span class="v">${v||''}</span></li>`;
-  L.innerHTML=(S.nyOnly===false?it(true,'Trades at any hour (New York open filter off)',`Percoco only trades 09:30–11:30 New York (${loc(570)}–${loc(690)} your time). You switched that off in Bot settings, so the bot looks for setups around the clock. The daily stop still applies.`,'24h'):it(open,'Only the New York open, 09:30–11:30',`That is ${loc(570)}–${loc(690)} your time. Outside it the bot does not open trades. You can switch this off in Bot settings.`,open?'open now':'closed'))+
+  L.innerHTML=(S.nyOnly===false?it(true,'Trades at any hour (New York open filter off)',`The strategy only trades 09:30–11:30 New York (${loc(570)}–${loc(690)} your time). You switched that off in Bot settings, so the bot looks for setups around the clock. The daily stop still applies.`,'24h'):it(open,'Only the New York open, 09:30–11:30',`That is ${loc(570)}–${loc(690)} your time. Outside it the bot does not open trades. You can switch this off in Bot settings.`,open?'open now':'closed'))+
     it(null,`Fixed risk: every loss is −1R = ${usd(oneR,2)}`,(S.pcRiskUsd>0?'Fixed dollar risk':`${S.riskPct}% of the balance`)+(S.ladder?` · ladder ×${k.toFixed(2)}`:'')+'. Size = 1R ÷ distance to the stop, never by feel.',usd(oneR,0))+
     it(null,'Stop and target placed with the entry','Stop beyond the candle that made the gap; target 4R. On Binance both sit on the exchange, so they work with the app closed.','4R')+
     it(null,'Break-even after the structure breaks','When a candle closes past the last swing, the stop moves to the entry: the trade can no longer lose.','BE')+
@@ -3090,7 +3090,7 @@ reg('cvStream',(o,t)=>{ const {ctx,w,h}=o, W=CX.watch, f=W&&W.frame; ctx.fillSty
   const btn=$('#btnInstall'), standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
   const ua=navigator.userAgent, iOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1), android=/Android/.test(ua);
   let deferred=null;
-  if(onHost()&&'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+  if(onHost()&&'serviceWorker' in navigator) { const had=!!navigator.serviceWorker.controller; let done=false; navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(had&&!done){ done=true; location.reload(); } }); navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}); }
   if(standalone){ btn.hidden=true; return; }
   window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferred=e; btn.hidden=false; });
   window.addEventListener('appinstalled',()=>{ btn.hidden=true; deferred=null; toast('Patronos is installed. Open it from your home screen.'); });
@@ -4425,7 +4425,7 @@ function wire(){ const sync=()=>{ const v=val(); if(q('#bsV')&&document.activeEl
     q('#bsLevC').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ lv(b.dataset.v); sync(); } };
     q('#bsMargin').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; F.margin=b.dataset.v; qa('#bsMargin [data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b)); calc(); }; }
   [['#bsLoss','loss'],['#bsTrades','trades'],['#bsDaily','daily'],['#bsMax','maxPos'],['#bsStop','stop']].forEach(([id,k])=>q(id).oninput=e=>{ const v=+e.target.value; if(v>0) F[k]=v; calc(); });
-  const nyTxt=()=>{ q('#bsNyTxt').textContent=S.nyOnly!==false?T(`Aturan asli Percoco: bot hanya membuka posisi 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} waktu kamu). Tes 90 hari: 27 trade, +7R.`,`Percoco's own rule: the bot only opens trades 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} your time). 90-day test: 27 trades, +7R.`):T('Bot mencari setup yang sama sepanjang hari. Tes 90 hari: 142 trade, menang 20%, +30.8R, drawdown maks 16R. Lebih banyak trade, tapi belum terbukti di live. Batas harian tetap berlaku.','The bot looks for the same setups all day. 90-day test: 142 trades, 20% winners, +30.8R, max drawdown 16R. More trades, but not proven live. Daily limits still apply.'); };
+  const nyTxt=()=>{ q('#bsNyTxt').textContent=S.nyOnly!==false?T(`Aturan asli strategi: bot hanya membuka posisi 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} waktu kamu). Tes 90 hari: 27 trade, +7R.`,`The strategy's own rule: the bot only opens trades 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} your time). 90-day test: 27 trades, +7R.`):T('Bot mencari setup yang sama sepanjang hari. Tes 90 hari: 142 trade, menang 20%, +30.8R, drawdown maks 16R. Lebih banyak trade, tapi belum terbukti di live. Batas harian tetap berlaku.','The bot looks for the same setups all day. 90-day test: 142 trades, 20% winners, +30.8R, max drawdown 16R. More trades, but not proven live. Daily limits still apply.'); };
   nyPaint(); nyTxt(); q('#bsNyBtn').onclick=()=>{ nyToggle(); nyTxt(); calc(); };
   q('#bsAdv').onclick=()=>{ d.close(); const b=document.getElementById('btnRiskAdv'); if(b) b.click(); };
   d.onclose=()=>{ if(d.returnValue==='ok') save(); }; }
@@ -4462,7 +4462,7 @@ async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.
 const rb=q('#btnRisk'); if(rb){ const adv=rb.cloneNode(true); adv.id='btnRiskAdv'; adv.hidden=true; adv.onclick=rb.onclick; rb.after(adv); rb.textContent=T('Setelan bot','Bot settings'); rb.onclick=open; }
 const pc=q('#pcBox'); if(pc) pc.insertAdjacentHTML('afterbegin',`<button type="button" class="chip-s" id="pcSetup" style="margin-right:8px">${T('Atur ukuran posisi & leverage','Set position size & leverage')}</button>`); if(q('#pcSetup')) q('#pcSetup').onclick=open;
 window.__botSetup=open;
-/* One switch for trading hours: on = New York open only (Percoco's rule), off = 24 hours. Same switch in the Strategy panel and in Bot settings. */
+/* One switch for trading hours: on = New York open only (the strategy's rule), off = 24 hours. Same switch in the Strategy panel and in Bot settings. */
 function nyPaint(){ const on=S.nyOnly!==false; qa('.ny-sw').forEach(b=>{ b.setAttribute('aria-checked',String(on));
   b.innerHTML=`<span class="ny-track" aria-hidden="true"><span class="ny-k"></span></span><span>${T('Jam trading','Trading hours')}: <b>${on?T('NY open saja','NY open only')+' · '+nyLocal(570)+'–'+nyLocal(690):T('24 jam','24 hours')}</b></span>`;
   b.title=on?T('Tekan untuk trading 24 jam','Tap to trade 24 hours'):T('Tekan untuk kembali ke NY open saja','Tap to go back to NY open only'); }); }

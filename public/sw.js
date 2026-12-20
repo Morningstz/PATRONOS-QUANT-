@@ -1,6 +1,6 @@
 /* Patronos service worker: makes the desk installable and opens it when the network is slow.
    Pages: network first, cached copy as fallback. /api/* is never cached (orders and account data are always live). */
-const CACHE = 'patronos-v3';
+const CACHE = 'patronos-v4';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
