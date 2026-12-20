@@ -165,7 +165,9 @@ function invite(){ if(store.get('ob.tourDone',false)||store.get('ob.invited',fal
   const c=document.createElement('div'); c.className='ob-invite'; c.innerHTML=`<b>${T('Baru: tur 1 menit','New: 1-minute tour')}</b><span>${T('Lihat cara kerja desk dan kapan bot trading.','See how the desk works and when the bot trades.')}</span><div><button type="button" class="btn" data-a="no">${T('Nanti','Later')}</button><button type="button" class="btn amber" data-a="go">${T('Mulai','Start')}</button></div>`;
   document.body.appendChild(c); c.addEventListener('click',e=>{ const a=e.target.closest('[data-a]'); if(!a) return; c.remove(); if(a.dataset.a==='go') tourStart(); }); }
 const wasNew=!store.get('onboarded',false);
-function whenIdle(fn){ const t=setInterval(()=>{ if(window.__pxIntro&&window.__pxIntro()) return; if(qa('dialog[open]').length) return; clearInterval(t); setTimeout(fn,500); },700); }
+function whenIdle(fn){ let calm=0; const t=setInterval(()=>{ if((window.__pxIntro&&window.__pxIntro())||qa('dialog[open]').length){ calm=0; return; } if(++calm<3) return; clearInterval(t); fn(); },700); }
+/* A dialog that opens during the tour (account choice, confirmations) always wins: the tour card steps aside until it closes. */
+setInterval(()=>{ const c=q('#obTour'); if(c) c.classList.toggle('ob-behind',qa('dialog[open]').length>0); },400);
 if(!VIA_LINK) whenIdle(()=>{ if(store.get('ob.tourDone',false)) return; if(wasNew) tourStart(); else invite(); });
 
 /* =================== ACCOUNT + CLOUD SYNC + SERVER BOT =================== */
