@@ -647,13 +647,22 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
   #dlgBot .bs-tbl td+td{text-align:left;padding-bottom:8px;border-bottom:1px dashed var(--rule);font-size:13px} }
 
 /* trading-hours switch (one button) */
-.ny-sw{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--rule);background:var(--panel);border-radius:999px;padding:5px 14px 5px 5px;cursor:pointer;font:inherit;font-size:13px;color:inherit;min-height:34px;text-align:left}
-.ny-sw:hover{border-color:var(--amber)}
-.ny-track{width:40px;height:22px;border-radius:999px;background:color-mix(in srgb,var(--rule) 80%,#888);position:relative;flex:none;transition:background .2s}
-.ny-k{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .2s}
-.ny-sw[aria-checked="true"] .ny-track{background:var(--amber)}
-.ny-sw[aria-checked="true"] .ny-k{transform:translateX(18px)}
-#dlgBot .ny-sw{margin-bottom:6px}
+.ny-box{margin:10px 0 4px;display:grid;gap:6px}
+.ny-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ny-pick button{display:grid;gap:3px;text-align:left;border:1px solid var(--rule);background:var(--panel);border-radius:10px;padding:10px 12px;cursor:pointer;font:inherit;color:inherit;position:relative;padding-left:34px}
+.ny-pick button::before{content:"";position:absolute;left:12px;top:13px;width:12px;height:12px;border-radius:50%;border:2px solid var(--rule)}
+.ny-pick button:hover{border-color:var(--amber)}
+.ny-pick button[aria-checked="true"]{border-color:var(--amber);background:color-mix(in srgb,var(--amber) 12%,var(--panel))}
+.ny-pick button[aria-checked="true"]::before{border-color:var(--amber);background:radial-gradient(var(--amber) 45%,transparent 50%)}
+.ny-pick b{font-size:13px}.ny-pick small{font-size:12px;opacity:.75;line-height:1.35}
+.ny-status{margin:2px 0 0}
+#dlgBot .ny-pick{margin-bottom:6px}
+@media (max-width:520px){.ny-pick{grid-template-columns:1fr}}
+.srcp{display:inline-block;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:4px;padding:1px 5px;margin-right:3px;border:1px solid currentColor}
+.srcp.bot{color:var(--amber)}.srcp.man{color:var(--ink,inherit);opacity:.8}
+#posEdit{margin:8px 0}
+#tdPosNote{margin:8px 0 0}
+#tdPosNote a{color:var(--amber);font-weight:600}
 </style><!--/ob:css-->
 <!--ui:ops--><script>document.documentElement.classList.add('pl');try{if(!localStorage.getItem('patronos.min.v1'))localStorage.setItem('patronos.min.v1',JSON.stringify({"h:strategy settings":1,pCal:1,"h:news":1,"h:backtest":1,"h:trade journal":1,"h:equity curve":1,"h:execution log":1}))}catch(e){}</script>
 <style id="plCss">
@@ -921,7 +930,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
         <p class="cap" id="tdMsg" aria-live="polite"></p>
       </div>
       <div class="tdacct">
-        <div class="seg" id="tdTabs"><button data-v="pos">Positions</button><button data-v="ord">Open orders</button><button data-v="bal">Assets</button></div>
+        <div class="seg" id="tdTabs"><button data-v="bal">Assets</button></div><p class="cap" id="tdPosNote">Open positions and orders, yours and the bot's, are in <a href="#pPos" id="tdGoPos">Positions &amp; orders</a>.</p>
         <div id="tdView" class="scroll"></div>
       </div>
     </div>
@@ -936,7 +945,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 
 <!--/up:panel-->
 <section class="p s12" id="pPos">
-    <header><h2>Positions &amp; orders</h2><span class="cap">Manual override is always available</span></header>
+    <header><h2>Positions &amp; orders</h2><span class="cap">Bot and manual trades in one list · paper or Binance</span></header>
     <div class="controls">
       <button class="btn warn solid" id="btnCloseAll">Close all</button>
       <button class="btn" id="btnTP" style="border-color:var(--up);color:var(--up)">Take profit</button>
@@ -945,6 +954,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
       <button class="btn" id="btnPause">Pause autopilot</button>
     </div>
     <div class="scroll"><table id="posTbl"><thead><tr><th>Symbol</th><th>Status</th><th class="r">Size</th><th class="r">Entry price</th><th class="r">Break-even</th><th class="r">Mark price</th><th class="r">Liq. price</th><th class="r">Margin ratio</th><th class="r">Margin</th><th class="r">Cut loss</th><th class="r">Take profit</th><th class="r">PNL (ROE %)</th><th class="r">R</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div id="posEdit" hidden></div>
     <div class="empty" id="posEmpty">No positions or orders yet.</div>
   </section>
 
@@ -1885,6 +1895,8 @@ $('#loop').innerHTML=STEPS.map((s,i)=>`<div class="step"><i>${i+1}</i><span>${s.
 const FN=['Changes of character','Gap from the move','At 61.8%','HTF agrees','Confluence met','Orders'];
 $('#funnel').innerHTML=FN.map((f,i)=>`<div class="fn"><span>${f}</span><b id="fn${i}">0</b><i id="fnb${i}"></i></div>`).join('');
 
+/* Hold the table still between press and release so a button press is never lost to a live price update. */
+let posHold=false; { const t=$('#posTbl'); if(t){ t.addEventListener('pointerdown',()=>{ posHold=true; }); const rel=()=>setTimeout(()=>{ posHold=false; },250); t.addEventListener('pointerup',rel); t.addEventListener('pointercancel',rel); t.addEventListener('pointerleave',rel); } }
 function renderFast(){
   const eq=nav(), day=eq-acct.dayStart, tot=acct.wins+acct.losses;
   $('#hEq').textContent=usd(eq,0); const hd=$('#hDay'); hd.textContent=sgn(day,0); hd.className=cls(day);
@@ -1900,11 +1912,12 @@ function renderFast(){
   $('#killBox').classList.toggle('on',acct.killed); $('#killTxt').textContent=acct.killed?'triggered · paused':`${sgn(day,0)} · limit −${usd(acct.dayStart*S.daily/100,0)}`;
   // positions + orders
   const bLev=Math.max(1,S.lev||1), bRc=v=>v>=80?'down':v>=50?'tdwarn':'up';
-  const rows=orders.map(o=>{ const n=o.qty?o.qty*o.entry:null; return `<tr><td><b class="${o.dir>0?'up':'down'}">${o.sym}USDT</b> <span class="cap">${o.dir>0?'Buy limit':'Sell limit'} · Isolated ${bLev}×</span></td><td class="mut">Working</td><td class="r">${o.qty?`${qfmt(o.qty)} ${o.sym}<br><span class="cap">${usd(n)}</span>`:'—'}</td><td class="r">${pfmt(o.entry)}</td><td class="r mut">—</td><td class="r">${pfmt(M[o.sym].price)}</td><td class="r mut">—</td><td class="r mut">—</td><td class="r">${n?usd(n/bLev):'—'}</td><td class="r down">${pfmt(o.sl)}</td><td class="r up">${pfmt(o.tp)}</td><td class="r mut">—</td><td class="r mut">—</td><td class="r"><button class="chip-s" data-cancel="${o.id}">Cancel</button></td></tr>`; })
-   .concat(positions.map(p=>{ const pl=pnlOf(p), R=p.riskUsd?pl/p.riskUsd:null, mk=M[p.sym].price, n=p.qty*mk, im=p.qty*p.entry/bLev, mm=n*.004, u=(mk-p.entry)*p.qty*p.dir;
+  const rows=orders.map(o=>{ const n=o.qty?o.qty*o.entry:null; return `<tr><td><b class="${o.dir>0?'up':'down'}">${o.sym}USDT</b> <span class="cap"><i class="srcp bot">Bot</i> ${o.dir>0?'Buy limit':'Sell limit'} · Isolated ${bLev}×</span></td><td class="mut">Working</td><td class="r">${o.qty?`${qfmt(o.qty)} ${o.sym}<br><span class="cap">${usd(n)}</span>`:'—'}</td><td class="r">${pfmt(o.entry)}</td><td class="r mut">—</td><td class="r">${pfmt(M[o.sym].price)}</td><td class="r mut">—</td><td class="r mut">—</td><td class="r">${n?usd(n/bLev):'—'}</td><td class="r down">${pfmt(o.sl)}</td><td class="r up">${pfmt(o.tp)}</td><td class="r mut">—</td><td class="r mut">—</td><td class="r"><button class="chip-s" data-cancel="${o.id}">Cancel</button></td></tr>`; })
+   .concat(positions.filter(p=>{ try{ return !(!TD.paper&&TD.acct.futures&&EXPOS.has(p.sym)&&(TD.acct.futures.positions||[]).some(x=>x.symbol===p.sym+'USDT')); }catch(e){ return true; } }).map(p=>{ const pl=pnlOf(p), R=p.riskUsd?pl/p.riskUsd:null, mk=M[p.sym].price, n=p.qty*mk, im=p.qty*p.entry/bLev, mm=n*.004, u=(mk-p.entry)*p.qty*p.dir;
      const liq=p.dir>0?p.entry*(1-1/bLev+.004):p.entry*(1+1/bLev-.004), mr=im+u>0?mm/(im+u)*100:100, be=p.entry*(1+p.dir*.001);
-     return `<tr><td><b class="${p.dir>0?'up':'down'}">${p.sym}USDT</b> <span class="cap">${p.dir>0?'Long':'Short'} · Isolated ${bLev}× · ${p.sleeve==='Strategy'?'Day Trade':p.sleeve}</span></td><td>${p.part?'Runner':p.be?'Risk-free':'Open'}</td><td class="r ${p.dir>0?'up':'down'}">${qfmt(p.qty)} ${p.sym}<br><span class="cap">${usd(n)}</span></td><td class="r">${pfmt(p.entry)}</td><td class="r">${pfmt(be)}</td><td class="r">${pfmt(mk)}</td><td class="r" style="color:#B57EDC">${pfmt(liq)}</td><td class="r ${bRc(mr)}">${mr.toFixed(2)}%</td><td class="r">${usd(im+u)}<br><span class="cap">maint ${usd(mm)}</span></td><td class="r down">${p.sl?pfmt(p.sl):'—'}${p.be?'<br><span class="cap">break-even</span>':''}</td><td class="r up">${p.tp?pfmt(p.tp):'runner'}</td><td class="r ${cls(pl)}">${sgn(pl)}<br>(${(u/im*100>=0?'+':'')}${(u/im*100).toFixed(2)}%)</td><td class="r ${R==null?'mut':cls(R)}">${R==null?'—':(R>=0?'+':'')+R.toFixed(2)}</td><td class="r"><button class="chip-s" data-close="${p.id}">Close</button></td></tr>`; }));
-  $('#posTbl tbody').innerHTML=rows.join(''); const em=$('#posEmpty'); em.style.display=rows.length?'none':'block';
+     return `<tr><td><b class="${p.dir>0?'up':'down'}">${p.sym}USDT</b> <span class="cap"><i class="srcp bot">Bot</i> ${p.dir>0?'Long':'Short'} · Isolated ${bLev}× · ${p.sleeve==='Strategy'?'Day Trade':p.sleeve}</span></td><td>${p.part?'Runner':p.be?'Risk-free':'Open'}</td><td class="r ${p.dir>0?'up':'down'}">${qfmt(p.qty)} ${p.sym}<br><span class="cap">${usd(n)}</span></td><td class="r">${pfmt(p.entry)}</td><td class="r">${pfmt(be)}</td><td class="r">${pfmt(mk)}</td><td class="r" style="color:#B57EDC">${pfmt(liq)}</td><td class="r ${bRc(mr)}">${mr.toFixed(2)}%</td><td class="r">${usd(im+u)}<br><span class="cap">maint ${usd(mm)}</span></td><td class="r down">${p.sl?pfmt(p.sl):'—'}${p.be?'<br><span class="cap">break-even</span>':''}</td><td class="r up">${p.tp?pfmt(p.tp):'runner'}</td><td class="r ${cls(pl)}">${sgn(pl)}<br>(${(u/im*100>=0?'+':'')}${(u/im*100).toFixed(2)}%)</td><td class="r ${R==null?'mut':cls(R)}">${R==null?'—':(R>=0?'+':'')+R.toFixed(2)}</td><td class="r"><button class="chip-s" data-close="${p.id}">Close</button></td></tr>`; }));
+  let xr=[]; try{ xr=acctRows(); }catch(e){}
+  const allRows=rows.concat(xr), html=allRows.join(''); if(html!==renderFast.last&&!posHold){ renderFast.last=html; $('#posTbl tbody').innerHTML=html; } const em=$('#posEmpty'); em.style.display=allRows.length?'none':'block';
   em.textContent=acct.killed?'Kill switch triggered. Review limits, then resume autopilot.':!auto?'Autopilot is paused.':'No positions or orders. The Patronos Day Trade Strategy places a limit order when every checklist item passes.';
   SYMS.forEach(s=>{ const d=$('#sd_'+s); d.className='dot '+(positions.some(p=>p.sym===s)?'live':orders.some(o=>o.sym===s)?'sim':''); });
   const pnl=eq-START, big=$('#pnlBig'); big.textContent=sgn(pnl); big.className='big '+cls(pnl);
@@ -2168,7 +2181,7 @@ async function mirrorClose(sym){ if(!EXPOS.has(sym)||!exReady()) return; exMark(
 /* ---------- manual trading panel (Binance-style): order form + positions / open orders / assets ---------- */
 function confirmBox(title,html,danger){ return new Promise(res=>{ const d=$('#dlgOrder'); $('#oqT').textContent=title; $('#oqT').style.color=danger?'var(--down)':''; $('#oqB').innerHTML=html; $('#oqTimer').textContent='';
   d.returnValue=''; d.onclose=()=>res(d.returnValue==='ok'); d.showModal(); }); }
-const TD={paper:store.get('tdPaper',true),m:store.get('tdM','futures'),sym:store.get('tdSym','BTCUSDT'),type:store.get('tdType','LIMIT'),unit:store.get('tdUnit','usd'),view:'pos',acct:{futures:null,spot:null},err:'',busy:false,timer:null,visible:false,edit:null};
+const TD={paper:store.get('tdPaper',true),m:store.get('tdM','futures'),sym:store.get('tdSym','BTCUSDT'),type:store.get('tdType','LIMIT'),unit:store.get('tdUnit','usd'),view:'bal',acct:{futures:null,spot:null},err:'',busy:false,timer:null,visible:false,edit:null};
 const tdBin=()=>{ const a=TD.m==='futures'&&TD.acct.futures, st=a&&a.settings; return st&&st[TD.sym]&&st[TD.sym].leverage?st[TD.sym]:null; }, tdLevNow=()=>{ const b=tdBin(); return b?b.leverage:S.exLev; };
 const tdBase=()=>TD.sym.replace(/USDT$/,''), tdPrice=()=>{ const m=M[tdBase()]; return m&&m.price||0; };
 const tdRow=(k,v)=>`<tr><td class="cap" style="padding:3px 14px 3px 0">${k}</td><td style="font-family:var(--mono);text-align:right">${v}</td></tr>`;
@@ -2319,15 +2332,31 @@ function tdRender(){ segSet('#tdMkt','m',TD.m); segSet('#tdType','t',TD.type); s
   const bl=tdBin(); $('#tdMargin').value=bl&&bl.marginType||S.exMargin; if(document.activeElement!==$('#tdLev')) $('#tdLev').value=tdLevNow(); $('#tdLev').max=bl&&bl.max||(exInfo?exInfo.maxLeverage:125); $('#tdLevSrc').textContent=bl?(TD.paper?'paper':'on Binance'):''; $('#tdUnit').options[1].textContent=tdBase(); $('#tdUnit').value=TD.unit;
   const px=tdPrice(); $('#tdPx').textContent=px?`Last ${pfmt(px)}`:''; if(TD.type==='LIMIT'&&!$('#tdPrice').value&&px) $('#tdPrice').value=+pfmt(px).replace(/,/g,'');
   segSet('#tdAcctSw','a',TD.paper?'paper':'live'); $('#tdReset').hidden=!TD.paper; if(!$('#tdFine').dataset.live) $('#tdFine').dataset.live=$('#tdFine').innerHTML; $('#tdFine').innerHTML=TD.paper?'Paper mode: orders are simulated at live Binance prices with the same margin, leverage, fee (0.05%) and liquidation rules. Nothing is sent to Binance. Switch to Binance to trade your exchange account.':$('#tdFine').dataset.live;
-  const a=TD.acct[TD.m]; $('#tdAcct').textContent=TD.paper?'PAPER'+(a?` · ${usd(a.balance.available)} available`:''):exInfo?(exInfo.testnet?'TESTNET':'LIVE MONEY')+(a?` · ${usd(a.balance.available)} available`:''):'Not connected'; $('#tdAcct').style.background=TD.paper?'var(--flow)':exInfo&&!exInfo.testnet?'var(--down)':exInfo?'var(--amber)':''; $('#tdAcct').style.color=TD.paper||exInfo?'#fff':'';
+  const a=TD.acct[TD.m]; $('#tdAcct').textContent=TD.paper?'PAPER'+(a?` · ${usd(a.balance.available)} available`:''):exInfo?(exInfo.testnet?'TESTNET':'LIVE MONEY')+(a?` · ${usd(a.balance.available)} available`:''):'Not connected'; $('#tdAcct').style.background=TD.paper?'#7A5A1E':exInfo&&!exInfo.testnet?'var(--down)':exInfo?'var(--amber)':''; $('#tdAcct').style.color=TD.paper||exInfo?'#fff':'';
   const why=tdReady(); $('#tdBuy').disabled=$('#tdSell').disabled=!!why||TD.busy; if(why) $('#tdMsg').textContent=why; tdCost(); tdView(); }
 function tdQty(){ const v=+$('#tdSize').value||0, px=(TD.type==='LIMIT'?+$('#tdPrice').value:0)||tdPrice(); return TD.unit==='coin'?{quantity:v,usd:v*px}:{sizeUsd:v,usd:v,coin:px?v/px:0}; }
 function tdCost(){ const q=tdQty(); if(!q.usd){ $('#tdCost').textContent=''; return; } $('#tdCost').textContent=TD.m==='futures'?`Position ≈ ${usd(q.usd)} · margin ≈ ${usd(q.usd/Math.max(1,tdLevNow()))} at ${tdLevNow()}×${tdBin()?(TD.paper?' (paper)':' (Binance)'):''}`:`Total ≈ ${usd(q.usd)}`; }
 function tdPct(p){ const a=TD.acct[TD.m]; if(!a){ $('#tdMsg').textContent='Load the account first (↻).'; return; } const px=(TD.type==='LIMIT'?+$('#tdPrice').value:0)||tdPrice(); let usdAmt;
   if(TD.m==='futures') usdAmt=a.balance.available*tdLevNow()*p/100*.98; else { const h=(a.holdings||[]).find(x=>x.asset===tdBase()); usdAmt=a.balance.available*p/100; if(h&&TD.unit==='coin'){ $('#tdSize').value=+(h.free*p/100).toFixed(6); tdCost(); return; } }
   $('#tdSize').value=TD.unit==='coin'&&px?+(usdAmt/px).toFixed(6):+usdAmt.toFixed(2); tdCost(); }
-async function tdLoad(quiet){ if(TD.paper){ TD.acct.futures=paperAcct('futures'); TD.acct.spot=paperAcct('spot'); TD.err=''; tdRender(); return; } if(tdReady()){ tdRender(); return; } try{ const r=await fetch(`/api/account?market=${TD.m}`,{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); TD.acct[TD.m]=j; TD.err=''; if(TD.m==='futures') beCheck(j); }
+async function tdLoad(quiet){ if(TD.paper){ TD.acct.futures=paperAcct('futures'); TD.acct.spot=paperAcct('spot'); TD.err=''; tdRender(); return; } if(tdReady()){ tdRender(); return; } try{ const r=await fetch(`/api/account?market=${TD.m}`,{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); TD.acct[TD.m]=j; TD.err=''; if(TD.m==='futures') beCheck(j); else { try{ const r2=await fetch('/api/account?market=futures',{headers:{'x-exec-token':exToken}}); if(r2.ok){ const j2=await r2.json(); TD.acct.futures=j2; beCheck(j2); } }catch(e){} } }
   catch(e){ TD.err='Could not load the account: '+e.message; } tdRender(); }
+/* One list for every position and order: the bot's own trades plus the trading account (paper or Binance), manual or bot. */
+function acctRows(){ const a=TD.acct.futures, out=[], src=TD.paper?'Paper':'Binance';
+  if(a&&!tdReady()){ const stopsFor=s=>(a.stops||[]).filter(x=>x.symbol===s), rc=v=>v==null?'':v>=80?'down':v>=50?'tdwarn':'up';
+    (a.positions||[]).forEach(p=>{ const base=p.symbol.replace(/USDT$/,''), bot=!TD.paper&&EXPOS.has(base), st=stopsFor(p.symbol), sl=st.find(x=>/STOP/.test(x.type)), tp=st.find(x=>/TAKE/.test(x.type)), iso=String(p.marginType||'').toLowerCase()==='isolated';
+      const mk=(M[base]&&M[base].price)||p.mark, pnl=(mk-p.entry)*p.amt, roe=p.margin?pnl/(iso?Math.max(p.margin-p.pnl,1e-9):p.margin)*100:(p.roe||0);
+      out.push(`<tr><td><b class="${p.amt>0?'up':'down'}">${esc(p.symbol)}</b> <span class="cap"><i class="srcp ${bot?'bot':'man'}">${bot?'Bot':'Manual'}</i> ${src} · ${p.amt>0?'Long':'Short'} · ${iso?'Isolated':'Cross'} ${p.leverage}×</span></td><td>Open</td><td class="r ${p.amt>0?'up':'down'}">${Math.abs(p.amt)} ${esc(base)}<br><span class="cap">${usd(Math.abs(p.notional||p.amt*mk))}</span></td><td class="r">${pfmt(p.entry)}</td><td class="r">${p.breakEven?pfmt(p.breakEven):'—'}</td><td class="r">${pfmt(mk)}</td><td class="r" style="color:#B57EDC">${p.liq?pfmt(p.liq):'—'}</td><td class="r ${rc(p.marginRatio)}">${p.marginRatio==null?'—':p.marginRatio.toFixed(2)+'%'}</td><td class="r">${usd(p.margin)}${iso?` <button class="chip-s" data-xmadj="${esc(p.symbol)}" title="Add or remove margin">±</button>`:''}</td><td class="r down">${sl?pfmt(sl.trigger):'—'}</td><td class="r up">${tp?pfmt(tp.trigger):'—'}</td><td class="r ${cls(pnl)}">${sgn(pnl)}<br>(${roe>=0?'+':''}${roe.toFixed(2)}%)</td><td class="r mut">—</td><td class="r"><button class="chip-s" data-xedit="${esc(p.symbol)}">TP/SL</button> <button class="chip-s" data-xclose="${esc(p.symbol)}" data-pct="50">50%</button> <button class="chip-s" data-xclose="${esc(p.symbol)}" data-pct="100">Close</button></td></tr>`); });
+    (a.orders||[]).forEach(o=>out.push(xOrdRow(o,'futures',src))); }
+  const sp=TD.acct.spot; if(sp&&!tdReady()) (sp.orders||[]).forEach(o=>out.push(xOrdRow(o,'spot',src)));
+  return out; }
+function xOrdRow(o,mkt,src){ const base=String(o.symbol).replace(/USDT$/,''), bot=!TD.paper&&EXPOS.has(base), buy=o.side==='BUY', px=o.price||o.stop||0, n=o.qty!=null&&px?o.qty*px:null;
+  return `<tr><td><b class="${buy?'up':'down'}">${esc(o.symbol)}</b> <span class="cap"><i class="srcp ${bot?'bot':'man'}">${bot?'Bot':'Manual'}</i> ${src} ${mkt==='spot'?'spot':'futures'} · ${buy?'Buy':'Sell'} ${esc(String(o.type).replace(/_/g,' ').toLowerCase())}${o.reduceOnly?' · reduce':''}</span></td><td class="mut">Working</td><td class="r">${o.qty!=null?`${o.qty} ${esc(base)}${n?`<br><span class="cap">${usd(n)}</span>`:''}`:'Close position'}</td><td class="r">${pfmt(px)}</td><td class="r mut">—</td><td class="r">${M[base]?pfmt(M[base].price):'—'}</td><td class="r mut">—</td><td class="r mut">—</td><td class="r mut">—</td><td class="r mut">—</td><td class="r mut">—</td><td class="r mut">—</td><td class="r mut">—</td><td class="r"><button class="chip-s" data-xcancel="${esc(o.symbol)}" data-mkt="${mkt}" data-oid="${esc(o.orderId)}">Cancel</button></td></tr>`; }
+function xEdit(){ const el=$('#posEdit'); if(!el) return; const k=TD.edit, a=TD.acct.futures;
+  if(!k||!a||!/^x/.test(k)){ el.innerHTML=''; el.hidden=true; return; } const sym=k.slice(2), p=(a.positions||[]).find(x=>x.symbol===sym); if(!p){ TD.edit=null; el.innerHTML=''; el.hidden=true; return; }
+  const st=(a.stops||[]).filter(x=>x.symbol===sym), sl=st.find(x=>/STOP/.test(x.type)), tp=st.find(x=>/TAKE/.test(x.type)); el.hidden=false;
+  el.innerHTML=k[1]==='e'?`<div class="tdedit"><b>${esc(sym)}</b><span class="cap">Take profit</span><input class="tdnum" id="tdEtp" type="number" step="any" value="${tp?tp.trigger:''}"><span class="cap">Stop loss</span><input class="tdnum" id="tdEsl" type="number" step="any" value="${sl?sl.trigger:''}"><button class="chip-s" data-esave="${esc(sym)}">Save TP/SL</button><button class="chip-s" data-ecancel="1">Cancel</button></div>`
+   :`<div class="tdedit"><b>${esc(sym)}</b><span class="cap">Adjust isolated margin · now ${usd(p.margin)} · liq ${p.liq?pfmt(p.liq):'—'}</span><input class="tdnum" id="tdMamt" type="number" step="any" min="0" placeholder="USDT"><button class="chip-s" data-mset="${esc(sym)}" data-mtype="add">Add</button><button class="chip-s" data-mset="${esc(sym)}" data-mtype="reduce">Remove</button><button class="chip-s" data-ecancel="1">Cancel</button></div>`; }
 function tdView(){ const el=$('#tdView'), a=TD.acct[TD.m], why=tdReady(); if(why||TD.err||!a){ el.innerHTML=`<div class="tdview-empty">${esc(why||TD.err||'Loading account…')}</div>`; return; }
   const stopsFor=s=>(a.stops||[]).filter(x=>x.symbol===s), cls=n=>n>=0?'tdup':'tddn';
   if(TD.view==='pos'){ if(TD.m==='spot'){ TD.view='bal'; return tdView(); }
@@ -2385,7 +2414,7 @@ async function tdSubmit(side){ const why=tdReady(); if(why){ $('#tdMsg').textCon
   catch(e){ $('#tdMsg').textContent='Could not reach the server.'; }
   finally{ TD.busy=false; tdRender(); } }
 async function tdAct(body,title,html){ if(S.exConfirm&&!(await confirmBox(title,html,!TD.paper&&exInfo&&!exInfo.testnet))) return; const r=await tdPost({manual:true,market:TD.m,...body}).catch(()=>({ok:false,j:{error:'Could not reach the server.'}}));
-  $('#tdMsg').textContent=r.ok?'Done.':r.j.error; log(r.ok?`Manual ${body.action} ${body.symbol} done.`:`Manual ${body.action} ${body.symbol} failed: ${r.j.error}`,r.ok?'up':'down'); if(r.ok) TD.edit=null; tdLoad(true); }
+  $('#tdMsg').textContent=r.ok?'Done.':r.j.error; toast(r.ok?'Done.':r.j.error); log(r.ok?`Manual ${body.action} ${body.symbol} done.`:`Manual ${body.action} ${body.symbol} failed: ${r.j.error}`,r.ok?'up':'down'); if(r.ok) TD.edit=null; tdLoad(true); }
 (function wireTD(){
   const sec=$('#pTrade'); if(!sec) return; tdSyms();
   $('#tdMkt').addEventListener('click',e=>{ const b=e.target.closest('[data-m]'); if(!b) return; TD.m=b.dataset.m; store.set('tdM',TD.m); if(TD.m==='spot'&&TD.view==='pos') TD.view='bal'; tdSyms(); tdRender(); tdLoad(); });
@@ -2409,7 +2438,18 @@ async function tdAct(body,title,html){ if(S.exConfirm&&!(await confirmBox(title,
       return tdAct({action:'margin',symbol:t.dataset.mset,amount:amt,type:add?'add':'reduce'},`${add?'Add':'Remove'} ${usd(amt)} margin ${add?'to':'from'} ${t.dataset.mset}?`,`<p>${add?'More margin moves the liquidation price further from the mark price.':'Less margin moves the liquidation price closer to the mark price.'} No order is placed.</p>`); } if(t.dataset.ecancel){ TD.edit=null; return tdView(); }
     if(t.dataset.esave){ const tp=$('#tdEtp').value, sl=$('#tdEsl').value; return tdAct({action:'tpsl',symbol:t.dataset.esave,tp:tp||undefined,sl:sl||undefined},`Set TP/SL on ${t.dataset.esave}?`,`<table style="width:100%">${tdRow('Take profit',tp?pfmt(+tp):'unchanged')}${tdRow('Stop loss',sl?pfmt(+sl):'unchanged')}</table><p class="cap">Closes the whole position when triggered (mark price).</p>`); }
     if(t.dataset.cancel){ return tdAct({action:'cancel',symbol:t.dataset.cancel,orderId:t.dataset.oid?+t.dataset.oid:undefined,algoId:t.dataset.algo?+t.dataset.algo:undefined},`Cancel this ${t.dataset.cancel} order?`,'<p>The order is removed from Binance.</p>'); } });
-  new IntersectionObserver(es=>{ TD.visible=es.some(x=>x.isIntersecting); },{threshold:.05}).observe(sec);
+  { const vis=new Map(), io=new IntersectionObserver(es=>{ es.forEach(x=>vis.set(x.target,x.isIntersecting)); TD.visible=[...vis.values()].some(Boolean); },{threshold:.05}); io.observe(sec); if($('#pPos')) io.observe($('#pPos')); }
+  $('#tdGoPos').addEventListener('click',e=>{ e.preventDefault(); const p=$('#pPos'); p.classList.remove('uimin-on'); p.scrollIntoView({behavior:'smooth',block:'start'}); });
+  $('#posTbl').addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
+    if(t.dataset.xclose){ const pct=+t.dataset.pct; return tdAct({market:'futures',action:'close',symbol:t.dataset.xclose,percent:pct},`Close ${pct===100?'':pct+'% of '}${t.dataset.xclose} at market?`,'<p>A reduce-only market order closes the position'+(pct===100?' and cancels its TP/SL.':' partly. TP/SL stay in place.')+'</p>'); }
+    if(t.dataset.xedit){ TD.edit=TD.edit==='xe'+t.dataset.xedit?null:'xe'+t.dataset.xedit; return xEdit(); }
+    if(t.dataset.xmadj){ TD.edit=TD.edit==='xm'+t.dataset.xmadj?null:'xm'+t.dataset.xmadj; return xEdit(); }
+    if(t.dataset.xcancel){ return tdAct({market:t.dataset.mkt||'futures',action:'cancel',symbol:t.dataset.xcancel,orderId:t.dataset.oid?+t.dataset.oid:undefined},`Cancel this ${t.dataset.xcancel} order?`,`<p>The order is removed from ${TD.paper?'the paper account':'Binance'}.</p>`); } });
+  $('#posEdit').addEventListener('click',e=>{ const t=e.target;
+    if(t.dataset.ecancel){ TD.edit=null; return xEdit(); }
+    if(t.dataset.esave){ const tp=$('#tdEtp').value, sl=$('#tdEsl').value; TD.edit=null; xEdit(); return tdAct({market:'futures',action:'tpsl',symbol:t.dataset.esave,tp:tp||undefined,sl:sl||undefined},`Set TP/SL on ${t.dataset.esave}?`,`<table style="width:100%">${tdRow('Take profit',tp?pfmt(+tp):'unchanged')}${tdRow('Stop loss',sl?pfmt(+sl):'unchanged')}</table><p class="cap">Closes the whole position when triggered (mark price).</p>`); }
+    if(t.dataset.mset){ const amt=+$('#tdMamt').value, add=t.dataset.mtype==='add'; if(!(amt>0)){ toast('Enter a margin amount in USDT.'); return; } TD.edit=null; xEdit();
+      return tdAct({market:'futures',action:'margin',symbol:t.dataset.mset,amount:amt,type:add?'add':'reduce'},`${add?'Add':'Remove'} ${usd(amt)} margin ${add?'to':'from'} ${t.dataset.mset}?`,`<p>${add?'More margin moves the liquidation price further from the mark price.':'Less margin moves the liquidation price closer to the mark price.'} No order is placed.</p>`); } });
   setInterval(()=>{ if(TD.visible&&!document.hidden&&!TD.busy&&!$('#dlgOrder').open&&!TD.edit&&!tdReady()) tdLoad(true); else if(TD.visible) $('#tdPx').textContent=tdPrice()?`Last ${pfmt(tdPrice())}`:''; },5000);
   $('#tdAcctSw').addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b) return; TD.paper=b.dataset.a==='paper'; store.set('tdPaper',TD.paper); TD.acct={futures:null,spot:null}; TD.err=''; TD.edit=null; tdSyms(); tdLoad(); });
   $('#tdReset').addEventListener('click',async()=>{ if(!(await confirmBox('Reset the paper account?','<p>Closes every paper position and order and starts again with 10,000 USDT for futures and 10,000 USDT for spot.</p>',false))) return; PT=PT_DEF(); ptSave(); tdLoad(); toast('Paper account reset.'); });
@@ -4400,7 +4440,7 @@ function render(){ const real=acctNow()==='real';
     <label>${T('Batas rugi harian','Daily loss limit')}<span class="bs-in"><input id="bsDaily" type="number" min="0.5" max="10" step="0.5" value="${F.daily}"><i>% ${T('modal','capital')}</i></span></label>
     <label>${T('Maks. posisi terbuka','Max open positions')}<span class="bs-in"><input id="bsMax" type="number" min="1" max="10" value="${F.maxPos}"><i>${T('posisi','positions')}</i></span></label></div></section>
   <section><h4>4 · ${T('Jam trading','Trading hours')}</h4>
-   <button type="button" class="ny-sw" id="bsNyBtn" role="switch"></button>
+   <div class="ny-pick" id="bsNyPick"></div>
    <p class="cap" id="bsNyTxt"></p></section>
   <section class="bs-ex"><h4>${T('Contoh satu trade','One trade, worked out')}</h4>
    <div class="bs-row"><label for="bsStop">${T('Jarak stop loss dari entry','Stop loss distance from entry')}</label><span class="bs-in"><input id="bsStop" type="number" min="0.1" max="20" step="0.1" value="${F.stop}"><i>%</i></span></div>
@@ -4426,7 +4466,7 @@ function wire(){ const sync=()=>{ const v=val(); if(q('#bsV')&&document.activeEl
     q('#bsMargin').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; F.margin=b.dataset.v; qa('#bsMargin [data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b)); calc(); }; }
   [['#bsLoss','loss'],['#bsTrades','trades'],['#bsDaily','daily'],['#bsMax','maxPos'],['#bsStop','stop']].forEach(([id,k])=>q(id).oninput=e=>{ const v=+e.target.value; if(v>0) F[k]=v; calc(); });
   const nyTxt=()=>{ q('#bsNyTxt').textContent=S.nyOnly!==false?T(`Aturan asli strategi: bot hanya membuka posisi 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} waktu kamu). Tes 90 hari: 27 trade, +7R.`,`The strategy's own rule: the bot only opens trades 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} your time). 90-day test: 27 trades, +7R.`):T('Bot mencari setup yang sama sepanjang hari. Tes 90 hari: 142 trade, menang 20%, +30.8R, drawdown maks 16R. Lebih banyak trade, tapi belum terbukti di live. Batas harian tetap berlaku.','The bot looks for the same setups all day. 90-day test: 142 trades, 20% winners, +30.8R, max drawdown 16R. More trades, but not proven live. Daily limits still apply.'); };
-  nyPaint(); nyTxt(); q('#bsNyBtn').onclick=()=>{ nyToggle(); nyTxt(); calc(); };
+  nyPaint(); nyTxt(); q('#bsNyPick').addEventListener('click',e=>{ const b=e.target.closest('[data-ny]'); if(!b) return; nySet(b.dataset.ny==='ny'); nyTxt(); calc(); });
   q('#bsAdv').onclick=()=>{ d.close(); const b=document.getElementById('btnRiskAdv'); if(b) b.click(); };
   d.onclose=()=>{ if(d.returnValue==='ok') save(); }; }
 function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; const pctOf=x=>C?` · ${(x/C*100).toFixed(x/C<.1?2:1)}% ${T('modal','of capital')}`:'';
@@ -4462,12 +4502,27 @@ async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.
 const rb=q('#btnRisk'); if(rb){ const adv=rb.cloneNode(true); adv.id='btnRiskAdv'; adv.hidden=true; adv.onclick=rb.onclick; rb.after(adv); rb.textContent=T('Setelan bot','Bot settings'); rb.onclick=open; }
 const pc=q('#pcBox'); if(pc) pc.insertAdjacentHTML('afterbegin',`<button type="button" class="chip-s" id="pcSetup" style="margin-right:8px">${T('Atur ukuran posisi & leverage','Set position size & leverage')}</button>`); if(q('#pcSetup')) q('#pcSetup').onclick=open;
 window.__botSetup=open;
-/* One switch for trading hours: on = New York open only (the strategy's rule), off = 24 hours. Same switch in the Strategy panel and in Bot settings. */
-function nyPaint(){ const on=S.nyOnly!==false; qa('.ny-sw').forEach(b=>{ b.setAttribute('aria-checked',String(on));
-  b.innerHTML=`<span class="ny-track" aria-hidden="true"><span class="ny-k"></span></span><span>${T('Jam trading','Trading hours')}: <b>${on?T('NY open saja','NY open only')+' · '+nyLocal(570)+'–'+nyLocal(690):T('24 jam','24 hours')}</b></span>`;
-  b.title=on?T('Tekan untuk trading 24 jam','Tap to trade 24 hours'):T('Tekan untuk kembali ke NY open saja','Tap to go back to NY open only'); }); }
-function nyToggle(){ const os=q('#optSession'); if(!os) return; os.checked=S.nyOnly===false; os.dispatchEvent(new Event('change')); nyPaint(); }
-{ const os=q('#optSession'), lab=os&&os.closest('label'); if(lab){ lab.hidden=true; lab.style.display='none'; lab.insertAdjacentHTML('afterend','<button type="button" class="ny-sw" id="nyBtn" role="switch"></button>'); q('#nyBtn').onclick=nyToggle; nyPaint(); } }
+/* Two clear choices for when the bot scans: New York open only (the strategy's rule) or the same strategy 24 hours.
+   Same picker in the Strategy panel and in Bot settings. #optSession stays hidden and still drives S.nyOnly. */
+function nyOpts(){ const w=nyLocal(570)+'–'+nyLocal(690);
+  return `<button type="button" data-ny="ny"><b>${T('NY open saja','NY open only')}</b><small>${T(`Scan hanya ${w} (aturan asli strategi). Lebih sedikit trade.`,`Scans only ${w} your time (the strategy's own rule). Fewer trades.`)}</small></button>`+
+    `<button type="button" data-ny="24"><b>${T('Scan 24 jam','Scan 24 hours')}</b><small>${T('Strategi yang sama, cari setup kapan saja. Lebih banyak trade, belum terbukti live.','Same strategy, looks for setups at any hour. More trades, not proven live.')}</small></button>`; }
+function nyPaint(){ const on=S.nyOnly!==false; qa('.ny-pick').forEach(p=>{ if(!p.firstChild) p.innerHTML=nyOpts(); p.setAttribute('role','radiogroup'); p.setAttribute('aria-label',T('Kapan bot scan','When the bot scans'));
+    [...p.querySelectorAll('[data-ny]')].forEach(b=>{ const me=(b.dataset.ny==='ny')===on; b.setAttribute('role','radio'); b.setAttribute('aria-checked',String(me)); }); });
+  const st=q('#nyStatus'); if(st){ const off=!S.strat; st.innerHTML=off?T('<b>Bot mati.</b> Tidak ada order baru. Nyalakan tombol di atas untuk mulai.','<b>Bot is off.</b> No new orders. Turn on the switch above to start.')
+    :on?T(`<b>Bot nyala</b> · scan hanya saat NY open, ${nyLocal(570)}–${nyLocal(690)} waktu kamu. Di luar jam itu bot menunggu.`,`<b>Bot on</b> · scans only at the NY open, ${nyLocal(570)}–${nyLocal(690)} your time. Outside those hours it waits.`)
+    :T('<b>Bot nyala</b> · scan 24 jam dengan strategi yang sama. Batas harian tetap berlaku.','<b>Bot on</b> · scans 24 hours with the same strategy. Daily limits still apply.'); } }
+function nySet(nyOnly){ const os=q('#optSession'); if(!os) return; if((S.nyOnly!==false)!==nyOnly){ os.checked=nyOnly; os.dispatchEvent(new Event('change')); } nyPaint(); }
+function nyToggle(){ nySet(S.nyOnly===false); }
+{ const os=q('#optSession'), lab=os&&os.closest('label'), card=q('#swStrategy')&&q('#swStrategy').closest('.strat');
+  if(lab){ lab.hidden=true; lab.style.display='none'; }
+  if(card){ const sm=card.querySelector('small'); if(sm) sm.textContent=T('Reaksi dari fair value gap 15m · liquidity sweep · change of character · entry limit di tengah gap baru · stop di balik candle pembentuk gap · target 4R · stop ke break-even saat ekstrem leg tembus · maks. 2 rugi atau 3 trade sehari.','Reaction off a 15m fair value gap · liquidity sweep · change of character · limit entry at the new gap\'s midpoint · stop beyond the candles that built the gap · 4R target · stop to break-even when the leg extreme breaks · max 2 losses or 3 trades a day.');
+    const sw=q('#swStrategy'); if(sw) sw.setAttribute('title',T('Bot nyala / mati','Bot on / off'));
+    card.insertAdjacentHTML('afterend',`<div class="ny-box"><span class="cap">${T('Kapan bot scan','When the bot scans')}</span><div class="ny-pick" id="nyPick"></div><p class="cap ny-status" id="nyStatus"></p></div>`);
+    q('#nyPick').addEventListener('click',e=>{ const b=e.target.closest('[data-ny]'); if(b) nySet(b.dataset.ny==='ny'); });
+    if(sw) sw.addEventListener('change',nyPaint); }
+  const ms=q('#modeSeg'), row=ms&&ms.closest('.subopts'); if(row) row.style.display='none';
+  nyPaint(); }
 { const os=q('#optSession'); if(os) os.addEventListener('change',()=>{ if(AC.user&&AC.bot) botSave({any_hour:S.nyOnly===false}).catch(()=>{}); }); }
 })();
 /*/ob:js*/
