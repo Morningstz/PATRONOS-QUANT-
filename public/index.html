@@ -4151,6 +4151,39 @@ topLabels();
 /* Accessibility: segmented controls use toggle buttons (aria-pressed), so their container is a labelled group, not a tablist. */
 (function a11y(){ const fix=()=>document.querySelectorAll('[role=tablist]').forEach(l=>{ if(l.querySelector(':scope>button[aria-pressed]')) l.setAttribute('role','group'); });
   fix(); new MutationObserver(()=>{ clearTimeout(a11y.t); a11y.t=setTimeout(fix,200); }).observe(document.body,{subtree:true,childList:true}); })();
+
+/* Real money mode: the NAV panel and header show the linked exchange account (Binance balance, realized P&L, the server's
+   loss limits), never the paper simulation. Paper mode keeps the simulated numbers. */
+(function realAccount(){ const q=s=>document.querySelector(s);
+const RA={data:null,at:0,err:'',busy:false};
+async function raPoll(){ if(acctNow()!=='real'||!onHost()||RA.busy||document.hidden) return; RA.busy=true;
+  try{ const mkt=S.exMarket==='spot'?'spot':'futures'; const r=await fetch('/api/account?market='+mkt,{headers:{'x-exec-token':exToken||''}}); const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.balance){ RA.data=Object.assign({mkt},j); RA.at=Date.now(); RA.err=''; } else RA.err=j.error||('Server answered '+r.status); }
+  catch(e){ RA.err='Server unreachable'; } finally{ RA.busy=false; } }
+setInterval(raPoll,15000); setTimeout(raPoll,2500);
+/* Results (Real): add Binance's own realized P&L next to the desk's record. */
+if(typeof resRender==='function'){ const rr0=resRender; resRender=function(){ rr0.apply(this,arguments); try{ const a=(typeof RES!=='undefined'&&RES.acct)||acctNow(), d=RA.data, el=q('#resSub');
+  if(a==='real'&&el&&d&&d.pnl) el.textContent+=` Binance realized P&L (fees and funding included): today ${sgn(d.pnl.today)}, this week ${sgn(d.pnl.week)}.`; }catch(e){} }; }
+function raPaint(){ const real=acctNow()==='real', cap=q('#pNav>header .cap'), big=q('#pnlBig'), lbl=big&&big.previousElementSibling;
+  if(!real){ if(cap) cap.textContent='Paper account'; if(lbl) lbl.textContent='All-time P&L'; return; }
+  const d=RA.data; if(cap) cap.textContent=d?`Binance ${d.mkt==='spot'?'Spot (USDT)':'Futures'}${d.testnet?' · testnet':' · real money'}`:'Real account · connecting';
+  ['#wPer','#wQ','#wAvg'].forEach(k=>{ const e=q(k); if(e){ e.textContent='—'; e.title='Real trade results are in Results'; } });
+  if(!d){ q('#hEq').textContent='—'; q('#hDay').textContent='—'; q('#hDay').className=''; big.textContent='—'; big.className='big';
+    q('#wRisk').textContent=`${S.exRisk||S.riskPct}% of the exchange balance`; q('#killTxt').textContent=RA.err||(onHost()?'Reading your exchange account…':'Only on your deployed Patronos'); q('#wOpenRisk').textContent='—'; return; }
+  const b=d.balance, eq=(+b.wallet||0)+(+b.unrealized||0), today=d.pnl?d.pnl.today:null;
+  q('#hEq').textContent=usd(eq,0); const hd=q('#hDay'); hd.textContent=today==null?'—':sgn(today,0); hd.className=today==null?'':cls(today);
+  if(lbl) lbl.textContent=d.pnl?'This week, realized (Binance)':'Balance (Binance)';
+  big.textContent=d.pnl?sgn(d.pnl.week):usd(eq); big.className='big '+(d.pnl?cls(d.pnl.week):'');
+  const rp=S.exRisk||S.riskPct; q('#wRisk').textContent=`${rp}% · ${usd(eq*rp/100,0)}`;
+  const lim=d.risk?d.risk.maxDailyLossPct:S.daily, dayStart=(+b.wallet||0)-(today||0), lossPct=today<0&&dayStart>0?-today/dayStart*100:0;
+  q('#wDD').textContent=`${lossPct.toFixed(2)}% of ${lim}%`; q('#ddBar').style.width=Math.min(100,lim?lossPct/lim*100:0)+'%';
+  q('#killTxt').textContent=d.risk&&d.risk.killSwitch?'Kill switch on (server)':`${sgn(today||0,0)} · limit −${usd(dayStart*lim/100,0)}`;
+  const n=(d.positions||[]).length; q('#wOpenRisk').textContent=n?`${n} open on Binance`:'None open'; }
+/* The desk repaints these every 300 ms from the paper simulation; repaint right after it (before the browser draws) in Real mode. */
+{ let painting=false; const mo=new MutationObserver(()=>{ if(painting||acctNow()!=='real') return; painting=true; try{ raPaint(); }catch(e){} mo.takeRecords(); painting=false; });
+  ['#hEq','#hDay','#pnlBig','#wRisk','#killTxt','#wDD','#wOpenRisk','#wPer'].forEach(k=>{ const e=q(k); if(e) mo.observe(e,{childList:true,characterData:true,subtree:true}); });
+  setInterval(()=>{ painting=true; try{ raPaint(); }catch(e){} mo.takeRecords(); painting=false; },1000); }
+})();
 /*/ob:js*/
 })();
 
