@@ -958,7 +958,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
       <div class="seg" id="modeSeg" role="group" aria-label="Strategy"><button data-mode="percoco" title="NY open 9:30–11:30 · 15m gap reaction · liquidity sweep · change of character · entry at the new gap's midpoint · 4R · max 2 losses a day">Patronos Day Trade</button></div></div>
     <div class="subopts">
       <label><input type="checkbox" id="optRunner">Take half at 4R, run the rest</label>
-      <label><input type="checkbox" id="optSession">New York session only</label>
+      <label title="Percoco's rule: only 09:30–11:30 New York. Untick to let the bot trade at any hour."><input type="checkbox" id="optSession">New York open only (09:30–11:30 NY)</label>
     </div>
     <div class="strat" style="border-top:1px solid color-mix(in srgb,var(--rule) 60%,transparent);margin-top:8px">
       <div><b>Quant sleeve</b><small id="qGateTxt">Trades only after its signals beat a baseline out of sample</small></div>
@@ -1372,7 +1372,7 @@ function pxStrategy(cs,e,htf,mode,opt={}){
   res.session=mode.window?(m=>m>=mode.window[0]&&m<mode.window[1])(nyMinutes(cs[e].t)):inNYSession(cs[e].t);
   res.conf={fib618:res.retr>=.55&&res.retr<=.72, htfReact:res.htfReact, htfTrend:res.htfTrend===d, session:res.session};
   res.confCount=Object.values(res.conf).filter(Boolean).length;
-  if((opt.sessionOnly||mode.window) && !res.session){ if(mode.window) res.reject='outside the NY open'; return res; }
+  if((opt.sessionOnly||(mode.window&&!opt.anyHour)) && !res.session){ if(mode.window) res.reject='outside the NY open'; return res; }
   if(res.confCount<mode.minConf) return res;
   res.stage=5;
   const entry=mode.midEntry?fvg.mid:fvg.mid+d*.1*(fvg.top-fvg.bot);
@@ -1650,7 +1650,7 @@ function loadPreset(isReplay){
   if(replay) clearInterval(replay.timer);
   if(feed==='replay'||feed==='synthetic') startReplayClock();
 }
-function popt(){ const p=PR(); return {sessionOnly:S.session,minStop:S.minStop,rr:4,htfMs:p.htfMs,ltfMs:p.ltfMs}; }
+function popt(){ const p=PR(); return {anyHour:S.nyOnly===false,sessionOnly:S.session,minStop:S.minStop,rr:4,htfMs:p.htfMs,ltfMs:p.ltfMs}; }
 function pretrain(){
   const p=PR();
   SYMS.forEach(s=>{ const cs=M[s].ltf, h=M[s].htf; let hi=0, ctx={trend:0};
@@ -1744,6 +1744,7 @@ function placeOrder(s,st,e){ const o={id:oid++,sym:s,...st,e0:e,created:Date.now
   log(`LIMIT ${st.dir>0?'BUY':'SELL'} ${s} @ ${pfmt(st.entry)} · stop ${pfmt(st.sl)} · target ${pfmt(st.tp)} (${st.rr}R) · ${st.conf} confluence${st.conf===1?'':'s'}`); meshEvent('strategy','amber'); }
 function cancelOrder(o,why){ orders=orders.filter(x=>x!==o); log(`${o.sym} order cancelled: ${why}.`,'mut'); }
 /* Percoco-style money management: 1R is fixed; the risk ladder only raises it after new profit and cuts it in drawdowns. */
+function nyLocal(m){ const d=new Date(), off=(nyMinutes(d.getTime())-(d.getUTCHours()*60+d.getUTCMinutes())+1440)%1440, l=((m-off-d.getTimezoneOffset())%1440+1440)%1440; return String(Math.floor(l/60)).padStart(2,'0')+':'+String(l%60).padStart(2,'0'); }
 function rStats(){ const tr=journal.filter(j=>j.sleeve==='Strategy'&&j.R!=null).slice().reverse(); let cum=0,peak=0,dd=0,ls=0,mls=0,cur=0,w=0,step=0,mult=1;
   tr.forEach(j=>{ cum+=j.R; if(j.R>0.05){ w++; ls=0; cur=cur>0?cur+1:1; } else { ls++; mls=Math.max(mls,ls); cur=cur<0?cur-1:-1; } if(cum>=step+10){ mult=Math.min(4,mult*1.25); step=cum; } peak=Math.max(peak,cum); dd=Math.max(dd,peak-cum); });
   return {n:tr.length,win:tr.length?w/tr.length:0,total:cum,avg:tr.length?cum/tr.length:0,maxDD:dd,mls,cur,mult,cut:peak-cum>=8}; }
@@ -1752,7 +1753,7 @@ function rbRender(){ const L=$('#rbList'); if(!L) return; const md=MODES.percoco
     td=journal.filter(j=>j.sleeve==='Strategy'&&nyDay(j.t)===day), lost=td.filter(j=>j.pnl<0).length, mxL=S.pcMaxLoss||md.dayCap[0], mxT=S.pcMaxTrades||md.dayCap[1], eq=nav(), k=rMult(),
     oneR=(S.bSize==='usd'||activeMode().sweep)&&S.pcRiskUsd>0?S.pcRiskUsd*k:eq*S.riskPct/100*k, loc=m=>{ const d=new Date(); const off=(nyMinutes(d.getTime())-(d.getUTCHours()*60+d.getUTCMinutes())+1440)%1440; const u=(m-off+1440)%1440, l=(u-d.getTimezoneOffset()+1440)%1440; return String(Math.floor(l/60)).padStart(2,'0')+':'+String(l%60).padStart(2,'0'); };
   const it=(st,t,d,v)=>`<li><span class="${st===true?'ok':st===false?'no':'nt'}">${st===true?'✓':st===false?'✕':'•'}</span><span><b>${t}</b><br><span class="cap">${d}</span></span><span class="v">${v||''}</span></li>`;
-  L.innerHTML=it(open,'Only the New York open, 09:30–11:30',`That is ${loc(570)}–${loc(690)} your time. Outside it the bot does not open trades.`,open?'open now':'closed')+
+  L.innerHTML=(S.nyOnly===false?it(true,'Trades at any hour (New York open filter off)',`Percoco only trades 09:30–11:30 New York (${loc(570)}–${loc(690)} your time). You switched that off in Bot settings, so the bot looks for setups around the clock. The daily stop still applies.`,'24h'):it(open,'Only the New York open, 09:30–11:30',`That is ${loc(570)}–${loc(690)} your time. Outside it the bot does not open trades. You can switch this off in Bot settings.`,open?'open now':'closed'))+
     it(null,`Fixed risk: every loss is −1R = ${usd(oneR,2)}`,(S.pcRiskUsd>0?'Fixed dollar risk':`${S.riskPct}% of the balance`)+(S.ladder?` · ladder ×${k.toFixed(2)}`:'')+'. Size = 1R ÷ distance to the stop, never by feel.',usd(oneR,0))+
     it(null,'Stop and target placed with the entry','Stop beyond the candle that made the gap; target 4R. On Binance both sit on the exchange, so they work with the app closed.','4R')+
     it(null,'Break-even after the structure breaks','When a candle closes past the last swing, the stop moves to the entry: the trade can no longer lose.','BE')+
@@ -1828,10 +1829,10 @@ function segSet(id,attr,val){ [...$(id).children].forEach(x=>x.setAttribute('ari
 function pcShow(){ const b=$('#pcBox'); if(b) b.style.display=S.mode==='percoco'?'':'none'; }
 function dayOk(){ const md=activeMode(); if(!md.dayCap) return true; const day=nyDay(Date.now()), td=journal.filter(j=>j.sleeve==='Strategy'&&nyDay(j.t)===day); return td.filter(j=>j.pnl<0).length<(S.pcMaxLoss||md.dayCap[0])&&td.length<(S.pcMaxTrades||md.dayCap[1]); }
 segSet('#presetSeg','preset',S.preset); segSet('#modeSeg','mode',S.mode); pcShow(); segSet('#qSeg','q',S.quant);
-$('#swStrategy').checked=S.strat; $('#optRunner').checked=S.runner; $('#optSession').checked=S.session;
+$('#swStrategy').checked=S.strat; $('#optRunner').checked=S.runner; $('#optSession').checked=S.nyOnly!==false;
 $('#swStrategy').onchange=e=>{ S.strat=e.target.checked; saveS(); toast(S.strat?'Patronos Day Trade Strategy on.':'Patronos Day Trade Strategy off. Open trades keep their stops.'); };
 $('#optRunner').onchange=e=>{ S.runner=e.target.checked; saveS(); };
-$('#optSession').onchange=e=>{ S.session=e.target.checked; saveS(); toast(S.session?'Only New York session setups (9:30–13:30 NY time).':'Setups at any hour.'); };
+$('#optSession').onchange=e=>{ S.nyOnly=e.target.checked; S.session=false; saveS(); toast(S.nyOnly?`New York open only: ${nyLocal(570)}–${nyLocal(690)} your time.`:'The bot now looks for setups at any hour. The daily stop still applies.'); try{ rbRender(); }catch(x){} };
 $('#modeSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'); if(!b||b.dataset.mode!=='percoco') return; if(b.dataset.mode==='agent'&&!AG.champ){ toast('The agent has no champion yet. Start the agent below.'); return; } S.mode=b.dataset.mode; saveS(); segSet('#modeSeg','mode',S.mode); pcShow(); toast(S.mode==='agent'?'Trading the agent champion on paper.':`${MODES[S.mode].label} strategy.`); });
 $('#qSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-q]'); if(!b) return; S.quant=b.dataset.q; saveS(); segSet('#qSeg','q',S.quant); toast({off:'Quant sleeve off.',shadow:'Quant sleeve in shadow: P&L tracked, no capital.',live:'Quant sleeve can allocate paper capital when its gate is open.'}[S.quant]); });
 $('#presetSeg').addEventListener('click',async e=>{ const b=e.target.closest('[data-preset]'); if(!b||b.dataset.preset===S.preset) return;
@@ -1920,10 +1921,12 @@ function renderSlow(){
   $('#checklist').innerHTML=h;
   const ob=$('#orderBox'), o=orders.find(x=>x.sym===sel), ps=positions.find(x=>x.sym===sel&&x.sleeve==='Strategy');
   ob.className='orderbox'+(ps?' open':o?' armed':'');
-  ob.textContent= ps?`${ps.dir>0?'Long':'Short'} open at ${pfmt(ps.entry)} · stop ${pfmt(ps.sl)}${ps.be?' (break-even)':''} · target ${pfmt(ps.tp)}`
-    : o?`${o.dir>0?'Buy':'Sell'} limit at ${pfmt(o.entry)} · stop ${pfmt(o.sl)} · target ${pfmt(o.tp)} · risk ${usd(nav()*S.riskPct/100,0)}`
+  const eqN=nav(), bR=((S.bSize==='usd'||activeMode().sweep)&&S.pcRiskUsd>0?S.pcRiskUsd:eqN*S.riskPct/100)*rMult(), qOf=x=>{ let q=S.bSize==='margin'?Math.min(eqN*S.bMarginPct/100*S.lev/x.entry,eqN*.02/x.R):bR/x.R; return Math.min(q,eqN*S.lev/x.entry); },
+    szTxt=(q,x)=>` · size ${+q.toPrecision(4)} ${sel} (${usd(q*x.entry,0)}) · margin ${usd(q*x.entry/S.lev,0)} at ${S.lev}× · risk ${usd(q*x.R,0)} (${(q*x.R/eqN*100).toFixed(2)}%)`;
+  ob.textContent= ps?`${ps.dir>0?'Long':'Short'} open at ${pfmt(ps.entry)} · stop ${pfmt(ps.sl)}${ps.be?' (break-even)':''} · target ${pfmt(ps.tp)} · size ${+ps.qty.toPrecision(4)} ${sel} (${usd(ps.qty*ps.entry,0)}) · risk ${usd(ps.riskUsd||0,0)}`
+    : o?`${o.dir>0?'Buy':'Sell'} limit at ${pfmt(o.entry)} · stop ${pfmt(o.sl)} · target ${pfmt(o.tp)}${szTxt(qOf(o),o)}`
     : a&&a.setup&&lastBlock[sel]?`Setup ready but not opened: ${lastBlock[sel]}.`
-    : a&&a.reject==='risk'?'Setup found, but the stop would be too tight or too wide. Skipped.' : a&&a.reject?`Watching. Last setup skipped: ${a.reject}.` : 'Watching for a setup.';
+    : a&&a.reject==='risk'?'Setup found, but the stop would be too tight or too wide. Skipped.' : a&&a.reject?`Watching. Last setup skipped: ${a.reject}. Next trade risks ${usd(bR,0)} (${(bR/eqN*100).toFixed(2)}%) at ${S.lev}× · ${S.nyOnly===false?'any hour':'NY open only'}.` : `Watching for a setup. Next trade risks ${usd(bR,0)} (${(bR/eqN*100).toFixed(2)}% of capital) at ${S.lev}× · ${S.nyOnly===false?'any hour':'NY open only'}.`;
   // HTF list
   const c=m.ctx; const fv=(c.fvgs||[]).slice(-4).reverse();
   $('#htfList').innerHTML=it(c.trend!==0?true:null,`${p.htf} structure`,c.lastBreak?`${c.lastBreak.type} ${c.lastBreak.dir>0?'up':'down'} through ${pfmt(c.lastBreak.level)}`:'No break yet')
@@ -2596,7 +2599,7 @@ if(AG.champ&&AG.champ.preset!==S.preset) AG.champ=null;
 S.mode='percoco'; /* the bot trades only the Patronos Day Trade Strategy */
 $('#agAuto').checked=!!S.agentAuto; $('#agAuto').onchange=e=>{ S.agentAuto=e.target.checked; saveS(); };
 function agStage(i){ AG.stage=i; document.querySelectorAll('#agStages .stage').forEach(el=>el.classList.toggle('on',+el.dataset.i===i)); }
-function baseOpt(){ const p=PR(); return {sessionOnly:S.session,htfMs:p.htfMs,ltfMs:p.ltfMs,minStop:S.minStop,rr:4}; }
+function baseOpt(){ const p=PR(); return {anyHour:S.nyOnly===false,sessionOnly:S.session,htfMs:p.htfMs,ltfMs:p.ltfMs,minStop:S.minStop,rr:4}; }
 function activeMode(){ return S.mode==='agent'&&AG.champ?genomeMode(AG.champ.g):(MODES[S.mode]||MODES.selective); }
 function activeOpt(){ const b=popt(); return S.mode==='agent'&&AG.champ?genomeOpt(AG.champ.g,b):b; }
 function activeRunner(){ return S.mode==='agent'&&AG.champ?AG.champ.g.runner:S.runner; }
@@ -4365,7 +4368,7 @@ function capital(){ const real=acctNow()==='real', r=real&&window.__raData&&wind
   const v=nav(); return {v,avail:v,src:T('Modal paper','Paper capital')}; }
 const seg=(id,opts,val)=>`<div class="seg" id="${id}" role="group">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`;
 const chips=(id,list,suf)=>`<div class="bs-chips" id="${id}">${list.map(v=>`<button type="button" class="chip-s" data-v="${v}">${v}${suf}</button>`).join('')}</div>`;
-function open(){ Object.assign(F,{size:S.bSize||'risk',risk:S.riskPct,mpct:S.bMarginPct||10,usd:S.pcRiskUsd||0,lev:S.lev,follow:S.exLevMode==='binance',margin:S.exMargin||'ISOLATED',loss:S.pcMaxLoss||2,trades:S.pcMaxTrades||3,daily:S.daily,maxPos:S.maxPos,stop:1});
+function open(){ Object.assign(F,{size:S.bSize||'risk',risk:S.riskPct,mpct:S.bMarginPct||10,usd:S.pcRiskUsd||0,lev:S.lev,follow:S.exLevMode==='binance',margin:S.exMargin||'ISOLATED',loss:S.pcMaxLoss||2,trades:S.pcMaxTrades||3,daily:S.daily,maxPos:S.maxPos,stop:1,ny:S.nyOnly!==false});
   if(F.size==='usd'&&!(F.usd>0)) F.size='risk'; render(); d.showModal(); }
 function render(){ const real=acctNow()==='real';
   d.innerHTML=`<form method="dialog" class="dl bs">
@@ -4387,6 +4390,9 @@ function render(){ const real=acctNow()==='real';
     <label>${T('Maks. trade per hari','Max trades per day')}<span class="bs-in"><input id="bsTrades" type="number" min="1" max="10" value="${F.trades}"><i>trade</i></span></label>
     <label>${T('Batas rugi harian','Daily loss limit')}<span class="bs-in"><input id="bsDaily" type="number" min="0.5" max="10" step="0.5" value="${F.daily}"><i>% ${T('modal','capital')}</i></span></label>
     <label>${T('Maks. posisi terbuka','Max open positions')}<span class="bs-in"><input id="bsMax" type="number" min="1" max="10" value="${F.maxPos}"><i>${T('posisi','positions')}</i></span></label></div></section>
+  <section><h4>4 · ${T('Jam trading','Trading hours')}</h4>
+   ${seg('bsNy',[['1',T('Hanya New York open','New York open only')+` · ${nyLocal(570)}–${nyLocal(690)}`],['0',T('24 jam, kapan saja','Any hour, 24h')]],F.ny?'1':'0')}
+   <p class="cap" id="bsNyTxt"></p></section>
   <section class="bs-ex"><h4>${T('Contoh satu trade','One trade, worked out')}</h4>
    <div class="bs-row"><label for="bsStop">${T('Jarak stop loss dari entry','Stop loss distance from entry')}</label><span class="bs-in"><input id="bsStop" type="number" min="0.1" max="20" step="0.1" value="${F.stop}"><i>%</i></span></div>
    <table class="bs-tbl" id="bsTbl"></table><p class="cap bs-warn" id="bsWarn"></p></section>
@@ -4410,6 +4416,8 @@ function wire(){ const sync=()=>{ const v=val(); if(q('#bsV')&&document.activeEl
     q('#bsLevC').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ lv(b.dataset.v); sync(); } };
     q('#bsMargin').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; F.margin=b.dataset.v; qa('#bsMargin [data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b)); calc(); }; }
   [['#bsLoss','loss'],['#bsTrades','trades'],['#bsDaily','daily'],['#bsMax','maxPos'],['#bsStop','stop']].forEach(([id,k])=>q(id).oninput=e=>{ const v=+e.target.value; if(v>0) F[k]=v; calc(); });
+  const nyTxt=()=>{ q('#bsNyTxt').textContent=F.ny?T(`Aturan asli Percoco: bot hanya membuka posisi 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} waktu kamu). Tes 90 hari: 27 trade, +7R.`,`Percoco's own rule: the bot only opens trades 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} your time). 90-day test: 27 trades, +7R.`):T('Bot mencari setup yang sama sepanjang hari. Tes 90 hari: 142 trade, menang 20%, +30.8R, drawdown maks 16R. Lebih banyak trade, tapi belum terbukti di live. Batas harian tetap berlaku.','The bot looks for the same setups all day. 90-day test: 142 trades, 20% winners, +30.8R, max drawdown 16R. More trades, but not proven live. Daily limits still apply.'); };
+  nyTxt(); q('#bsNy').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; F.ny=b.dataset.v==='1'; qa('#bsNy [data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b)); nyTxt(); };
   q('#bsAdv').onclick=()=>{ d.close(); const b=document.getElementById('btnRiskAdv'); if(b) b.click(); };
   d.onclose=()=>{ if(d.returnValue==='ok') save(); }; }
 function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; const pctOf=x=>C?` · ${(x/C*100).toFixed(x/C<.1?2:1)}% ${T('modal','of capital')}`:'';
@@ -4423,20 +4431,22 @@ function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; con
   if(liq!=null&&liq<=F.stop) note.push(T(`Bahaya: likuidasi (≈${liq.toFixed(2)}% dari entry) lebih dekat dari stop ${F.stop}%. Turunkan leverage.`,`Danger: liquidation (≈${liq.toFixed(2)}% from entry) is closer than the ${F.stop}% stop. Lower the leverage.`));
   if(margin>(c.avail??C)) note.push(T('Margin lebih besar dari saldo tersedia.','Margin is larger than the available balance.'));
   const row=(k,v,cls)=>`<tr><td>${k}</td><td class="${cls||''}">${v}</td></tr>`;
+  const qx=k=>{ const m=M[k], px=m&&m.price; return px?`${(pos/px).toFixed(px>1000?4:px>10?3:1)} ${k} @ ${pfmt(px)}`:'—'; };
   q('#bsTbl').innerHTML=row(T('Ukuran posisi (notional)','Position size (notional)'),usd(pos,0)+pctOf(pos))
+    +row(T('Jumlah koin, seperti di Binance','Size in coins, as Binance shows it'),`${qx('BTC')}<br>${qx('ETH')}`)
     +row(T('Margin dipakai','Margin used'),usd(margin)+pctOf(margin)+` · ${L}× ${F.margin==='ISOLATED'?'Isolated':'Cross'}`)
     +row(T('Rugi kalau kena stop','Loss if the stop is hit'),'−'+usd(risk+fees)+pctOf(risk+fees),'dn')
     +row(T('Untung di target 4R','Profit at the 4R target'),'+'+usd(risk*4-fees)+pctOf(risk*4-fees),'up')
     +row(T('Likuidasi kira-kira','Liquidation, roughly'),liq!=null?`${liq.toFixed(2)}% ${T('dari entry','from entry')}`:T('Cross: tergantung seluruh saldo','Cross: depends on the whole balance'))
     +row(T('Batas rugi harian','Daily loss limit'),'−'+usd(C*F.daily/100)+` · ${F.daily}%`);
   q('#bsWarn').textContent=note.join(' '); q('#bsWarn').classList.toggle('bad',note.some(n=>/Bahaya|Danger|lebih besar|larger/.test(n))); }
-async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.daily; S.pcMaxLoss=Math.round(F.loss); S.pcMaxTrades=Math.round(F.trades);
+async function save(){ S.bSize=F.size; S.nyOnly=F.ny; S.session=false; const os=q('#optSession'); if(os) os.checked=F.ny; try{ rbRender(); }catch(e){} S.maxPos=Math.round(F.maxPos); S.daily=F.daily; S.pcMaxLoss=Math.round(F.loss); S.pcMaxTrades=Math.round(F.trades);
   if(F.size==='risk'){ S.riskPct=F.risk; S.exRisk=F.risk; S.exSize='risk'; S.pcRiskUsd=0; }
   else if(F.size==='margin'){ S.bMarginPct=F.mpct; S.exSize='marginPct'; S.pcRiskUsd=0; }
   else { S.pcRiskUsd=F.usd; S.exSize='riskUsd'; }
   S.lev=F.lev; S.exLev=F.lev; S.exMargin=F.margin; if(acctNow()==='real') S.exLevMode=F.follow?'binance':'fixed';
   saveS(); try{ exFutRender(); }catch(e){} ['#pcRisk','#pcLoss','#pcTrades'].forEach((id,i)=>{ const e=q(id); if(e) e.value=[S.pcRiskUsd,S.pcMaxLoss,S.pcMaxTrades][i]; });
-  log(`Bot settings: ${F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades.`);
+  log(`Bot settings: ${F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades · ${F.ny?'New York open only':'any hour'}.`);
   toast(T('Setelan bot disimpan.','Bot settings saved.'));
   if(AC.user&&AC.bot&&F.size==='risk'){ try{ await botSave({risk_pct:Math.min(2,F.risk)}); }catch(e){} } }
 // entry points: the Risk button, the Day Trade rules line, and the onboarding tour's Help
