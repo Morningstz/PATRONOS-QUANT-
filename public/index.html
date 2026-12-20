@@ -1885,7 +1885,7 @@ function paperAcct(m){
 function ptFill(sym,side,qty,px,lev,mt,why){ const F=PT.fut, sd=side==='BUY'?1:-1; let p=F.pos[sym], real=0; F.wallet-=qty*px*PT_FEE;
   if(!p||Math.sign(p.amt)===sd){ if(!p) p=F.pos[sym]={symbol:sym,amt:0,entry:0,leverage:lev,marginType:mt,iso:0,t:Date.now()};
     const na=p.amt+sd*qty; p.entry=(p.entry*Math.abs(p.amt)+px*qty)/Math.abs(na); p.amt=ptQ(na); if(p.marginType==='ISOLATED') p.iso+=qty*px/p.leverage; }
-  else { const cq=Math.min(qty,Math.abs(p.amt)); real=(px-p.entry)*cq*Math.sign(p.amt); F.wallet+=real; if(p.marginType==='ISOLATED') p.iso-=p.iso*cq/Math.abs(p.amt); p.amt=ptQ(p.amt+sd*cq);
+  else { const cq=Math.min(qty,Math.abs(p.amt)); real=(px-p.entry)*cq*Math.sign(p.amt); F.wallet+=real; try{ recTrade({acct:'paper',strat:'Manual (Trade panel)',sym:sym.replace(/USDT$/,''),dir:Math.sign(p.amt),entry:p.entry,exit:px,qty:cq,lev:p.leverage,pnl:real-cq*(px+p.entry)*PT_FEE,R:null,why:why||'Closed',openT:p.t}); }catch(e){} if(p.marginType==='ISOLATED') p.iso-=p.iso*cq/Math.abs(p.amt); p.amt=ptQ(p.amt+sd*cq);
     if(Math.abs(p.amt)<1e-12){ delete F.pos[sym]; F.stops=F.stops.filter(s=>s.symbol!==sym); F.orders=F.orders.filter(o=>!(o.symbol===sym&&o.reduceOnly)); } }
   log(`Paper ${why||'fill'}: ${side} ${qty} ${sym} @ ${pfmt(px)}${real?` · realized ${sgn(real)}`:''}`,real<0?'down':'up'); return real; }
 function ptStops(sym,closeSide,sl,tp){ const F=PT.fut; [['STOP_MARKET',sl],['TAKE_PROFIT_MARKET',tp]].forEach(([k,v])=>{ if(v==null||v==='') return; F.stops=F.stops.filter(s=>!(s.symbol===sym&&s.type===k)); F.stops.push({id:PT.seq++,symbol:sym,side:closeSide,type:k,trigger:+v}); }); }
@@ -3066,6 +3066,123 @@ function pcTV(){ const box=$('#pcTvBox'); if(!onHost()){ box.innerHTML='<p class
   setInterval(()=>{ if(PC.ready&&!document.hidden) pcMarkers(); },5000);
 })();
 
+/* ---------- account mode (paper vs real) + saved trade record ---------- */
+// One switch for the whole desk: 'paper' = simulated, nothing reaches an exchange; 'real' = your Binance account through your server.
+// Every closed trade is saved per account in localStorage ('patronos.rec.v1'), tagged with the strategy and the data it ran on (live / replay).
+const REC_MAX=2000;
+let REC=Object.assign({paper:[],real:[]},store.get('rec.v1',{}));
+const recSave=()=>store.set('rec.v1',REC);
+let ACCT=store.get('acctMode',null);
+const acctNow=()=>ACCT||(S.mirror?'real':'paper');
+function stratName(sleeve){ if(sleeve==='Strategy'){ try{ return activeMode().label||'Patronos Day Trade'; }catch(e){ return 'Patronos Day Trade'; } } return sleeve==='Quant'?'Quant sleeve':sleeve==='Custom'?'Custom (Lab)':sleeve||'Other'; }
+function recTrade(t){ const a=t.acct||acctNow(); const r=Object.assign({t:Date.now(),src:feed},t,{acct:a}); r.pnl=+(+r.pnl||0).toFixed(4); if(r.R!=null) r.R=+(+r.R).toFixed(4);
+  REC[a].unshift(r); if(REC[a].length>REC_MAX) REC[a].length=REC_MAX; recSave(); if($('#dlgRes')&&$('#dlgRes').open) resRender(); }
+// The bot's journal: save every closed trade as it lands.
+journal.unshift=function(...items){ items.forEach(j=>{ try{ recTrade({acct:S.mirror?'real':'paper',strat:stratName(j.sleeve),sleeve:j.sleeve,sym:j.sym,dir:j.dir,entry:j.entry,exit:j.exit,pnl:j.pnl,R:j.R,why:j.why,sim:!!S.mirror}); }catch(e){} }); return Array.prototype.unshift.apply(this,items); };
+// Bring the saved record back after a reload: journal table, daily trade caps, and the paper balance from live-market trades.
+(function recRestore(){ const a=acctNow(), list=REC[a].filter(r=>r.strat!=='Manual (Trade panel)').slice(0,300);
+  Array.prototype.push.apply(journal,list.map(r=>({t:r.t,sym:r.sym,dir:r.dir,sleeve:r.sleeve||r.strat,entry:r.entry,exit:r.exit,pnl:r.pnl,R:r.R,why:r.why+(r.src&&r.src!=='live'?' ('+r.src+')':'')})));
+  if(a!=='paper') return; const live=REC.paper.filter(r=>r.src==='live'&&r.strat!=='Manual (Trade panel)'&&r.t>=(store.get('recBase',0)));
+  live.forEach(r=>{ acct.realized+=r.pnl; if(r.sleeve==='Strategy'){ acct.perReal+=r.pnl; if(r.pnl>0){acct.wins++;acct.gw+=r.pnl;} else {acct.losses++;acct.gl-=r.pnl;} if(r.R!=null){acct.sumR+=r.R;acct.nR++;} } else if(r.sleeve==='Custom') acct.cReal=(acct.cReal||0)+r.pnl; else if(r.sleeve==='Quant') acct.qReal+=r.pnl; });
+  acct.dayStart=START+acct.realized; acct.peak=Math.max(acct.peak,acct.dayStart); })();
+
+function acctApply(m,quiet){ const was=acctNow(); ACCT=m; store.set('acctMode',m);
+  S.mirror=m==='real'; if(m==='real'&&!S.exMarket) S.exMarket='futures'; saveS();
+  if(TD.paper!==(m==='paper')){ TD.paper=m==='paper'; store.set('tdPaper',TD.paper); TD.acct={futures:null,spot:null}; TD.err=''; TD.edit=null; try{ tdSyms(); tdLoad(); }catch(e){} }
+  if(m==='real'&&was!=='real'&&auto){ setAuto(false); log('Switched to the real account: autopilot paused. Turn it on yourself when you are ready.','mut'); }
+  acctBadge(); if(m==='real') checkExec();
+  if(was!==m){ journal.length=0; const list=REC[m].filter(r=>r.strat!=='Manual (Trade panel)').slice(0,300); Array.prototype.push.apply(journal,list.map(r=>({t:r.t,sym:r.sym,dir:r.dir,sleeve:r.sleeve||r.strat,entry:r.entry,exit:r.exit,pnl:r.pnl,R:r.R,why:r.why}))); }
+  if(!quiet) toast(m==='paper'?'Paper account: every order is simulated. Results are saved so you can judge the strategy.':'Real account: orders go to your Binance account through your server.'); }
+
+// Keep the small switches (Trade panel, Venues) in step with the one account mode.
+$('#tdAcctSw').addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const m=b.dataset.a==='paper'?'paper':'real'; if(m===acctNow()) return;
+  if(m==='real'){ e.stopPropagation(); modeOpen(); } else setTimeout(()=>acctApply('paper'),0); },true);
+$('#exMarket').onchange=e=>{ const v=e.target.value, m=v==='paper'?'paper':'real';
+  if(m==='real'&&acctNow()==='real'){ S.exMarket=v; saveS(); acctBadge(); checkExec(); toast(v==='spot'?'Real Binance Spot: longs only; shorts stay on paper.':'Real Binance Futures: longs and shorts with exchange-side stops.'); return; }
+  if(m==='real') modeOpen(v); else acctApply('paper'); };
+
+document.body.insertAdjacentHTML('beforeend',`<dialog id="dlgMode"><form method="dialog" class="dl">
+  <h3>Choose your account</h3><p>Pick how this desk trades. You can switch any time from the account badge at the top. Paper and real results are kept apart.</p>
+  <div class="opts">
+    <label class="opt"><input type="radio" name="acm" value="paper"><div><b>Paper money</b><small>Simulated trades at live Binance prices. Nothing is sent to an exchange. Every closed trade is saved so you can see whether the strategy works before risking money.</small></div></label>
+    <label class="opt"><input type="radio" name="acm" value="real"><div><b>Real money · Binance</b><small>The bot and the Trade panel place orders on your Binance account through your Patronos server. Losses are real.</small><small id="acmSrv" style="display:block;margin-top:6px;font-weight:600"></small></div></label>
+  </div>
+  <div id="acmReal" hidden style="margin-top:12px">
+    <div class="exrow" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label for="acmMkt" class="cap">Binance market</label><select id="acmMkt"><option value="futures">Futures (long + short)</option><option value="spot">Spot (long only)</option></select></div>
+    <label class="cap" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="acmOk" style="accent-color:var(--down);width:auto;margin:2px 0 0;flex:none"><span>I understand that orders use my Binance account and that I can lose money.</span></label>
+  </div>
+  <p class="cap" id="acmErr" style="color:var(--down);margin:10px 0 0"></p>
+  <div class="act"><button class="btn" value="cancel" id="acmCancel">Cancel</button><button class="btn amber" value="ok" id="acmGo">Continue</button></div>
+</form></dialog>`);
+function acmSrv(){ const el=$('#acmSrv'); if(!onHost()){ el.textContent='Only works on your deployed Patronos address (Vercel). Here it cannot reach Binance.'; return; }
+  if(!exInfo){ el.textContent='Checking your server…'; return; }
+  const mk=$('#acmMkt').value, ok=mk==='spot'?exInfo.spotConfigured:exInfo.configured;
+  el.innerHTML=!ok?'<span style="color:var(--down)">Your server has no Binance API keys yet. Add them in Vercel before real orders can go through.</span>':exInfo.testnet?'Server is on Binance <b>TESTNET</b> (practice funds). Real money needs BINANCE_TESTNET=false and LIVE_TRADING_CONFIRM on the server.':'<span style="color:var(--down)">Server is on <b>LIVE MONEY</b>.</span>';
+  if(ok&&!exToken) el.innerHTML+='<br>Add your execution token in Venues too.'; }
+function modeOpen(mkt){ const d=$('#dlgMode'), cur=acctNow(); d.returnValue='';
+  document.querySelectorAll('[name=acm]').forEach(x=>x.checked=x.value===(mkt?'real':cur)); $('#acmMkt').value=mkt&&mkt!=='real'?mkt:(S.exMarket||'futures'); $('#acmOk').checked=false; $('#acmErr').textContent='';
+  const sync=()=>{ const r=document.querySelector('[name=acm]:checked'); $('#acmReal').hidden=!(r&&r.value==='real'); acmSrv(); }; sync();
+  d.querySelectorAll('[name=acm]').forEach(x=>x.onchange=sync); $('#acmMkt').onchange=acmSrv;
+  if(onHost()&&!exInfo) getJSON('/api/order').then(j=>{ exInfo=j; acmSrv(); }).catch(()=>{ $('#acmSrv').textContent='Your server did not answer.'; });
+  $('#acmCancel').style.display=ACCT?'':'none'; $('#acmGo').onclick=e=>{ const r=document.querySelector('[name=acm]:checked'); if(!r){ e.preventDefault(); $('#acmErr').textContent='Pick paper or real.'; return; }
+    if(r.value==='real'&&!$('#acmOk').checked){ e.preventDefault(); $('#acmErr').textContent='Tick the box to confirm you want the real account.'; return; } };
+  d.onclose=()=>{ if(d.returnValue==='ok'){ const r=document.querySelector('[name=acm]:checked'); if(r.value==='real') S.exMarket=$('#acmMkt').value; acctApply(r.value); } else { acctBadge(); try{ tdRender(); }catch(e){} } d.dispatchEvent(new Event('acm:done')); };
+  d.oncancel=ev=>{ if(!ACCT) ev.preventDefault(); }; d.showModal(); return new Promise(res=>d.addEventListener('acm:done',()=>res(acctNow()),{once:true})); }
+$('#acctBadge').onclick=()=>modeOpen();
+
+/* ---------- results: did the strategy work? ---------- */
+$('#acctBadge').insertAdjacentHTML('afterend','<button type="button" id="btnRes" class="chip-s" title="Saved paper and real results per strategy" style="margin-right:6px">Results</button>');
+$('#btnCSV').insertAdjacentHTML('beforebegin','<button class="chip-s" id="btnRes2" style="margin-right:6px">Strategy results</button>');
+document.body.insertAdjacentHTML('beforeend',`<dialog id="dlgRes" class="wide"><form method="dialog" class="dl">
+  <h3>Strategy results</h3><p id="resSub">Every closed trade is saved on this device, per account, so you can tell whether a strategy works.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+    <div class="seg" id="resAcct"><button type="button" data-a="paper">Paper</button><button type="button" data-a="real">Real</button></div>
+    <select id="resSrc"><option value="live">Live market only</option><option value="all">Include replay</option></select>
+    <select id="resPer"><option value="0">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
+  </div>
+  <div id="resTiles" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px"></div>
+  <svg id="resEq" viewBox="0 0 600 120" preserveAspectRatio="none" style="width:100%;height:120px;border:1px solid var(--rule);border-radius:6px;background:var(--paper)"></svg>
+  <div style="overflow:auto;margin-top:12px"><table id="resTbl" style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr><th style="text-align:left">Strategy</th><th class="r">Trades</th><th class="r">Win rate</th><th class="r">Net P&amp;L</th><th class="r">Avg R</th><th class="r">Profit factor</th><th class="r">Max drawdown</th><th style="text-align:left">Verdict</th></tr></thead><tbody></tbody></table></div>
+  <p class="cap" style="margin:10px 0 0">Verdict: <b>Working</b> = positive expectancy and profit factor 1.3 or more over 20+ trades. <b>Not working</b> = losing over 20+ trades. Judge on live-market trades: the replay is data the strategy already saw.</p>
+  <details style="margin-top:10px"><summary class="cap" style="cursor:pointer">Last trades</summary><div style="max-height:220px;overflow:auto"><table id="resLast" style="width:100%;border-collapse:collapse;font-size:12px"><tbody></tbody></table></div></details>
+  <input type="file" id="resFile" accept="application/json,.json" hidden>
+  <div class="act" style="justify-content:space-between"><span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="resCsv">Export CSV</button><button type="button" class="btn" id="resJson">Backup (JSON)</button><button type="button" class="btn" id="resImp">Restore backup</button><button type="button" class="btn" id="resClr">Reset this record</button></span><button class="btn amber" value="ok">Close</button></div>
+</form></dialog>`);
+const RES={acct:null,src:'live',per:0};
+function resRows(){ const a=RES.acct||acctNow(), from=RES.per?Date.now()-RES.per*864e5:0; return REC[a].filter(r=>(RES.src==='all'||r.src==='live')&&r.t>=from); }
+function resStats(list){ const n=list.length, w=list.filter(r=>r.pnl>0), l=list.filter(r=>r.pnl<=0), gw=w.reduce((s,r)=>s+r.pnl,0), gl=-l.reduce((s,r)=>s+r.pnl,0), net=gw-gl;
+  const rs=list.filter(r=>r.R!=null), avgR=rs.length?rs.reduce((s,r)=>s+r.R,0)/rs.length:null;
+  let cum=0, pk=0, dd=0; [...list].reverse().forEach(r=>{ cum+=r.pnl; pk=Math.max(pk,cum); dd=Math.max(dd,pk-cum); });
+  const pf=gl>0?gw/gl:(gw>0?Infinity:null), exp=n?net/n:0;
+  const verdict=n<20?['Need more trades',`${n}/20`,'var(--amber)']:exp>0&&pf>=1.3?['Working',`+${usd(exp)}/trade`,'var(--up)']:exp<=0||pf<1?['Not working',`${usd(exp)}/trade`,'var(--down)']:['Unclear','edge too thin','var(--muted)'];
+  return {n,wins:w.length,wr:n?w.length/n*100:0,net,avgR,pf,dd,exp,verdict}; }
+function resRender(){ const a=RES.acct||acctNow(); segSet('#resAcct','a',a); $('#resSrc').value=RES.src; $('#resPer').value=String(RES.per);
+  const list=resRows(), all=resStats(list), tot=REC[a].length, hid=tot-REC[a].filter(r=>r.src==='live').length;
+  $('#resSub').textContent=`${a==='paper'?'Paper':'Real'} account · ${tot} saved trade${tot===1?'':'s'} on this device${RES.src==='live'&&hid?` · ${hid} replay trade${hid===1?'':'s'} hidden`:''}.${a==='real'?' Bot trades in the real account are recorded at the desk\'s prices; Binance\'s own trade history is the final word.':''}`;
+  const tile=(k,v,c)=>`<div style="border:1px solid var(--rule);border-radius:6px;padding:8px 10px;background:var(--paper)"><div class="cap">${k}</div><div style="font-family:var(--mono);font-weight:700;font-size:16px;${c?'color:'+c:''}">${v}</div></div>`;
+  $('#resTiles').innerHTML=tile('Trades',all.n)+tile('Win rate',all.n?all.wr.toFixed(1)+'%':'—')+tile('Net P&L',all.n?sgn(all.net):'—',all.net>0?'var(--up)':all.net<0?'var(--down)':'')+tile('Profit factor',all.pf==null?'—':all.pf===Infinity?'∞':all.pf.toFixed(2))+tile('Avg R',all.avgR==null?'—':(all.avgR>=0?'+':'')+all.avgR.toFixed(2)+'R')+tile('Max drawdown',all.n?usd(all.dd):'—')+tile('Verdict',all.verdict[0],all.verdict[2]);
+  // equity curve (oldest → newest)
+  const pts=[0]; [...list].reverse().forEach(r=>pts.push(pts[pts.length-1]+r.pnl)); const mn=Math.min(...pts), mx=Math.max(...pts), rg=mx-mn||1;
+  const xy=pts.map((v,i)=>`${(i/(Math.max(1,pts.length-1))*600).toFixed(1)},${(112-(v-mn)/rg*104).toFixed(1)}`).join(' '), z=(112-(0-mn)/rg*104).toFixed(1);
+  $('#resEq').innerHTML=pts.length>1?`<line x1="0" x2="600" y1="${z}" y2="${z}" stroke="var(--rule)" stroke-dasharray="4 4"/><polyline points="${xy}" fill="none" stroke="${pts[pts.length-1]>=0?'var(--up)':'var(--down)'}" stroke-width="2" vector-effect="non-scaling-stroke"/>`:'<text x="300" y="64" text-anchor="middle" font-size="13" fill="var(--muted)">No closed trades yet for this filter.</text>';
+  const groups={}; list.forEach(r=>(groups[r.strat]=groups[r.strat]||[]).push(r));
+  $('#resTbl tbody').innerHTML=Object.entries(groups).sort((x,y)=>y[1].length-x[1].length).map(([k,v])=>{ const s=resStats(v); return `<tr style="border-top:1px solid var(--rule)"><td><b>${esc(k)}</b></td><td class="r">${s.n}</td><td class="r">${s.wr.toFixed(1)}%</td><td class="r" style="color:${s.net>=0?'var(--up)':'var(--down)'}">${sgn(s.net)}</td><td class="r">${s.avgR==null?'—':(s.avgR>=0?'+':'')+s.avgR.toFixed(2)+'R'}</td><td class="r">${s.pf==null?'—':s.pf===Infinity?'∞':s.pf.toFixed(2)}</td><td class="r">${usd(s.dd)}</td><td><b style="color:${s.verdict[2]}">${s.verdict[0]}</b> <span class="cap">${s.verdict[1]}</span></td></tr>`; }).join('')||'<tr><td colspan="8" class="cap" style="padding:10px 0">Nothing yet. Let the bot trade on paper, or place paper orders in the Trade panel; closed trades show up here.</td></tr>';
+  $('#resLast tbody').innerHTML=list.slice(0,100).map(r=>`<tr style="border-top:1px solid var(--rule)"><td>${new Date(r.t).toLocaleString()}</td><td>${esc(r.strat)}</td><td><b>${esc(r.sym)}</b> ${r.dir>0?'Long':'Short'}</td><td class="r">${pfmt(r.entry)} → ${pfmt(r.exit)}</td><td class="r" style="color:${r.pnl>=0?'var(--up)':'var(--down)'}">${sgn(r.pnl)}${r.R!=null?` · ${r.R>=0?'+':''}${r.R.toFixed(2)}R`:''}</td><td class="cap">${esc(r.why||'')}${r.src!=='live'?' · '+esc(r.src):''}</td></tr>`).join(''); }
+function resOpen(){ RES.acct=acctNow(); resRender(); $('#dlgRes').showModal(); }
+$('#btnRes').onclick=resOpen; $('#btnRes2').onclick=resOpen;
+$('#resAcct').addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b) return; RES.acct=b.dataset.a; resRender(); });
+$('#resSrc').onchange=e=>{ RES.src=e.target.value; resRender(); }; $('#resPer').onchange=e=>{ RES.per=+e.target.value; resRender(); };
+function resDl(name,data,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([data],{type})); a.download=name; a.click(); }
+$('#resCsv').onclick=()=>{ const a=RES.acct||acctNow(), list=resRows(); if(!list.length){ toast('No trades to export for this filter.'); return; }
+  const rows=[['time','account','data','strategy','market','side','entry','exit','pnl_usd','r_multiple','exit_reason']].concat(list.map(r=>[new Date(r.t).toISOString(),a,r.src,r.strat,r.sym,r.dir>0?'long':'short',r.entry,r.exit,r.pnl.toFixed(2),r.R==null?'':r.R.toFixed(3),r.why||'']));
+  resDl(`patronos-${a}-results.csv`,rows.map(r=>r.map(v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v).join(',')).join('\n'),'text/csv'); };
+$('#resJson').onclick=()=>resDl(`patronos-results-backup-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({v:1,saved:Date.now(),rec:REC}),'application/json');
+$('#resImp').onclick=()=>$('#resFile').click();
+$('#resFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; try{ const j=JSON.parse(await f.text()), src=j.rec||j; let added=0;
+  ['paper','real'].forEach(a=>{ if(!Array.isArray(src[a])) return; const have=new Set(REC[a].map(r=>r.t+'|'+r.sym+'|'+r.pnl)); src[a].forEach(r=>{ if(r&&r.t&&!have.has(r.t+'|'+r.sym+'|'+r.pnl)){ REC[a].push(Object.assign({},r,{acct:a})); added++; } }); REC[a].sort((x,y)=>y.t-x.t); if(REC[a].length>REC_MAX) REC[a].length=REC_MAX; });
+  recSave(); resRender(); toast(`Restored ${added} trade${added===1?'':'s'} from the backup.`); }catch(err){ toast('That file is not a Patronos results backup.'); } };
+$('#resClr').onclick=async()=>{ const a=RES.acct||acctNow(); $('#dlgRes').close(); const ok=await confirmBox(`Reset the ${a} record?`,`<p>Deletes all ${REC[a].length} saved ${a} trades on this device. Download a backup first if you may want them back.</p>`,a==='real'); if(ok){ REC[a]=[]; recSave(); if(a==='paper') store.set('recBase',Date.now()); toast(`The ${a} record is empty.`); } resOpen(); };
+
 /* ---------- boot ---------- */
 function frame(ts){ const t=ts/1000; CV.forEach(o=>{ if(o.vis&&o.w>2){ o.ctx.clearRect(0,0,o.w,o.h); o.draw(o,t); } }); requestAnimationFrame(frame); }
 setAuto(auto); setFeedPill();
@@ -3083,7 +3200,8 @@ function onboard(){ const d=$('#dlgWelcome'); d.returnValue='';
   if(S.pm&&S.pm!=='off') boot('Prediction markets priced',pmRows.length+' contracts'); const gN=guardNow(); boot('Event guard',gN.next?'next: '+gN.next.t:'armed'); boot('Desk ready','press Enter');
   setInterval(()=>{ renderExt(); guardTick(); },5000); setInterval(()=>{ loadMk(); loadKalshi(); },60000); setInterval(()=>{ loadCal(); loadNews(); },600000);
   if(S.mirror) checkExec();
-  if(!store.get('onboarded',false)&&!VIA_LINK){ if(window.__pxIntro&&window.__pxIntro()) window.addEventListener('px:entered',()=>setTimeout(onboard,200),{once:true}); else setTimeout(onboard,400); }
+  const firstRun=()=>{ const go=()=>{ if(store.get('onboarded',false)) return; if(acctNow()==='real'){ S.mode='percoco'; saveS(); store.set('onboarded',true); return; } onboard(); }; if(!ACCT) modeOpen().then(go); else go(); };
+  if((!store.get('onboarded',false)||!ACCT)&&!VIA_LINK){ if(window.__pxIntro&&window.__pxIntro()) window.addEventListener('px:entered',()=>setTimeout(firstRun,200),{once:true}); else setTimeout(firstRun,400); }
 })();
 })();
 
