@@ -350,7 +350,7 @@ function render(){ const real=acctNow()==='real';
     <label>${T('Batas rugi harian','Daily loss limit')}<span class="bs-in"><input id="bsDaily" type="number" min="0.5" max="10" step="0.5" value="${F.daily}"><i>% ${T('modal','capital')}</i></span></label>
     <label>${T('Maks. posisi terbuka','Max open positions')}<span class="bs-in"><input id="bsMax" type="number" min="1" max="10" value="${F.maxPos}"><i>${T('posisi','positions')}</i></span></label></div></section>
   <section><h4>4 · ${T('Jam trading','Trading hours')}</h4>
-   ${seg('bsNy',[['1',T('Hanya New York open','New York open only')+` · ${nyLocal(570)}–${nyLocal(690)}`],['0',T('24 jam, kapan saja','Any hour, 24h')]],F.ny?'1':'0')}
+   <button type="button" class="ny-sw" id="bsNyBtn" role="switch"></button>
    <p class="cap" id="bsNyTxt"></p></section>
   <section class="bs-ex"><h4>${T('Contoh satu trade','One trade, worked out')}</h4>
    <div class="bs-row"><label for="bsStop">${T('Jarak stop loss dari entry','Stop loss distance from entry')}</label><span class="bs-in"><input id="bsStop" type="number" min="0.1" max="20" step="0.1" value="${F.stop}"><i>%</i></span></div>
@@ -375,8 +375,8 @@ function wire(){ const sync=()=>{ const v=val(); if(q('#bsV')&&document.activeEl
     q('#bsLevC').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ lv(b.dataset.v); sync(); } };
     q('#bsMargin').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; F.margin=b.dataset.v; qa('#bsMargin [data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b)); calc(); }; }
   [['#bsLoss','loss'],['#bsTrades','trades'],['#bsDaily','daily'],['#bsMax','maxPos'],['#bsStop','stop']].forEach(([id,k])=>q(id).oninput=e=>{ const v=+e.target.value; if(v>0) F[k]=v; calc(); });
-  const nyTxt=()=>{ q('#bsNyTxt').textContent=F.ny?T(`Aturan asli Percoco: bot hanya membuka posisi 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} waktu kamu). Tes 90 hari: 27 trade, +7R.`,`Percoco's own rule: the bot only opens trades 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} your time). 90-day test: 27 trades, +7R.`):T('Bot mencari setup yang sama sepanjang hari. Tes 90 hari: 142 trade, menang 20%, +30.8R, drawdown maks 16R. Lebih banyak trade, tapi belum terbukti di live. Batas harian tetap berlaku.','The bot looks for the same setups all day. 90-day test: 142 trades, 20% winners, +30.8R, max drawdown 16R. More trades, but not proven live. Daily limits still apply.'); };
-  nyTxt(); q('#bsNy').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; F.ny=b.dataset.v==='1'; qa('#bsNy [data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b)); nyTxt(); };
+  const nyTxt=()=>{ q('#bsNyTxt').textContent=S.nyOnly!==false?T(`Aturan asli Percoco: bot hanya membuka posisi 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} waktu kamu). Tes 90 hari: 27 trade, +7R.`,`Percoco's own rule: the bot only opens trades 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} your time). 90-day test: 27 trades, +7R.`):T('Bot mencari setup yang sama sepanjang hari. Tes 90 hari: 142 trade, menang 20%, +30.8R, drawdown maks 16R. Lebih banyak trade, tapi belum terbukti di live. Batas harian tetap berlaku.','The bot looks for the same setups all day. 90-day test: 142 trades, 20% winners, +30.8R, max drawdown 16R. More trades, but not proven live. Daily limits still apply.'); };
+  nyPaint(); nyTxt(); q('#bsNyBtn').onclick=()=>{ nyToggle(); nyTxt(); calc(); };
   q('#bsAdv').onclick=()=>{ d.close(); const b=document.getElementById('btnRiskAdv'); if(b) b.click(); };
   d.onclose=()=>{ if(d.returnValue==='ok') save(); }; }
 function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; const pctOf=x=>C?` · ${(x/C*100).toFixed(x/C<.1?2:1)}% ${T('modal','of capital')}`:'';
@@ -399,18 +399,24 @@ function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; con
     +row(T('Likuidasi kira-kira','Liquidation, roughly'),liq!=null?`${liq.toFixed(2)}% ${T('dari entry','from entry')}`:T('Cross: tergantung seluruh saldo','Cross: depends on the whole balance'))
     +row(T('Batas rugi harian','Daily loss limit'),'−'+usd(C*F.daily/100)+` · ${F.daily}%`);
   q('#bsWarn').textContent=note.join(' '); q('#bsWarn').classList.toggle('bad',note.some(n=>/Bahaya|Danger|lebih besar|larger/.test(n))); }
-async function save(){ S.bSize=F.size; S.nyOnly=F.ny; S.session=false; const os=q('#optSession'); if(os) os.checked=F.ny; try{ rbRender(); }catch(e){} S.maxPos=Math.round(F.maxPos); S.daily=F.daily; S.pcMaxLoss=Math.round(F.loss); S.pcMaxTrades=Math.round(F.trades);
+async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.daily; S.pcMaxLoss=Math.round(F.loss); S.pcMaxTrades=Math.round(F.trades);
   if(F.size==='risk'){ S.riskPct=F.risk; S.exRisk=F.risk; S.exSize='risk'; S.pcRiskUsd=0; }
   else if(F.size==='margin'){ S.bMarginPct=F.mpct; S.exSize='marginPct'; S.pcRiskUsd=0; }
   else { S.pcRiskUsd=F.usd; S.exSize='riskUsd'; }
   S.lev=F.lev; S.exLev=F.lev; S.exMargin=F.margin; if(acctNow()==='real') S.exLevMode=F.follow?'binance':'fixed';
   saveS(); try{ exFutRender(); }catch(e){} ['#pcRisk','#pcLoss','#pcTrades'].forEach((id,i)=>{ const e=q(id); if(e) e.value=[S.pcRiskUsd,S.pcMaxLoss,S.pcMaxTrades][i]; });
-  log(`Bot settings: ${F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades · ${F.ny?'New York open only':'any hour'}.`);
+  log(`Bot settings: ${F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades · ${S.nyOnly!==false?'New York open only':'any hour'}.`);
   toast(T('Setelan bot disimpan.','Bot settings saved.'));
   if(AC.user&&AC.bot){ try{ await botSave(Object.assign({any_hour:S.nyOnly===false},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); }catch(e){} } }
 // entry points: the Risk button, the Day Trade rules line, and the onboarding tour's Help
 const rb=q('#btnRisk'); if(rb){ const adv=rb.cloneNode(true); adv.id='btnRiskAdv'; adv.hidden=true; adv.onclick=rb.onclick; rb.after(adv); rb.textContent=T('Setelan bot','Bot settings'); rb.onclick=open; }
 const pc=q('#pcBox'); if(pc) pc.insertAdjacentHTML('afterbegin',`<button type="button" class="chip-s" id="pcSetup" style="margin-right:8px">${T('Atur ukuran posisi & leverage','Set position size & leverage')}</button>`); if(q('#pcSetup')) q('#pcSetup').onclick=open;
 window.__botSetup=open;
+/* One switch for trading hours: on = New York open only (Percoco's rule), off = 24 hours. Same switch in the Strategy panel and in Bot settings. */
+function nyPaint(){ const on=S.nyOnly!==false; qa('.ny-sw').forEach(b=>{ b.setAttribute('aria-checked',String(on));
+  b.innerHTML=`<span class="ny-track" aria-hidden="true"><span class="ny-k"></span></span><span>${T('Jam trading','Trading hours')}: <b>${on?T('NY open saja','NY open only')+' · '+nyLocal(570)+'–'+nyLocal(690):T('24 jam','24 hours')}</b></span>`;
+  b.title=on?T('Tekan untuk trading 24 jam','Tap to trade 24 hours'):T('Tekan untuk kembali ke NY open saja','Tap to go back to NY open only'); }); }
+function nyToggle(){ const os=q('#optSession'); if(!os) return; os.checked=S.nyOnly===false; os.dispatchEvent(new Event('change')); nyPaint(); }
+{ const os=q('#optSession'), lab=os&&os.closest('label'); if(lab){ lab.hidden=true; lab.style.display='none'; lab.insertAdjacentHTML('afterend','<button type="button" class="ny-sw" id="nyBtn" role="switch"></button>'); q('#nyBtn').onclick=nyToggle; nyPaint(); } }
 { const os=q('#optSession'); if(os) os.addEventListener('change',()=>{ if(AC.user&&AC.bot) botSave({any_hour:S.nyOnly===false}).catch(()=>{}); }); }
 })();
