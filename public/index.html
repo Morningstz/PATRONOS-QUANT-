@@ -933,7 +933,7 @@ const MODES={
      NY 9:30–11:30 only; max 2 losses / 3 trades a day.
      Tested on 90 days of Binance 5m/1h (Sep–Dec 2026): the exact-midpoint entry and the tight one-candle stop (midEntry, gapStop)
      lost more than a fill just past the midpoint and a stop beyond the last 4 candles, so those two stay off by default. */
-  percoco:{label:'Patronos Day Trade',fib:[.40,.85],needHtf:true,minConf:2,sweep:true,disp:true,ote:true,window:[570,690],dayCap:[2,3],needReact:true,midEntry:false,gapStop:false}
+  percoco:{label:'Patronos Day Trade',fib:[.40,.85],needHtf:true,minConf:2,sweep:true,disp:true,ote:true,window:[570,690],dayCap:[2,3],needReact:true,costMax:.25,midEntry:false,gapStop:false}
 };
 function pxStrategy(cs,e,htf,mode,opt={}){
   if(e<130) return null;
@@ -986,6 +986,7 @@ function pxStrategy(cs,e,htf,mode,opt={}){
   let sx=d>0?Infinity:-Infinity; for(let k=Math.max(0,fvg.k-(mode.gapStop?2:4));k<=fvg.k-(mode.gapStop?1:0);k++) sx=d>0?Math.min(sx,cs[k].l):Math.max(sx,cs[k].h);
   let sl=sx-d*(mode.gapStop?.05:.1)*atr; if(opt.minStop && Math.abs(entry-sl)<opt.minStop*entry) sl=entry-d*opt.minStop*entry; const R=Math.abs(entry-sl);
   if((price-entry)*d<=0 || R<.15*atr || R>(opt.minStop?Math.max(4*atr,opt.minStop*entry*1.01):4*atr) || (entry-sl)*d<=0) { res.stage=4; res.reject='risk'; return res; }
+  if(mode.costMax&&.0007*entry/R>mode.costMax){ res.stage=4; res.reject='stop too tight for fees'; return res; }
   res.setup={dir:d,entry,sl,tp:entry+d*(opt.rr||4)*R,R,rr:opt.rr||4,beLevel:legX,key:cs[B.k].t,conf:res.confCount};
   return res;
 }
