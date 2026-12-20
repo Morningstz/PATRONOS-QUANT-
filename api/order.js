@@ -16,6 +16,7 @@
 const { config } = require('../lib/config');
 const { send, readJson } = require('../lib/http');
 const { allowed } = require('../lib/auth');
+const { riskGate } = require('../lib/risk');
 const { createClient, floorStep, roundTick, cidFrom } = require('../lib/binance');
 const { createSpotClient, avgFill } = require('../lib/spot');
 const { plan, followBinance } = require('../lib/margin');
@@ -29,6 +30,7 @@ function status(cfg) {
     configured: cfg.configured, spotConfigured: cfg.spotConfigured, venue: 'binance-usdm', markets: ['futures', 'spot'],
     testnet: cfg.testnet, liveBlocked: cfg.liveBlocked, maxNotional: cfg.maxNotional, maxLeverage: cfg.maxLeverage, symbols: cfg.symbols,
     marginType: cfg.marginType, maxRiskPct: cfg.maxRiskPct, accountLogin: cfg.owners.length > 0,
+    risk: cfg.risk ? { killSwitch: cfg.risk.kill, maxDailyLossPct: cfg.risk.dailyLossPct, maxWeeklyLossPct: cfg.risk.weeklyLossPct } : null,
   };
 }
 
@@ -209,6 +211,8 @@ async function handler(req, res, deps = {}) {
         note: 'This order was already sent; nothing new was placed.' });
       if (client.useCid) client.useCid(cid);
     }
+    const blocked = await riskGate(body, cfg, client, { spot });
+    if (blocked) return send(res, blocked[0], blocked[1]);
     const [code, out] = body.manual
       ? (spot ? await manual.spot(body, cfg, client) : await manual.futures(body, cfg, client))
       : spot ? await handleSpot(body, cfg, client) : await handle(body, cfg, client);

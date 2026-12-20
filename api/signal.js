@@ -18,6 +18,7 @@ const { createClient } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
 const { notify } = require('../lib/notify');
 const order = require('./order');
+const { riskGate } = require('../lib/risk');
 
 const BUY = new Set(['buy', 'long', 'enter_long']), SELL = new Set(['sell', 'short', 'enter_short']), CLOSE = new Set(['close', 'exit', 'flat', 'close_all']);
 
@@ -110,6 +111,8 @@ async function handler(req, res, deps = {}) {
       await say(`Would ${reversed ? 'close the ' + (reversed > 0 ? 'long' : 'short') + ' and ' : ''}${t.body.side === 'BUY' ? 'buy' : 'sell'} ${t.body.symbol}${t.body.sl ? ' · SL ' + (+t.body.sl).toFixed(4) : ''}${t.body.tp ? ' · TP ' + (+t.body.tp).toFixed(4) : ''}${plan && plan.quantity ? ' · qty ' + plan.quantity : ''}${plan && plan.error ? ' · check failed: ' + plan.error : ''}`);
       return send(res, spot ? 200 : code, { dryRun: true, would: t.body, reverse: !!reversed, plan, testnet: cfg.testnet });
     }
+    const blocked = await riskGate(t.body, cfg, client, { spot });
+    if (blocked) { await say(`Blocked ${t.body.side} ${t.body.symbol}: ${blocked[1].error}`); return send(res, blocked[0], { ...blocked[1], testnet: cfg.testnet }); }
     if (reversed) await order.handle({ symbol: t.body.symbol, action: 'close' }, cfg, client);
     const [code, out] = await run(t.body);
     await say(code < 300 ? `${t.body.side === 'BUY' ? 'Bought' : 'Sold'} ${t.body.symbol} ${out.executedQty || ''}${out.avgPrice ? ' @ ' + out.avgPrice : ''}${out.sl ? ' · SL ' + out.sl.price : ''}${out.tp ? ' · TP ' + out.tp.price : ''}` : `Order ${t.body.symbol} failed: ${out.error}`);
