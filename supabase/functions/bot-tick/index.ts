@@ -2,7 +2,7 @@
 // For each user with the server bot on, it runs the Patronos Day Trade Strategy on closed Binance 5m candles
 // (1h context), exactly like the desk's backtest, and saves orders/positions and closed trades. No exchange keys here.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { stepSymbol, toCandles } from './step.mjs';
+import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
 
 const BINANCE = 'https://data-api.binance.vision/api/v3/klines';
 async function klines(sym: string, interval: string, limit: number) {
@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
         const c = candles[s];
         if (!c || 'err' in c) { notes.push(`${s}: ${c ? c.err : 'no data'}`); continue; }
         const prev = states?.find((x) => x.symbol === s)?.state || null;
-        const r = stepSymbol(c.cs, c.h, prev, { riskUsd, tradesToday: history, canOpen: equity > 0 });
+        const r = stepSymbol(c.cs, c.h, prev, { riskUsd, tradesToday: history, canOpen: equity > 0 }, { ...DEFAULT_OPT, anyHour: cfg.any_hour === true });
         await db.from('bot_state').upsert({ user_id: cfg.user_id, symbol: s, state: r.st, updated_at: new Date().toISOString() });
         if (r.closed.length) {
           await db.from('bot_trades').upsert(r.closed.map((t: any) => ({ user_id: cfg.user_id, symbol: s, dir: t.dir, entry: t.entry, exit: t.exit, r: t.R, pnl: t.pnl, why: t.why,
