@@ -1,0 +1,128 @@
+'use strict';
+/* /api/signal — webhook for TradingView alerts (or any bot) to trade through Patronos.
+
+   POST JSON (TradingView: Alert → Webhook URL = https://<your-app>/api/signal, Message = JSON like below):
+     { "secret":"<SIGNAL_SECRET>", "symbol":"{{ticker}}", "action":"buy"|"sell"|"close",
+       "sl": 61000, "tp": 66000            absolute prices, or
+       "slPct": 1.2, "tpPct": 3            percent from the mark price
+       "riskPct": 0.5 | "marginUsd": 20 | "sizeUsd": 100 | "quantity": 0.002   (default: SIGNAL_RISK_PCT % risk)
+       "leverage": 5, "market": "futures"|"spot", "id": "optional alert id for the log" }
+   The secret can also come in the x-signal-secret header. It is separate from EXEC_TOKEN because TradingView
+   stores the alert text. Same safety rails as /api/order (testnet default, symbol whitelist, notional cap,
+   leverage brackets, stop before liquidation, a stop is placed with every entry).
+   SIGNAL_DRY_RUN is on by default: the signal is checked and the plan returned, nothing is sent. */
+const crypto = require('crypto');
+const { config } = require('../lib/config');
+const { send, readJson } = require('../lib/http');
+const { createClient } = require('../lib/binance');
+const { createSpotClient } = require('../lib/spot');
+const { notify } = require('../lib/notify');
+const order = require('./order');
+const { riskGate } = require('../lib/risk');
+
+const BUY = new Set(['buy', 'long', 'enter_long']), SELL = new Set(['sell', 'short', 'enter_short']), CLOSE = new Set(['close', 'exit', 'flat', 'close_all']);
+
+function same(a, b) {
+  if (!a || !b) return false;
+  const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(x, y);
+}
+/* "BINANCE:BTCUSDT.P", "btcusdt", "BTCUSDTPERP", "BTC" → "BTCUSDT" */
+function normSymbol(s) {
+  let v = String(s || '').toUpperCase().trim();
+  if (v.includes(':')) v = v.split(':').pop();
+  v = v.replace(/\.P$/, '').replace(/PERP$/, '').replace(/[^A-Z0-9]/g, '');
+  if (v && !v.endsWith('USDT')) v += 'USDT';
+  return v;
+}
+const numOrNull = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
+
+/* Turns a webhook body into an /api/order body. Returns { error } or { kind, body }. */
+async function translate(sig, cfg, client) {
+  const symbol = normSymbol(sig.symbol || sig.ticker);
+  if (!cfg.symbols.includes(symbol)) return { error: `Symbol ${symbol || '(none)'} is not allowed. Allowed: ${cfg.symbols.join(', ')}` };
+  const act = String(sig.action || sig.side || '').toLowerCase();
+  const market = sig.market === 'spot' ? 'spot' : 'futures';
+  if (CLOSE.has(act) || (market === 'spot' && SELL.has(act))) return { kind: 'close', body: { market, symbol, action: 'close' } };
+  if (!BUY.has(act) && !SELL.has(act)) return { error: 'action must be buy, sell or close' };
+  const side = BUY.has(act) ? 'BUY' : 'SELL', long = side === 'BUY';
+
+  const needMark = sig.slPct != null || sig.tpPct != null || sig.sizeUsd != null;
+  const mark = needMark ? (market === 'spot' ? await client.price(symbol) : await client.markPrice(symbol)) : null;
+  let sl = numOrNull(sig.sl), tp = numOrNull(sig.tp);
+  if (sl == null && numOrNull(sig.slPct) > 0) sl = mark * (1 + (long ? -1 : 1) * +sig.slPct / 100);
+  if (tp == null && numOrNull(sig.tpPct) > 0) tp = mark * (1 + (long ? 1 : -1) * +sig.tpPct / 100);
+  if (cfg.signal.requireSl && sl == null) return { error: 'This signal has no stop loss (sl or slPct). Patronos does not open positions without one (SIGNAL_REQUIRE_SL).' };
+
+  const body = { market, symbol, side, action: sl != null ? 'bracket' : 'market', sl: sl != null ? sl : undefined, tp: tp != null ? tp : undefined };
+  if (sig.leverage != null) body.leverage = +sig.leverage;
+  if (sig.marginType) body.marginType = String(sig.marginType).toUpperCase();
+  if (numOrNull(sig.quantity) > 0) body.quantity = +sig.quantity;
+  else if (numOrNull(sig.sizeUsd) > 0) body.quantity = +sig.sizeUsd / mark;
+  else if (market === 'spot') return { error: 'Spot signals need quantity or sizeUsd.' };
+  else if (numOrNull(sig.marginUsd) > 0) body.sizing = { mode: 'margin', usd: +sig.marginUsd };
+  else if (sl != null) body.sizing = { mode: 'risk', pct: numOrNull(sig.riskPct) > 0 ? +sig.riskPct : cfg.signal.defaultRiskPct };
+  else return { error: 'Give a size: riskPct (needs a stop), marginUsd, sizeUsd or quantity.' };
+  return { kind: 'entry', body };
+}
+
+async function positionAmt(bx, symbol) {
+  const rows = await bx.positions();
+  const p = (rows || []).find(r => r.symbol === symbol && (r.positionSide || 'BOTH') === 'BOTH');
+  return p ? +p.positionAmt : 0;
+}
+
+async function handler(req, res, deps = {}) {
+  const cfg = deps.cfg || config();
+  if (req.method === 'GET') return send(res, 200, { ready: !!(cfg.configured && cfg.signal.secret), dryRun: cfg.signal.dryRun, testnet: cfg.testnet, requireSl: cfg.signal.requireSl, symbols: cfg.symbols, telegram: !!(cfg.telegram.token && cfg.telegram.chat) });
+  if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+  if (!cfg.signal.secret) return send(res, 503, { error: 'Signals are off. Set SIGNAL_SECRET in Vercel to turn them on.' });
+  let sig;
+  try { sig = await readJson(req); } catch (e) { return send(res, 400, { error: 'Invalid JSON' }); }
+  if (!sig || typeof sig !== 'object') return send(res, 400, { error: 'Invalid JSON' });
+  if (!same(sig.secret || req.headers['x-signal-secret'], cfg.signal.secret)) return send(res, 401, { error: 'Bad or missing signal secret.' });
+  if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN.' });
+  const spot = sig.market === 'spot';
+  if (spot && !cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured.' });
+  const client = spot ? (deps.spot || createSpotClient(cfg)) : (deps.client || createClient(cfg));
+  const tag = `${cfg.testnet ? 'TESTNET' : 'LIVE'}${cfg.signal.dryRun ? ' · DRY RUN' : ''}`;
+  const say = t => (deps.notify || notify)(cfg, `Patronos signal ${sig.id ? '#' + sig.id + ' ' : ''}· ${tag}\n${t}`);
+  try {
+    const t = await translate(sig, cfg, client);
+    if (t.error) { await say(`Rejected: ${t.error}`); return send(res, 400, { error: t.error, testnet: cfg.testnet }); }
+    const run = b => (spot ? order.handleSpot(b, cfg, client) : order.handle(b, cfg, client));
+    if (t.kind === 'close') {
+      if (cfg.signal.dryRun) { await say(`Would close ${t.body.symbol}.`); return send(res, 200, { dryRun: true, would: t.body, testnet: cfg.testnet }); }
+      const [code, out] = await run(t.body);
+      await say(code < 300 ? `Closed ${t.body.symbol}${out.executedQty ? ' · ' + out.executedQty : ''}.` : `Close ${t.body.symbol} failed: ${out.error}`);
+      return send(res, code, { ...out, signal: 'close' });
+    }
+    let reversed = null;
+    if (!spot) {
+      const amt = await positionAmt(client, t.body.symbol);
+      const opposite = amt && (amt > 0) !== (t.body.side === 'BUY');
+      if (amt && !opposite) { await say(`Skipped ${t.body.side} ${t.body.symbol}: already in that position.`); return send(res, 409, { error: `Already ${amt > 0 ? 'long' : 'short'} ${t.body.symbol}; signal skipped.`, testnet: cfg.testnet }); }
+      if (opposite && !cfg.signal.allowReverse) return send(res, 409, { error: `An opposite ${t.body.symbol} position is open and SIGNAL_ALLOW_REVERSE=false.` });
+      if (opposite) reversed = amt;
+    }
+    if (cfg.signal.dryRun) {
+      const [code, pv] = reversed ? [200, { note: 'Preview skipped: the opposite position would be closed first.' }] : await run({ ...t.body, action: spot ? 'market' : 'preview' }).catch(e => [400, { error: e.message }]);
+      const plan = spot ? null : pv;
+      await say(`Would ${reversed ? 'close the ' + (reversed > 0 ? 'long' : 'short') + ' and ' : ''}${t.body.side === 'BUY' ? 'buy' : 'sell'} ${t.body.symbol}${t.body.sl ? ' · SL ' + (+t.body.sl).toFixed(4) : ''}${t.body.tp ? ' · TP ' + (+t.body.tp).toFixed(4) : ''}${plan && plan.quantity ? ' · qty ' + plan.quantity : ''}${plan && plan.error ? ' · check failed: ' + plan.error : ''}`);
+      return send(res, spot ? 200 : code, { dryRun: true, would: t.body, reverse: !!reversed, plan, testnet: cfg.testnet });
+    }
+    const blocked = await riskGate(t.body, cfg, client, { spot });
+    if (blocked) { await say(`Blocked ${t.body.side} ${t.body.symbol}: ${blocked[1].error}`); return send(res, blocked[0], { ...blocked[1], testnet: cfg.testnet }); }
+    if (reversed) await order.handle({ symbol: t.body.symbol, action: 'close' }, cfg, client);
+    const [code, out] = await run(t.body);
+    await say(code < 300 ? `${t.body.side === 'BUY' ? 'Bought' : 'Sold'} ${t.body.symbol} ${out.executedQty || ''}${out.avgPrice ? ' @ ' + out.avgPrice : ''}${out.sl ? ' · SL ' + out.sl.price : ''}${out.tp ? ' · TP ' + out.tp.price : ''}` : `Order ${t.body.symbol} failed: ${out.error}`);
+    return send(res, code, { ...out, reversed: !!reversed, signal: t.body.side });
+  } catch (e) {
+    await say(`Error: ${e.message}`);
+    return send(res, e.status && e.status < 500 ? 400 : 502, { error: e.message, code: e.code });
+  }
+}
+
+module.exports = handler;
+module.exports.translate = translate;
+module.exports.normSymbol = normSymbol;

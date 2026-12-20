@@ -1,0 +1,100 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const signal = require('../api/signal');
+const { config } = require('../lib/config');
+const { notify } = require('../lib/notify');
+
+const BASE = { BINANCE_API_KEY: 'k', BINANCE_API_SECRET: 's', EXEC_TOKEN: 'tok', SIGNAL_SECRET: 'sig' };
+
+function mockClient(startPos = 0) {
+  const calls = [];
+  let pos = startPos;
+  return {
+    calls,
+    symbolInfo: async () => ({ step: '0.001', minQty: 0.001, maxQty: 1000, tick: '0.1', minNotional: 5 }),
+    markPrice: async () => 50000,
+    setLeverage: async (s, l) => { calls.push(['lev', s, l]); return { leverage: l }; },
+    setMarginType: async (s, m) => { calls.push(['margin', s, m]); },
+    positionMode: async () => ({ dualSidePosition: false }),
+    balances: async () => [{ asset: 'USDT', balance: '1000', availableBalance: '1000' }],
+    leverageBracket: async () => [{ initialLeverage: 125, notionalFloor: 0, notionalCap: 1e9, maintMarginRatio: 0.004, cum: 0 }],
+    positionRisk: async () => [],
+    market: async (s, side, q, ro) => { calls.push(['market', s, side, q, ro]); pos += (side === 'BUY' ? 1 : -1) * q; if (Math.abs(pos) < 1e-9) pos = 0; return { orderId: 1, executedQty: String(q), avgPrice: '50000' }; },
+    conditional: async (s, side, type, px) => { calls.push(['cond', s, side, type, px]); return { algoId: calls.length }; },
+    cancelAllAlgos: async s => { calls.push(['cancelAll', s]); },
+    positions: async () => [{ symbol: 'BTCUSDT', positionSide: 'BOTH', positionAmt: String(pos) }],
+  };
+}
+function fakeRes() { return { headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(b) { this.body = JSON.parse(b); } }; }
+async function run(body, { env = {}, client = mockClient(), headers = {} } = {}) {
+  const res = fakeRes(), said = [];
+  await signal({ method: 'POST', headers, body }, res, { cfg: config({ ...BASE, ...env }), client, notify: async (c, t) => { said.push(t); return { sent: true }; } });
+  return { code: res.statusCode, body: res.body, client, said };
+}
+
+test('symbol names from TradingView are normalised', () => {
+  assert.equal(signal.normSymbol('BINANCE:BTCUSDT.P'), 'BTCUSDT');
+  assert.equal(signal.normSymbol('ethusdt'), 'ETHUSDT');
+  assert.equal(signal.normSymbol('SOL'), 'SOLUSDT');
+  assert.equal(signal.normSymbol('XRPUSDTPERP'), 'XRPUSDT');
+});
+
+test('signals are off without SIGNAL_SECRET and need the right secret', async () => {
+  const res = fakeRes();
+  await signal({ method: 'POST', headers: {}, body: { secret: 'x' } }, res, { cfg: config({ ...BASE, SIGNAL_SECRET: '' }) });
+  assert.equal(res.statusCode, 503);
+  assert.equal((await run({ secret: 'nope', symbol: 'BTCUSDT', action: 'buy', sl: 49000 })).code, 401);
+  assert.equal((await run({ symbol: 'BTCUSDT', action: 'buy', sl: 49000 }, { headers: { 'x-signal-secret': 'sig' } })).code, 200);
+});
+
+test('dry run is the default: plan returned, nothing sent', async () => {
+  const r = await run({ secret: 'sig', symbol: 'BINANCE:BTCUSDT.P', action: 'buy', sl: 49000, tp: 53000, riskPct: 1 });
+  assert.equal(r.code, 200);
+  assert.equal(r.body.dryRun, true);
+  assert.equal(r.body.would.action, 'bracket');
+  assert.deepEqual(r.body.would.sizing, { mode: 'risk', pct: 1 });
+  assert.equal(r.client.calls.filter(c => c[0] === 'market').length, 0);
+  assert.match(r.said[0], /DRY RUN/);
+});
+
+test('an entry without a stop is refused unless SIGNAL_REQUIRE_SL=false', async () => {
+  assert.equal((await run({ secret: 'sig', symbol: 'BTCUSDT', action: 'buy', sizeUsd: 100 })).code, 400);
+  const r = await run({ secret: 'sig', symbol: 'BTCUSDT', action: 'buy', sizeUsd: 100 }, { env: { SIGNAL_REQUIRE_SL: 'false', SIGNAL_DRY_RUN: 'false' } });
+  assert.equal(r.code, 200);
+  assert.equal(r.client.calls.find(c => c[0] === 'market')[3], 0.002);
+});
+
+test('live signal places entry plus exchange stop, slPct and tpPct from the mark price', async () => {
+  const r = await run({ secret: 'sig', symbol: 'BTCUSDT', action: 'sell', slPct: 2, tpPct: 4, marginUsd: 20, leverage: 5 }, { env: { SIGNAL_DRY_RUN: 'false' } });
+  assert.equal(r.code, 200);
+  const conds = r.client.calls.filter(c => c[0] === 'cond');
+  assert.equal(conds[0][3], 'STOP_MARKET'); assert.equal(conds[0][4], 51000);
+  assert.equal(conds[1][3], 'TAKE_PROFIT_MARKET'); assert.equal(conds[1][4], 48000);
+});
+
+test('opposite position is closed first (reverse); same side is skipped', async () => {
+  const r = await run({ secret: 'sig', symbol: 'BTCUSDT', action: 'buy', sl: 49000 }, { env: { SIGNAL_DRY_RUN: 'false' }, client: mockClient(-0.002) });
+  assert.equal(r.code, 200); assert.equal(r.body.reversed, true);
+  const mk = r.client.calls.filter(c => c[0] === 'market');
+  assert.deepEqual(mk[0].slice(2), ['BUY', 0.002, true]);
+  const same = await run({ secret: 'sig', symbol: 'BTCUSDT', action: 'buy', sl: 49000 }, { env: { SIGNAL_DRY_RUN: 'false' }, client: mockClient(0.002) });
+  assert.equal(same.code, 409);
+  const off = await run({ secret: 'sig', symbol: 'BTCUSDT', action: 'buy', sl: 49000 }, { env: { SIGNAL_DRY_RUN: 'false', SIGNAL_ALLOW_REVERSE: 'false' }, client: mockClient(-0.002) });
+  assert.equal(off.code, 409);
+});
+
+test('close signal flattens; disallowed symbols are refused', async () => {
+  const r = await run({ secret: 'sig', symbol: 'BTCUSDT', action: 'close' }, { env: { SIGNAL_DRY_RUN: 'false' }, client: mockClient(0.004) });
+  assert.equal(r.code, 200); assert.equal(r.body.closed, true);
+  assert.equal((await run({ secret: 'sig', symbol: 'DOGEUSDT', action: 'buy', sl: 1 })).code, 400);
+});
+
+test('telegram notify is skipped when not configured and never throws', async () => {
+  assert.equal((await notify(config({}), 'hi')).sent, false);
+  const cfg = config({ TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: '1' });
+  let url = null;
+  assert.equal((await notify(cfg, 'hi', { fetch: async u => { url = u; return { ok: true }; } })).sent, true);
+  assert.match(url, /api\.telegram\.org\/bott\/sendMessage/);
+  assert.equal((await notify(cfg, 'hi', { fetch: async () => { throw new Error('down'); } })).sent, false);
+});

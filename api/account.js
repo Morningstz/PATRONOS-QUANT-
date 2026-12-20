@@ -2,15 +2,17 @@
 /* /api/account — read-only view of the connected futures account (header x-exec-token).
    → { testnet, settings:{SYM:{leverage,marginType,max}}, balance:{asset,wallet,available,unrealized}, positions:[{symbol,amt,entry,mark,pnl,leverage,liq}], stops:[{symbol,type,trigger,algoId}] } */
 const { config } = require('../lib/config');
-const { send, authorized } = require('../lib/http');
+const { send } = require('../lib/http');
+const { allowed } = require('../lib/auth');
 const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
+const { pnlFrom, windowStarts } = require('../lib/risk');
 
 async function handler(req, res, deps = {}) {
   const cfg = deps.cfg || config();
   if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
   if (!cfg.configured) return send(res, 503, { error: 'Account is not configured.' });
-  if (!authorized(req, cfg.token)) return send(res, 401, { error: 'Bad or missing execution token.' });
+  if (!(await allowed(req, cfg, deps.fetch)).ok) return send(res, 401, { error: 'Sign in with an owner account, or add the execution token.' });
   const spot = /[?&]market=spot\b/.test(req.url || '');
   if (spot) {
     if (!cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured.' });
@@ -32,10 +34,13 @@ async function handler(req, res, deps = {}) {
   }
   const bx = deps.client || createClient(cfg);
   try {
-    const [bal, pos, algos, orders, mode, brk, acc] = await Promise.all([
+    const starts = windowStarts();
+    const [bal, pos, algos, orders, mode, brk, acc, income] = await Promise.all([
       bx.balances(), bx.positions(), bx.openAlgos().catch(() => []), bx.openOrders().catch(() => []), bx.positionMode().catch(() => null),
       bx.allBrackets ? bx.allBrackets().catch(() => ({})) : {}, bx.accountInfo ? bx.accountInfo().catch(() => null) : null,
+      bx.income ? bx.income(starts.week).catch(() => null) : null,
     ]);
+    const pnl = income ? pnlFrom(income, starts) : null;
     const open = (pos || []).filter(p => +p.positionAmt);
     const accPos = sym => ((acc && acc.positions) || []).find(x => x.symbol === sym && (x.positionSide || 'BOTH') === 'BOTH') || {};
     // Margin ratio the way Binance shows it: maintenance margin / margin balance.
@@ -64,6 +69,9 @@ async function handler(req, res, deps = {}) {
       settings,
       oneWay: mode ? !(mode.dualSidePosition === true || mode.dualSidePosition === 'true') : null,
       balance: { asset: 'USDT', wallet: +usdt.balance || 0, available: +usdt.availableBalance || 0, unrealized: +usdt.crossUnPnl || 0 },
+      // Realized P&L incl. fees and funding (UTC day / week from Monday) and the server's loss limits, as the risk engine sees them.
+      pnl: pnl ? { today: +pnl.day.toFixed(2), week: +pnl.week.toFixed(2) } : null,
+      risk: cfg.risk ? { killSwitch: cfg.risk.kill, maxDailyLossPct: cfg.risk.dailyLossPct, maxWeeklyLossPct: cfg.risk.weeklyLossPct } : null,
       account: { marginBalance: r2(marginBalance), maintMargin: acc ? r2(+acc.totalMaintMargin) : null, initialMargin: acc ? r2(+acc.totalInitialMargin) : null, marginRatio: r2(crossRatio) },
       positions: open.map(p => {
         const amt = +p.positionAmt, entry = +p.entryPrice, lev = +p.leverage || 1, pnl = +p.unRealizedProfit, a = accPos(p.symbol);

@@ -1,0 +1,20 @@
+<div class="mo-pre" id="moPre" aria-hidden="true"><div class="in"><div class="pct"><span id="moPct">0</span><small>%</small></div><div class="ln"><i id="moLn"></i></div><div class="lb"><span>Patronos</span><span id="moLb">Loading desk</span></div></div></div>
+<script>
+(()=>{ const pre=document.getElementById('moPre'); if(!pre) return;
+  const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(RM){ pre.remove(); return; }
+  document.documentElement.classList.add('mo-loading');
+  const pct=document.getElementById('moPct'), ln=document.getElementById('moLn'), lb=document.getElementById('moLb');
+  let v=0, target=70, done=false; const t0=performance.now();
+  const fin=()=>{ target=100; lb.textContent='Ready'; };
+  if(document.readyState==='complete') fin(); else addEventListener('load',fin);
+  document.fonts&&document.fonts.ready.then(()=>{ if(target<88) target=88; lb.textContent='Fonts ready'; });
+  const step=()=>{ v+=(target-v)*.12; if(target===100&&v>99.4) v=100;
+    pct.textContent=Math.round(v); ln.style.transform='scaleX('+(v/100)+')';
+    if(v<100) return requestAnimationFrame(step);
+    if(done) return; done=true; const wait=Math.max(0,700-(performance.now()-t0));
+    setTimeout(()=>{ pre.classList.add('out'); document.documentElement.classList.remove('mo-loading'); dispatchEvent(new Event('mo:loaded')); setTimeout(()=>pre.remove(),950); },wait); };
+  requestAnimationFrame(step);
+  setTimeout(()=>{ if(!done){ target=100; } },4000);
+})();
+</script>

@@ -1,0 +1,73 @@
+/* Ops layout: flat panels with header strips, workspace rail / jump strip, top-bar Menu. Patronos colors. Active with <html class="pl">. */
+:root.pl{--hd:color-mix(in srgb,var(--panel) 94%,var(--ink));--rail:var(--panel);--gold:var(--amber);--warn:var(--amber)}
+.pl body{background:var(--paper);background-image:radial-gradient(color-mix(in srgb,var(--muted) 14%,transparent) 1px,transparent 1px);background-size:22px 22px;font-size:13.5px}
+
+/* command bar */
+.pl .top{background:var(--rail);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid var(--rule);box-shadow:none}
+.pl .top-in{max-width:none;padding:8px 16px;gap:14px}
+.pl .mark{border-radius:3px}.pl .mark .lg{color:var(--gold)}.pl .mark::after{display:none}
+.pl .brand h1{font-size:15px;letter-spacing:0}.pl .brand small{font-size:11px}
+.pl .hstat span{font-size:10.5px}.pl .hstat b{font-size:15px}
+.pl .btn{border-radius:3px;padding:6px 11px;font-size:12.5px;font-weight:500;background:var(--panel)}
+.pl .btn:hover{border-color:var(--amber)}
+.pl .btn.solid{background:var(--amber);border-color:var(--amber);color:var(--on-accent)}
+.pl .btn.amber{background:var(--amber);border-color:var(--amber);color:var(--on-accent)}
+.pl .seg{border-radius:3px}.pl .seg button{font-family:var(--sans);font-weight:500}
+.pl .seg button[aria-pressed="true"]{background:var(--amber);color:var(--on-accent)}
+.pl .chip-s{border-radius:3px;background:var(--panel)}
+.pl .chip-s:hover{border-color:var(--amber)}
+.pl .chip-s[aria-pressed="true"]{background:var(--amber);color:var(--on-accent);border-color:var(--amber)}
+.pl .p>header .cap,.pl .p>header .mut,.pl .p>header .pill,.pl .p>header #bxGuardPill{color:color-mix(in srgb,var(--muted) 82%,var(--ink))}
+.pl .dot.sim{background:var(--warn)}
+
+/* overflow menu */
+.pl .plmenu{position:relative}
+.pl .plmenu>.pop{position:fixed;left:8px;top:64px;z-index:60;width:230px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--rule);border-radius:3px;box-shadow:0 12px 32px rgba(0,0,0,.35);padding:6px;display:grid;gap:0}
+.pl .plmenu>.pop[hidden]{display:none}
+.pl .plmenu>.pop .btn{justify-content:flex-start;width:100%;border-color:transparent;background:none;padding:9px 10px;min-height:40px}
+.pl .plmenu>.pop .btn.amber{color:var(--ink)}
+.pl .plmenu>.pop .btn:hover{background:var(--hd)}
+.pl .plmenu>.pop .lbl{font-size:10.5px;color:var(--muted);padding:6px 10px 2px}
+
+/* panels: flat cards with a header strip */
+.pl .desk{gap:8px;padding:10px 16px 20px}
+.pl .p{border-radius:2px;padding:0 12px 12px;background:var(--panel)}
+.pl .p>header{margin:0 -12px 10px;padding:7px 12px;background:var(--hd);border-bottom:1px solid var(--rule);align-items:center;min-height:38px}
+.pl .p h2{font-size:12.5px;font-weight:600;letter-spacing:.01em}
+.pl .p h2::before{width:6px;height:6px;background:var(--amber);border-radius:1px}
+.pl .p.uimin-on,.pl #pPro.min{padding-bottom:0;padding-top:0}
+.pl .p.uimin-on>header,.pl #pPro.min>header{margin-bottom:0;border-bottom:0}
+.pl .p.uimin-on>header h2::before,.pl #pPro.min>header h2::before{background:var(--muted)}
+.pl .desk .p::after{display:none}.pl .desk .p:hover{border-color:var(--rule)}
+.pl .p.plhit{box-shadow:0 0 0 1px var(--amber)}
+.pl .cap{font-size:11.5px}
+
+/* workspace rail (desktop) / jump strip (phone) */
+.pl .plrail{position:fixed;z-index:12;left:0;top:var(--plTop,64px);bottom:30px;width:208px;background:var(--rail);border-right:1px solid var(--rule);overflow:auto;padding:10px 8px;display:none}
+.pl .plrail h3{margin:6px 8px 6px;font-size:11px;font-weight:600;color:var(--muted)}
+.pl .plrail button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:500 12.5px/1.2 var(--sans);padding:8px 8px;border-radius:3px;cursor:pointer;min-height:34px}
+.pl .plrail button:hover{background:var(--hd)}
+.pl .plrail button i{width:6px;height:6px;border-radius:1px;background:var(--amber);flex:none}
+.pl .plrail button.off{color:var(--muted)}.pl .plrail button.off i{background:var(--muted)}
+.pl .plrail button small{margin-left:auto;font:10.5px var(--mono);color:var(--muted)}
+.pl .plrail .foot{margin:12px 8px 0;padding-top:10px;border-top:1px solid var(--rule);font-size:11px;color:var(--muted);line-height:1.4}
+@media (min-width:1180px){ .pl .plrail{display:block} .pl .desk,.pl .ticker-pad{margin-left:208px} .pl .desk{max-width:none} .pl .disc{margin-left:224px} }
+.pl .pljump{display:none}
+@media (max-width:1179px){
+  .pl .pljump{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;z-index:14;background:var(--rail);border-bottom:1px solid var(--rule);padding:8px 12px;scrollbar-width:none}
+  .pl .pljump::-webkit-scrollbar{display:none}
+  .pl .pljump button{flex:none;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:3px;font:500 12.5px var(--sans);padding:7px 11px;min-height:36px;cursor:pointer}
+  .pl .pljump button.off{color:var(--muted)}
+}
+.pl .ticker{background:var(--rail);color:var(--ink);border-top:1px solid var(--rule)}
+@media (prefers-reduced-motion:reduce){ .pl *{scroll-behavior:auto!important} }
+@media (max-width:700px){
+  .pl .top-in{padding:8px 12px;gap:8px}
+  .pl .brand small{display:none}
+  .pl .tools{gap:6px}
+  .pl .btn{padding:6px 9px;font-size:12px}
+  .pl .hstat span{font-size:10px}.pl .hstat b{font-size:13px}
+}
+
+/* touch screens: small chips get a finger-sized hit area (about 32 px) */
+@media (pointer:coarse){.pl .chip-s{min-height:32px;min-width:32px}.pl .seg button{min-height:32px}}

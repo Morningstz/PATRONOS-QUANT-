@@ -22,7 +22,9 @@ Percoco strategy rules and the calendar/news feeds the desk already asks for.
 ## Safety rails (enforced on the server, whatever the browser sends)
 
 - Testnet unless `BINANCE_TESTNET=false` **and** `LIVE_TRADING_CONFIRM=I_UNDERSTAND_REAL_MONEY`.
-- Every request needs the `x-exec-token` header to match `EXEC_TOKEN` (constant-time compare).
+- Every request needs either a signed-in owner account (Supabase access token, user id or email listed in `EXEC_OWNERS`) or the `x-exec-token` header matching `EXEC_TOKEN` (constant-time compare). With `EXEC_OWNERS` set, no token has to be pasted in the browser.
+- Server risk engine (`lib/risk.js`) before every new position from any source (desk, Trade panel, signals): `KILL_SWITCH=on` stops all new positions; `MAX_DAILY_LOSS_PCT` (default 3) and `MAX_WEEKLY_LOSS_PCT` (default 6) of the wallet, counted from Binance realized P&L + fees + funding (UTC day, week from Monday). If Binance cannot be checked, the entry is refused. Closing, reducing and stop moves are never blocked.
+- Entries carry a client order id (`clientId` from the desk → Binance `newClientOrderId`): a retried request returns the existing order instead of placing a second one, and a lost answer is looked up before reporting a failure.
 - Symbol whitelist (`ALLOWED_SYMBOLS`), max notional per entry (`MAX_NOTIONAL_USD`, default $200), leverage up to Binance's own limit per coin and size (leverage brackets); `MAX_LEVERAGE` can set a lower cap (default 125).
 - Binance-style pre-trade checks on every futures entry (nothing is sent if one fails): One-way position mode required; one position per symbol; margin mode set first (`MARGIN_TYPE`, default ISOLATED, or chosen in the desk); leverage set and verified, and lowered to Binance's bracket limit for the size; size from the real balance (risk % capped by `MAX_RISK_PCT`, default 2) or a fixed USDT margin; initial margin + fees must fit the available balance; the stop must sit before the estimated liquidation price. `action:'preview'` returns these numbers without trading, and the desk shows them for confirmation.
 - A bracket is checked before anything is sent: the stop must be on the losing side of the mark price.
@@ -86,3 +88,44 @@ By default (Venues → Leverage & margin → *Follow Binance*) every futures ord
 
 ### Live positions on the chart
 Open paper positions and the Binance futures positions (refreshed every 5 s) are shown above the top chart with live P&L, and the Binance entry, stop loss, take profit and liquidation levels are drawn on it.
+
+## Upgrades from competitor research (Dec 2026)
+
+Built after studying 3Commas, Pionex, Cryptohopper, Bitsgap, Hyperliquid/Hyperdash, Binance/Bybit/OKX tools, Freqtrade and Hummingbot.
+The desk code lives in `upgrades/` and is injected into `public/index.html` by `node upgrades/build.mjs` (re-runnable, `up:*` markers).
+
+| Feature | Where | What it does |
+| --- | --- | --- |
+| Scale orders | Trade panel → Scale | A ladder of 2–20 limit orders between two prices (even, more at the lower price, or more at the higher price), one confirmation for all. |
+| TWAP | Trade panel → TWAP | Splits a size into 2–60 market slices over 1–240 minutes while the desk is open; resumes after a reload, stops itself on an error. |
+| Grid bot | Bots → Grid | Spot grid (arithmetic) on the paper account at live prices, optional stop/take, Auto range from the last 7 days, backtest 7/30 days. |
+| DCA bot | Bots → DCA | Long or short with safety orders (deviation, step scale, volume scale), take profit from the average, optional stop; repeats cycles; backtest. |
+| Risk guard | Bots → Risk guard | Daily loss limit, losing streak stop, cooldown after a loss, max drawdown lock. Blocks every new entry (autopilot, Trade panel, Scale, TWAP, bots); closes and reduce-only still work. |
+| Signals | `api/signal.js`, Bots → Signals | TradingView webhook. Dry run by default. |
+| Telegram | `lib/notify.js` | Optional alerts for every signal. |
+
+Bot fills and round trips are saved in Results (paper account, strategy "Grid bot" / "DCA bot").
+
+### Signal webhook environment variables
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SIGNAL_SECRET` | (empty = signals off) | Shared secret in the alert JSON (`secret`) or the `x-signal-secret` header. Separate from `EXEC_TOKEN`. |
+| `SIGNAL_DRY_RUN` | `true` | Check and log only. Set `false` to send orders (still testnet unless the server is switched to live). |
+| `SIGNAL_REQUIRE_SL` | `true` | Refuse entries without `sl` or `slPct`. |
+| `SIGNAL_ALLOW_REVERSE` | `true` | Close an opposite position before entering. |
+| `SIGNAL_RISK_PCT` | `0.5` | Default risk per trade (capped by `MAX_RISK_PCT`). |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | (empty) | Telegram alerts. |
+
+Alert message example:
+
+```json
+{ "secret": "YOUR_SIGNAL_SECRET", "symbol": "{{ticker}}", "action": "{{strategy.order.action}}", "slPct": 1.5, "tpPct": 4, "riskPct": 0.5 }
+```
+
+
+## Free AI review and agent chat (optional)
+
+Set `GEMINI_API_KEY` (free key from aistudio.google.com) in Vercel; `GEMINI_MODEL` defaults to `gemini-flash-latest`.
+`/api/confirm` then gives the desk an AI second opinion before a trade, and `/api/ask` answers HQ agent chat.
+Hard rules are applied on top of the AI (high-impact event within the hour, entry into an opposing higher-timeframe gap, under 1.5R → always rejected), so the AI can only make the desk more careful. The AI never places orders and never skips the risk engine. Without the key the desk uses its local rule check.

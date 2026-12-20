@@ -6,7 +6,7 @@
      { symbol, side:'BUY'|'SELL', quantity, reduceOnly }                 market order (the desk's original contract)
      { action:'bracket', symbol, side, quantity, sl, tp, leverage }      market entry + exchange-side stop loss and take profit
      { action:'preview', symbol, side, sl, tp, leverage, marginType, sizing }  checks only, sends nothing: margin, liquidation, loss at stop
-     sizing: { mode:'risk', pct } (from the real wallet) | { mode:'margin', usd } | omitted = quantity
+     sizing: { mode:'risk', pct } (from the real wallet) | { mode:'riskUsd', usd } | { mode:'margin', usd } | { mode:'marginPct', pct } (of the available balance) | omitted = quantity
      marginType: 'ISOLATED' | 'CROSSED' (default MARGIN_TYPE env, ISOLATED). One-way position mode required.
      manual:true → the order panel (see lib/manual.js): order (market/limit), tpsl, cancel, close with percent
      { action:'move-stop', symbol, sl }                                   replace the stop (break-even / trailing) — new stop first, then cancel the old one
@@ -14,8 +14,10 @@
    Safety: testnet unless BINANCE_TESTNET=false AND LIVE_TRADING_CONFIRM=I_UNDERSTAND_REAL_MONEY;
            symbol whitelist; notional cap per entry; leverage cap; the stop must sit on the losing side of the mark price. */
 const { config } = require('../lib/config');
-const { send, readJson, authorized } = require('../lib/http');
-const { createClient, floorStep, roundTick } = require('../lib/binance');
+const { send, readJson } = require('../lib/http');
+const { allowed } = require('../lib/auth');
+const { riskGate } = require('../lib/risk');
+const { createClient, floorStep, roundTick, cidFrom } = require('../lib/binance');
 const { createSpotClient, avgFill } = require('../lib/spot');
 const { plan, followBinance } = require('../lib/margin');
 const manual = require('../lib/manual');
@@ -27,7 +29,8 @@ function status(cfg) {
   return {
     configured: cfg.configured, spotConfigured: cfg.spotConfigured, venue: 'binance-usdm', markets: ['futures', 'spot'],
     testnet: cfg.testnet, liveBlocked: cfg.liveBlocked, maxNotional: cfg.maxNotional, maxLeverage: cfg.maxLeverage, symbols: cfg.symbols,
-    marginType: cfg.marginType, maxRiskPct: cfg.maxRiskPct,
+    marginType: cfg.marginType, maxRiskPct: cfg.maxRiskPct, accountLogin: cfg.owners.length > 0,
+    risk: cfg.risk ? { killSwitch: cfg.risk.kill, maxDailyLossPct: cfg.risk.dailyLossPct, maxWeeklyLossPct: cfg.risk.weeklyLossPct } : null,
   };
 }
 
@@ -191,16 +194,28 @@ async function handler(req, res, deps = {}) {
   const cfg = deps.cfg || config();
   if (req.method === 'GET') return send(res, 200, status(cfg));
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN.' });
-  if (!authorized(req, cfg.token)) return send(res, 401, { error: 'Bad or missing execution token.' });
+  if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET, and EXEC_OWNERS (owner account) or EXEC_TOKEN.' });
+  if (!(await allowed(req, cfg, deps.fetch)).ok) return send(res, 401, { error: 'Sign in with an owner account, or add the execution token.' });
   let body;
   try { body = await readJson(req); } catch (e) { return send(res, 400, { error: 'Invalid JSON' }); }
   const spot = body && body.market === 'spot';
   if (spot && !cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured. Set BINANCE_SPOT_API_KEY and BINANCE_SPOT_API_SECRET (testnet.binance.vision keys on testnet).' });
   try {
+    const client = spot ? deps.spot || createSpotClient(cfg) : deps.client || createClient(cfg);
+    /* Same clientId again (a retry after a lost answer): report the order that already exists, send nothing. */
+    const cid = cidFrom(body.clientId), symbol = String(body.symbol || '').toUpperCase();
+    if (cid && /^[A-Z0-9]{2,20}$/.test(symbol) && client.orderByCid) {
+      const prev = await client.orderByCid(symbol, cid);
+      if (prev && prev.orderId != null) return send(res, 200, { duplicate: true, orderId: prev.orderId, status: prev.status, executedQty: +prev.executedQty || 0,
+        avgPrice: +prev.avgPrice || (+prev.executedQty ? +prev.cummulativeQuoteQty / +prev.executedQty : 0), testnet: cfg.testnet,
+        note: 'This order was already sent; nothing new was placed.' });
+      if (client.useCid) client.useCid(cid);
+    }
+    const blocked = await riskGate(body, cfg, client, { spot });
+    if (blocked) return send(res, blocked[0], blocked[1]);
     const [code, out] = body.manual
-      ? (spot ? await manual.spot(body, cfg, deps.spot || createSpotClient(cfg)) : await manual.futures(body, cfg, deps.client || createClient(cfg)))
-      : spot ? await handleSpot(body, cfg, deps.spot || createSpotClient(cfg)) : await handle(body, cfg, deps.client || createClient(cfg));
+      ? (spot ? await manual.spot(body, cfg, client) : await manual.futures(body, cfg, client))
+      : spot ? await handleSpot(body, cfg, client) : await handle(body, cfg, client);
     return send(res, code, out);
   } catch (e) {
     return send(res, e.status && e.status < 500 ? 400 : 502, { error: e.message, code: e.code });
