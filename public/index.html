@@ -2744,7 +2744,7 @@ reg('cvStream',(o,t)=>{ const {ctx,w,h}=o, W=CX.watch, f=W&&W.frame; ctx.fillSty
   const btn=$('#btnInstall'), standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
   const ua=navigator.userAgent, iOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1), android=/Android/.test(ua);
   let deferred=null;
-  if(onHost()&&'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  if(onHost()&&'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
   if(standalone){ btn.hidden=true; return; }
   window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferred=e; btn.hidden=false; });
   window.addEventListener('appinstalled',()=>{ btn.hidden=true; deferred=null; toast('Patronos is installed. Open it from your home screen.'); });
@@ -3129,6 +3129,10 @@ function modeOpen(mkt){ const d=$('#dlgMode'), cur=acctNow(); d.returnValue='';
   d.onclose=()=>{ if(d.returnValue==='ok'){ const r=document.querySelector('[name=acm]:checked'); if(r.value==='real') S.exMarket=$('#acmMkt').value; acctApply(r.value); } else { acctBadge(); try{ tdRender(); }catch(e){} } d.dispatchEvent(new Event('acm:done')); };
   d.oncancel=ev=>{ if(!ACCT) ev.preventDefault(); }; d.showModal(); return new Promise(res=>d.addEventListener('acm:done',()=>res(acctNow()),{once:true})); }
 $('#acctBadge').onclick=()=>modeOpen();
+$('#acctBadge').insertAdjacentHTML('beforebegin','<div class="seg" id="acctSeg" role="group" aria-label="Trading account" title="Paper money or real money" style="margin-right:6px"><button type="button" data-m="paper">Paper</button><button type="button" data-m="real">Real</button></div>');
+function acctSeg(){ const m=acctNow(); segSet('#acctSeg','m',m); const r=$('#acctSeg [data-m=real]'); r.style.background=m==='real'?'var(--down)':''; r.style.color=m==='real'?'#fff':''; }
+$('#acctSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-m]'); if(!b) return; if(b.dataset.m==='real') modeOpen('real'); else if(acctNow()!=='paper') acctApply('paper'); });
+const _acctBadge=acctBadge; acctBadge=function(){ _acctBadge(); try{ acctSeg(); }catch(e){} }; acctSeg();
 
 /* ---------- results: did the strategy work? ---------- */
 $('#acctBadge').insertAdjacentHTML('afterend','<button type="button" id="btnRes" class="chip-s" title="Saved paper and real results per strategy" style="margin-right:6px">Results</button>');
@@ -3183,6 +3187,10 @@ $('#resFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; 
   recSave(); resRender(); toast(`Restored ${added} trade${added===1?'':'s'} from the backup.`); }catch(err){ toast('That file is not a Patronos results backup.'); } };
 $('#resClr').onclick=async()=>{ const a=RES.acct||acctNow(); $('#dlgRes').close(); const ok=await confirmBox(`Reset the ${a} record?`,`<p>Deletes all ${REC[a].length} saved ${a} trades on this device. Download a backup first if you may want them back.</p>`,a==='real'); if(ok){ REC[a]=[]; recSave(); if(a==='paper') store.set('recBase',Date.now()); toast(`The ${a} record is empty.`); } resOpen(); };
 
+let acctAsked=false;
+function acctFirst(){ if(acctAsked||VIA_LINK) return; acctAsked=true; const go=()=>{ if(store.get('onboarded',false)) return; if(acctNow()==='real'){ S.mode='percoco'; saveS(); store.set('onboarded',true); return; } onboard(); };
+  if(!ACCT){ if($('#dlgMode').open) return; modeOpen().then(go); } else go(); }
+if(!store.get('onboarded',false)||!ACCT){ if(window.__pxIntro&&window.__pxIntro()) window.addEventListener('px:entered',()=>setTimeout(acctFirst,200),{once:true}); else setTimeout(acctFirst,600); }
 /* ---------- boot ---------- */
 function frame(ts){ const t=ts/1000; CV.forEach(o=>{ if(o.vis&&o.w>2){ o.ctx.clearRect(0,0,o.w,o.h); o.draw(o,t); } }); requestAnimationFrame(frame); }
 setAuto(auto); setFeedPill();
@@ -3200,8 +3208,7 @@ function onboard(){ const d=$('#dlgWelcome'); d.returnValue='';
   if(S.pm&&S.pm!=='off') boot('Prediction markets priced',pmRows.length+' contracts'); const gN=guardNow(); boot('Event guard',gN.next?'next: '+gN.next.t:'armed'); boot('Desk ready','press Enter');
   setInterval(()=>{ renderExt(); guardTick(); },5000); setInterval(()=>{ loadMk(); loadKalshi(); },60000); setInterval(()=>{ loadCal(); loadNews(); },600000);
   if(S.mirror) checkExec();
-  const firstRun=()=>{ const go=()=>{ if(store.get('onboarded',false)) return; if(acctNow()==='real'){ S.mode='percoco'; saveS(); store.set('onboarded',true); return; } onboard(); }; if(!ACCT) modeOpen().then(go); else go(); };
-  if((!store.get('onboarded',false)||!ACCT)&&!VIA_LINK){ if(window.__pxIntro&&window.__pxIntro()) window.addEventListener('px:entered',()=>setTimeout(firstRun,200),{once:true}); else setTimeout(firstRun,400); }
+  // account chooser is shown when the desk opens: see acctFirst()
 })();
 })();
 
