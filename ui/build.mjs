@@ -1,6 +1,6 @@
 // Injects UI layers into the desk.
 //   node ui/build.mjs              -> public/index.html gets panel minimize (ui-min)
-//   node ui/build.mjs --ops <out>  -> writes a copy with the Palantir-style "Ops" skin to <out>
+//   node ui/build.mjs --ops <out>  -> writes a copy with the "Ops" layout (workspace rail, Menu, header strips) in Patronos colors to <out>
 // Re-runnable: earlier injections between <!--ui:...--> markers are replaced. Desk code is not edited.
 import { readFileSync, writeFileSync } from 'node:fs';
 const here = new URL('.', import.meta.url), file = new URL('../public/index.html', import.meta.url);
@@ -14,11 +14,11 @@ writeFileSync(file, h);
 console.log('public/index.html', h.length, 'bytes');
 if (out) {
   // first visit with the skin: keep the essentials open, fold the reference panels
-  const head = `<!--ui:ops--><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  const head = `<!--ui:ops-->
 <script>document.documentElement.classList.add('pl');try{if(!localStorage.getItem('patronos.min.v1'))localStorage.setItem('patronos.min.v1',JSON.stringify({"h:strategy settings":1,pCal:1,"h:news":1,"h:backtest":1,"h:trade journal":1,"h:equity curve":1,"h:execution log":1}))}catch(e){}</script>
-<style id="plCss">\n${rd('palantir.css')}</style><!--/ui:ops-->\n`;
+<style id="plCss">\n${rd('ops.css')}</style><!--/ui:ops-->\n`;
   let o = one(h, '<!--ui:css-->', head + '<!--ui:css-->');
-  o = one(o, '<!--/ui:js-->', `<script id="plJs">\n${rd('palantir.js')}</script><!--/ui:js-->`);
+  o = one(o, '<!--/ui:js-->', `<script id="plJs">\n${rd('ops.js')}</script><!--/ui:js-->`);
   writeFileSync(out, o);
   console.log(out, o.length, 'bytes');
 }
