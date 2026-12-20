@@ -352,6 +352,22 @@ body.chartbig .cchart{height:min(78vh,820px)}
 .p.flash{animation:flashp 1.6s ease-out}
 @keyframes flashp{0%{box-shadow:0 0 0 3px var(--amber)}100%{box-shadow:0 0 0 0 transparent}}
 .pcbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.rbgrid{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}@media (max-width:900px){.rbgrid{grid-template-columns:1fr}}
+.rblist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.rblist li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:start;padding:7px 4px;border-bottom:1px dashed var(--rule);font-size:13px}
+.rblist li b{font-weight:600}.rblist .ok{color:var(--up)}.rblist .no{color:var(--down)}.rblist .nt{color:var(--muted)}.rblist .v{font-family:var(--mono);font-size:12px;text-align:right;white-space:nowrap}
+.rbstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-content:start}.rbstats .k{border:1px solid var(--rule);border-radius:10px;padding:9px 10px}.rbstats .k span{display:block;font-size:11px;color:var(--muted)}.rbstats .k b{font:600 17px var(--mono)}
+.rbbar{grid-column:1/-1}.rbbar .tr{height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}.rbbar .tr i{display:block;height:100%;background:var(--amber)}
+.pcsymw{position:relative}.pcsympop[hidden]{display:none!important}.pcsymb{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 10px;font:600 14px/1 var(--mono);cursor:pointer;min-height:34px}
+.pcsymb:hover{border-color:var(--amber)}.pcsymb .up{color:var(--up)}.pcsymb .down{color:var(--down)}
+.pcsympop{position:absolute;z-index:60;top:calc(100% + 6px);left:0;width:min(440px,92vw);background:var(--paper);border:1px solid var(--rule);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.22);padding:10px;display:flex;flex-direction:column;gap:8px}
+.pcsympop input{width:100%;border:1px solid var(--rule);border-radius:8px;padding:9px 10px;background:var(--panel);color:var(--ink);font:500 14px var(--mono)}
+.pcsymtabs{display:flex;flex-wrap:wrap}.pcsymlist{max-height:min(380px,55vh);overflow:auto;display:flex;flex-direction:column}
+.pcsymr{display:grid;grid-template-columns:22px 1fr 1fr 70px 70px;gap:6px;align-items:center;padding:7px 6px;border-radius:6px;cursor:pointer;font:500 12.5px var(--mono);text-align:left;border:0;background:transparent;color:var(--ink)}
+.pcsymr:hover,.pcsymr.on{background:color-mix(in srgb,var(--amber) 14%,transparent)}.pcsymr .r{text-align:right}.pcsymr .st{color:var(--muted);font-size:15px;line-height:1}.pcsymr .st.on{color:var(--amber)}
+.pcsymr .up{color:var(--up)}.pcsymr .down{color:var(--down)}.pcsymh{font-size:11px;color:var(--muted)}
+.pcfav{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 8px}.pcfav button{border:1px solid var(--rule);background:transparent;color:var(--ink);border-radius:99px;padding:4px 10px;font:600 12px var(--mono);cursor:pointer}
+.pcfav button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}.pcfav i{font-style:normal;font-weight:500;margin-left:5px}.pcfav i.up{color:var(--up)}.pcfav i.down{color:var(--down)}
+.pcfav button[aria-pressed=true] i{color:inherit;opacity:.8}
 .pcgrp{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .pcgrp .cap{margin-right:2px}
 .chip-s[aria-pressed="true"]{background:var(--amber);color:#fff;border-color:var(--amber)}
@@ -848,10 +864,15 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
     <section class="p s12" id="pPro">
     <header><h2>Pro chart</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="seg" id="pcTabs" role="tablist"><button data-tab="pro">Patronos Pro</button><button data-tab="tv">TradingView</button></div><button class="chip-s" id="pcMin" aria-expanded="true" title="Minimize this chart">— Minimize</button></div></header>
     <div class="pcbar">
-      <input id="pcSym" list="pcSymList" class="pmsel" style="width:120px" aria-label="Symbol" spellcheck="false"><datalist id="pcSymList"></datalist>
+      <div class="pcsymw"><button type="button" id="pcSymBtn" class="pcsymb" aria-haspopup="listbox" aria-expanded="false" title="Change coin (or press /)"><span id="pcSymTxt">BTC/USDT</span><span id="pcSymChg"></span><span aria-hidden="true">▾</span></button>
+        <div id="pcSymPop" class="pcsympop" hidden><input id="pcSymQ" placeholder="Search any coin · e.g. PEPE, SUI, ORDI" aria-label="Search coin" spellcheck="false" autocomplete="off">
+          <div class="seg pcsymtabs" id="pcSymTabs"><button data-l="fav">★ Favorites</button><button data-l="vol">Most traded</button><button data-l="gain">Top gainers</button><button data-l="lose">Top losers</button><button data-l="all">All A–Z</button></div>
+          <div class="pcsymr pcsymh" aria-hidden="true"><span></span><span>Coin</span><span class="r">Price</span><span class="r">24h</span><span class="r">Volume</span></div>
+          <div id="pcSymList" class="pcsymlist" role="listbox" aria-label="Coins"></div><p class="cap" id="pcSymNote" style="margin:0"></p></div></div>
       <div class="seg" id="pcTf" role="group" aria-label="Timeframe"></div>
       <select id="pcType" class="pmsel" aria-label="Chart type"><option value="candles">Candles</option><option value="heikin">Heikin Ashi</option><option value="bars">Bars</option><option value="line">Line</option><option value="area">Area</option></select>
     </div>
+    <div class="pcfav" id="pcFav" aria-label="Favorite coins"></div>
     <div class="pcbar" id="pcProTools">
       <div class="pcgrp" id="pcInd"><span class="cap">Indicators</span><button class="chip-s" data-ind="ema20">EMA 20</button><button class="chip-s" data-ind="ema50">EMA 50</button><button class="chip-s" data-ind="ema200">EMA 200</button><button class="chip-s" data-ind="bb">Bollinger</button><button class="chip-s" data-ind="vwap">VWAP</button><button class="chip-s" data-ind="vol">Volume</button><button class="chip-s" data-ind="rsi">RSI</button><button class="chip-s" data-ind="macd">MACD</button></div>
       <div class="pcgrp" id="pcTools"><span class="cap">Tools</span><button class="chip-s" data-tool="cross">✛ Crosshair</button><button class="chip-s" data-tool="h">― Horizontal</button><button class="chip-s" data-tool="t">╱ Trend line</button><button class="chip-s" data-tool="clear">Clear</button><button class="chip-s" data-tool="log" aria-pressed="false">Log</button><button class="chip-s" data-tool="fit">Fit</button><button class="chip-s" data-tool="shot">Snapshot</button><button class="chip-s" data-tool="full">⤢ Full screen</button></div>
@@ -916,6 +937,13 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
     </div>
     <div class="scroll"><table id="posTbl"><thead><tr><th>Symbol</th><th>Status</th><th class="r">Size</th><th class="r">Entry price</th><th class="r">Break-even</th><th class="r">Mark price</th><th class="r">Liq. price</th><th class="r">Margin ratio</th><th class="r">Margin</th><th class="r">Cut loss</th><th class="r">Take profit</th><th class="r">PNL (ROE %)</th><th class="r">R</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="empty" id="posEmpty">No positions or orders yet.</div>
+  </section>
+
+  <section class="p s12" id="pRules">
+    <header><h2>Percoco rulebook</h2><span class="cap">What the bot enforces on every trade, and your record in R</span></header>
+    <div class="rbgrid"><ul class="rblist" id="rbList"></ul><div class="rbstats" id="rbStats"></div></div>
+    <label class="tdchk" style="margin-top:12px;align-items:flex-start"><input type="checkbox" id="rbLadder" style="margin-top:3px"> <span><b>Risk ladder</b> · grow the risk only after the results come, the way Percoco went from $100 to $2,000 per trade: 1R goes up 25% after every +10R of new profit, is halved after an 8R drawdown, and is back to normal at a new high. Never more than 4× the base risk.</span></label>
+    <p class="fine">Percoco's own backtest: about 36% winners at 4R. An independent test of 3,807 trades: 33% winners, a small but real edge. This bot on 90 days of Binance data: about 20% winners, slightly positive. Losing 10 or more trades in a row is normal for this method, so the edge can only be judged after about 100 trades. Keep 1R small.</p>
   </section>
 
   <section class="p s5">
@@ -1715,11 +1743,31 @@ function canOpen(s,dir){ return dayOk()&&!AI.pending.has(s)&&auto&&!acct.killed&
 function placeOrder(s,st,e){ const o={id:oid++,sym:s,...st,e0:e,created:Date.now()}; orders.push(o); stats.orders++;
   log(`LIMIT ${st.dir>0?'BUY':'SELL'} ${s} @ ${pfmt(st.entry)} · stop ${pfmt(st.sl)} · target ${pfmt(st.tp)} (${st.rr}R) · ${st.conf} confluence${st.conf===1?'':'s'}`); meshEvent('strategy','amber'); }
 function cancelOrder(o,why){ orders=orders.filter(x=>x!==o); log(`${o.sym} order cancelled: ${why}.`,'mut'); }
+/* Percoco-style money management: 1R is fixed; the risk ladder only raises it after new profit and cuts it in drawdowns. */
+function rStats(){ const tr=journal.filter(j=>j.sleeve==='Strategy'&&j.R!=null).slice().reverse(); let cum=0,peak=0,dd=0,ls=0,mls=0,cur=0,w=0,step=0,mult=1;
+  tr.forEach(j=>{ cum+=j.R; if(j.R>0.05){ w++; ls=0; cur=cur>0?cur+1:1; } else { ls++; mls=Math.max(mls,ls); cur=cur<0?cur-1:-1; } if(cum>=step+10){ mult=Math.min(4,mult*1.25); step=cum; } peak=Math.max(peak,cum); dd=Math.max(dd,peak-cum); });
+  return {n:tr.length,win:tr.length?w/tr.length:0,total:cum,avg:tr.length?cum/tr.length:0,maxDD:dd,mls,cur,mult,cut:peak-cum>=8}; }
+function rMult(){ if(!S.ladder) return 1; const r=rStats(); return r.mult*(r.cut?.5:1); }
+function rbRender(){ const L=$('#rbList'); if(!L) return; const md=MODES.percoco, mm=nyMinutes(Date.now()), open=mm>=md.window[0]&&mm<md.window[1], wd=new Date().getUTCDay(), day=nyDay(Date.now()),
+    td=journal.filter(j=>j.sleeve==='Strategy'&&nyDay(j.t)===day), lost=td.filter(j=>j.pnl<0).length, mxL=S.pcMaxLoss||md.dayCap[0], mxT=S.pcMaxTrades||md.dayCap[1], eq=nav(), k=rMult(),
+    oneR=(S.bSize==='usd'||activeMode().sweep)&&S.pcRiskUsd>0?S.pcRiskUsd*k:eq*S.riskPct/100*k, loc=m=>{ const d=new Date(); const off=(nyMinutes(d.getTime())-(d.getUTCHours()*60+d.getUTCMinutes())+1440)%1440; const u=(m-off+1440)%1440, l=(u-d.getTimezoneOffset()+1440)%1440; return String(Math.floor(l/60)).padStart(2,'0')+':'+String(l%60).padStart(2,'0'); };
+  const it=(st,t,d,v)=>`<li><span class="${st===true?'ok':st===false?'no':'nt'}">${st===true?'✓':st===false?'✕':'•'}</span><span><b>${t}</b><br><span class="cap">${d}</span></span><span class="v">${v||''}</span></li>`;
+  L.innerHTML=it(open,'Only the New York open, 09:30–11:30',`That is ${loc(570)}–${loc(690)} your time. Outside it the bot does not open trades.`,open?'open now':'closed')+
+    it(null,`Fixed risk: every loss is −1R = ${usd(oneR,2)}`,(S.pcRiskUsd>0?'Fixed dollar risk':`${S.riskPct}% of the balance`)+(S.ladder?` · ladder ×${k.toFixed(2)}`:'')+'. Size = 1R ÷ distance to the stop, never by feel.',usd(oneR,0))+
+    it(null,'Stop and target placed with the entry','Stop beyond the candle that made the gap; target 4R. On Binance both sit on the exchange, so they work with the app closed.','4R')+
+    it(null,'Break-even after the structure breaks','When a candle closes past the last swing, the stop moves to the entry: the trade can no longer lose.','BE')+
+    it(null,'Half at 4R, the rest runs','50% is closed at 4R; the rest trails under new swings or exits when 15m RSI is extreme.','runner')+
+    it(td.length<mxT&&lost<mxL,`Daily stop: ${mxL} losses or ${mxT} trades`,`Today ${td.length} trade${td.length===1?'':'s'}, ${lost} loss${lost===1?'':'es'}. When the limit is hit the bot stops until tomorrow.`,`${td.length}/${mxT}`)+
+    it(null,'A+ setups only','Reaction off a 15m gap with its midpoint held, liquidity sweep, strong displacement, entry in the 50–61.8% zone, and a stop wide enough that fees stay under 25% of 1R.','');
+  const r=rStats(), kb=(a,b,c)=>`<div class="k"><span>${a}</span><b class="${c||''}">${b}</b></div>`;
+  $('#rbStats').innerHTML=kb('Trades',r.n)+kb('Winners',r.n?(r.win*100).toFixed(0)+'%':'—')+kb('Avg per trade',r.n?(r.avg>=0?'+':'')+r.avg.toFixed(2)+'R':'—',cls(r.avg))+kb('Total',r.n?(r.total>=0?'+':'')+r.total.toFixed(1)+'R':'—',cls(r.total))+kb('Max drawdown',r.n?r.maxDD.toFixed(1)+'R':'—')+kb('Longest losing run',r.n?r.mls:'—')+
+    `<div class="rbbar"><div class="cap" style="display:flex;justify-content:space-between;margin-bottom:4px"><span>Sample: ${r.n} of 100 trades</span><span>${r.n>=100?'enough to judge the edge':'too early to judge'}</span></div><div class="tr"><i style="width:${Math.min(100,r.n)}%"></i></div></div>`; }
+setInterval(()=>{ if(!document.hidden) rbRender(); },3000); setTimeout(()=>{ const c=$('#rbLadder'); if(c){ c.checked=!!S.ladder; c.onchange=()=>{ S.ladder=c.checked; saveS(); rbRender(); toast(c.checked?'Risk ladder on: 1R grows only after new profit.':'Risk ladder off: 1R stays fixed.'); }; } rbRender(); },800);
 function nav(){ return START+acct.realized+unreal()+(typeof pmPnl==='function'?pmPnl():0); }
 function fill(o){ orders=orders.filter(x=>x!==o);
   const eq=nav(), maxN=eq*S.lev; let qty;
   if(S.bSize==='margin'){ qty=eq*S.bMarginPct/100*S.lev/o.entry; const cap=eq*.02/o.R; if(qty>cap) qty=cap; } /* Binance-style margin % x leverage; loss at stop kept to 2% */
-  else { const risk=(S.bSize==='usd'||activeMode().sweep)&&S.pcRiskUsd>0?S.pcRiskUsd:eq*S.riskPct/100; qty=risk/o.R; }
+  else { const risk=((S.bSize==='usd'||activeMode().sweep)&&S.pcRiskUsd>0?S.pcRiskUsd:eq*S.riskPct/100)*rMult(); qty=risk/o.R; }
   if(qty*o.entry>maxN) qty=maxN/o.entry;
   const p={id:o.id,sym:o.sym,sleeve:'Strategy',dir:o.dir,entry:o.entry,sl:o.sl,sl0:o.sl,tp:o.tp,R:o.R,beLevel:o.beLevel,qty,qty0:qty,riskUsd:qty*o.R,fees:qty*o.entry*.0002,be:false,part:false,realized:0,openT:Date.now()};
   positions.push(p); mirrorEntry(o.sym,o.dir>0?'BUY':'SELL',qty,o.sl,o.tp); log(`FILLED ${o.dir>0?'long':'short'} ${o.sym} ${fmt(qty,qty<1?4:2)} @ ${pfmt(o.entry)} · risking ${usd(p.riskUsd)}`,'up'); meshEvent('strategy','amber'); }
@@ -2096,7 +2144,7 @@ async function exPost(body){ const isEntry=!body.reduceOnly&&(body.manual?body.a
   let r; try{ r=await send(); }catch(e){ if(!b.clientId) throw e; await new Promise(z=>setTimeout(z,1500)); r=await send(); } /* same clientId: the server never places it twice */
   const j=await r.json().catch(()=>({error:'bad response'})); if(j&&j.duplicate) log(`${b.symbol}: order was already sent, not repeated.`,'mut'); return {ok:r.ok,j}; }
 async function mirrorEntry(sym,side,qty,sl,tp){ if(!exReady()) return; if(S.exMarket==='spot'&&side==='SELL'){ log(`Spot cannot short: this ${sym} short stays on paper. Use the Futures account for shorts.`,'mut'); return; } try{ const tgt=activeRunner()?undefined:tp; let body={action:'bracket',symbol:sym+'USDT',side,quantity:qty,sl,tp:tgt,leverage:S.lev};
-    if(S.exMarket!=='spot'){ body={action:'bracket',symbol:sym+'USDT',side,sl,tp:tgt,leverage:S.exLevMode==='binance'?'binance':S.exLev,marginType:S.exLevMode==='binance'?'binance':S.exMargin,sizing:S.exSize==='risk'?{mode:'risk',pct:S.exRisk}:S.exSize==='marginPct'?{mode:'marginPct',pct:S.bMarginPct}:S.exSize==='riskUsd'?{mode:'riskUsd',usd:S.pcRiskUsd}:{mode:'margin',usd:S.exMarginUsd}};
+    if(S.exMarket!=='spot'){ body={action:'bracket',symbol:sym+'USDT',side,sl,tp:tgt,leverage:S.exLevMode==='binance'?'binance':S.exLev,marginType:S.exLevMode==='binance'?'binance':S.exMargin,sizing:S.exSize==='risk'?{mode:'risk',pct:+(S.exRisk*rMult()).toFixed(3)}:S.exSize==='marginPct'?{mode:'marginPct',pct:S.bMarginPct}:S.exSize==='riskUsd'?{mode:'riskUsd',usd:+(S.pcRiskUsd*rMult()).toFixed(2)}:{mode:'margin',usd:S.exMarginUsd}};
       if(S.exConfirm){ const pv=await exPost({...body,action:'preview'}); if(!pv.ok||!pv.j.ok){ log(`Exchange check failed for ${side} ${sym}, nothing sent: ${pv.j.error}`,'down'); toast(`Order not sent: ${pv.j.error}`); return; }
         if(!(await confirmOrder(sym,side,pv.j))){ log(`Exchange ${side} ${sym} cancelled at confirmation; the trade stays on paper.`,'mut'); return; } } }
     const {ok,j}=await exPost(body);
@@ -3320,7 +3368,40 @@ function pcStream(){ if(PC.ws){ try{ PC.ws.close(); }catch(e){} PC.ws=null; } if
 async function pcLoad(){ $('#pcState').textContent='Loading…'; try{ await loadLW(); }catch(e){ $('#pcState').textContent='The chart library could not load.'; return; }
   PC.bars=await pcFetch(PC.sym,PC.tf); if(!PC.bars.length){ $('#pcState').textContent=`No ${PC.tf} data for ${PC.sym} offline. Online, the desk loads any Binance symbol and timeframe.`; if(PC.chart) PC.main.setData([]); return; }
   $('#pcState').textContent=''; if(!PC.ready){ PC.ready=true; pcBuild(); } else pcSetData(true); pcDrawings(); pcStream(); }
-function pcRender(){ segSet('#pcTf','tf',PC.tf); segSet('#pcTabs','tab',PC.tab); $('#pcType').value=PC.type; $('#pcSym').value=PC.sym;
+/* Coin picker like TradingView's: every Binance USDT pair, search, favorites, gainers, volume. */
+const PCX={tick:null,at:0,list:'vol',i:0,rows:[],fav:store.get('pcFav',['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT'])};
+const pcBad=s=>!/USDT$/.test(s)||/(UP|DOWN|BULL|BEAR)USDT$/.test(s)||/^(USDC|FDUSD|TUSD|BUSD|USDP|DAI|EUR|AEUR|EURI|USD1|XUSD|BFUSD|RLUSD)USDT$/.test(s);
+async function pcTickers(force){ if(!force&&PCX.tick&&Date.now()-PCX.at<30000) return PCX.tick;
+  try{ const r=await fetch('https://data-api.binance.vision/api/v3/ticker/24hr'); if(!r.ok) throw 0; const j=await r.json();
+    PCX.tick=j.filter(t=>!pcBad(t.symbol)&&+t.quoteVolume>0&&+t.count>0).map(t=>({s:t.symbol,p:+t.lastPrice,c:+t.priceChangePercent,v:+t.quoteVolume})); PCX.at=Date.now(); }
+  catch(e){ if(!PCX.tick) PCX.tick=PCSYMS.map(s=>{ const m=M[s.replace(/USDT$/,'')]; return {s,p:m&&m.price||0,c:0,v:0,off:true}; }); }
+  return PCX.tick; }
+const pcVol=v=>v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':v?v.toFixed(0):'—';
+const pcPx=p=>!p?'—':p>=1000?p.toLocaleString('en-US',{maximumFractionDigits:1}):p>=1?p.toLocaleString('en-US',{maximumFractionDigits:4}):p.toPrecision(4);
+function pcSymShow(){ const base=PC.sym.replace(/USDT$/,''), t=PCX.tick&&PCX.tick.find(x=>x.s===PC.sym); $('#pcSymTxt').textContent=base+'/USDT';
+  $('#pcSymChg').innerHTML=t&&!t.off?`<span>${pcPx(t.p)}</span> <span class="${t.c>=0?'up':'down'}">${t.c>=0?'+':''}${t.c.toFixed(2)}%</span>`:'';
+  const fav=$('#pcFav'); if(fav) fav.innerHTML=PCX.fav.map(s=>{ const x=PCX.tick&&PCX.tick.find(y=>y.s===s); return `<button data-s="${esc(s)}" aria-pressed="${s===PC.sym}">${esc(s.replace(/USDT$/,''))}${x&&!x.off?`<i class="${x.c>=0?'up':'down'}">${x.c>=0?'+':''}${x.c.toFixed(1)}%</i>`:''}</button>`; }).join(''); }
+function pcSymList(){ const q=$('#pcSymQ').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''), T=PCX.tick||[]; let rows;
+  if(q){ rows=T.filter(t=>t.s.startsWith(q)||t.s.replace(/USDT$/,'').includes(q)).sort((a,b)=>(b.s.startsWith(q)-a.s.startsWith(q))||b.v-a.v); }
+  else if(PCX.list==='fav') rows=PCX.fav.map(s=>T.find(t=>t.s===s)||{s,p:0,c:0,v:0});
+  else if(PCX.list==='gain') rows=T.filter(t=>t.v>1e6).sort((a,b)=>b.c-a.c); else if(PCX.list==='lose') rows=T.filter(t=>t.v>1e6).sort((a,b)=>a.c-b.c);
+  else if(PCX.list==='all') rows=T.slice().sort((a,b)=>a.s.localeCompare(b.s)); else rows=T.slice().sort((a,b)=>b.v-a.v);
+  rows=rows.slice(0,300); PCX.rows=rows; PCX.i=Math.min(PCX.i,Math.max(0,rows.length-1)); segSet('#pcSymTabs','l',q?'':PCX.list);
+  $('#pcSymList').innerHTML=rows.length?rows.map((t,i)=>`<div class="pcsymr${i===PCX.i?' on':''}" role="option" aria-selected="${t.s===PC.sym}" data-s="${esc(t.s)}"><span class="st${PCX.fav.includes(t.s)?' on':''}" data-star="${esc(t.s)}" title="Favorite">${PCX.fav.includes(t.s)?'★':'☆'}</span><b>${esc(t.s.replace(/USDT$/,''))}<span class="cap">/USDT</span></b><span class="r">${pcPx(t.p)}</span><span class="r ${t.c>=0?'up':'down'}">${t.v?(t.c>=0?'+':'')+t.c.toFixed(2)+'%':'—'}</span><span class="r cap">${pcVol(t.v)}</span></div>`).join(''):`<div class="cap" style="padding:10px">No Binance USDT pair matches "${esc(q)}".${q.length>=2?` <button class="chip-s" data-s="${esc(q)}USDT">Try ${esc(q)}USDT anyway</button>`:''}</div>`;
+  $('#pcSymNote').textContent=T.length&&T[0].off?'Offline: showing the main coins. On your web address every Binance USDT pair is listed.':`${T.length} Binance USDT pairs · prices update every 30s · ↑↓ Enter to pick, / to open`; }
+function pcSymPick(sym){ sym=String(sym).toUpperCase(); if(!sym.endsWith('USDT')) sym+='USDT'; pcSymOpen(false); if(sym===PC.sym) return; PC.sym=sym; store.set('pcSym',sym); pcRender(); if(PC.tab==='pro') pcLoad(); }
+async function pcSymOpen(on){ const pop=$('#pcSymPop'); pop.hidden=!on; $('#pcSymBtn').setAttribute('aria-expanded',on); if(!on) return; $('#pcSymQ').value=''; PCX.i=0; pcSymList(); $('#pcSymQ').focus(); await pcTickers(); if(!pop.hidden) pcSymList(); pcSymShow(); }
+function pcSymWire(){ $('#pcSymBtn').onclick=()=>pcSymOpen($('#pcSymPop').hidden);
+  $('#pcSymQ').addEventListener('input',()=>{ PCX.i=0; pcSymList(); });
+  $('#pcSymQ').addEventListener('keydown',e=>{ if(e.key==='Escape'){ pcSymOpen(false); $('#pcSymBtn').focus(); } else if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); PCX.i=Math.max(0,Math.min(PCX.rows.length-1,PCX.i+(e.key==='ArrowDown'?1:-1))); pcSymList(); const el=$('#pcSymList .on'); el&&el.scrollIntoView({block:'nearest'}); }
+    else if(e.key==='Enter'){ const r=PCX.rows[PCX.i]; const q=$('#pcSymQ').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''); if(r) pcSymPick(r.s); else if(q) pcSymPick(q); } });
+  $('#pcSymTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-l]'); if(!b) return; PCX.list=b.dataset.l; $('#pcSymQ').value=''; PCX.i=0; pcSymList(); $('#pcSymQ').focus(); });
+  $('#pcSymList').addEventListener('click',e=>{ const st=e.target.closest('[data-star]'); if(st){ const s=st.dataset.star, i=PCX.fav.indexOf(s); if(i>=0) PCX.fav.splice(i,1); else PCX.fav.push(s); store.set('pcFav',PCX.fav); pcSymList(); pcSymShow(); return; } const r=e.target.closest('[data-s]'); if(r) pcSymPick(r.dataset.s); });
+  $('#pcFav').addEventListener('click',e=>{ const b=e.target.closest('[data-s]'); if(b) pcSymPick(b.dataset.s); });
+  document.addEventListener('pointerdown',e=>{ if(!$('#pcSymPop').hidden&&!e.target.closest('.pcsymw')) pcSymOpen(false); });
+  document.addEventListener('keydown',e=>{ if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!document.querySelector('dialog[open]')){ const r=$('#pPro').getBoundingClientRect(); if(r.bottom>0&&r.top<innerHeight){ e.preventDefault(); pcSymOpen(true); } } });
+  pcTickers().then(pcSymShow); setInterval(()=>{ if(!document.hidden&&(PC.tab==='pro'||!$('#pcSymPop').hidden)) pcTickers().then(()=>{ pcSymShow(); if(!$('#pcSymPop').hidden&&!$('#pcSymQ').value) pcSymList(); }); },30000); }
+function pcRender(){ segSet('#pcTf','tf',PC.tf); segSet('#pcTabs','tab',PC.tab); $('#pcType').value=PC.type; pcSymShow();
   document.querySelectorAll('#pcInd [data-ind]').forEach(b=>b.setAttribute('aria-pressed',!!PC.ind[b.dataset.ind])); document.querySelectorAll('#pcTools [data-tool]').forEach(b=>b.setAttribute('aria-pressed',PC.tool===b.dataset.tool));
   $('#pcProBox').hidden=PC.tab!=='pro'; $('#pcTvBox').hidden=PC.tab!=='tv'; $('#pcOmBox').hidden=PC.tab!=='om'; $('#pcProTools').hidden=PC.tab!=='pro'; if(PC.tab==='tv') pcTV(); if(PC.tab==='om'){ PC.tab='pro'; } pcMinSet(); }
 function pcOM(){ const box=$('#pcOmBox'), base=PC.sym.replace(/USDT$/,'');
@@ -3330,16 +3411,15 @@ function pcOM(){ const box=$('#pcOmBox'), base=PC.sym.replace(/USDT$/,'');
 function pcMinSet(){ const m=!!PC.min, w=$('#pPro'); w.classList.toggle('min',m); $('#pcMin').textContent=m?'▢ Restore':'— Minimize'; $('#pcMin').setAttribute('aria-expanded',!m); $('#pcMinBar').hidden=!m;
   $('#pcMinTxt').textContent=m?`${PC.sym.replace(/USDT$/,'')}/USDT · ${PC.tf} · ${PC.tab==='tv'?'TradingView':PC.tab==='om'?'OpenMarket':'Patronos Pro'} (minimized)`:''; }
 function pcTV(){ const box=$('#pcTvBox'); if(!onHost()){ box.innerHTML='<p class="cap" style="padding:20px">The TradingView chart needs an internet connection to tradingview.com. It loads when the desk runs on its web address.</p>'; return; }
-  const dark=pcTheme().dark, src=`https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent('BINANCE:'+PC.sym+'.P')}&interval=${TVI[PC.tf]}&theme=${dark?'dark':'light'}&style=1&timezone=Etc%2FUTC&withdateranges=1&hide_side_toolbar=0&allow_symbol_change=1&save_image=1&details=1&calendar=0&locale=en`;
+  const dark=pcTheme().dark, src=`https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent('BINANCE:'+PC.sym)}&interval=${TVI[PC.tf]}&theme=${dark?'dark':'light'}&style=1&timezone=Etc%2FUTC&withdateranges=1&hide_side_toolbar=0&allow_symbol_change=1&save_image=1&details=1&calendar=0&locale=en`;
   if(box.dataset.src!==src){ box.dataset.src=src; box.innerHTML=`<iframe title="TradingView chart" src="${src}" style="width:100%;height:100%;border:0" allowfullscreen></iframe>`; } }
 (function wirePC(){
   $('#pcTf').innerHTML=PCTF.map(t=>`<button data-tf="${t}">${t==='1d'?'1D':t==='1w'?'1W':t}</button>`).join('');
-  $('#pcSymList').innerHTML=PCSYMS.map(s=>`<option value="${s}">`).join('');
   $('#pcTf').addEventListener('click',e=>{ const b=e.target.closest('[data-tf]'); if(!b) return; PC.tf=b.dataset.tf; store.set('pcTf',PC.tf); pcRender(); if(PC.tab==='pro') pcLoad(); });
   $('#pcTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-tab]'); if(!b) return; PC.tab=b.dataset.tab; store.set('pcTab',PC.tab); if(PC.min){ PC.min=false; store.set('pcMin',false); } pcRender(); if(PC.tab==='pro'&&!PC.ready) pcLoad(); });
   const pcToggleMin=()=>{ PC.min=!PC.min; store.set('pcMin',PC.min); pcRender(); if(!PC.min&&PC.tab==='pro'){ if(!PC.ready) pcLoad(); else setTimeout(()=>{ try{ PC.chart&&PC.chart.timeScale().fitContent(); dispatchEvent(new Event('resize')); }catch(e){} },30); } };
   $('#pcMin').onclick=pcToggleMin; $('#pcRestore').onclick=pcToggleMin;
-  $('#pcSym').addEventListener('change',e=>{ const v=e.target.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''); if(!v) return; PC.sym=v.endsWith('USDT')?v:v+'USDT'; store.set('pcSym',PC.sym); pcRender(); if(PC.tab==='pro') pcLoad(); });
+  pcSymWire();
   $('#pcType').onchange=e=>{ PC.type=e.target.value; store.set('pcType',PC.type); if(PC.ready) pcBuild(); };
   $('#pcInd').addEventListener('click',e=>{ const b=e.target.closest('[data-ind]'); if(!b) return; const k=b.dataset.ind; PC.ind[k]=!PC.ind[k]; if(k==='rsi'&&PC.ind.rsi) PC.ind.macd=false; if(k==='macd'&&PC.ind.macd) PC.ind.rsi=false; store.set('pcInd',PC.ind); pcRender(); if(PC.ready) pcBuild(); });
   $('#pcTools').addEventListener('click',e=>{ const b=e.target.closest('[data-tool]'); if(!b) return; const t=b.dataset.tool;
