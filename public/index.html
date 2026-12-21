@@ -1625,27 +1625,48 @@ function decode(ser){ const sc=10**ser.dp; let prev=ser.p0; const out=[]; ser.b.
 
 /* ---------- live data (Binance public API; works when hosted outside Claude) ---------- */
 const REST='https://data-api.binance.vision/api/v3/klines', WSS='wss://data-stream.binance.vision/stream?streams=';
+/* Some networks (for example Indonesian mobile providers) block Binance. Then market data comes through the Patronos host:
+   /bx/* is a Vercel rewrite to data-api.binance.vision (public candles and prices only, no keys, no server function),
+   and live prices are polled every 2 seconds instead of streamed. */
+let BX_RELAY=false, BX_POLL=null;
+async function bxFetch(path,ms=6000){ const go=async base=>{ const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),ms); try{ const r=await fetch(base+path,{signal:ctl.signal}); if(!r.ok) throw new Error('http '+r.status); return await r.json(); } finally{ clearTimeout(to); } };
+  if(!BX_RELAY){ try{ return await go('https://data-api.binance.vision'); }catch(e){ if(!onHost()) throw e; BX_RELAY=true; } }
+  return go('/bx'); }
 const kl=r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],tb:+r[9]});
-async function fetchK(sym,tf,limit=1000,end){ const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),6000); try{ const r=await fetch(`${REST}?symbol=${sym}USDT&interval=${tf}&limit=${limit}${end?'&endTime='+end:''}`,{signal:ctl.signal}); if(!r.ok) throw new Error('http '+r.status); const j=await r.json(); return j.slice(0,-1).map(kl); } finally{ clearTimeout(to); } }
+async function fetchK(sym,tf,limit=1000,end){ const j=await bxFetch(`/api/v3/klines?symbol=${sym}USDT&interval=${tf}&limit=${limit}${end?'&endTime='+end:''}`); return j.slice(0,-1).map(kl); }
 async function startLive(){
   const tfs=['1m','5m','15m','1h','4h','1d'];
   const res=await Promise.all(SYMS.flatMap(s=>tfs.map(tf=>fetchK(s,tf).then(d=>[s,tf,d]))));
   res.forEach(([s,tf,d])=>M[s].data[tf]=d);
-  feed='live'; boot('Market data relay','live · Binance · 4 assets'); loadPreset(); openWS(); setFeedPill();
+  feed='live'; boot('Market data relay',BX_RELAY?'live · Binance via Patronos relay':'live · Binance · 4 assets'); loadPreset(); if(BX_RELAY) startPoll(); else openWS(); setFeedPill();
   log('Connected to Binance public market data.');
 }
 function openWS(){
   const old=ws; ws=null; if(old){ old.onclose=null; try{ old.close(); }catch(e){} }
   const p=PR(), streams=SYMS.flatMap(s=>{ const l=s.toLowerCase()+'usdt'; return [`${l}@aggTrade`,`${l}@kline_${p.ltf}`,`${l}@kline_${p.htf}`]; }).join('/');
-  const me=new WebSocket(WSS+streams); ws=me;
-  me.onmessage=ev=>{ const m=JSON.parse(ev.data), d=m.data; if(!d) return; const sym=(d.s||'').replace('USDT',''); if(!M[sym]) return;
+  if(BX_RELAY){ startPoll(); return; }
+  const me=new WebSocket(WSS+streams); ws=me; let gotWS=false;
+  me.onmessage=ev=>{ gotWS=true; wsMsg(JSON.parse(ev.data)); };
+  setTimeout(()=>{ if(ws===me&&!gotWS&&feed==='live'&&onHost()){ BX_RELAY=true; log('Live stream blocked on this network. Using the Patronos relay for prices.','mut'); startPoll(); } },15000);
+  me.onclose=()=>{ if(feed==='live'&&ws===me){ log('Stream dropped. Reconnecting…','down'); setTimeout(()=>{ if(feed==='live'&&ws===me) openWS(); },3000); } };
+}
+function wsMsg(m){ const d=m.data; if(!d) return; const sym=(d.s||'').replace('USDT',''); if(!M[sym]) return;
     if(d.e==='aggTrade'){ stats.feedLat=Math.max(0,Date.now()-d.E); const q=+d.q; if(d.m) M[sym].ofiS+=q; else M[sym].ofiB+=q; liveAgg(sym,+d.p,d.T,q,!d.m); onTick(sym,+d.p,d.T); }
     else if(d.e==='kline'){ const k=d.k, c={t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,tb:+k.V};
       const arr=M[sym].data[k.i]; if(arr&&arr.length){ const lb=arr[arr.length-1]; if(lb.t===c.t) Object.assign(lb,c); }
       if(k.i===PR().ltf){ M[sym].cur=c; if(k.x) closeLtf(sym,c); }
-      else if(k.i===PR().htf && k.x) closeHtf(sym,c); } };
-  me.onclose=()=>{ if(feed==='live'&&ws===me){ log('Stream dropped. Reconnecting…','down'); setTimeout(()=>{ if(feed==='live'&&ws===me) openWS(); },3000); } };
-}
+      else if(k.i===PR().htf && k.x) closeHtf(sym,c); } }
+function startPoll(){ if(BX_POLL) return; const old=ws; ws=null; if(old){ old.onclose=null; try{ old.close(); }catch(e){} }
+  const seen={}; let kAt=0, busy=false;
+  const tick=async()=>{ if(feed!=='live'||busy||document.hidden) return; busy=true;
+    try{ const j=await bxFetch(`/api/v3/ticker/price?symbols=${encodeURIComponent(JSON.stringify(SYMS.map(s=>s+'USDT')))}`,5000), now=Date.now();
+      j.forEach(t=>wsMsg({data:{e:'aggTrade',s:t.symbol,p:t.price,q:'0',m:false,T:now,E:now}})); }catch(e){}
+    if(Date.now()-kAt>8000){ kAt=Date.now(); const p=PR();
+      for(const s of SYMS) for(const tf of [...new Set([p.ltf,p.htf])]){ try{ const rows=await bxFetch(`/api/v3/klines?symbol=${s}USDT&interval=${tf}&limit=2`,5000), arr=M[s].data[tf], key=s+tf;
+        if(seen[key]==null) seen[key]=arr&&arr.length?arr[arr.length-1].t:0;
+        rows.forEach((r,i)=>{ const closed=i<rows.length-1; if(closed&&r[0]<=seen[key]) return; if(closed) seen[key]=r[0]; wsMsg({data:{e:'kline',s:s+'USDT',k:{t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5],V:r[9],i:tf,x:closed}}}); }); }catch(e){} } }
+    busy=false; };
+  BX_POLL=setInterval(tick,2000); tick(); setFeedPill(); }
 
 /* ---------- replay (real candles) then synthetic continuation ---------- */
 function startReplay(){
@@ -1873,7 +1894,7 @@ $('#btnPlans').onclick=()=>{ const d=$('#dlgPlans'); d.returnValue=''; d.showMod
 $('#dlgPlans').addEventListener('close',()=>{ const v=$('#dlgPlans').returnValue; if(v==='pro'||v==='desk') toast('Noted on this device. Paid plans are not open yet.'); });
 $('#feedPill').onclick=()=>{ toast(feed==='live'?'Streaming live Binance public data.':feed==='replay'?`Replaying real Binance candles from ${SNAP_AT}. Host the app to stream live data.`:'Replay finished; running a synthetic continuation. Reload to replay again.'); };
 function setFeedPill(){ const d=$('#feedDot'), t=$('#feedTxt'); d.className='dot '+(feed==='live'?'live':feed==='replay'?'sim':'off');
-  t.textContent=feed==='live'?'Live · Binance':feed==='replay'?'Replay · real Binance data':feed==='synthetic'?'Synthetic continuation':'Connecting…'; $('#speedSeg').style.display=feed==='live'?'none':''; }
+  t.textContent=feed==='live'?(BX_RELAY?'Live · Binance (relay)':'Live · Binance'):feed==='replay'?'Replay · real Binance data':feed==='synthetic'?'Synthetic continuation':'Connecting…'; $('#speedSeg').style.display=feed==='live'?'none':''; }
 
 /* ---------- log / toast / journal ---------- */
 let logN=0;
@@ -2513,7 +2534,7 @@ function liveStrip(){ const el=$('#livePos'); if(!el) return; const out=[], a=TD
   else if(keys.length&&!keys.some(k=>k[0]===sel)) followPos(keys[0][0],false);
   lpSeen=new Set(keys.map(k=>k[1])); }
 var lpSeen=null;
-function followPos(base,say){ let moved=false; if(base!==sel){ const t=$(`#symTabs [data-sym="${base}"]`); if(t){ t.click(); moved=true; } }
+function followPos(base,say){ let moved=false; try{ if(TFMS[CH.tf]>9e5){ setTf(PR().ltf); moved=true; } }catch(e){} if(base!==sel){ const t=$(`#symTabs [data-sym="${base}"]`); if(t){ t.click(); moved=true; } }
   try{ if(PC.sym!==base+'USDT'){ PC.sym=base+'USDT'; store.set('pcSym',PC.sym); pcRender(); if(PC.tab==='pro') pcLoad(); moved=true; } else pcMarkers(); }catch(e){}
   if(say&&moved) toast(`Chart switched to ${base}: new trade, its entry, cut loss and take profit are on the chart.`); }
 $('#livePos').addEventListener('click',e=>{ const b=e.target.closest('[data-lsym]'); if(b) followPos(b.dataset.lsym,false); });
@@ -3351,7 +3372,7 @@ function loadLW(){ return new Promise((res,rej)=>{ if(window.LightweightCharts) 
 function pcTheme(){ const dark=getComputedStyle(document.body).backgroundColor.match(/\d+/g).slice(0,3).reduce((a,b)=>a+ +b,0)<200;
   return dark?{bg:'#060607',fg:'#CFC8B9',grid:'rgba(255,255,255,.05)',up:'#33C27F',down:'#EF5350',vol:'rgba(150,150,160,.35)',dark}:{bg:'#FFFDF8',fg:'#3A342C',grid:'rgba(0,0,0,.05)',up:'#26A269',down:'#E0453D',vol:'rgba(120,110,100,.3)',dark}; }
 /* data */
-async function pcFetch(sym,tf){ if(onHost()||feed==='live'){ try{ const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000`); const j=await r.json(); if(Array.isArray(j)){ PC.live=true; return j.map(k=>({time:k[0]/1e3,open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5],tb:+k[9]})); } }catch(e){} }
+async function pcFetch(sym,tf){ if(onHost()||feed==='live'){ try{ const j=await bxFetch(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000`,8000); if(Array.isArray(j)){ PC.live=true; return j.map(k=>({time:k[0]/1e3,open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5],tb:+k[9]})); } }catch(e){} }
   PC.live=false; const base=sym.replace('USDT',''); const d=M[base]&&M[base].data[tf]; return d&&d.length?d.map(c=>({time:c.t/1e3,open:c.o,high:c.h,low:c.l,close:c.c,volume:c.v,tb:c.tb})):[]; }
 /* indicators */
 const emaS=(a,n)=>{ const k=2/(n+1); let v=null; return a.map(x=>v=v==null?x:x*k+v*(1-k)); };
@@ -3412,10 +3433,13 @@ function pcDrawings(){ PC.lines.forEach(l=>{ try{ PC.main.removePriceLine(l); }c
     else { const s=PC.chart.addLineSeries({color:'#E08A3C',lineWidth:2,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false}); s.setData([{time:d.a.time,value:d.a.price},{time:d.b.time,value:d.b.price}]); PC.trendSeries.push(s); } }); }
 /* live updates */
 function pcStream(){ if(PC.ws){ try{ PC.ws.close(); }catch(e){} PC.ws=null; } if(!PC.live) return;
-  const ws=new WebSocket(`wss://data-stream.binance.vision/ws/${PC.sym.toLowerCase()}@kline_${PC.tf}`); PC.ws=ws; let lastFull=0;
-  ws.onmessage=ev=>{ let m; try{ m=JSON.parse(ev.data); }catch(e){ return; } const k=m.k; if(!k) return; const bar={time:k.t/1e3,open:+k.o,high:+k.h,low:+k.l,close:+k.c,volume:+k.v,tb:+k.V}, b=PC.bars, last=b[b.length-1];
+  let lastFull=0;
+  if(BX_RELAY){ const sym=PC.sym, tf=PC.tf, tok={close(){ clearInterval(id); }}, id=setInterval(async()=>{ if(PC.ws!==tok||document.hidden) return; try{ const rows=await bxFetch(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=2`,5000); if(PC.ws!==tok) return; rows.forEach((r,i)=>onK({t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5],V:r[9],x:i<rows.length-1})); }catch(e){} },3000); PC.ws=tok; return; }
+  const ws=new WebSocket(`wss://data-stream.binance.vision/ws/${PC.sym.toLowerCase()}@kline_${PC.tf}`); PC.ws=ws;
+  ws.onmessage=ev=>{ let m; try{ m=JSON.parse(ev.data); }catch(e){ return; } if(m.k) onK(m.k); };
+  function onK(k){ const bar={time:k.t/1e3,open:+k.o,high:+k.h,low:+k.l,close:+k.c,volume:+k.v,tb:+k.V}, b=PC.bars, last=b[b.length-1];
     if(last&&last.time===bar.time) b[b.length-1]=bar; else if(!last||bar.time>last.time){ b.push(bar); if(b.length>1500) b.shift(); }
-    const now=Date.now(); if(k.x||now-lastFull>1500){ lastFull=now; pcSetData(false); } else { const t=PC.type; PC.main.update(t==='line'||t==='area'?{time:bar.time,value:bar.close}:t==='heikin'?heikin(b).pop():bar); } };
+    const now=Date.now(); if(k.x||now-lastFull>1500){ lastFull=now; pcSetData(false); } else { const t=PC.type; PC.main.update(t==='line'||t==='area'?{time:bar.time,value:bar.close}:t==='heikin'?heikin(b).pop():bar); } }
   ws.onclose=()=>{ if(PC.ws===ws) setTimeout(()=>{ if(PC.ws===ws) pcStream(); },3000); }; }
 async function pcLoad(){ $('#pcState').textContent='Loading…'; try{ await loadLW(); }catch(e){ $('#pcState').textContent='The chart library could not load.'; return; }
   PC.bars=await pcFetch(PC.sym,PC.tf); if(!PC.bars.length){ $('#pcState').textContent=`No ${PC.tf} data for ${PC.sym} offline. Online, the desk loads any Binance symbol and timeframe.`; if(PC.chart) PC.main.setData([]); return; }
@@ -3424,7 +3448,7 @@ async function pcLoad(){ $('#pcState').textContent='Loading…'; try{ await load
 const PCX={tick:null,at:0,list:'vol',i:0,rows:[],fav:store.get('pcFav',['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT'])};
 const pcBad=s=>!/USDT$/.test(s)||/(UP|DOWN|BULL|BEAR)USDT$/.test(s)||/^(USDC|FDUSD|TUSD|BUSD|USDP|DAI|EUR|AEUR|EURI|USD1|XUSD|BFUSD|RLUSD)USDT$/.test(s);
 async function pcTickers(force){ if(!force&&PCX.tick&&Date.now()-PCX.at<30000) return PCX.tick;
-  try{ const r=await fetch('https://data-api.binance.vision/api/v3/ticker/24hr'); if(!r.ok) throw 0; const j=await r.json();
+  try{ const j=await bxFetch('/api/v3/ticker/24hr',8000);
     PCX.tick=j.filter(t=>!pcBad(t.symbol)&&+t.quoteVolume>0&&+t.count>0).map(t=>({s:t.symbol,p:+t.lastPrice,c:+t.priceChangePercent,v:+t.quoteVolume})); PCX.at=Date.now(); }
   catch(e){ if(!PCX.tick) PCX.tick=PCSYMS.map(s=>{ const m=M[s.replace(/USDT$/,'')]; return {s,p:m&&m.price||0,c:0,v:0,off:true}; }); }
   return PCX.tick; }

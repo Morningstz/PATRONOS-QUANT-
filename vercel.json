@@ -49,5 +49,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/bx/:path*",
+      "destination": "https://data-api.binance.vision/:path*"
+    }
   ]
 }
