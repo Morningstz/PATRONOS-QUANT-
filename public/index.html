@@ -2600,11 +2600,14 @@ reg('cvSetup',(o,t)=>{
   let poc=0; prof.forEach((v,k)=>{ if(v>prof[poc]) poc=k; }); const pmx=prof[poc]||1, pw=(xr-pad.l)*.15;
   prof.forEach((v,k)=>{ const y1=Y(lo+(k+1)*(hi-lo)/bins), y2=Y(lo+k*(hi-lo)/bins), bw=v/pmx*pw*easeO(ap); ctx.fillStyle=k===poc?A(C.amber,.38):A(C.ink,.075); ctx.fillRect(xr-bw,y1+.5,bw,Math.max(1,y2-y1-1)); });
   const pocY=Y(lo+(poc+.5)*(hi-lo)/bins); ctx.strokeStyle=A(C.amber,.5); ctx.setLineDash([2,4]); ctx.beginPath(); ctx.moveTo(pad.l,pocY); ctx.lineTo(xr,pocY); ctx.stroke(); ctx.setLineDash([]); text(ctx,'POC',xr-pw-4,pocY-3,A(C.amber,.95),9,'right',700);
+  /* price tags on the right stack instead of hiding each other when levels are close (big timeframes) */
+  const tagUsed=[Math.max(pad.t+8,Math.min(priceB-8,Y(CH.off===0?(m.price||view[view.length-1].c):view[view.length-1].c)))], tagY=y=>{ let ty=y, k=0; while(tagUsed.some(u=>Math.abs(u-ty)<19)&&k<12){ k++; ty=y+(k%2?1:-1)*Math.ceil(k/2)*19; } tagUsed.push(ty); return ty; };
   const lUsed=[], lmode=localStorage.getItem('chartLbl')||'short', lvl=(v,c2,sh,full,dash,x0,w0)=>{ const y=Y(v), near=CH.hover&&CH.hover.x<xr&&Math.abs(CH.hover.y-y)<8;
     ctx.save(); ctx.globalAlpha=near?1:.85; ctx.strokeStyle=c2; ctx.lineWidth=w0||1.5; ctx.setLineDash(dash||[]); ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(xr,y); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
-    ctx.fillStyle=c2; rr(ctx,xr+2,y-9,pad.r-4,18,3); ctx.fill(); text(ctx,pfmt(v),xr+2+(pad.r-4)/2,y+4,'#fff',10,'center',700);
-    if(lmode==='off'&&!near) return; const l=near||lmode==='full'?full:sh; ctx.font='700 9.5px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+10; let lx=Math.max(pad.l+2,Math.min(x0+4,xr-tw-4)); for(const u of lUsed) if(Math.abs(u.y-y)<15&&lx<u.x2+4&&lx+tw>u.x1) lx=u.x2+6; lUsed.push({y,x1:lx,x2:lx+tw});
-    ctx.save(); ctx.globalAlpha=near?1:.9; ctx.fillStyle=A(C.paper,near?.96:.78); rr(ctx,lx,y-15,tw,13,3); ctx.fill(); ctx.strokeStyle=c2; ctx.lineWidth=1; rr(ctx,lx,y-15,tw,13,3); ctx.stroke(); text(ctx,l,lx+5,y-5.2,c2,9.5,'left',700); ctx.restore(); };
+    const ty=tagY(y); if(ty!==y){ ctx.strokeStyle=c2; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(xr-6,y); ctx.lineTo(xr+2,ty); ctx.stroke(); }
+    ctx.fillStyle=c2; rr(ctx,xr+2,ty-9,pad.r-4,18,3); ctx.fill(); text(ctx,pfmt(v),xr+2+(pad.r-4)/2,ty+4,'#fff',10,'center',700);
+    if(lmode==='off'&&!near) return; const l=near||lmode==='full'?full:sh; ctx.font='700 9.5px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+10; let lx=Math.max(pad.l+2,Math.min(x0+4,xr-tw-4)); for(const u of lUsed) if(Math.abs(u.y-y)<15&&lx<u.x2+4&&lx+tw>u.x1) lx=u.x2+6; let ly=y; if(lx+tw>xr-2){ lx=Math.max(pad.l+2,Math.min(x0+4,xr-tw-4)); let k=0; while(lUsed.some(u=>Math.abs(u.y-ly)<15&&lx<u.x2+4&&lx+tw>u.x1)&&k<10){ k++; ly=y+(k%2?1:-1)*Math.ceil(k/2)*15; } } lUsed.push({y:ly,x1:lx,x2:lx+tw});
+    ctx.save(); ctx.globalAlpha=near?1:.9; ctx.fillStyle=A(C.paper,near?.96:.78); rr(ctx,lx,ly-15,tw,13,3); ctx.fill(); ctx.strokeStyle=c2; ctx.lineWidth=1; rr(ctx,lx,ly-15,tw,13,3); ctx.stroke(); text(ctx,l,lx+5,ly-5.2,c2,9.5,'left',700); ctx.restore(); };
   extra.forEach(x=>{ const cs=m.ltf, ei=x.e0!=null&&cs[Math.max(0,Math.min(x.e0,cs.length-1))], x0=ei?Math.max(pad.l,Math.min(X(iT(ei.t)),xr-(xr-pad.l)*.3)):pad.l, ye=Yc(x.entry);
     if(x.tp){ const yt=Yc(x.tp); ctx.fillStyle=A(C.up,.07); ctx.fillRect(x0,Math.min(ye,yt),xr-x0,Math.abs(yt-ye)); }
     const ys=Yc(x.sl); ctx.fillStyle=A(C.down,.07); ctx.fillRect(x0,Math.min(ye,ys),xr-x0,Math.abs(ys-ye));
