@@ -3526,13 +3526,14 @@ function stratName(sleeve){ if(sleeve==='Strategy'){ try{ return activeMode().la
 /* Chart proof: when a trade closes, keep the candles around it (entry to exit) with entry, stop, target and exit, so Results can show the trade on a chart. Saved on this device, latest 200 trades. */
 let SHOTS={};
 const SHOT_KEY='rec.charts.v1', recId=r=>`${r.t}|${r.sym}|${r.entry}`;
-function recShot(r){ const m=M[r.sym]; if(!m||!r.entry||!r.exit) return; const tEnd=r.t, tOpen=r.openT||tEnd;
-  const tf=['1m','5m','15m','1h','4h','1d'].find(x=>m.data[x]&&m.data[x].length&&(tEnd-tOpen)/TFMS[x]+40<=110)||'1d', ms=TFMS[tf], src=m.data[tf]||[];
-  let cs=src.filter(c=>c.t>=tOpen-30*ms&&c.t<=tEnd+ms); if(cs.length>110) cs=cs.slice(-110); if(cs.length<5) return;
-  const dp=Math.max(0,Math.min(8,-Math.floor(Math.log10(Math.abs(r.entry)))+5)), k=10**dp;
-  const shot={tf,ms,t0:cs[0].t,dp,c:cs.map(c=>[c.o,c.h,c.l,c.c].map(v=>Math.round(v*k))),sym:r.sym,dir:r.dir,entry:r.entry,exit:r.exit,sl:r.sl||null,tp:r.tp||null,openT:tOpen,closeT:tEnd};
-  const all=store.get(SHOT_KEY,{}), id=recId(r); all[id]=shot; const ids=Object.keys(all); if(ids.length>200) ids.sort((x,y)=>+x.split('|')[0]-+y.split('|')[0]).slice(0,ids.length-200).forEach(x=>delete all[x]);
+function recShot(r){ const shot=shotMake(r); if(!shot) return; const all=store.get(SHOT_KEY,{}), id=recId(r); all[id]=shot; const ids=Object.keys(all); if(ids.length>200) ids.sort((x,y)=>+x.split('|')[0]-+y.split('|')[0]).slice(0,ids.length-200).forEach(x=>delete all[x]);
   try{ store.set(SHOT_KEY,all); }catch(e){} r.shot=1; }
+/* Builds the chart from candles in memory; also used for older trades that have no saved chart, while their candles are still loaded. */
+function shotMake(r){ const m=M[r.sym]; if(!m||!r.entry||!r.exit) return null; const tEnd=r.t, tOpen=r.openT||tEnd;
+  const tf=['1m','5m','15m','1h','4h','1d'].find(x=>m.data[x]&&m.data[x].length&&(tEnd-tOpen)/TFMS[x]+40<=110)||'1d', ms=TFMS[tf], src=m.data[tf]||[];
+  let cs=src.filter(c=>c.t>=tOpen-30*ms&&c.t<=tEnd+ms); if(cs.length>110) cs=cs.slice(-110); if(cs.length<5||cs[cs.length-1].t<tEnd-2*ms) return null;
+  const dp=Math.max(0,Math.min(8,-Math.floor(Math.log10(Math.abs(r.entry)))+5)), k=10**dp;
+  return {tf,ms,t0:cs[0].t,dp,c:cs.map(c=>[c.o,c.h,c.l,c.c].map(v=>Math.round(v*k))),sym:r.sym,dir:r.dir,entry:r.entry,exit:r.exit,sl:r.sl||null,tp:r.tp||null,openT:tOpen,closeT:tEnd}; }
 function shotDraw(cv,sh,r){ const dpr=Math.min(2,devicePixelRatio||1), W=cv.clientWidth||600, H=cv.clientHeight||260; cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
   const css=getComputedStyle(document.documentElement), col=n=>css.getPropertyValue(n).trim()||'#888', bg=col('--paper'), ink=col('--ink'), up=col('--up'), dn=col('--down'), mu=col('--muted'), am=col('--amber');
   const k=10**sh.dp, cs=sh.c.map(a=>a.map(v=>v/k)), lv=[sh.entry,sh.exit,sh.sl,sh.tp].filter(v=>v);
@@ -3629,7 +3630,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="dlgRes" class="wide"><
   <div class="act" style="justify-content:space-between"><span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="resCsv">Export CSV</button><button type="button" class="btn" id="resJson">Backup (JSON)</button><button type="button" class="btn" id="resImp">Restore backup</button><button type="button" class="btn" id="resClr">Reset this record</button></span><button class="btn amber" value="ok">Close</button></div>
 </form></dialog>`);
 const RES={acct:null,src:'live',per:0};
-function resRows(){ const a=RES.acct||acctNow(), from=RES.per?Date.now()-RES.per*864e5:0; return REC[a].filter(r=>(RES.src==='all'||r.src==='live')&&r.t>=from); }
+function resRows(){ const a=RES.acct||acctNow(), from=RES.per?Date.now()-RES.per*864e5:0; return REC[a].filter(r=>r.strat!=='Quant sleeve'&&(RES.src==='all'||r.src==='live')&&r.t>=from); }
 function resStats(list){ const n=list.length, w=list.filter(r=>r.pnl>0), l=list.filter(r=>r.pnl<=0), gw=w.reduce((s,r)=>s+r.pnl,0), gl=-l.reduce((s,r)=>s+r.pnl,0), net=gw-gl;
   const rs=list.filter(r=>r.R!=null), avgR=rs.length?rs.reduce((s,r)=>s+r.R,0)/rs.length:null;
   let cum=0, pk=0, dd=0; [...list].reverse().forEach(r=>{ cum+=r.pnl; pk=Math.max(pk,cum); dd=Math.max(dd,pk-cum); });
@@ -3647,9 +3648,9 @@ function resRender(){ const a=RES.acct||acctNow(); segSet('#resAcct','a',a); $('
   $('#resEq').innerHTML=pts.length>1?`<line x1="0" x2="600" y1="${z}" y2="${z}" stroke="var(--rule)" stroke-dasharray="4 4"/><polyline points="${xy}" fill="none" stroke="${pts[pts.length-1]>=0?'var(--up)':'var(--down)'}" stroke-width="2" vector-effect="non-scaling-stroke"/>`:'<text x="300" y="64" text-anchor="middle" font-size="13" fill="var(--muted)">No closed trades yet for this filter.</text>';
   const groups={}; list.forEach(r=>(groups[r.strat]=groups[r.strat]||[]).push(r));
   $('#resTbl tbody').innerHTML=Object.entries(groups).sort((x,y)=>y[1].length-x[1].length).map(([k,v])=>{ const s=resStats(v); return `<tr style="border-top:1px solid var(--rule)"><td><b>${esc(k)}</b></td><td class="r">${s.n}</td><td class="r">${s.wr.toFixed(1)}%</td><td class="r" style="color:${s.net>=0?'var(--up)':'var(--down)'}">${sgn(s.net)}</td><td class="r">${s.avgR==null?'—':(s.avgR>=0?'+':'')+s.avgR.toFixed(2)+'R'}</td><td class="r">${s.pf==null?'—':s.pf===Infinity?'∞':s.pf.toFixed(2)}</td><td class="r">${usd(s.dd)}</td><td><b style="color:${s.verdict[2]}">${s.verdict[0]}</b> <span class="cap">${s.verdict[1]}</span></td></tr>`; }).join('')||'<tr><td colspan="8" class="cap" style="padding:10px 0">Nothing yet. Let the bot trade on paper, or place paper orders in the Trade panel; closed trades show up here.</td></tr>';
-  $('#resLast tbody').innerHTML=list.slice(0,100).map(r=>`<tr style="border-top:1px solid var(--rule)"><td>${new Date(r.t).toLocaleString()}</td><td>${esc(r.strat)}</td><td><b>${esc(r.sym)}</b> ${r.dir>0?'Long':'Short'}</td><td class="r">${pfmt(r.entry)} → ${pfmt(r.exit)}</td><td class="r" style="color:${r.pnl>=0?'var(--up)':'var(--down)'}">${sgn(r.pnl)}${r.R!=null?` · ${r.R>=0?'+':''}${r.R.toFixed(2)}R`:''}</td><td class="cap">${esc(r.why||'')}${r.src!=='live'?' · '+esc(r.src):''}</td><td>${SHOTS[recId(r)]?`<button type="button" class="chip-s" data-shot="${esc(recId(r))}">Chart</button>`:''}</td></tr>`).join(''); }
+  $('#resLast tbody').innerHTML=list.slice(0,100).map(r=>`<tr style="border-top:1px solid var(--rule)"><td>${new Date(r.t).toLocaleString()}</td><td>${esc(r.strat)}</td><td><b>${esc(r.sym)}</b> ${r.dir>0?'Long':'Short'}</td><td class="r">${pfmt(r.entry)} → ${pfmt(r.exit)}</td><td class="r" style="color:${r.pnl>=0?'var(--up)':'var(--down)'}">${sgn(r.pnl)}${r.R!=null?` · ${r.R>=0?'+':''}${r.R.toFixed(2)}R`:''}</td><td class="cap">${esc(r.why||'')}${r.src!=='live'?' · '+esc(r.src):''}</td><td>${(SHOTS[recId(r)]||(M[r.sym]&&r.entry&&r.exit))?`<button type="button" class="chip-s" data-shot="${esc(recId(r))}">Chart</button>`:''}</td></tr>`).join(''); }
 function resOpen(){ SHOTS=store.get(SHOT_KEY,{}); RES.acct=acctNow(); resRender(); $('#resShot').hidden=true; $('#dlgRes').showModal(); }
-$('#resLast').addEventListener('click',e=>{ const b=e.target.closest('[data-shot]'); if(!b) return; const sh=SHOTS[b.dataset.shot]; if(!sh) return; const a=RES.acct||acctNow(), r=REC[a].find(x=>recId(x)===b.dataset.shot);
+$('#resLast').addEventListener('click',e=>{ const b=e.target.closest('[data-shot]'); if(!b) return; const a=RES.acct||acctNow(), r=REC[a].find(x=>recId(x)===b.dataset.shot), sh=SHOTS[b.dataset.shot]||(r&&shotMake(r)); if(!sh){ toast('The candles for this older trade are no longer loaded, so no chart is available.'); return; }
   const box=$('#resShot'); box.hidden=false; box.dataset.id=b.dataset.shot; requestAnimationFrame(()=>{ shotDraw($('#resShotCv'),sh,r); box.scrollIntoView({block:'nearest',behavior:'smooth'}); }); });
 $('#resShotX').onclick=()=>{ $('#resShot').hidden=true; };
 $('#resShotPng').onclick=()=>{ const cv=$('#resShotCv'), a=document.createElement('a'); a.href=cv.toDataURL('image/png'); a.download=`patronos-trade-${($('#resShot').dataset.id||'').replace(/[^0-9A-Za-z]+/g,'-')}.png`; a.click(); };
