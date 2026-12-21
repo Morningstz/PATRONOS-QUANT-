@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
         const c = candles[s];
         if (!c || 'err' in c) { notes.push(`${s}: ${c ? c.err : 'no data'}`); continue; }
         const prev = states?.find((x) => x.symbol === s)?.state || null;
-        const r = stepSymbol(c.cs, c.h, prev, { riskUsd, tradesToday: history, canOpen: equity > 0 }, { ...DEFAULT_OPT, anyHour: cfg.any_hour === true });
+        const r = stepSymbol(c.cs, c.h, prev, { riskUsd, marginUsd: Number(cfg.margin_usd) || 0, lev: Number(cfg.leverage) || 5, maxRiskUsd: equity * 0.02, tradesToday: history, canOpen: equity > 0 }, { ...DEFAULT_OPT, anyHour: cfg.any_hour === true });
         await db.from('bot_state').upsert({ user_id: cfg.user_id, symbol: s, state: r.st, updated_at: new Date().toISOString() });
         if (r.closed.length) {
           await db.from('bot_trades').upsert(r.closed.map((t: any) => ({ user_id: cfg.user_id, symbol: s, dir: t.dir, entry: t.entry, exit: t.exit, r: t.R, pnl: t.pnl, why: t.why,

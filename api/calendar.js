@@ -12,7 +12,7 @@ function mapCalendar(rows) {
 
 async function handler(req, res, deps = {}) {
   try {
-    const r = await (deps.fetch || fetch)(FEED, { headers: { 'user-agent': 'patronos-desk/1.0' } });
+    const r = await (deps.fetch || fetch)(FEED, { headers: { 'user-agent': 'patronos-desk/1.0' }, signal: AbortSignal.timeout(deps.timeoutMs || 8000) });
     if (!r.ok) throw new Error('calendar feed HTTP ' + r.status);
     res.setHeader('cache-control', 's-maxage=900, stale-while-revalidate=3600');
     const out = mapCalendar(await r.json());

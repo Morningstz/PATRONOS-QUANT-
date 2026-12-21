@@ -19,7 +19,7 @@ function parseRss(xml, source) {
 
 async function handler(req, res, deps = {}) {
   const f = deps.fetch || fetch;
-  const lists = await Promise.all(FEEDS.map(([s, u]) => f(u, { headers: { 'user-agent': 'patronos-desk/1.0' } })
+  const lists = await Promise.all(FEEDS.map(([s, u]) => f(u, { headers: { 'user-agent': 'patronos-desk/1.0' }, signal: AbortSignal.timeout(deps.timeoutMs || 6000) })
     .then(r => (r.ok ? r.text() : '')).then(x => parseRss(x, s)).catch(() => [])));
   const seen = new Set();
   const out = lists.flat().filter(x => !seen.has(x.t) && seen.add(x.t)).sort((a, b) => (Date.parse(b.d) || 0) - (Date.parse(a.d) || 0)).slice(0, 60);

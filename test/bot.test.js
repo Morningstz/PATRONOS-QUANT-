@@ -14,3 +14,13 @@ test('server bot step: starts without trading, then advances only on new closed 
   assert.equal(again.closed.length, 0); assert.deepEqual(again.events, []);
   b.closed.forEach(x => assert.ok(Number.isFinite(x.R) && x.pnl === +(x.R * 100).toFixed(2)));
 });
+
+test('server bot sizes by fixed margin x leverage, loss at stop capped', async () => {
+  const { sizeRisk } = await import('../bot/step.mjs');
+  // $100 margin x 5 = $500 position, stop 1% away -> $5 at risk
+  assert.equal(sizeRisk({ marginUsd: 100, lev: 5, maxRiskUsd: 200 }, { entry: 100, sl: 99 }), 5);
+  // capped by 2% of capital
+  assert.equal(sizeRisk({ marginUsd: 10000, lev: 20, maxRiskUsd: 200 }, { entry: 100, sl: 95 }), 200);
+  // no margin set -> old risk sizing
+  assert.equal(sizeRisk({ riskUsd: 100 }, { entry: 100, sl: 99 }), 100);
+});

@@ -269,6 +269,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
 .igrid i{font-style:normal;font-family:var(--mono);font-size:10.5px;color:var(--i-amber);letter-spacing:.14em;display:block;margin-bottom:8px}
 .ifoot{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--i-dim);text-transform:uppercase;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--i-line);padding-top:20px}
 @media (max-width:720px){ .isec{grid-template-columns:1fr;gap:12px} .igrid{grid-template-columns:1fr} .ibar{font-size:9.5px;padding:8px 12px} }
+@media (max-width:520px){ .itag{letter-spacing:.16em;font-size:10.5px;line-height:1.7;padding-left:.16em} .iboot{font-size:11px} .iboot div{white-space:normal} }
 @media (prefers-reduced-motion:reduce){ .ilogo path{animation:none;fill:#E9E2D2;stroke-width:0} .iname,.itag,.iact,.ihint{animation:none;opacity:1} }
 .chartbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-2px 0 8px;flex-wrap:wrap}
 .chartbar .seg button{padding:5px 10px}
@@ -799,7 +800,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
       <div class="itag">Systematic crypto trading · paper, futures and spot</div>
       <div class="iboot" id="iBoot" aria-live="polite"></div>
       <div class="iact"><button class="ibtn go" id="iEnter">Open the desk</button><button class="ibtn" id="iDoss">About Patronos</button></div>
-      <div class="ihint">Press Enter to continue</div>
+      <div class="ihint" id="introHint">Press Enter to continue</div>
     </div>
   </section>
   <div class="idoss" id="iDossier">
@@ -861,7 +862,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
     </div>
     <div class="row"><span class="mut">Loss today vs limit</span><span id="wDD" style="font-family:var(--mono)">0%</span></div>
     <div class="bar"><i id="ddBar" style="width:0;background:var(--down)"></i></div>
-    <div class="row"><span class="mut">Risk per trade</span><span id="wRisk" style="font-family:var(--mono)">—</span></div>
+    <div class="row"><span class="mut">Size per trade</span><span id="wRisk" style="font-family:var(--mono)">—</span></div>
     <div class="row"><span class="mut">Open risk</span><span id="wOpenRisk" style="font-family:var(--mono)">$0</span></div>
     <div class="kill" id="killBox"><span>Daily loss limit</span><span id="killTxt" style="font-family:var(--mono)">armed</span></div>
   </section>
@@ -1180,7 +1181,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 
 <dialog id="dlgWelcome"><form method="dialog" class="dl">
   <h3>Welcome to Patronos</h3>
-  <p>You start on paper with the Patronos Day Trade Strategy switched on. The quant sleeve runs in shadow mode until its signals prove themselves. It only trades the New York open, so quiet hours are normal.</p>
+  <p>You start on paper with the Patronos Day Trade Strategy switched on. By default it only trades the New York open, so quiet hours are normal. You can let it scan 24 hours in Bot settings.</p>
   <div class="opts">
     <label class="opt"><input type="radio" name="prof" value="percoco" checked><div><b>Patronos Day Trade Strategy</b><small>New York open only (9:30–11:30). A reaction off a 15m gap, a liquidity sweep and a change of character, then a limit entry at the new gap's midpoint with a 4R target. Max 2 losses or 3 trades a day.</small></div></label>
   </div>
@@ -1191,16 +1192,13 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
   <h3>Venues</h3>
   <p>Disabled venues stop receiving new trades. Live execution goes through your Patronos execution server; until it is configured, every venue trades on paper.</p>
   <div id="venueList"></div>
-  <div class="fld" style="margin-top:14px"><label for="cVenue">Connect a venue</label><select id="cVenue"><option value="binance">Binance</option><option value="hyperliquid">Hyperliquid</option><option value="aster">Aster</option><option value="polymarket">Polymarket</option></select></div>
-  <div class="fld"><label for="cKey" id="cKeyL">API key</label><input id="cKey" autocomplete="off" spellcheck="false"></div>
-  <div class="fld"><label for="cSec" id="cSecL">API secret</label><input id="cSec" type="password" autocomplete="off"><span class="hint" id="cHint">Enable trading only. Leave withdrawals off.</span></div>
-  <div class="note">Keys are never stored in this browser. They live as environment variables on your Patronos server, which signs orders.</div>
+  <div class="note" style="margin-top:14px"><b>Connect Binance</b><br>1. Make an API key on Binance (testnet first: testnet.binancefuture.com). Turn on futures trading only, leave withdrawals off.<br>2. In Vercel, open your Patronos project → Settings → Environment Variables and add <code>BINANCE_API_KEY</code> and <code>BINANCE_API_SECRET</code>, then redeploy.<br>3. Come back here and press <b>Check server</b>. Keys never pass through this browser.</div>
   <h4 style="margin:16px 0 6px;font-size:14px">Execution server</h4>
   <p style="margin:0 0 8px" id="exStatus">Not checked yet.</p>
   <div class="fld"><label for="exToken">Execution token</label><input id="exToken" type="password" autocomplete="off" placeholder="EXEC_TOKEN from your Vercel settings"><span class="hint">Not needed if you sign in with the owner account listed in EXEC_OWNERS on the server. Otherwise paste EXEC_TOKEN; it stays on this device only.</span></div>
   <label class="cap" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="exMirror" style="accent-color:var(--amber)">Mirror Patronos Day Trade Strategy fills to Binance USD-M futures (testnet by default)</label>
   <div style="margin-top:8px"><button class="btn" type="button" id="exCheck">Check server</button></div>
-  <div class="act"><button class="btn" value="cancel">Close</button><button class="btn amber" value="ok">Save connection</button></div>
+  <div class="act"><button class="btn" value="cancel">Close</button><button class="btn amber" value="ok">Save</button></div>
 </form></dialog>
 
 <dialog id="dlgRisk"><form method="dialog" class="dl">
@@ -1890,13 +1888,15 @@ $('#presetSeg').addEventListener('click',async e=>{ const b=e.target.closest('[d
   if(positions.length||orders.length){ if(!await confirmDlg('Switch timeframes?','Open positions and orders will be closed so the engine can reload candles.','Switch')) return; [...positions].forEach(p=>closePos(p,M[p.sym].price,'Timeframe switch')); orders=[]; }
   S.preset=b.dataset.preset; saveS(); segSet('#presetSeg','preset',S.preset); loadPreset(); if(feed==='live') openWS(); toast(`Now ${PR().label}.`); });
 
+/* What one bot trade puts in, in the units Bot settings uses (margin $ x leverage, or risk). */
+function sizeLine(eq){ if(S.bSize==='musd'&&S.exMarginUsd>0) return `${usd(S.exMarginUsd,0)} × ${S.lev}× = ${usd(S.exMarginUsd*S.lev,0)}`;
+  if(S.bSize==='margin') return `${S.bMarginPct||10}% margin · ${usd(eq*(S.bMarginPct||10)/100*S.lev,0)}`;
+  if(S.bSize==='usd'&&S.pcRiskUsd>0) return `${usd(S.pcRiskUsd,0)} at risk`; return `${S.riskPct}% · ${usd(eq*S.riskPct/100,0)}`; }
 /* venues + risk + plans */
-function renderVenues(){ $('#venueList').innerHTML=VENUES.map(v=>{ const st=VS[v.id]; return `<div class="venue"><div class="vlogo" style="background:var(--${v.col})">${v.mk}</div><div><b>${v.name}</b><small>${v.kind} · ${st==='off'?'Disabled':'Paper trading'}</small></div><button class="chip-s" type="button" data-tog="${v.id}">${st==='off'?'Enable':'Disable'}</button></div>`; }).join(''); }
+function renderVenues(){ $('#venueList').innerHTML=VENUES.map(v=>{ const st=VS[v.id], soon=v.id!=='binance'; return `<div class="venue"><div class="vlogo" style="background:var(--${v.col})">${v.mk}</div><div><b>${v.name}</b><small>${v.kind} · ${soon?'Coming soon · paper only':st==='off'?'Disabled':exInfo&&exInfo.configured?(exInfo.testnet?'Linked · testnet':'Linked · real money'):'Paper trading · not linked yet'}</small></div>${soon?'':`<button class="chip-s" type="button" data-tog="${v.id}">${st==='off'?'Enable':'Disable'}</button>`}</div>`; }).join(''); }
 $('#venueList').addEventListener('click',e=>{ const t=e.target.closest('[data-tog]'); if(!t) return; VS[t.dataset.tog]=VS[t.dataset.tog]==='off'?'paper':'off'; store.set('venues',VS); renderVenues(); });
 $('#btnVenues').onclick=()=>{ renderVenues(); const d=$('#dlgVenues'); d.returnValue=''; d.showModal(); };
-const CF={binance:['API key','API secret','Enable futures trading only. Leave withdrawals off.'],hyperliquid:['Main wallet address','API wallet private key','Use an API wallet: it can trade but cannot withdraw.'],aster:['API key','API secret','Futures trading on, withdrawals off.'],polymarket:['Proxy wallet address','Signing key','Use a dedicated wallet.']};
-$('#cVenue').onchange=e=>{ const f=CF[e.target.value]; $('#cKeyL').textContent=f[0]; $('#cSecL').textContent=f[1]; $('#cHint').textContent=f[2]; };
-$('#dlgVenues').addEventListener('close',()=>{ const d=$('#dlgVenues'); $('#cKey').value=''; $('#cSec').value=''; if(d.returnValue==='ok') toast('Saved. The venue stays on paper until your Patronos server is linked.'); });
+$('#dlgVenues').addEventListener('close',()=>{ if($('#dlgVenues').returnValue==='ok') toast('Saved.'); });
 const RF=[['rRisk','oRisk','riskPct',v=>(+v).toFixed(2)+'%'],['rMax','oMax','maxPos',v=>v],['rLev','oLev','lev',v=>v+'×'],['rQ','oQ','qAlloc',v=>v+'%'],['rDay','oDay','daily',v=>'−'+(+v).toFixed(1)+'%']];
 RF.forEach(([i,o,k,f])=>$('#'+i).addEventListener('input',e=>$('#'+o).textContent=f(e.target.value)));
 $('#btnRisk').onclick=()=>{ RF.forEach(([i,o,k,f])=>{ $('#'+i).value=S[k]; $('#'+o).textContent=f(S[k]); }); const d=$('#dlgRisk'); d.returnValue=''; d.showModal(); };
@@ -1939,7 +1939,7 @@ function renderFast(){
   const wq=$('#wQ'); const qv=acct.qReal+uq; wq.textContent=S.quant==='live'?sgn(qv,0):'Shadow'; wq.className=S.quant==='live'?cls(qv):'mut';
   const wa=$('#wAvg'); wa.textContent=acct.nR?(acct.sumR/acct.nR>=0?'+':'')+(acct.sumR/acct.nR).toFixed(2)+'R':'—'; wa.className=acct.nR?cls(acct.sumR):'';
   const lossPct=Math.max(0,-day)/acct.dayStart*100; $('#wDD').textContent=lossPct.toFixed(2)+'% of '+S.daily+'%'; $('#ddBar').style.width=Math.min(100,lossPct/S.daily*100)+'%';
-  $('#wRisk').textContent=`${S.riskPct}% · ${usd(eq*S.riskPct/100,0)}`;
+  $('#wRisk').textContent=sizeLine(eq);
   $('#wOpenRisk').textContent=usd(positions.filter(p=>p.sleeve==='Strategy').reduce((a,p)=>a+Math.max(0,(p.entry-p.sl)*p.dir*p.qty),0),0);
   $('#killBox').classList.toggle('on',acct.killed); $('#killTxt').textContent=acct.killed?'triggered · paused':`${sgn(day,0)} · limit −${usd(acct.dayStart*S.daily/100,0)}`;
   // positions + orders
@@ -2191,7 +2191,7 @@ async function loadAcct(){ const el=$('#exAcct'); if(!onHost()){ el.textContent=
     el.innerHTML=`<b>${j.testnet?'TESTNET':'LIVE MONEY'} · wallet ${usd(j.balance.wallet)} · available ${usd(j.balance.available)} · unrealized ${sgn(j.balance.unrealized)}</b><br>`+(j.holdings&&j.holdings.length?'Holdings: '+j.holdings.map(h=>`${esc(h.asset)} ${+(h.free+h.locked).toFixed(6)}`).join(' · ')+'<br>':'')+(j.positions.length?j.positions.map(p=>`${esc(p.symbol)} ${p.amt>0?'long':'short'} ${Math.abs(p.amt)} @ ${pfmt(p.entry)} · ${p.marginType?esc(p.marginType)+" ":""}${p.leverage||""}× · liq ${p.liq?pfmt(p.liq):"—"} · P&L ${sgn(p.pnl)}`).join('<br>'):'No open positions.')+(j.stops.length?'<br>'+j.stops.map(s=>`${esc(s.symbol)} ${esc(s.type)} @ ${pfmt(s.trigger)}`).join('<br>'):''); }
   catch(e){ el.textContent='Could not load the account: '+e.message; } }
 async function checkExec(){ const el=$('#exStatus'); if(!onHost()){ el.textContent='The execution server runs on your deployed Patronos (Vercel). Not reachable offline.'; return false; }
-  try{ const j=await getJSON('/api/order'); exInfo=j; acctBadge(); if(S.exMarket==='spot'&&!j.spotConfigured){ el.textContent='Spot keys are not set. Add BINANCE_SPOT_API_KEY and BINANCE_SPOT_API_SECRET in Vercel.'; return false; } el.textContent=j.configured?`Connected: ${j.venue}${j.testnet?' · TESTNET':' · LIVE MONEY'} · max ${j.maxNotional} USDT per order`:'Server is up but keys are not set. Add BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN in Vercel settings.'; return j.configured; }
+  try{ const j=await getJSON('/api/order'); exInfo=j; acctBadge(); if($('#dlgVenues').open) renderVenues(); if(S.exMarket==='spot'&&!j.spotConfigured){ el.textContent='Spot keys are not set. Add BINANCE_SPOT_API_KEY and BINANCE_SPOT_API_SECRET in Vercel.'; return false; } el.textContent=j.configured?`Connected: ${j.venue}${j.testnet?' · TESTNET':' · LIVE MONEY'} · max ${j.maxNotional} USDT per order`:'Server is up but keys are not set. Add BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN in Vercel settings.'; return j.configured; }
   catch(e){ el.textContent='Execution server not reachable.'; return false; } }
 /* exchange-side protection: entries go out as a bracket (market + stop on the exchange), stop moves and closes follow the desk */
 function exReady(){ if(!S.mirror) return false; if(!onHost()){ log('Mirror skipped: execution server only works on the deployed app.','mut'); return false; } return true; }
@@ -3708,7 +3708,7 @@ function onboard(){ const d=$('#dlgWelcome'); d.returnValue='';
   catch(e){ if(typeof SNAP!=='undefined'&&SNAP) startReplay(); else { $('#feedTxt').textContent='Binance unreachable · retrying'; $('#feedDot').className='dot off'; setTimeout(()=>location.reload(),15000); return; } }
   renderFast(); renderSlow(); requestAnimationFrame(frame);
   await Promise.all([loadCal(),loadNews(),loadMk(),loadKalshi()]); renderExt(); guardTick();
-  if(S.pm&&S.pm!=='off') boot('Prediction markets priced',pmRows.length+' contracts'); const gN=guardNow(); boot('Event guard',gN.next?'next: '+gN.next.t:'armed'); boot('Desk ready','press Enter');
+  if(S.pm&&S.pm!=='off') boot('Prediction markets priced',pmRows.length+' contracts'); const gN=guardNow(); boot('Event guard',gN.next?'next: '+gN.next.t:'armed'); boot('Desk ready',matchMedia('(pointer:coarse)').matches?'tap Open':'press Enter'); if(matchMedia('(pointer:coarse)').matches){ const ih=$('#introHint'); if(ih) ih.textContent='Tap Open the desk to continue'; }
   setInterval(()=>{ renderExt(); guardTick(); },5000); setInterval(()=>{ loadMk(); loadKalshi(); },60000); setInterval(()=>{ loadCal(); loadNews(); },600000);
   if(S.mirror) checkExec();
   // account chooser is shown when the desk opens: see acctFirst()
@@ -4378,7 +4378,7 @@ function srvToResults(){ try{ if(!AC.trades.length) return; const have=new Set(R
     if(!add) return; REC.paper.sort((a,b)=>b.t-a.t); if(REC.paper.length>REC_MAX) REC.paper.length=REC_MAX; recSave(); if(q('#dlgRes')&&q('#dlgRes').open) resRender();
     toast(T(`${add} trade dari bot server 24/7 masuk ke Results.`,`${add} trade${add>1?'s':''} from the 24/7 server bot added to Results.`)); }catch(e){} }
 window.__obAcct={get:()=>AC,save:p=>botSave(p)};
-async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour}:{},patch,{updated_at:new Date().toISOString()});
+async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour,margin_usd:AC.bot.margin_usd==null?null:+AC.bot.margin_usd,leverage:+AC.bot.leverage||5}:{},patch,{updated_at:new Date().toISOString()});
   const {error}=await AC.sb.from('bot_config').upsert(row); if(error) throw error; await botLoad(); }
 async function acInit(){ if(!onHost()){ acctLabel(); return; }
   try{ const sb=await loadSb(); const {data}=await sb.auth.getSession(); AC.user=data.session?data.session.user:null; acctExec();
@@ -4420,6 +4420,7 @@ function acRender(){ const B=q('#acBody');
    <section class="ob-bot"><div class="ob-hd"><h4>${T('Bot server 24/7','24/7 server bot')}</h4><label class="ob-sw"><input type="checkbox" id="abOn" ${b.enabled?'checked':''}><span>${b.enabled?T('ON','On'):T('OFF','Off')}</span></label></div>
     <p class="cap">${T('Menjalankan Patronos Day Trade Strategy di server setiap 5 menit, walau aplikasi ditutup. Akun paper terpisah (tidak pernah memakai uang asli).','Runs the Patronos Day Trade Strategy on the server every 5 minutes, even with the app closed. Its own paper account (never real money).')}</p>
     <div class="bx2"><label class="cap">${T('Modal paper (USD)','Paper capital (USD)')}<input id="abCap" type="number" min="100" step="100" value="${+b.capital}"></label><label class="cap">${T('Risiko per trade (%)','Risk per trade (%)')}<input id="abRisk" type="number" min="0.1" max="2" step="0.1" value="${+b.risk_pct}"></label></div>
+    <p class="cap">${S.bSize==='musd'&&S.exMarginUsd>0?T(`Ukuran per trade ikut Setelan bot: margin ${usd2(S.exMarginUsd)} × ${S.lev}× = posisi ${usd2(S.exMarginUsd*S.lev)}. Rugi di stop maksimal 2% modal.`,`Size per trade follows Bot settings: margin ${usd2(S.exMarginUsd)} × ${S.lev}× = position ${usd2(S.exMarginUsd*S.lev)}. Loss at the stop is capped at 2% of capital.`):T('Ukuran per trade: risiko % di atas.','Size per trade: the risk % above.')}</p>
     <div class="ob-coins">${syms.map(s=>`<label class="chip-s"><input type="checkbox" value="${s}" ${(b.symbols||[]).includes(s)?'checked':''}> ${s}</label>`).join('')}</div>
     <div class="ob-stats"><div><span>${T('Trade','Trades')}</span><b>${st.n}</b></div><div><span>Win rate</span><b>${st.n?(st.win*100).toFixed(0)+'%':'—'}</b></div><div><span>P&amp;L</span><b class="${st.pnl>=0?'up':'dn'}">${st.n?usd2(st.pnl):'—'}</b></div><div><span>${T('Total R','Total R')}</span><b>${st.n?st.R.toFixed(2)+'R':'—'}</b></div></div>
     <p class="cap ob-last">${b.last_run?T('Cek terakhir: ','Last check: ')+hm(b.last_run)+' · '+esc(b.last_note||''):b.enabled?T('Menunggu cek pertama (maks. 5 menit).','Waiting for the first check (up to 5 minutes).'):T('Mati.','Off.')}</p>
@@ -4427,7 +4428,7 @@ function acRender(){ const B=q('#acBody');
     <p class="cap ob-msg" id="abMsg"></p><button type="button" class="btn" id="abSave">${T('Simpan pengaturan bot','Save bot settings')}</button></section>
    <div class="act"><button type="button" class="btn" id="acOut">${T('Keluar','Sign out')}</button><button class="btn amber" value="ok">${T('Tutup','Close')}</button></div>`;
   const msg=(t,bad)=>{ const m=q('#abMsg'); m.textContent=t; m.classList.toggle('bad',!!bad); };
-  const form=()=>({capital:Math.max(100,+q('#abCap').value||10000),risk_pct:Math.min(2,Math.max(.1,+q('#abRisk').value||1)),symbols:qa('.ob-coins input:checked').map(x=>x.value)});
+  const form=()=>({capital:Math.max(100,+q('#abCap').value||10000),risk_pct:Math.min(2,Math.max(.1,+q('#abRisk').value||1)),symbols:qa('.ob-coins input:checked').map(x=>x.value),any_hour:S.nyOnly===false,leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:S.bSize==='musd'&&S.exMarginUsd>0?+S.exMarginUsd:null});
   const save=async(p)=>{ const f=Object.assign(form(),p); if(!f.symbols.length) return msg(T('Pilih minimal satu coin.','Pick at least one coin.'),1); try{ await botSave(f); acRender(); toast(f.enabled===undefined?T('Pengaturan bot disimpan.','Bot settings saved.'):f.enabled?T('Bot server ON. Cek pertama dalam 5 menit.','Server bot on. First check within 5 minutes.'):T('Bot server OFF.','Server bot off.')); }catch(e){ msg(String(e.message||e),1); } };
   q('#abOn').onchange=e=>save({enabled:e.target.checked}); q('#abSave').onclick=()=>save({});
   q('#acSync').onclick=()=>syncNow(true).then(botLoad).then(acRender);
@@ -4465,7 +4466,7 @@ function raPaint(){ const real=acctNow()==='real', cap=q('#pNav>header .cap'), b
   q('#hEq').textContent=usd(eq,0); const hd=q('#hDay'); hd.textContent=today==null?'—':sgn(today,0); hd.className=today==null?'':cls(today);
   if(lbl) lbl.textContent=d.pnl?'This week, realized (Binance)':'Balance (Binance)';
   big.textContent=d.pnl?sgn(d.pnl.week):usd(eq); big.className='big '+(d.pnl?cls(d.pnl.week):'');
-  const rp=S.exRisk||S.riskPct; q('#wRisk').textContent=`${rp}% · ${usd(eq*rp/100,0)}`;
+  q('#wRisk').textContent=typeof sizeLine==='function'?sizeLine(eq):`${S.exRisk||S.riskPct}% · ${usd(eq*(S.exRisk||S.riskPct)/100,0)}`;
   const lim=d.risk?d.risk.maxDailyLossPct:S.daily, dayStart=(+b.wallet||0)-(today||0), lossPct=today<0&&dayStart>0?-today/dayStart*100:0;
   q('#wDD').textContent=`${lossPct.toFixed(2)}% of ${lim}%`; q('#ddBar').style.width=Math.min(100,lim?lossPct/lim*100:0)+'%';
   q('#killTxt').textContent=d.risk&&d.risk.killSwitch?'Kill switch on (server)':`${sgn(today||0,0)} · limit −${usd(dayStart*lim/100,0)}`;
@@ -4577,7 +4578,7 @@ async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.
   saveS(); try{ exFutRender(); }catch(e){} ['#pcRisk','#pcLoss','#pcTrades'].forEach((id,i)=>{ const e=q(id); if(e) e.value=[S.pcRiskUsd,S.pcMaxLoss,S.pcMaxTrades][i]; });
   log(`Bot settings: ${F.size==='musd'?usd(F.musd)+' margin ('+usd(F.musd*F.lev,0)+' position)':F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades · ${S.nyOnly!==false?'New York open only':'any hour'}.`);
   toast(T('Setelan bot disimpan.','Bot settings saved.'));
-  if(AC.user&&AC.bot){ try{ await botSave(Object.assign({any_hour:S.nyOnly===false},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); }catch(e){} } }
+  if(AC.user&&AC.bot){ try{ await botSave(Object.assign({any_hour:S.nyOnly===false,leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:F.size==='musd'&&F.musd>0?F.musd:null},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); }catch(e){} } }
 // entry points: the Risk button, the Day Trade rules line, and the onboarding tour's Help
 const rb=q('#btnRisk'); if(rb){ const adv=rb.cloneNode(true); adv.id='btnRiskAdv'; adv.hidden=true; adv.onclick=rb.onclick; rb.after(adv); rb.textContent=T('Setelan bot','Bot settings'); rb.onclick=open; }
 const pc=q('#pcBox'); if(pc) pc.insertAdjacentHTML('afterbegin',`<button type="button" class="chip-s" id="pcSetup" style="margin-right:8px">${T('Atur ukuran posisi & leverage','Set position size & leverage')}</button>`); if(q('#pcSetup')) q('#pcSetup').onclick=open;

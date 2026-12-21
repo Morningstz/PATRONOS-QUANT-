@@ -216,7 +216,7 @@ function srvToResults(){ try{ if(!AC.trades.length) return; const have=new Set(R
     if(!add) return; REC.paper.sort((a,b)=>b.t-a.t); if(REC.paper.length>REC_MAX) REC.paper.length=REC_MAX; recSave(); if(q('#dlgRes')&&q('#dlgRes').open) resRender();
     toast(T(`${add} trade dari bot server 24/7 masuk ke Results.`,`${add} trade${add>1?'s':''} from the 24/7 server bot added to Results.`)); }catch(e){} }
 window.__obAcct={get:()=>AC,save:p=>botSave(p)};
-async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour}:{},patch,{updated_at:new Date().toISOString()});
+async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour,margin_usd:AC.bot.margin_usd==null?null:+AC.bot.margin_usd,leverage:+AC.bot.leverage||5}:{},patch,{updated_at:new Date().toISOString()});
   const {error}=await AC.sb.from('bot_config').upsert(row); if(error) throw error; await botLoad(); }
 async function acInit(){ if(!onHost()){ acctLabel(); return; }
   try{ const sb=await loadSb(); const {data}=await sb.auth.getSession(); AC.user=data.session?data.session.user:null; acctExec();
@@ -258,6 +258,7 @@ function acRender(){ const B=q('#acBody');
    <section class="ob-bot"><div class="ob-hd"><h4>${T('Bot server 24/7','24/7 server bot')}</h4><label class="ob-sw"><input type="checkbox" id="abOn" ${b.enabled?'checked':''}><span>${b.enabled?T('ON','On'):T('OFF','Off')}</span></label></div>
     <p class="cap">${T('Menjalankan Patronos Day Trade Strategy di server setiap 5 menit, walau aplikasi ditutup. Akun paper terpisah (tidak pernah memakai uang asli).','Runs the Patronos Day Trade Strategy on the server every 5 minutes, even with the app closed. Its own paper account (never real money).')}</p>
     <div class="bx2"><label class="cap">${T('Modal paper (USD)','Paper capital (USD)')}<input id="abCap" type="number" min="100" step="100" value="${+b.capital}"></label><label class="cap">${T('Risiko per trade (%)','Risk per trade (%)')}<input id="abRisk" type="number" min="0.1" max="2" step="0.1" value="${+b.risk_pct}"></label></div>
+    <p class="cap">${S.bSize==='musd'&&S.exMarginUsd>0?T(`Ukuran per trade ikut Setelan bot: margin ${usd2(S.exMarginUsd)} × ${S.lev}× = posisi ${usd2(S.exMarginUsd*S.lev)}. Rugi di stop maksimal 2% modal.`,`Size per trade follows Bot settings: margin ${usd2(S.exMarginUsd)} × ${S.lev}× = position ${usd2(S.exMarginUsd*S.lev)}. Loss at the stop is capped at 2% of capital.`):T('Ukuran per trade: risiko % di atas.','Size per trade: the risk % above.')}</p>
     <div class="ob-coins">${syms.map(s=>`<label class="chip-s"><input type="checkbox" value="${s}" ${(b.symbols||[]).includes(s)?'checked':''}> ${s}</label>`).join('')}</div>
     <div class="ob-stats"><div><span>${T('Trade','Trades')}</span><b>${st.n}</b></div><div><span>Win rate</span><b>${st.n?(st.win*100).toFixed(0)+'%':'—'}</b></div><div><span>P&amp;L</span><b class="${st.pnl>=0?'up':'dn'}">${st.n?usd2(st.pnl):'—'}</b></div><div><span>${T('Total R','Total R')}</span><b>${st.n?st.R.toFixed(2)+'R':'—'}</b></div></div>
     <p class="cap ob-last">${b.last_run?T('Cek terakhir: ','Last check: ')+hm(b.last_run)+' · '+esc(b.last_note||''):b.enabled?T('Menunggu cek pertama (maks. 5 menit).','Waiting for the first check (up to 5 minutes).'):T('Mati.','Off.')}</p>
@@ -265,7 +266,7 @@ function acRender(){ const B=q('#acBody');
     <p class="cap ob-msg" id="abMsg"></p><button type="button" class="btn" id="abSave">${T('Simpan pengaturan bot','Save bot settings')}</button></section>
    <div class="act"><button type="button" class="btn" id="acOut">${T('Keluar','Sign out')}</button><button class="btn amber" value="ok">${T('Tutup','Close')}</button></div>`;
   const msg=(t,bad)=>{ const m=q('#abMsg'); m.textContent=t; m.classList.toggle('bad',!!bad); };
-  const form=()=>({capital:Math.max(100,+q('#abCap').value||10000),risk_pct:Math.min(2,Math.max(.1,+q('#abRisk').value||1)),symbols:qa('.ob-coins input:checked').map(x=>x.value)});
+  const form=()=>({capital:Math.max(100,+q('#abCap').value||10000),risk_pct:Math.min(2,Math.max(.1,+q('#abRisk').value||1)),symbols:qa('.ob-coins input:checked').map(x=>x.value),any_hour:S.nyOnly===false,leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:S.bSize==='musd'&&S.exMarginUsd>0?+S.exMarginUsd:null});
   const save=async(p)=>{ const f=Object.assign(form(),p); if(!f.symbols.length) return msg(T('Pilih minimal satu coin.','Pick at least one coin.'),1); try{ await botSave(f); acRender(); toast(f.enabled===undefined?T('Pengaturan bot disimpan.','Bot settings saved.'):f.enabled?T('Bot server ON. Cek pertama dalam 5 menit.','Server bot on. First check within 5 minutes.'):T('Bot server OFF.','Server bot off.')); }catch(e){ msg(String(e.message||e),1); } };
   q('#abOn').onchange=e=>save({enabled:e.target.checked}); q('#abSave').onclick=()=>save({});
   q('#acSync').onclick=()=>syncNow(true).then(botLoad).then(acRender);
@@ -303,7 +304,7 @@ function raPaint(){ const real=acctNow()==='real', cap=q('#pNav>header .cap'), b
   q('#hEq').textContent=usd(eq,0); const hd=q('#hDay'); hd.textContent=today==null?'—':sgn(today,0); hd.className=today==null?'':cls(today);
   if(lbl) lbl.textContent=d.pnl?'This week, realized (Binance)':'Balance (Binance)';
   big.textContent=d.pnl?sgn(d.pnl.week):usd(eq); big.className='big '+(d.pnl?cls(d.pnl.week):'');
-  const rp=S.exRisk||S.riskPct; q('#wRisk').textContent=`${rp}% · ${usd(eq*rp/100,0)}`;
+  q('#wRisk').textContent=typeof sizeLine==='function'?sizeLine(eq):`${S.exRisk||S.riskPct}% · ${usd(eq*(S.exRisk||S.riskPct)/100,0)}`;
   const lim=d.risk?d.risk.maxDailyLossPct:S.daily, dayStart=(+b.wallet||0)-(today||0), lossPct=today<0&&dayStart>0?-today/dayStart*100:0;
   q('#wDD').textContent=`${lossPct.toFixed(2)}% of ${lim}%`; q('#ddBar').style.width=Math.min(100,lim?lossPct/lim*100:0)+'%';
   q('#killTxt').textContent=d.risk&&d.risk.killSwitch?'Kill switch on (server)':`${sgn(today||0,0)} · limit −${usd(dayStart*lim/100,0)}`;
@@ -415,7 +416,7 @@ async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.
   saveS(); try{ exFutRender(); }catch(e){} ['#pcRisk','#pcLoss','#pcTrades'].forEach((id,i)=>{ const e=q(id); if(e) e.value=[S.pcRiskUsd,S.pcMaxLoss,S.pcMaxTrades][i]; });
   log(`Bot settings: ${F.size==='musd'?usd(F.musd)+' margin ('+usd(F.musd*F.lev,0)+' position)':F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades · ${S.nyOnly!==false?'New York open only':'any hour'}.`);
   toast(T('Setelan bot disimpan.','Bot settings saved.'));
-  if(AC.user&&AC.bot){ try{ await botSave(Object.assign({any_hour:S.nyOnly===false},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); }catch(e){} } }
+  if(AC.user&&AC.bot){ try{ await botSave(Object.assign({any_hour:S.nyOnly===false,leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:F.size==='musd'&&F.musd>0?F.musd:null},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); }catch(e){} } }
 // entry points: the Risk button, the Day Trade rules line, and the onboarding tour's Help
 const rb=q('#btnRisk'); if(rb){ const adv=rb.cloneNode(true); adv.id='btnRiskAdv'; adv.hidden=true; adv.onclick=rb.onclick; rb.after(adv); rb.textContent=T('Setelan bot','Bot settings'); rb.onclick=open; }
 const pc=q('#pcBox'); if(pc) pc.insertAdjacentHTML('afterbegin',`<button type="button" class="chip-s" id="pcSetup" style="margin-right:8px">${T('Atur ukuran posisi & leverage','Set position size & leverage')}</button>`); if(q('#pcSetup')) q('#pcSetup').onclick=open;

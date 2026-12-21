@@ -5,8 +5,18 @@ import { htfContext, isPiv, nyDay, pxStrategy, MODES } from './engine.mjs';
 
 export const DEFAULT_OPT = { rr: 4, minStop: 0.0025, sessionOnly: false, htfMs: 36e5, ltfMs: 3e5, expiry: 20, runner: true, fee: 0.0007 };
 
+/* Dollars lost at the stop for one trade. Fixed margin (ctx.marginUsd x ctx.lev = position) like the desk's Bot settings,
+   capped at ctx.maxRiskUsd (2% of capital); otherwise ctx.riskUsd. */
+export function sizeRisk(ctx, o) {
+  if (ctx.marginUsd > 0 && o && o.entry > 0) {
+    const notional = ctx.marginUsd * (ctx.lev || 5), risk = notional * Math.abs(o.entry - o.sl) / o.entry;
+    return +Math.min(risk, ctx.maxRiskUsd > 0 ? ctx.maxRiskUsd : risk).toFixed(4);
+  }
+  return ctx.riskUsd || 0;
+}
+
 /* cs: closed entry candles {t,o,h,l,c,v,tb} oldest first; h: closed context candles; st: saved state or null;
-   ctx: {riskUsd, tradesToday:[{t,R}], now}. Returns {st, closed:[...], events:[...]} */
+   ctx: {riskUsd | marginUsd+lev+maxRiskUsd, tradesToday:[{t,R}], now}. Returns {st, closed:[...], events:[...]} */
 export function stepSymbol(cs, h, st, ctx = {}, opt = DEFAULT_OPT, mode = MODES.percoco) {
   const closed = [], events = [];
   if (!cs || cs.length < 150) return { st, closed, events: ['not enough candles'] };
@@ -24,7 +34,7 @@ export function stepSymbol(cs, h, st, ctx = {}, opt = DEFAULT_OPT, mode = MODES.
     const bars = t0 => Math.round((c.t - t0) / opt.ltfMs);
     if (order && !pos) { const d = order.dir;
       if (d > 0 ? c.l <= order.entry : c.h >= order.entry) {
-        pos = { ...order, openT: c.t, be: false, part: false, size: 1, realR: 0, sl0: order.sl, riskUsd: ctx.riskUsd || 0 }; order = null; events.push(`filled ${d > 0 ? 'long' : 'short'} @ ${pos.entry}`);
+        pos = { ...order, openT: c.t, be: false, part: false, size: 1, realR: 0, sl0: order.sl, riskUsd: sizeRisk(ctx, order) }; order = null; events.push(`filled ${d > 0 ? 'long' : 'short'} @ ${pos.entry}`);
         if (d > 0 ? c.l <= pos.sl : c.h >= pos.sl) { fin(pos, pos.sl, c, 'Stop loss'); pos = null; } }
       else if ((c.h - order.tp) * d >= 0 || (d > 0 ? c.l <= order.sl : c.h >= order.sl) || bars(order.t0) > opt.expiry) { events.push('order cancelled'); order = null; }
     } else if (pos) { const d = pos.dir;
