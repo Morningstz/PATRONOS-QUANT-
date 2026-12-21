@@ -119,3 +119,9 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 #posEdit{margin:8px 0}
 #tdPosNote{margin:8px 0 0}
 #tdPosNote a{color:var(--amber);font-weight:600}
+#dlgBot .bs-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:10px 0 2px;padding:10px 12px;border:1px solid var(--amber,#E8A33D);border-radius:8px;background:rgba(232,163,61,.08)}
+#dlgBot .bs-sum span{color:var(--muted);font-size:12px;width:100%}
+#dlgBot .bs-sum b{font-size:16px}
+#dlgBot .bs-sum b.amb{color:var(--amber,#E8A33D)}
+#dlgBot .bs-sum i{font-style:normal;color:var(--muted)}
+#dlgBot .bs-sum small{width:100%;color:var(--muted);font-size:12px}

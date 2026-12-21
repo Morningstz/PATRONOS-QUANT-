@@ -327,15 +327,15 @@ function capital(){ const real=acctNow()==='real', r=real&&window.__raData&&wind
   const v=nav(); return {v,avail:v,src:T('Modal paper','Paper capital')}; }
 const seg=(id,opts,val)=>`<div class="seg" id="${id}" role="group">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`;
 const chips=(id,list,suf)=>`<div class="bs-chips" id="${id}">${list.map(v=>`<button type="button" class="chip-s" data-v="${v}">${v}${suf}</button>`).join('')}</div>`;
-function open(){ Object.assign(F,{size:S.bSize||'risk',risk:S.riskPct,mpct:S.bMarginPct||10,usd:S.pcRiskUsd||0,lev:S.lev,follow:S.exLevMode==='binance',margin:S.exMargin||'ISOLATED',loss:S.pcMaxLoss||2,trades:S.pcMaxTrades||3,daily:S.daily,maxPos:S.maxPos,stop:1,ny:S.nyOnly!==false});
+function open(){ Object.assign(F,{size:S.bSize||'musd',musd:S.exMarginUsd>0?S.exMarginUsd:100,risk:S.riskPct,mpct:S.bMarginPct||10,usd:S.pcRiskUsd||0,lev:S.lev,follow:S.exLevMode==='binance',margin:S.exMargin||'ISOLATED',loss:S.pcMaxLoss||2,trades:S.pcMaxTrades||3,daily:S.daily,maxPos:S.maxPos,stop:1,ny:S.nyOnly!==false});
   if(F.size==='usd'&&!(F.usd>0)) F.size='risk'; render(); d.showModal(); }
 function render(){ const real=acctNow()==='real';
   d.innerHTML=`<form method="dialog" class="dl bs">
   <h3>${T('Setelan bot Patronos Day Trade','Patronos Day Trade bot settings')}</h3>
   <p class="cap" id="bsCap"></p>
   <section><h4>1 · ${T('Ukuran posisi','Position size')}</h4>
-   ${seg('bsSize',[['risk',T('Risiko % modal','Risk % of capital')],['margin',T('Margin % modal (seperti Binance)','Margin % of capital (Binance style)')],['usd',T('Risiko tetap $','Fixed risk $')]],F.size)}
-   <div class="bs-row" id="bsSizeRow"></div></section>
+   ${seg('bsSize',[['musd',T('Margin tetap $','Fixed margin $')],['risk',T('Risiko % modal','Risk % of capital')],['margin',T('Margin % modal (seperti Binance)','Margin % of capital (Binance style)')],['usd',T('Risiko tetap $','Fixed risk $')]],F.size)}
+   <div class="bs-row" id="bsSizeRow"></div><div class="bs-sum" id="bsSum" aria-live="polite"></div></section>
   <section><h4>2 · ${T('Leverage dan mode margin','Leverage and margin mode')}</h4>
    ${real?seg('bsFollow',[['1',T('Ikuti setelan Binance per coin','Follow Binance per coin')],['0',T('Atur di sini','Set here')]],F.follow?'1':'0'):''}
    <div id="bsLevBox" ${real&&F.follow?'hidden':''}>
@@ -359,17 +359,22 @@ function render(){ const real=acctNow()==='real';
   <div class="act"><button class="btn" value="cancel">${T('Batal','Cancel')}</button><button type="button" class="btn" id="bsAdv">${T('Setelan lanjutan','Advanced')}</button><button class="btn amber" value="ok" id="bsSave">${T('Simpan','Save')}</button></div></form>`;
   sizeRow(); wire(); calc(); }
 function sizeRow(){ const r=q('#bsSizeRow'), c=capital();
-  if(F.size==='risk') r.innerHTML=`<label for="bsV">${T('Risiko per trade','Risk per trade')}</label><span class="bs-in"><input id="bsV" type="number" min="0.1" max="${MAXR}" step="0.1" value="${F.risk}"><i>% ${T('modal','of capital')}</i></span>
+  if(F.size==='musd') r.innerHTML=`<label for="bsV">${T('Margin per trade','Margin per trade')}</label><span class="bs-in"><input id="bsV" type="number" min="1" step="1" inputmode="decimal" value="${F.musd}"><i>USD</i></span>
+     <div class="bs-chips" id="bsVC">${[10,25,50,100,250,500].map(v=>`<button type="button" class="chip-s" data-v="${v}">$${v}</button>`).join('')}</div>
+     <label for="bsP">${T('Posisi yang masuk','Position that opens')}</label><span class="bs-in"><input id="bsP" type="number" min="1" step="1" inputmode="decimal" value="${Math.round(F.musd*F.lev)}"><i>USD</i></span>
+     <p class="cap">${T('Isi salah satu: margin atau posisi. Posisi = margin × leverage (atur leverage di bagian 2). Rugi di stop tetap dibatasi maks. ','Fill in either one: margin or position. Position = margin × leverage (set leverage in section 2). Loss at the stop is still capped at ')}${MAXR}% ${T('modal.','of capital.')}</p>`;
+  else if(F.size==='risk') r.innerHTML=`<label for="bsV">${T('Risiko per trade','Risk per trade')}</label><span class="bs-in"><input id="bsV" type="number" min="0.1" max="${MAXR}" step="0.1" value="${F.risk}"><i>% ${T('modal','of capital')}</i></span>
      <input type="range" id="bsVR" min="0.1" max="${MAXR}" step="0.1" value="${F.risk}" aria-label="Risk %">${chips('bsVC',[0.5,1,1.5,2],'%')}<p class="cap">${T('Kalau kena stop, rugi selalu sebesar ini. Ukuran posisi dihitung otomatis dari jarak stop.','If the stop is hit you lose this much. The position size is worked out from the stop distance.')}</p>`;
   else if(F.size==='margin') r.innerHTML=`<label for="bsV">${T('Margin per trade','Margin per trade')}</label><span class="bs-in"><input id="bsV" type="number" min="1" max="100" step="1" value="${F.mpct}"><i>% ${T('saldo tersedia','of available')}</i></span>
      <input type="range" id="bsVR" min="1" max="100" step="1" value="${F.mpct}" aria-label="Margin %">${chips('bsVC',[5,10,25,50,75,100],'%')}<p class="cap">${T('Seperti slider persen di Binance: margin × leverage = ukuran posisi. Rugi di stop tetap dibatasi maks. ','Like the percent slider on Binance: margin × leverage = position size. Loss at the stop is still capped at ')}${MAXR}%.</p>`;
   else r.innerHTML=`<label for="bsV">${T('Risiko per trade','Risk per trade')}</label><span class="bs-in"><input id="bsV" type="number" min="1" step="1" value="${F.usd||Math.round((c.v||1000)*.01)}"><i>USD</i></span><p class="cap">${T('Rugi tetap dalam dolar kalau kena stop (maks. ','A fixed dollar loss if the stop is hit (at most ')}${MAXR}% ${T('modal).','of capital).')}</p>`; }
-function val(){ return F.size==='risk'?F.risk:F.size==='margin'?F.mpct:F.usd; }
-function setVal(v){ v=+v; if(!(v>0)) return; if(F.size==='risk') F.risk=Math.min(MAXR,Math.max(.1,v)); else if(F.size==='margin') F.mpct=Math.min(100,Math.max(1,Math.round(v))); else F.usd=v; }
+function val(){ return F.size==='musd'?F.musd:F.size==='risk'?F.risk:F.size==='margin'?F.mpct:F.usd; }
+function setVal(v){ v=+v; if(!(v>0)) return; if(F.size==='musd') F.musd=Math.round(v*100)/100; else if(F.size==='risk') F.risk=Math.min(MAXR,Math.max(.1,v)); else if(F.size==='margin') F.mpct=Math.min(100,Math.max(1,Math.round(v))); else F.usd=v; }
 function wire(){ const sync=()=>{ const v=val(); if(q('#bsV')&&document.activeElement!==q('#bsV')) q('#bsV').value=v; if(q('#bsVR')) q('#bsVR').value=v; q('#bsLev')&&(q('#bsLev').value=F.lev); q('#bsLevR')&&(q('#bsLevR').value=F.lev); calc(); };
   q('#bsSize').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; F.size=b.dataset.v; qa('#bsSize [data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b)); if(F.size==='usd'&&!(F.usd>0)) F.usd=Math.round((capital().v||1000)*.01); sizeRow(); wireSize(); calc(); };
   const wireSize=()=>{ q('#bsV').oninput=e=>{ setVal(e.target.value); if(q('#bsVR')) q('#bsVR').value=val(); calc(); }; if(q('#bsVR')) q('#bsVR').oninput=e=>{ setVal(e.target.value); sync(); };
-    if(q('#bsVC')) q('#bsVC').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ setVal(b.dataset.v); sync(); } }; }; wireSize();
+    if(q('#bsVC')) q('#bsVC').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ setVal(b.dataset.v); sync(); } };
+    if(q('#bsP')) q('#bsP').oninput=e=>{ const v=+e.target.value; if(v>0){ F.musd=Math.round(v/F.lev*100)/100; q('#bsV').value=F.musd; calc(); } }; }; wireSize();
   if(q('#bsFollow')) q('#bsFollow').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; F.follow=b.dataset.v==='1'; render(); };
   if(q('#bsLev')){ const lv=v=>{ v=Math.round(+v); if(v>=1&&v<=125) F.lev=v; }; q('#bsLev').oninput=e=>{ lv(e.target.value); q('#bsLevR').value=F.lev; calc(); }; q('#bsLevR').oninput=e=>{ lv(e.target.value); sync(); };
     q('#bsLevC').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ lv(b.dataset.v); sync(); } };
@@ -383,7 +388,8 @@ function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; con
   q('#bsCap').textContent=`${c.src}: ${C!=null?usd(C):'—'}${acctNow()==='real'?'':' · '+T('mode Paper (uang simulasi)','Paper mode (simulated money)')}`;
   if(C==null){ q('#bsTbl').innerHTML=''; q('#bsWarn').textContent=T('Hubungkan Binance di Venues untuk melihat angka dari saldo asli.','Link Binance in Venues to see numbers from your real balance.'); return; }
   let risk, pos, margin, note=[];
-  if(F.size==='margin'){ margin=(c.avail??C)*F.mpct/100; pos=margin*L; risk=pos*dd; if(risk>C*MAXR/100){ risk=C*MAXR/100; pos=risk/dd; margin=pos/L; note.push(T(`Dikecilkan supaya rugi di stop maks. ${MAXR}% modal (+ biaya).`,`Made smaller so the loss at the stop stays at ${MAXR}% of capital (+ fees).`)); } }
+  if(q('#bsP')&&document.activeElement!==q('#bsP')) q('#bsP').value=Math.round(F.musd*L*100)/100;
+  if(F.size==='margin'||F.size==='musd'){ margin=F.size==='musd'?F.musd:(c.avail??C)*F.mpct/100; pos=margin*L; risk=pos*dd; if(risk>C*MAXR/100){ risk=C*MAXR/100; pos=risk/dd; margin=pos/L; note.push(T(`Dikecilkan supaya rugi di stop maks. ${MAXR}% modal (+ biaya).`,`Made smaller so the loss at the stop stays at ${MAXR}% of capital (+ fees).`)); } }
   else { risk=F.size==='usd'?Math.min(F.usd,C*MAXR/100):C*F.risk/100; if(F.size==='usd'&&F.usd>C*MAXR/100) note.push(T(`Risiko dibatasi ${MAXR}% modal.`,`Risk capped at ${MAXR}% of capital.`)); pos=risk/dd; margin=pos/L;
     if(pos>C*L){ pos=C*L; margin=C; risk=pos*dd; note.push(T('Leverage terlalu kecil untuk ukuran ini; posisi dibatasi modal × leverage.','Leverage is too low for this size; the position is capped at capital × leverage.')); } }
   const fees=pos*.0005*2, liq=F.margin==='ISOLATED'?Math.max(0,1/L-mmr)*100:null;
@@ -398,14 +404,16 @@ function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; con
     +row(T('Untung di target 4R','Profit at the 4R target'),'+'+usd(risk*4-fees)+pctOf(risk*4-fees),'up')
     +row(T('Likuidasi kira-kira','Liquidation, roughly'),liq!=null?`${liq.toFixed(2)}% ${T('dari entry','from entry')}`:T('Cross: tergantung seluruh saldo','Cross: depends on the whole balance'))
     +row(T('Batas rugi harian','Daily loss limit'),'−'+usd(C*F.daily/100)+` · ${F.daily}%`);
+  q('#bsSum').innerHTML=`<span>${T('Setiap trade','Every trade')}</span><b>${T('Margin','Margin')} ${usd(margin)}</b><i>×</i><b>${L}×</b><i>=</i><b class="amb">${T('Posisi','Position')} ${usd(pos,0)}</b><small>${T('Rugi kalau kena stop','Loss if the stop is hit')} ${F.stop}%: −${usd(risk+fees)}</small>`;
   q('#bsWarn').textContent=note.join(' '); q('#bsWarn').classList.toggle('bad',note.some(n=>/Bahaya|Danger|lebih besar|larger/.test(n))); }
 async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.daily; S.pcMaxLoss=Math.round(F.loss); S.pcMaxTrades=Math.round(F.trades);
-  if(F.size==='risk'){ S.riskPct=F.risk; S.exRisk=F.risk; S.exSize='risk'; S.pcRiskUsd=0; }
+  if(F.size==='musd'){ S.exMarginUsd=F.musd; S.exSize='margin'; S.pcRiskUsd=0; }
+  else if(F.size==='risk'){ S.riskPct=F.risk; S.exRisk=F.risk; S.exSize='risk'; S.pcRiskUsd=0; }
   else if(F.size==='margin'){ S.bMarginPct=F.mpct; S.exSize='marginPct'; S.pcRiskUsd=0; }
   else { S.pcRiskUsd=F.usd; S.exSize='riskUsd'; }
   S.lev=F.lev; S.exLev=F.lev; S.exMargin=F.margin; if(acctNow()==='real') S.exLevMode=F.follow?'binance':'fixed';
   saveS(); try{ exFutRender(); }catch(e){} ['#pcRisk','#pcLoss','#pcTrades'].forEach((id,i)=>{ const e=q(id); if(e) e.value=[S.pcRiskUsd,S.pcMaxLoss,S.pcMaxTrades][i]; });
-  log(`Bot settings: ${F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades · ${S.nyOnly!==false?'New York open only':'any hour'}.`);
+  log(`Bot settings: ${F.size==='musd'?usd(F.musd)+' margin ('+usd(F.musd*F.lev,0)+' position)':F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades · ${S.nyOnly!==false?'New York open only':'any hour'}.`);
   toast(T('Setelan bot disimpan.','Bot settings saved.'));
   if(AC.user&&AC.bot){ try{ await botSave(Object.assign({any_hour:S.nyOnly===false},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); }catch(e){} } }
 // entry points: the Risk button, the Day Trade rules line, and the onboarding tour's Help
