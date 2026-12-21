@@ -981,7 +981,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
     </div>
     <div class="strat" style="border-top:1px solid color-mix(in srgb,var(--rule) 60%,transparent);margin-top:8px">
       <div><b>Quant sleeve</b><small id="qGateTxt">Trades only after its signals beat a baseline out of sample</small></div>
-      <div class="seg" id="qSeg" role="group" aria-label="Quant sleeve mode"><button data-q="off">Off</button><button data-q="shadow">Shadow</button><button data-q="live">Allocate</button></div>
+      <div class="seg" id="qSeg" role="group" aria-label="Quant sleeve mode"><button data-q="off">Off</button><button data-q="shadow">Shadow</button><button data-q="live" hidden>Allocate</button></div>
     </div>
     <p class="fine">Shadow mode tracks quant P&amp;L without putting capital behind it.</p>
   </section>
@@ -1868,13 +1868,15 @@ function segSet(id,attr,val){ [...$(id).children].forEach(x=>x.setAttribute('ari
   $('#pcRisk').onchange=e=>{ S.pcRiskUsd=Math.max(0,+e.target.value||0); saveS(); }; $('#pcLoss').onchange=e=>{ S.pcMaxLoss=clamp(+e.target.value||2,1,5); saveS(); }; $('#pcTrades').onchange=e=>{ S.pcMaxTrades=clamp(+e.target.value||3,1,10); saveS(); }; })();
 function pcShow(){ const b=$('#pcBox'); if(b) b.style.display=S.mode==='percoco'?'':'none'; }
 function dayOk(){ const md=activeMode(); if(!md.dayCap) return true; const day=nyDay(Date.now()), td=journal.filter(j=>j.sleeve==='Strategy'&&nyDay(j.t)===day); return td.filter(j=>j.pnl<0).length<(S.pcMaxLoss||md.dayCap[0])&&td.length<(S.pcMaxTrades||md.dayCap[1]); }
+/* James's rule: the bot trades only the Patronos Day Trade Strategy. The quant sleeve may track in shadow, never put capital in. */
+if(S.quant==='live'){ S.quant='shadow'; saveS(); }
 segSet('#presetSeg','preset',S.preset); segSet('#modeSeg','mode',S.mode); pcShow(); segSet('#qSeg','q',S.quant);
 $('#swStrategy').checked=S.strat; $('#optRunner').checked=S.runner; $('#optSession').checked=S.nyOnly!==false;
 $('#swStrategy').onchange=e=>{ S.strat=e.target.checked; saveS(); toast(S.strat?'Patronos Day Trade Strategy on.':'Patronos Day Trade Strategy off. Open trades keep their stops.'); };
 $('#optRunner').onchange=e=>{ S.runner=e.target.checked; saveS(); };
 $('#optSession').onchange=e=>{ S.nyOnly=e.target.checked; S.session=false; saveS(); toast(S.nyOnly?`New York open only: ${nyLocal(570)}–${nyLocal(690)} your time.`:'The bot now looks for setups at any hour. The daily stop still applies.'); try{ rbRender(); }catch(x){} };
 $('#modeSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'); if(!b||b.dataset.mode!=='percoco') return; if(b.dataset.mode==='agent'&&!AG.champ){ toast('The agent has no champion yet. Start the agent below.'); return; } S.mode=b.dataset.mode; saveS(); segSet('#modeSeg','mode',S.mode); pcShow(); toast(S.mode==='agent'?'Trading the agent champion on paper.':`${MODES[S.mode].label} strategy.`); });
-$('#qSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-q]'); if(!b) return; S.quant=b.dataset.q; saveS(); segSet('#qSeg','q',S.quant); toast({off:'Quant sleeve off.',shadow:'Quant sleeve in shadow: P&L tracked, no capital.',live:'Quant sleeve can allocate paper capital when its gate is open.'}[S.quant]); });
+$('#qSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-q]'); if(!b||b.dataset.q==='live') return; S.quant=b.dataset.q; saveS(); segSet('#qSeg','q',S.quant); toast({off:'Quant sleeve off.',shadow:'Quant sleeve in shadow: P&L tracked, no capital.',live:'Quant sleeve can allocate paper capital when its gate is open.'}[S.quant]); });
 $('#presetSeg').addEventListener('click',async e=>{ const b=e.target.closest('[data-preset]'); if(!b||b.dataset.preset===S.preset) return;
   if(positions.length||orders.length){ if(!await confirmDlg('Switch timeframes?','Open positions and orders will be closed so the engine can reload candles.','Switch')) return; [...positions].forEach(p=>closePos(p,M[p.sym].price,'Timeframe switch')); orders=[]; }
   S.preset=b.dataset.preset; saveS(); segSet('#presetSeg','preset',S.preset); loadPreset(); if(feed==='live') openWS(); toast(`Now ${PR().label}.`); });
@@ -3640,6 +3642,7 @@ function bpRestore(){ if(bpRestored) return; const saved=store.get(BP_KEY,null);
   if(!saved||!saved.pos||!saved.pos.length){ bpRestored=true; return; }
   if(!saved.pos.every(p=>M[p.sym]&&M[p.sym].price>0)) return; bpRestored=true; let n=0, shut=0;
   saved.pos.forEach(p=>{ if(positions.some(x=>x.sym===p.sym&&x.sleeve===p.sleeve)) return; positions.push(p); n++; const px=M[p.sym].price;
+    if(p.sleeve==='Quant'&&S.quant!=='live'){ closePos(p,px,'Quant sleeve is off: the bot trades only the Patronos Day Trade Strategy'); shut++; return; }
     if(p.sl&&(p.dir>0?px<=p.sl:px>=p.sl)){ closePos(p,p.sl,'Stop hit while the app was closed'); shut++; }
     else if(p.tp&&(p.dir>0?px>=p.tp:px<=p.tp)){ closePos(p,p.tp,'Target hit while the app was closed'); shut++; } });
   if(n){ log(`Restored ${n} open paper position${n===1?'':'s'} from your last visit${shut?`; ${shut} closed at its stop or target, which was hit while the app was closed`:''}.`,'mut'); toast(`Restored ${n} open paper position${n===1?'':'s'}.`); } }
