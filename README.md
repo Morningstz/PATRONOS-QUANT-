@@ -89,6 +89,24 @@ By default (Venues → Leverage & margin → *Follow Binance*) every futures ord
 ### Live positions on the chart
 Open paper positions and the Binance futures positions (refreshed every 5 s) are shown above the top chart with live P&L, and the Binance entry, stop loss, take profit and liquidation levels are drawn on it.
 
+## My strategy: strategy builder (Dec 2026)
+
+Top bar → **My strategy** (also in the Day Trade rulebook). Build a bot strategy from blocks, backtest it on Binance data next to the built-in Day Trade, and send it to the 24/7 server bot.
+
+| Block | Options |
+| --- | --- |
+| Entry | Patronos Day Trade, trend pullback (EMA), range breakout (Donchian + ATR stop), RSI reversal |
+| Filters | Trend regime: 1h ADX(14) ≥ N and price on the trade's side of the 1h EMA 200 (sits out sideways markets) · 4H confirmation: 4h close and EMA slope agree |
+| Exits | Final target in R, partial take profit (e.g. 50% at 1R) then stop to break-even, ATR trailing stop for the rest, time exit |
+| Size | Confidence score per signal (ADX, 4H, signal quality, volume) scales the base size 0.5–1.5×, never above 2% of capital |
+| Limits | Max losses / trades a day, daily kill switch in R |
+
+- Engine: `bot/spec.mjs` (one file for the desk, the server bot and research; `node bot/extract.mjs` copies it into the Edge Functions, `node builder/build.mjs` into the desk; build order upgrades → onboard → builder → ui).
+- Server: `bot_config.strategy` (null = the original Day Trade bot, unchanged). `bot-tick` sends Telegram alerts (open, TP1, close, kill switch) and, for owners in `BOT_BINANCE_OWNERS` who switched "Send to Binance" on, posts each step to `/api/signal` (`buy`/`sell` with stop, `reduce`, `move_stop`, `close`). The Vercel server keeps its rails: testnet and dry run until `BINANCE_TESTNET` / `SIGNAL_DRY_RUN` are changed there.
+- Edge Function secrets: `TELEGRAM_BOT_TOKEN` (one Patronos bot from @BotFather), `SIGNAL_URL` (`https://<app>/api/signal`), `SIGNAL_SECRET` (same as Vercel), `BOT_BINANCE_OWNERS` (your Supabase user id).
+- `bot-report`: Telegram linking (`/start <code>`), test message, weekly report (pg_cron Mondays 01:00 UTC = 08:00 WIB).
+- `node research/walkforward.mjs 365`: 1-year walk-forward test (re-pick the best variant of the last 90 days every 30 days); results in `research/walkforward-results.md`.
+
 ## Upgrades from competitor research (Dec 2026)
 
 Built after studying 3Commas, Pionex, Cryptohopper, Bitsgap, Hyperliquid/Hyperdash, Binance/Bybit/OKX tools, Freqtrade and Hummingbot.

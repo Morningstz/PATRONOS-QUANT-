@@ -98,3 +98,22 @@ test('telegram notify is skipped when not configured and never throws', async ()
   assert.match(url, /api\.telegram\.org\/bott\/sendMessage/);
   assert.equal((await notify(cfg, 'hi', { fetch: async () => { throw new Error('down'); } })).sent, false);
 });
+
+test('bot position management: reduce takes a share off, move_stop replaces the stop, dry run sends nothing', async () => {
+  const live = { SIGNAL_DRY_RUN: 'false' };
+  const c1 = mockClient(0.01);
+  const a = await run({ secret: 'sig', symbol: 'BTC', action: 'reduce', pct: 50 }, { env: live, client: c1 });
+  assert.equal(a.code, 200);
+  const m = c1.calls.find(x => x[0] === 'market');
+  assert.deepEqual(m.slice(0, 3), ['market', 'BTCUSDT', 'SELL']); assert.equal(m[3], 0.005); assert.equal(m[4], true);
+  const c2 = mockClient(0.01); c2.openAlgos = async () => []; c2.cancelAlgo = async () => null;
+  const b = await run({ secret: 'sig', symbol: 'BTC', action: 'move_stop', sl: 49000 }, { env: live, client: c2 });
+  assert.equal(b.code, 200); assert.ok(c2.calls.some(x => x[0] === 'cond' && x[3] === 'STOP_MARKET' && x[4] === 49000));
+  const c3 = mockClient(0.01);
+  const d = await run({ secret: 'sig', symbol: 'BTC', action: 'reduce', pct: 50 }, { client: c3 });
+  assert.equal(d.body.dryRun, true); assert.equal(c3.calls.length, 0);
+  const bad = await run({ secret: 'sig', symbol: 'BTC', action: 'reduce', pct: 150 }, { env: live });
+  assert.equal(bad.code, 400);
+  const none = await run({ secret: 'sig', symbol: 'BTC', action: 'reduce', pct: 50 }, { env: live, client: mockClient(0) });
+  assert.equal(none.code, 409);
+});

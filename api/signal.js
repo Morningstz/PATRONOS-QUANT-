@@ -10,6 +10,8 @@
    The secret can also come in the x-signal-secret header. It is separate from EXEC_TOKEN because TradingView
    stores the alert text. Same safety rails as /api/order (testnet default, symbol whitelist, notional cap,
    leverage brackets, stop before liquidation, a stop is placed with every entry).
+   Position management (sent by the Patronos 24/7 bot): "action":"reduce","pct":50 (futures, reduce-only market)
+   and "action":"move_stop","sl":<price> (replace the stop: break-even / trailing).
    SIGNAL_DRY_RUN is on by default: the signal is checked and the plan returned, nothing is sent. */
 const crypto = require('crypto');
 const { config } = require('../lib/config');
@@ -44,6 +46,16 @@ async function translate(sig, cfg, client) {
   const act = String(sig.action || sig.side || '').toLowerCase();
   const market = sig.market === 'spot' ? 'spot' : 'futures';
   if (CLOSE.has(act) || (market === 'spot' && SELL.has(act))) return { kind: 'close', body: { market, symbol, action: 'close' } };
+  // Position management from the Patronos 24/7 bot: take part of the profit, or move the stop (break-even / trailing).
+  if (act === 'move_stop') {
+    if (!(numOrNull(sig.sl) > 0)) return { error: 'move_stop needs sl (the new stop price).' };
+    return { kind: 'manage', body: { market, symbol, action: 'move-stop', sl: +sig.sl } };
+  }
+  if (act === 'reduce') {
+    if (market === 'spot') return { error: 'reduce is for futures; spot uses close.' };
+    const pct = numOrNull(sig.pct); if (!(pct > 0 && pct < 100)) return { error: 'reduce needs pct between 0 and 100.' };
+    return { kind: 'reduce', body: { market, symbol, pct } };
+  }
   if (!BUY.has(act) && !SELL.has(act)) return { error: 'action must be buy, sell or close' };
   const side = BUY.has(act) ? 'BUY' : 'SELL', long = side === 'BUY';
 
@@ -91,6 +103,19 @@ async function handler(req, res, deps = {}) {
     const t = await translate(sig, cfg, client);
     if (t.error) { await say(`Rejected: ${t.error}`); return send(res, 400, { error: t.error, testnet: cfg.testnet }); }
     const run = b => (spot ? order.handleSpot(b, cfg, client) : order.handle(b, cfg, client));
+    if (t.kind === 'reduce' || t.kind === 'manage') {
+      const what = t.kind === 'reduce' ? `take ${t.body.pct}% off ${t.body.symbol}` : `move the ${t.body.symbol} stop to ${t.body.sl}`;
+      if (cfg.signal.dryRun) { await say(`Would ${what}.`); return send(res, 200, { dryRun: true, would: t.body, testnet: cfg.testnet }); }
+      let body = t.body;
+      if (t.kind === 'reduce') {
+        const amt = await positionAmt(client, t.body.symbol);
+        if (!amt) { await say(`Nothing to reduce on ${t.body.symbol}.`); return send(res, 409, { error: 'No open position.', testnet: cfg.testnet }); }
+        body = { symbol: t.body.symbol, side: amt > 0 ? 'SELL' : 'BUY', quantity: Math.abs(amt) * t.body.pct / 100, reduceOnly: true };
+      }
+      const [code, out] = await run(body);
+      await say(code < 300 ? `Done: ${what}.` : `Could not ${what}: ${out.error}`);
+      return send(res, code, { ...out, signal: t.kind });
+    }
     if (t.kind === 'close') {
       if (cfg.signal.dryRun) { await say(`Would close ${t.body.symbol}.`); return send(res, 200, { dryRun: true, would: t.body, testnet: cfg.testnet }); }
       const [code, out] = await run(t.body);

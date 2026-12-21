@@ -1,8 +1,13 @@
-// Patronos 24/7 server bot (paper). Called every 5 minutes by pg_cron (see supabase/migrations/*_bot_cron.sql).
-// For each user with the server bot on, it runs the Patronos Day Trade Strategy on closed Binance 5m candles
-// (1h context), exactly like the desk's backtest, and saves orders/positions and closed trades. No exchange keys here.
+// Patronos 24/7 server bot (paper, optionally mirrored to the owner's Binance). Called every 5 minutes by pg_cron
+// (see supabase/migrations/*_bot_cron.sql). For each user with the server bot on:
+//   - bot_config.strategy set  -> that user's own strategy from the builder (spec.mjs stepSpec: filters, partial TP, trailing, confidence sizing)
+//   - bot_config.strategy null -> the original Patronos Day Trade bot (step.mjs), unchanged
+// It saves orders/positions and closed trades, sends Telegram alerts (TELEGRAM_BOT_TOKEN + the user's linked chat) and,
+// for owners listed in BOT_BINANCE_OWNERS who turned "Send to Binance" on, posts each step to /api/signal on Vercel
+// (SIGNAL_URL + SIGNAL_SECRET). The Vercel server keeps its own rails: testnet and dry run unless switched there.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
+import { stepSpec, normSpec, eventText } from './spec.mjs';
 
 const BINANCE = 'https://data-api.binance.vision/api/v3/klines';
 async function klines(sym: string, interval: string, limit: number) {
@@ -12,6 +17,28 @@ async function klines(sym: string, interval: string, limit: number) {
   return toCandles(rows.slice(0, -1)); // drop the candle that is still forming
 }
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+const TG = Deno.env.get('TELEGRAM_BOT_TOKEN') || '';
+async function telegram(chat: number | null, text: string | null) {
+  if (!TG || !chat || !text) return;
+  try { await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(4000),
+    body: JSON.stringify({ chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true }) }); } catch (_) { /* an alert never blocks the bot */ }
+}
+const SIGNAL_URL = Deno.env.get('SIGNAL_URL') || '', SIGNAL_SECRET = Deno.env.get('SIGNAL_SECRET') || '';
+const OWNERS = (Deno.env.get('BOT_BINANCE_OWNERS') || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+async function toBinance(body: Record<string, unknown>) {
+  try { const r = await fetch(SIGNAL_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(15000), body: JSON.stringify({ secret: SIGNAL_SECRET, ...body }) });
+    const j = await r.json().catch(() => ({})); return r.ok ? (j.dryRun ? 'dry run' : 'sent') : `refused: ${j.error || r.status}`; }
+  catch (e) { return 'unreachable: ' + String((e as Error).message || e); }
+}
+/* One bot event -> the matching /api/signal call. */
+function signalFor(ev: any, sym: string, lev: number) {
+  if (ev.k === 'fill') { const dist = Math.abs(ev.px - ev.sl) / ev.px; if (!(dist > 0)) return null;
+    return { symbol: sym, action: ev.dir > 0 ? 'buy' : 'sell', sl: ev.sl, tp: ev.tp ?? undefined, sizeUsd: +(ev.riskUsd / dist).toFixed(2), leverage: lev, id: `bot-${sym}-${ev.t}` }; }
+  if (ev.k === 'partial') return { symbol: sym, action: 'reduce', pct: ev.pct, id: `bot-${sym}-${ev.t}-tp1` };
+  if (ev.k === 'stop') return { symbol: sym, action: 'move_stop', sl: ev.sl, id: `bot-${sym}-${ev.t}-sl` };
+  if (ev.k === 'close') return { symbol: sym, action: 'close', id: `bot-${sym}-${ev.t}-close` };
+  return null;
+}
 
 Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -23,12 +50,12 @@ Deno.serve(async (req) => {
   if (error) return json({ error: error.message }, 500);
   if (!cfgs?.length) return json({ ok: true, users: 0 });
 
-  const syms = [...new Set(cfgs.flatMap((c) => c.symbols as string[]))];
-  const candles: Record<string, { cs: any[]; h: any[] } | { err: string }> = {};
-  await Promise.all(syms.map(async (s) => {
-    try { const [cs, h] = await Promise.all([klines(s, '5m', 401), klines(s, '1h', 301)]); candles[s] = { cs, h }; }
-    catch (e) { candles[s] = { err: String((e as Error).message || e) }; }
-  }));
+  // candles once per coin and timeframe: 5m or 15m entries, 1h context (1000 bars: EMA 200 and 4h trend need history)
+  const need = new Set<string>();
+  for (const c of cfgs) { const tf = c.strategy ? normSpec(c.strategy).tf : '5m'; for (const s of c.symbols as string[]) { need.add(`${s}|${tf}`); need.add(`${s}|1h`); } }
+  const candles: Record<string, any[] | { err: string }> = {};
+  await Promise.all([...need].map(async (k) => { const [s, tf] = k.split('|');
+    try { candles[k] = await klines(s, tf, tf === '1h' ? 1000 : 401); } catch (e) { candles[k] = { err: String((e as Error).message || e) }; } }));
 
   const report: unknown[] = [];
   for (const cfg of cfgs) {
@@ -40,18 +67,40 @@ Deno.serve(async (req) => {
       const history = (tr || []).filter((x) => Date.parse(x.closed_at) > Date.now() - 2 * 864e5).map((x) => ({ t: Date.parse(x.closed_at), R: Number(x.r) }));
       const riskUsd = Math.max(0, equity * Number(cfg.risk_pct) / 100);
       const { data: states } = await db.from('bot_state').select('symbol,state').eq('user_id', cfg.user_id);
+      const spec = cfg.strategy ? normSpec(cfg.strategy) : null;
+      const lev = Number(cfg.leverage) || 5;
+      const toEx = !!(cfg.binance && SIGNAL_URL && SIGNAL_SECRET && OWNERS.includes(String(cfg.user_id).toLowerCase()));
+      const mode = toEx ? 'Paper + Binance' : 'Paper';
       for (const s of cfg.symbols as string[]) {
-        const c = candles[s];
-        if (!c || 'err' in c) { notes.push(`${s}: ${c ? c.err : 'no data'}`); continue; }
-        const prev = states?.find((x) => x.symbol === s)?.state || null;
-        const r = stepSymbol(c.cs, c.h, prev, { riskUsd, marginUsd: Number(cfg.margin_usd) || 0, lev: Number(cfg.leverage) || 5, maxRiskUsd: equity * 0.02, tradesToday: history, canOpen: equity > 0 }, { ...DEFAULT_OPT, anyHour: cfg.any_hour === true });
-        await db.from('bot_state').upsert({ user_id: cfg.user_id, symbol: s, state: r.st, updated_at: new Date().toISOString() });
-        if (r.closed.length) {
-          await db.from('bot_trades').upsert(r.closed.map((t: any) => ({ user_id: cfg.user_id, symbol: s, dir: t.dir, entry: t.entry, exit: t.exit, r: t.R, pnl: t.pnl, why: t.why,
-            opened_at: t.opened ? new Date(t.opened).toISOString() : null, closed_at: new Date(t.t).toISOString() })), { onConflict: 'user_id,symbol,closed_at', ignoreDuplicates: true });
-          r.closed.forEach((t: any) => history.push({ t: t.t, R: t.R }));
+        const cs = candles[`${s}|${spec ? spec.tf : '5m'}`], h = candles[`${s}|1h`];
+        if (!Array.isArray(cs) || !Array.isArray(h)) { notes.push(`${s}: ${(cs as any)?.err || (h as any)?.err || 'no data'}`); continue; }
+        let prev = states?.find((x) => x.symbol === s)?.state || null;
+        const ctx = { riskUsd, marginUsd: Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * 0.02, tradesToday: history, canOpen: equity > 0, sym: s };
+        let closed: any[], st: any, evs: any[] = [], text: string[] = [];
+        if (spec) {
+          // switching engines (or strategies of a different timeframe) starts the coin fresh
+          if (prev && (prev.engine !== 'spec' || prev.tf !== spec.tf)) { if (prev.pos) notes.push(`${s}: open paper position dropped (strategy changed)`); prev = null; }
+          const r = stepSpec(cs, h, prev, spec, ctx); st = { ...r.st, engine: 'spec', tf: spec.tf }; closed = r.closed; evs = r.events;
+          text = evs.filter((e: any) => e.k !== 'skip').map((e: any) => e.k === 'note' ? e.text : `${e.k}${e.why ? ' (' + e.why + ')' : ''}`);
+          const skips = evs.filter((e: any) => e.k === 'skip'); if (skips.length) text.push(`skipped: ${skips[skips.length - 1].why}`);
+        } else {
+          if (prev && prev.engine === 'spec') prev = null;
+          const r = stepSymbol(cs, h, prev, ctx, { ...DEFAULT_OPT, anyHour: cfg.any_hour === true }); st = r.st; closed = r.closed; text = r.events;
+          evs = closed.map((t: any) => ({ k: 'close', t: t.t, sym: s, dir: t.dir, px: t.exit, R: t.R, pnl: t.pnl, why: t.why }));
         }
-        if (r.events.length) notes.push(`${s}: ${r.events.slice(-3).join(', ')}`);
+        await db.from('bot_state').upsert({ user_id: cfg.user_id, symbol: s, state: st, updated_at: new Date().toISOString() });
+        if (closed.length) {
+          await db.from('bot_trades').upsert(closed.map((t: any) => ({ user_id: cfg.user_id, symbol: s, dir: t.dir, entry: t.entry, exit: t.exit, r: t.R, pnl: t.pnl, why: t.why, conf: t.conf ?? null, mult: t.mult ?? null,
+            opened_at: t.opened ? new Date(t.opened).toISOString() : null, closed_at: new Date(t.t).toISOString() })), { onConflict: 'user_id,symbol,closed_at', ignoreDuplicates: true });
+          closed.forEach((t: any) => history.push({ t: t.t, R: t.R }));
+        }
+        // only events from the last 15 minutes go out (a long gap would otherwise replay old ones)
+        const fresh = evs.filter((e: any) => e.t > Date.now() - 15 * 6e4);
+        for (const e of fresh) {
+          await telegram(cfg.telegram_chat, eventText(e, spec, mode));
+          if (toEx) { const b = signalFor(e, s, lev); if (b) text.push(`Binance ${b.action}: ${await toBinance(b)}`); }
+        }
+        if (text.length) notes.push(`${s}: ${text.slice(-3).join(', ')}`);
       }
     } catch (e) { notes.push('error: ' + String((e as Error).message || e)); }
     const note = (notes.join(' · ') || 'Checked, no new setup').slice(0, 500);
