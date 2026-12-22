@@ -3573,7 +3573,8 @@ function pcClick(p){ if(!p||!p.point||PC.tool==='cross') return; const price=PC.
   if(PC.tool==='h'){ list.push({k:'h',price}); store.set('pcDraw',PC.draw); pcDrawings(); }
   else if(PC.tool==='t'){ if(!p.time) return; if(!PC.pending){ PC.pending={time:p.time,price}; toast('Now click the second point of the trend line.'); } else { const a=PC.pending, b={time:p.time,price}; PC.pending=null; if(a.time===b.time) return; list.push({k:'t',a:a.time<b.time?a:b,b:a.time<b.time?b:a}); store.set('pcDraw',PC.draw); pcDrawings(); } } }
 function pcDrawings(){ PC.lines.forEach(l=>{ try{ PC.main.removePriceLine(l); }catch(e){} }); PC.lines=[]; PC.trendSeries.forEach(s=>{ try{ PC.chart.removeSeries(s); }catch(e){} }); PC.trendSeries=[];
-  (PC.draw[PC.sym]||[]).forEach(d=>{ if(d.k==='h') PC.lines.push(PC.main.createPriceLine({price:d.price,color:'#E08A3C',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'✎'}));
+  const okD=d=>d&&(d.k==='h'?d.price>0:d.a&&d.b&&d.a.price>0&&d.b.price>0&&d.a.time<d.b.time); // one bad saved line blanks the whole chart
+  (PC.draw[PC.sym]||[]).filter(okD).forEach(d=>{ if(d.k==='h') PC.lines.push(PC.main.createPriceLine({price:d.price,color:'#E08A3C',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'✎'}));
     else { const s=PC.chart.addLineSeries({color:'#E08A3C',lineWidth:2,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false}); s.setData([{time:d.a.time,value:d.a.price},{time:d.b.time,value:d.b.price}]); PC.trendSeries.push(s); } }); }
 /* live updates */
 function pcStream(){ if(PC.ws){ try{ PC.ws.close(); }catch(e){} PC.ws=null; } if(!PC.live) return;
@@ -3597,7 +3598,7 @@ async function pcLoad(quiet){ const tok=++pcTok, sym=PC.sym, tf=PC.tf, key=sym+t
     if(onHost()) pcRetry('Connection to Binance dropped. Trying again…'); else $('#pcState').textContent=`No ${tf} data for ${sym} offline. Online, the desk loads any Binance symbol and timeframe.`; return; }
   const same=pcShown===key; PC.live=onHost()||feed==='live'; PC.bars=bars; pcShown=key; pcTries=0; pcAt=Date.now(); $('#pcState').textContent='';
   try{ if(!PC.main){ PC.ready=true; pcBuild(); } else { pcSetData(!same); pcDrawings(); } }
-  catch(e){ console.error('pro chart',e); PC.draw[sym]=(PC.draw[sym]||[]).filter(d=>d&&(d.k==='h'?d.price>0:d.a&&d.b&&d.a.time<d.b.time)); try{ pcBuild(); }catch(x){ pcShown=''; pcRetry('The chart hit an error. Loading it again…'); return; } }
+  catch(e){ console.error('pro chart',e); try{ pcBuild(); }catch(x){ pcShown=''; pcRetry('The chart hit an error. Loading it again…'); return; } }
   pcStream(); }
 /* back from the background: fill the candles that were missed */
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&PC.ready&&PC.tab==='pro'&&Date.now()-pcAt>60e3) pcLoad(true); });
