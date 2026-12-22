@@ -138,3 +138,11 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 .srv-pill{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px}
 .srv-pill.unk{background:var(--rule)}
 .srv-last{opacity:.8}
+/* chosen hours (sessions) under the scan picker */
+.ny-pick{grid-template-columns:repeat(3,1fr)}
+@media (max-width:640px){.ny-pick{grid-template-columns:1fr}}
+.ny-sess{display:grid;gap:6px;margin:8px 0 4px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px}
+.ny-sess[hidden]{display:none}
+.ny-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ny-chips small{opacity:.7}
+.ny-chips input[type=time]{font:inherit;background:var(--panel);color:inherit;border:1px solid var(--rule);border-radius:6px;padding:3px 6px}

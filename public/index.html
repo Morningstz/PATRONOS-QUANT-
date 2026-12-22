@@ -679,6 +679,14 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 .srv-pill{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px}
 .srv-pill.unk{background:var(--rule)}
 .srv-last{opacity:.8}
+/* chosen hours (sessions) under the scan picker */
+.ny-pick{grid-template-columns:repeat(3,1fr)}
+@media (max-width:640px){.ny-pick{grid-template-columns:1fr}}
+.ny-sess{display:grid;gap:6px;margin:8px 0 4px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px}
+.ny-sess[hidden]{display:none}
+.ny-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ny-chips small{opacity:.7}
+.ny-chips input[type=time]{font:inherit;background:var(--panel);color:inherit;border:1px solid var(--rule);border-radius:6px;padding:3px 6px}
 </style><!--/ob:css-->
 <!--sb:css--><style id="sbCss">
 /* Strategy builder dialog (#dlgSB), Patronos amber/black palette via the desk's variables */
@@ -1478,6 +1486,7 @@ function pxStrategy(cs,e,htf,mode,opt={}){
   res.conf={fib618:res.retr>=.55&&res.retr<=.72, htfReact:res.htfReact, htfTrend:res.htfTrend===d, session:res.session};
   res.confCount=Object.values(res.conf).filter(Boolean).length;
   if((opt.sessionOnly||(mode.window&&!opt.anyHour)) && !res.session){ if(mode.window) res.reject='outside the NY open'; return res; }
+  if(opt.hoursOk && !opt.hoursOk(cs[e].t)){ res.reject='outside your chosen hours'; return res; }
   if(res.confCount<mode.minConf) return res;
   res.stage=5;
   const entry=mode.midEntry?fvg.mid:fvg.mid+d*.1*(fvg.top-fvg.bot);
@@ -1776,7 +1785,7 @@ function loadPreset(isReplay){
   if(replay) clearInterval(replay.timer);
   if(feed==='replay'||feed==='synthetic') startReplayClock();
 }
-function popt(){ const p=PR(); return {anyHour:S.nyOnly===false,sessionOnly:S.session,minStop:S.minStop,rr:4,htfMs:p.htfMs,ltfMs:p.ltfMs}; }
+function popt(){ const p=PR(); return {anyHour:S.nyOnly===false,hoursOk:S.nyOnly===false&&window.__hoursOk||null,sessionOnly:S.session,minStop:S.minStop,rr:4,htfMs:p.htfMs,ltfMs:p.ltfMs}; }
 function pretrain(){
   const p=PR();
   SYMS.forEach(s=>{ const cs=M[s].ltf, h=M[s].htf; let hi=0, ctx={trend:0};
@@ -2765,7 +2774,7 @@ if(AG.champ&&AG.champ.preset!==S.preset) AG.champ=null;
 S.mode='percoco'; /* the bot trades only the Patronos Day Trade Strategy */
 $('#agAuto').checked=!!S.agentAuto; $('#agAuto').onchange=e=>{ S.agentAuto=e.target.checked; saveS(); };
 function agStage(i){ AG.stage=i; document.querySelectorAll('#agStages .stage').forEach(el=>el.classList.toggle('on',+el.dataset.i===i)); }
-function baseOpt(){ const p=PR(); return {anyHour:S.nyOnly===false,sessionOnly:S.session,htfMs:p.htfMs,ltfMs:p.ltfMs,minStop:S.minStop,rr:4}; }
+function baseOpt(){ const p=PR(); return {anyHour:S.nyOnly===false,hoursOk:S.nyOnly===false&&window.__hoursOk||null,sessionOnly:S.session,htfMs:p.htfMs,ltfMs:p.ltfMs,minStop:S.minStop,rr:4}; }
 function activeMode(){ return S.mode==='agent'&&AG.champ?genomeMode(AG.champ.g):(MODES[S.mode]||MODES.selective); }
 function activeOpt(){ const b=popt(); return S.mode==='agent'&&AG.champ?genomeOpt(AG.champ.g,b):b; }
 function activeRunner(){ return S.mode==='agent'&&AG.champ?AG.champ.g.runner:S.runner; }
@@ -4458,7 +4467,8 @@ async function botLoad(){ if(!AC.sb||!AC.user) return;
   const [c,t]=await Promise.all([AC.sb.from('bot_config').select('*').maybeSingle(),AC.sb.from('bot_trades').select('*').order('closed_at',{ascending:false}).limit(200)]);
   AC.bot=c.data||null; AC.trades=t.data||[]; acctLabel(); srvToResults();
   // the server bot's scan hours win over what this phone last saved, so the app always shows the server's real setting
-  if(AC.bot&&AC.bot.enabled){ const any=AC.bot.strategy&&AC.bot.strategy.hours?AC.bot.strategy.hours==='any':!!AC.bot.any_hour, os=q('#optSession');
+  if(AC.bot&&AC.bot.enabled){ const sp=AC.bot.strategy||{}, ses=sp.hours==='sessions', any=sp.hours?sp.hours!=='ny':!!AC.bot.any_hour, os=q('#optSession');
+    const m=ses?'sessions':'any'; if(S.hoursMode!==m||(ses&&JSON.stringify([sp.sessions||[],sp.custom||{}])!==JSON.stringify([sessList(),hCust()]))){ S.hoursMode=m; if(ses){ S.sessions=(sp.sessions||[]).slice(); S.hCustom=Object.assign({on:false,from:0,to:0},sp.custom||{}); } saveS(); }
     if(os&&(S.nyOnly===false)!==any){ os.checked=!any; os.dispatchEvent(new Event('change')); } }
   dispatchEvent(new Event('patronos:bot'));
   if(!(AC.bot&&AC.bot.enabled)&&!store.get('ob.botNudge',false)){ store.set('ob.botNudge',true); toast(T('Mau paper tetap jalan saat apps ditutup? Buka Akun dan nyalakan Bot server 24/7.','Want paper trading to keep running with the app closed? Open Account and turn on the 24/7 server bot.')); } }
@@ -4469,7 +4479,7 @@ function srvToResults(){ try{ if(!AC.trades.length) return; const have=new Set(R
     toast(T(`${add} trade dari bot server 24/7 masuk ke Results.`,`${add} trade${add>1?'s':''} from the 24/7 server bot added to Results.`)); }catch(e){} }
 window.__obAcct={get:()=>AC,save:p=>botSave(p)};
 async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour,margin_usd:AC.bot.margin_usd==null?null:+AC.bot.margin_usd,leverage:+AC.bot.leverage||5}:{},patch,{updated_at:new Date().toISOString()});
-  if(patch&&'any_hour' in patch&&!('strategy' in patch)&&AC.bot&&AC.bot.strategy) row.strategy=Object.assign({},AC.bot.strategy,{hours:patch.any_hour?'any':'ny'});
+  if(patch&&'any_hour' in patch&&!('strategy' in patch)&&AC.bot&&AC.bot.strategy) row.strategy=Object.assign({},AC.bot.strategy,{hours:patch.any_hour?(AC.bot.strategy.hours==='sessions'?'sessions':'any'):'ny'});
   const {error}=await AC.sb.from('bot_config').upsert(row); if(error) throw error; await botLoad(); }
 async function acInit(){ if(!onHost()){ acctLabel(); return; }
   try{ const sb=await loadSb(); const {data}=await sb.auth.getSession(); AC.user=data.session?data.session.user:null; acctExec();
@@ -4634,8 +4644,8 @@ function wire(){ const sync=()=>{ const v=val(); if(q('#bsV')&&document.activeEl
     q('#bsLevC').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ lv(b.dataset.v); sync(); } };
     q('#bsMargin').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; F.margin=b.dataset.v; qa('#bsMargin [data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b)); calc(); }; }
   [['#bsLoss','loss'],['#bsTrades','trades'],['#bsDaily','daily'],['#bsMax','maxPos'],['#bsStop','stop']].forEach(([id,k])=>q(id).oninput=e=>{ const v=+e.target.value; if(v>0) F[k]=v; calc(); });
-  const nyTxt=()=>{ q('#bsNyTxt').textContent=S.nyOnly!==false?T(`Aturan asli strategi: bot hanya membuka posisi 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} waktu kamu). Tes 90 hari: 27 trade, +7R.`,`The strategy's own rule: the bot only opens trades 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} your time). 90-day test: 27 trades, +7R.`):T('Bot mencari setup yang sama sepanjang hari. Tes 90 hari: 142 trade, menang 20%, +30.8R, drawdown maks 16R. Lebih banyak trade, tapi belum terbukti di live. Batas harian tetap berlaku.','The bot looks for the same setups all day. 90-day test: 142 trades, 20% winners, +30.8R, max drawdown 16R. More trades, but not proven live. Daily limits still apply.'); };
-  nyPaint(); nyTxt(); q('#bsNyPick').addEventListener('click',e=>{ const b=e.target.closest('[data-ny]'); if(!b) return; nySet(b.dataset.ny==='ny'); nyTxt(); calc(); });
+  const nyTxt=()=>{ q('#bsNyTxt').textContent=sessOn()?T(`Bot hanya membuka posisi di jam pilihan: ${sessText()}. Tes 1 tahun London + New York: 257 trade, +28R, drawdown maks 20R. Batas harian tetap berlaku.`,`The bot only opens trades in your chosen hours: ${sessText()}. 1-year test London + New York: 257 trades, +28R, max drawdown 20R. Daily limits still apply.`):S.nyOnly!==false?T(`Aturan asli strategi: bot hanya membuka posisi 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} waktu kamu). Tes 1 tahun: 85 trade, +1.8R.`,`The strategy's own rule: the bot only opens trades 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} your time). 1-year test: 85 trades, +1.8R.`):T('Bot mencari setup yang sama sepanjang hari. Tes 1 tahun: 519 trade, menang 17%, +17R, drawdown maks 57R. Lebih banyak trade, tapi belum terbukti di live. Batas harian tetap berlaku.','The bot looks for the same setups all day. 1-year test: 519 trades, 17% winners, +17R, max drawdown 57R. More trades, but not proven live. Daily limits still apply.'); };
+  nyPaint(); nyTxt(); q('#bsNyPick').addEventListener('click',e=>{ const b=e.target.closest('[data-ny]'); if(!b) return; nyPick(b.dataset.ny); nyTxt(); calc(); });
   q('#bsAdv').onclick=()=>{ d.close(); const b=document.getElementById('btnRiskAdv'); if(b) b.click(); };
   d.onclose=()=>{ if(d.returnValue==='ok') save(); }; }
 function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; const pctOf=x=>C?` · ${(x/C*100).toFixed(x/C<.1?2:1)}% ${T('modal','of capital')}`:'';
@@ -4669,33 +4679,75 @@ async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.
   saveS(); try{ exFutRender(); }catch(e){} ['#pcRisk','#pcLoss','#pcTrades'].forEach((id,i)=>{ const e=q(id); if(e) e.value=[S.pcRiskUsd,S.pcMaxLoss,S.pcMaxTrades][i]; });
   log(`Bot settings: ${F.size==='musd'?usd(F.musd)+' margin ('+usd(F.musd*F.lev,0)+' position)':F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades · ${S.nyOnly!==false?'New York open only':'any hour'}.`);
   toast(T('Setelan bot disimpan.','Bot settings saved.'));
-  if(AC.user&&AC.bot){ try{ await botSave(Object.assign({any_hour:S.nyOnly===false,leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:F.size==='musd'&&F.musd>0?F.musd:null},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); }catch(e){} } }
+  if(AC.user&&AC.bot){ try{ await botSave(Object.assign(hoursPatch(),{leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:F.size==='musd'&&F.musd>0?F.musd:null},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); }catch(e){} } }
 // entry points: the Risk button, the Day Trade rules line, and the onboarding tour's Help
 const rb=q('#btnRisk'); if(rb){ const adv=rb.cloneNode(true); adv.id='btnRiskAdv'; adv.hidden=true; adv.onclick=rb.onclick; rb.after(adv); rb.textContent=T('Setelan bot','Bot settings'); rb.onclick=open; }
 const pc=q('#pcBox'); if(pc) pc.insertAdjacentHTML('afterbegin',`<button type="button" class="chip-s" id="pcSetup" style="margin-right:8px">${T('Atur ukuran posisi & leverage','Set position size & leverage')}</button>`); if(q('#pcSetup')) q('#pcSetup').onclick=open;
 window.__botSetup=open;
 /* Two clear choices for when the bot scans: New York open only (the strategy's rule) or the same strategy 24 hours.
    Same picker in the Strategy panel and in Bot settings. #optSession stays hidden and still drives S.nyOnly. */
+/* Chosen hours (Dec 2026): besides NY open / 24h, the bot can scan only inside the ticked market sessions (each in its own
+   city's time, so summer time is right) and/or a custom window. Same definitions as bot/spec.mjs SESSIONS.
+   S.hoursMode 'sessions' (with S.nyOnly false), S.sessions ['london','newyork'], S.hCustom {on,from,to} in UTC minutes. */
+const SESS={asia:{id:'Asia',tz:'Asia/Tokyo',from:540,to:900},london:{id:'London',tz:'Europe/London',from:480,to:720},newyork:{id:'New York',tz:'America/New_York',from:570,to:960}};
+const _tzf={}; function tzMin(t,tz){ try{ const f=_tzf[tz]=_tzf[tz]||new Intl.DateTimeFormat('en-US',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}); const p=f.formatToParts(new Date(t)); return (+p.find(x=>x.type==='hour').value)*60+(+p.find(x=>x.type==='minute').value); }catch(e){ return Math.floor(t/6e4)%1440; } }
+const hm=m=>{ m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+const tzo=()=>new Date().getTimezoneOffset();
+function tzLocal(tz,m){ const n=Date.now(), d=new Date(n), off=(tzMin(n,tz)-(d.getUTCHours()*60+d.getUTCMinutes())+1440)%1440; return hm(m-off-tzo()); }
+const sessOn=()=>S.nyOnly===false&&S.hoursMode==='sessions';
+const sessList=()=>Array.isArray(S.sessions)?S.sessions.filter(k=>SESS[k]):['london','newyork'];
+const hCust=()=>Object.assign({on:false,from:0,to:0},S.hCustom||{});
+function hoursOk(t){ if(!sessOn()) return true; const inW=(m,a,b)=>a<=b?m>=a&&m<b:m>=a||m<b;
+  for(const k of sessList()){ const x=SESS[k]; if(inW(tzMin(t,x.tz),x.from,x.to)) return true; }
+  const c=hCust(); return !!(c.on&&inW(Math.floor(t/6e4)%1440,c.from,c.to)); }
+window.__hoursOk=t=>hoursOk(t);
+function sessText(){ const b=sessList().map(k=>`${SESS[k].id} ${tzLocal(SESS[k].tz,SESS[k].from)}–${tzLocal(SESS[k].tz,SESS[k].to)}`), c=hCust(); if(c.on) b.push(`${hm(c.from-tzo())}–${hm(c.to-tzo())}`); return b.length?b.join(' + '):T('belum ada jam dipilih','no hours chosen'); }
+/* What the server bot should run for the chosen hours: sessions need a strategy spec (the plain Day Trade if there is none yet). */
+function hoursPatch(){ const any=S.nyOnly===false, b=AC.bot, base=b&&b.strategy?b.strategy:null;
+  if(sessOn()){ let sp=base; try{ if(!sp) sp=SB.normSpec(Object.assign({},SB.DEFAULT_SPEC,{tf:'5m'})); }catch(e){} return Object.assign({any_hour:true},sp?{strategy:Object.assign({},sp,{hours:'sessions',sessions:sessList(),custom:hCust()})}:{}); }
+  return Object.assign({any_hour:any},base?{strategy:Object.assign({},base,{hours:any?'any':'ny'})}:{}); }
+function sessBox(){ const c=hCust(), loc=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
+  return `<div class="ny-sess" ${sessOn()?'':'hidden'}><span class="cap">${T('Scan hanya di sesi ini (jam kamu)','Scan only in these sessions (your time)')}:</span>
+   <div class="ny-chips">${Object.entries(SESS).map(([k,x])=>`<label class="chip-s"><input type="checkbox" data-sess="${k}" ${sessList().includes(k)?'checked':''}> ${x.id} <small>${tzLocal(x.tz,x.from)}–${tzLocal(x.tz,x.to)}</small></label>`).join('')}</div>
+   <div class="ny-chips"><label class="chip-s"><input type="checkbox" data-cust="on" ${c.on?'checked':''}> ${T('Jam sendiri','My own hours')}</label>
+    <input type="time" data-cust="from" value="${hm(c.from-tzo())}" aria-label="${T('Dari','From')}"> – <input type="time" data-cust="to" value="${hm(c.to-tzo())}" aria-label="${T('Sampai','To')}"> <small class="cap">${loc}</small></div>
+   <p class="cap">${T('Tes 1 tahun (Des 2025–Des 2026, BTC/ETH/SOL/XRP): London + New York 257 trade, +28R, drawdown maks 20R. 24 jam 519 trade, +17R, drawdown 57R.','1-year test (Dec 2025–Dec 2026, BTC/ETH/SOL/XRP): London + New York 257 trades, +28R, max drawdown 20R. 24 hours 519 trades, +17R, drawdown 57R.')}</p></div>`; }
+function sessWire(p){ p.addEventListener('change',e=>{ const el=e.target;
+    if(el.dataset.sess){ S.sessions=[...p.querySelectorAll('[data-sess]:checked')].map(x=>x.dataset.sess); }
+    else if(el.dataset.cust){ const c=hCust(), v=x=>{ const [h,m]=String(x||'0:0').split(':'); return ((+h*60+(+m)+tzo())%1440+1440)%1440; };
+      c.on=p.querySelector('[data-cust=on]').checked; c.from=v(p.querySelector('[data-cust=from]').value); c.to=v(p.querySelector('[data-cust=to]').value); S.hCustom=c; }
+    else return;
+    saveS(); nyPaint(); hoursSync(); }); }
+let _hsT=0; function hoursSync(){ clearTimeout(_hsT); _hsT=setTimeout(()=>{ if(AC.user&&AC.bot) botSave(hoursPatch()).then(srvPaint).catch(()=>{}); },600); }
 function nyOpts(){ const w=nyLocal(570)+'–'+nyLocal(690);
   return `<button type="button" data-ny="ny"><b>${T('NY open saja','NY open only')}</b><small>${T(`Scan hanya ${w} (aturan asli strategi). Lebih sedikit trade.`,`Scans only ${w} your time (the strategy's own rule). Fewer trades.`)}</small></button>`+
-    `<button type="button" data-ny="24"><b>${T('Scan 24 jam','Scan 24 hours')}</b><small>${T('Strategi yang sama, cari setup kapan saja. Lebih banyak trade, belum terbukti live.','Same strategy, looks for setups at any hour. More trades, not proven live.')}</small></button>`; }
-function nyPaint(){ const on=S.nyOnly!==false; qa('.ny-pick').forEach(p=>{ if(!p.firstChild) p.innerHTML=nyOpts(); p.setAttribute('role','radiogroup'); p.setAttribute('aria-label',T('Kapan bot scan','When the bot scans'));
-    [...p.querySelectorAll('[data-ny]')].forEach(b=>{ const me=(b.dataset.ny==='ny')===on; b.setAttribute('role','radio'); b.setAttribute('aria-checked',String(me)); }); });
+    `<button type="button" data-ny="24"><b>${T('Scan 24 jam','Scan 24 hours')}</b><small>${T('Strategi yang sama, cari setup kapan saja. Lebih banyak trade, belum terbukti live.','Same strategy, looks for setups at any hour. More trades, not proven live.')}</small></button>`+
+    `<button type="button" data-ny="sess"><b>${T('Jam pilihan','Chosen hours')}</b><small>${T('Hanya di sesi Asia / London / New York yang kamu centang, atau jam sendiri.','Only in the Asia / London / New York sessions you tick, or your own hours.')}</small></button>`; }
+function nyPaint(){ const on=S.nyOnly!==false, cur=on?'ny':sessOn()?'sess':'24'; qa('.ny-pick').forEach(p=>{ if(!p.firstChild) p.innerHTML=nyOpts(); p.setAttribute('role','radiogroup'); p.setAttribute('aria-label',T('Kapan bot scan','When the bot scans'));
+    [...p.querySelectorAll('[data-ny]')].forEach(b=>{ const me=b.dataset.ny===cur; b.setAttribute('role','radio'); b.setAttribute('aria-checked',String(me)); });
+    let sb=p.nextElementSibling; if(!(sb&&sb.classList.contains('ny-sess-w'))){ p.insertAdjacentHTML('afterend','<div class="ny-sess-w"></div>'); sb=p.nextElementSibling; sessWire(sb); }
+    const open=sb.querySelector('.ny-sess'); if(!open||(!open.hidden)!==sessOn()||!sb.contains(document.activeElement)) sb.innerHTML=sessBox(); });
   const st=q('#nyStatus'); if(st){ const off=!S.strat; st.innerHTML=off?T('<b>Bot mati.</b> Tidak ada order baru. Nyalakan tombol di atas untuk mulai.','<b>Bot is off.</b> No new orders. Turn on the switch above to start.')
+    :sessOn()?T(`<b>Bot nyala</b> · scan hanya di jam pilihan: ${sessText()}. Di luar itu bot menunggu.`,`<b>Bot on</b> · scans only in your chosen hours: ${sessText()}. Outside them it waits.`)
     :on?T(`<b>Bot nyala</b> · scan hanya saat NY open, ${nyLocal(570)}–${nyLocal(690)} waktu kamu. Di luar jam itu bot menunggu.`,`<b>Bot on</b> · scans only at the NY open, ${nyLocal(570)}–${nyLocal(690)} your time. Outside those hours it waits.`)
     :T('<b>Bot nyala</b> · scan 24 jam dengan strategi yang sama. Batas harian tetap berlaku.','<b>Bot on</b> · scans 24 hours with the same strategy. Daily limits still apply.'); } }
-function nySet(nyOnly){ const os=q('#optSession'); if(!os) return; if((S.nyOnly!==false)!==nyOnly){ os.checked=nyOnly; os.dispatchEvent(new Event('change')); } nyPaint(); }
+function nySet(nyOnly,mode){ const os=q('#optSession'); if(!os) return; const m=nyOnly?'ny':mode||'any', was=S.hoursMode||'any';
+  S.hoursMode=m==='sessions'?'sessions':'any'; if(m==='sessions'&&!Array.isArray(S.sessions)) S.sessions=['london','newyork'];
+  if((S.nyOnly!==false)!==nyOnly){ os.checked=nyOnly; os.dispatchEvent(new Event('change')); }
+  else if(!nyOnly&&was!==S.hoursMode){ saveS(); hoursSync(); toast(S.hoursMode==='sessions'?T('Bot scan hanya di jam pilihan: ','The bot scans only in your chosen hours: ')+sessText():T('Bot scan 24 jam.','The bot scans 24 hours.')); }
+  nyPaint(); }
+const nyPick=v=>nySet(v==='ny',v==='sess'?'sessions':'any');
 function nyToggle(){ nySet(S.nyOnly===false); }
 { const os=q('#optSession'), lab=os&&os.closest('label'), card=q('#swStrategy')&&q('#swStrategy').closest('.strat');
   if(lab){ lab.hidden=true; lab.style.display='none'; }
   if(card){ const sm=card.querySelector('small'); if(sm) sm.textContent=T('Reaksi dari fair value gap 15m · liquidity sweep · change of character · entry limit di tengah gap baru · stop di balik candle pembentuk gap · target 4R · stop ke break-even saat ekstrem leg tembus · maks. 2 rugi atau 3 trade sehari.','Reaction off a 15m fair value gap · liquidity sweep · change of character · limit entry at the new gap\'s midpoint · stop beyond the candles that built the gap · 4R target · stop to break-even when the leg extreme breaks · max 2 losses or 3 trades a day.');
     const sw=q('#swStrategy'); if(sw) sw.setAttribute('title',T('Bot nyala / mati','Bot on / off'));
     card.insertAdjacentHTML('afterend',`<div class="ny-box"><span class="cap">${T('Kapan bot scan','When the bot scans')}</span><div class="ny-pick" id="nyPick"></div><p class="cap ny-status" id="nyStatus"></p><div class="srv-box" id="srvBox"></div></div>`);
-    q('#nyPick').addEventListener('click',e=>{ const b=e.target.closest('[data-ny]'); if(b) nySet(b.dataset.ny==='ny'); });
+    q('#nyPick').addEventListener('click',e=>{ const b=e.target.closest('[data-ny]'); if(b) nyPick(b.dataset.ny); });
     if(sw) sw.addEventListener('change',nyPaint); }
   const ms=q('#modeSeg'), row=ms&&ms.closest('.subopts'); if(row) row.style.display='none';
   nyPaint(); }
-{ const os=q('#optSession'); if(os) os.addEventListener('change',()=>{ if(AC.user&&AC.bot) botSave({any_hour:S.nyOnly===false}).then(srvPaint).catch(()=>{}); }); }
+{ const os=q('#optSession'); if(os) os.addEventListener('change',()=>{ if(AC.user&&AC.bot) botSave(hoursPatch()).then(srvPaint).catch(()=>{}); }); }
 /* 24/7 server bot: one big ON/OFF switch in the Strategy panel that shows the server's real state (not this phone's copy),
    plus what it scans and when it last checked. The bot in the app stops when the phone locks; this one does not. */
 function srvPaint(){ const box=q('#srvBox'); if(!box) return; const b=AC.bot, on=!!(b&&b.enabled), e=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -4703,10 +4755,10 @@ function srvPaint(){ const box=q('#srvBox'); if(!box) return; const b=AC.bot, on
   if(!AC.user){ box.innerHTML=`<div class="srv-hd"><b>${T('Bot server 24/7','24/7 server bot')}</b><span class="srv-pill unk">${T('Belum masuk','Not signed in')}</span></div>
     <p class="cap">${T('Tetap scan walau HP terkunci. Masuk akun untuk melihat dan menyalakannya.','Keeps scanning with your phone locked. Sign in to see and switch it.')}</p><button type="button" class="btn amber" id="srvIn">${T('Masuk akun','Sign in')}</button>`;
     q('#srvIn').onclick=()=>{ const a=q('#obAcctBtn'); if(a) a.click(); }; return; }
-  const sp=b&&b.strategy||{}, tf=sp.tf||'5m', ctx=tf==='1m'?'15m':'1h', any=sp.hours?sp.hours==='any':!!(b&&b.any_hour);
+  const sp=b&&b.strategy||{}, tf=sp.tf||'5m', ctx=tf==='1m'?'15m':'1h', any=sp.hours?sp.hours!=='ny':!!(b&&b.any_hour), hrs=sp.hours==='sessions'?T('jam pilihan','chosen hours'):any?T('scan 24 jam','scans 24 hours'):T('hanya NY open','NY open only'), hrsE=sp.hours==='sessions'?'chosen hours':any?'scans 24 hours':'NY open only';
   box.innerHTML=`<div class="srv-hd"><b>${T('Bot server 24/7','24/7 server bot')}</b>
     <button type="button" class="srv-sw ${on?'on':'off'}" id="srvSw" role="switch" aria-checked="${on}"><i></i><span>${on?'ON':'OFF'}</span></button></div>
-    <p class="cap">${on?T(`<b>Nyala</b> · ${tf} · ${ctx} · ${any?'scan 24 jam':'hanya NY open'} · uang kertas. Tetap jalan walau HP terkunci.`,`<b>On</b> · ${tf} · ${ctx} · ${any?'scans 24 hours':'NY open only'} · paper money. Keeps running with your phone locked.`)
+    <p class="cap">${on?T(`<b>Nyala</b> · ${tf} · ${ctx} · ${hrs}${sp.exit&&sp.exit.runner&&sp.exit.runner.on?' · runner':''} · uang kertas. Tetap jalan walau HP terkunci.`,`<b>On</b> · ${tf} · ${ctx} · ${hrsE}${sp.exit&&sp.exit.runner&&sp.exit.runner.on?' · runner':''} · paper money. Keeps running with your phone locked.`)
       :T('<b>Mati.</b> Bot hanya jalan saat aplikasi terbuka di layar.','<b>Off.</b> The bot only runs while the app is open on screen.')}</p>
     ${on&&b.last_run?`<p class="cap srv-last">${T('Cek terakhir','Last check')} ${hh(b.last_run)} · ${e(b.last_note||'')}</p>`:''}`;
   q('#srvSw').onclick=async()=>{ const sw=q('#srvSw'); sw.disabled=true;
@@ -4733,16 +4785,39 @@ const ENTRY_TYPES = {
   pullback: { label: 'Trend pullback', note: 'Trend up (fast EMA above slow EMA), price dips to the fast EMA and closes back above it. Mirror for shorts.' },
   breakout: { label: 'Range breakout', note: 'Close beyond the highest high / lowest low of the last N candles. Stop a set number of ATRs away.' },
   reversal: { label: 'RSI reversal', note: 'RSI leaves oversold (long) or overbought (short). Best with the regime filter off.' },
+  // Tested Dec 2026 (research/upgrade-results.md): the trend retest lost in every version (-238R in a year), so it is not offered in the app.
+  retest: { hidden: true, label: 'Trend retest', note: 'With the 1h trend: a level breaks with a strong candle that leaves a gap, then a limit waits where price comes back to test the broken level from the other side.' },
+  combo: { hidden: true, label: 'Day Trade + Trend retest', note: 'Both setups: the Day Trade gap reaction and the trend retest, whichever comes first.' },
 };
+/* Trading hours. 'ny' = New York open 9:30-11:30; 'any' = 24h; 'sessions' = only inside the ticked market sessions
+   (each in its own city's time, so summer time is handled), and/or a custom window in UTC minutes. */
+const SESSIONS = {
+  asia: { label: 'Asia (Tokyo 9:00-15:00)', tz: 'Asia/Tokyo', from: 540, to: 900 },
+  london: { label: 'London (8:00-12:00)', tz: 'Europe/London', from: 480, to: 720 },
+  newyork: { label: 'New York (9:30-16:00)', tz: 'America/New_York', from: 570, to: 960 },
+};
+const _tzF = {};
+function tzMinutes(t, tz) { try { const f = _tzF[tz] = _tzF[tz] || new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const p = f.formatToParts(new Date(t)); return (+p.find(x => x.type === 'hour').value) * 60 + (+p.find(x => x.type === 'minute').value); } catch (e) { return Math.floor(t / 6e4) % 1440; } }
+/* Is time t inside the spec's trading hours? */
+function inHours(spec, t) {
+  if (spec.hours === 'any') return true;
+  if (spec.hours === 'ny') { const m = nyMinutes(t); return m >= 570 && m < 690; }
+  const inWin = (m, a, b) => (a <= b ? m >= a && m < b : m >= a || m < b);
+  for (const k of spec.sessions) { const S = SESSIONS[k]; if (S && inWin(tzMinutes(t, S.tz), S.from, S.to)) return true; }
+  const w = spec.custom; if (w && w.on) { const m = Math.floor(t / 6e4) % 1440; if (inWin(m, w.from, w.to)) return true; }
+  return false;
+}
 const DEFAULT_SPEC = {
   v: 1, name: 'Patronos Day Trade',
   entry: { type: 'daytrade', fast: 20, slow: 50, look: 48, rsiLo: 30, rsiHi: 70, stopAtr: 1.5 },
-  tf: '5m', hours: 'ny', coins: ['BTC', 'ETH', 'SOL', 'XRP'], side: 'both',
+  tf: '5m', hours: 'ny', sessions: [], custom: { on: false, from: 0, to: 0 }, coins: ['BTC', 'ETH', 'SOL', 'XRP'], side: 'both',
+  btc: { on: false },                                // altcoins: no trade against the BTC 1h structure trend
   // Defaults = the original Day Trade bot. The 1-year walk-forward (research/walkforward-results.md, Dec 2026) found the
   // trend filter, 4H filter, partial TP and trailing did not improve it, so they start off and are the user's choice.
   regime: { on: false, adx: 20, ema: 200 },         // 1h ADX(14) >= adx and price on the trade's side of the 1h EMA
   mtf: { on: false, ema: 50 },                       // 4h close and 4h EMA slope agree with the trade
-  exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0 },
+  exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0, runner: { on: false, pct: 50 } },
   size: { conf: { on: false, min: 0.5, max: 1.5 } },
   limits: { losses: 2, trades: 3, dayLossR: 3 },
 };
@@ -4758,15 +4833,25 @@ function normSpec(s) {
     v: 1, name: String(s.name || D.name).slice(0, 60),
     entry: { type: ENTRY_TYPES[e.type] ? e.type : 'daytrade', fast: Math.round(num(e.fast, 20, 3, 100)), slow: Math.round(num(e.slow, 50, 5, 300)),
       look: Math.round(num(e.look, 48, 5, 300)), rsiLo: num(e.rsiLo, 30, 5, 45), rsiHi: num(e.rsiHi, 70, 55, 95), stopAtr: num(e.stopAtr, 1.5, 0.5, 5) },
-    tf: ['1m', '15m'].includes(s.tf) ? s.tf : '5m', hours: s.hours === 'any' ? 'any' : 'ny', coins: coins.length ? coins : D.coins.slice(),
+    tf: ['1m', '15m'].includes(s.tf) ? s.tf : '5m', hours: ['any', 'sessions'].includes(s.hours) ? s.hours : 'ny', coins: coins.length ? coins : D.coins.slice(),
+    sessions: Array.isArray(s.sessions) ? [...new Set(s.sessions.filter(k => SESSIONS[k]))] : [],
+    custom: { on: bool((s.custom || {}).on, false), from: Math.round(num((s.custom || {}).from, 0, 0, 1439)), to: Math.round(num((s.custom || {}).to, 0, 0, 1439)) },
+    btc: { on: bool((s.btc || {}).on, false) },
     side: ['long', 'short'].includes(s.side) ? s.side : 'both',
     regime: { on: bool(r.on, D.regime.on), adx: num(r.adx, 20, 5, 50), ema: Math.round(num(r.ema, 200, 20, 400)) },
     mtf: { on: bool(m.on, D.mtf.on), ema: Math.round(num(m.ema, 50, 10, 200)) },
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
-      be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)) },
+      be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
+      runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
     size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi } },
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50) },
   };
+}
+function hoursText(s) {
+  if (s.hours === 'any') return '24h'; if (s.hours === 'ny') return 'NY open only';
+  const b = s.sessions.map(k => SESSIONS[k].label.split(' (')[0]);
+  if (s.custom.on) { const f = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); b.push(`${f(s.custom.from)}-${f(s.custom.to)} UTC`); }
+  return b.length ? b.join(' + ') : 'no hours chosen';
 }
 /* One line a person can read, for lists, notes and Telegram. */
 function describeSpec(s) {
@@ -4776,8 +4861,10 @@ function describeSpec(s) {
   bits.push(x.rr ? `target ${x.rr}R` : 'no fixed target');
   if (x.partial.on) bits.push(`${x.partial.pct}% off at ${x.partial.at}R`);
   if (x.trail.on) bits.push(`trail ${x.trail.atr} ATR`);
+  if (x.runner.on) bits.push(`${100 - x.runner.pct}% runner on swing points`);
+  if (s.btc.on) bits.push('with the BTC trend');
   if (s.size.conf.on) bits.push(`size ${s.size.conf.min}–${s.size.conf.max}x by confidence`);
-  bits.push(s.hours === 'ny' ? 'NY open only' : '24h');
+  bits.push(hoursText(s));
   return bits.join(' · ');
 }
 
@@ -4831,12 +4918,15 @@ function mtfAt(cx, t, dir) {
 /* ---------- entries: each returns a setup {dir, entry, sl, R, key, market, beLevel?, conf?} or null ---------- */
 function entrySignal(cs, e, cx, htf, spec, ser) {
   const E = spec.entry, c = cs[e], atr = ATR(cs, e, 14);
-  if (E.type === 'daytrade') {
-    const a = pxStrategy(cs, e, htf, MODES.percoco, { rr: spec.exit.rr || 4, minStop: 0.0025, anyHour: spec.hours === 'any' });
-    if (!a || !a.setup) return null; const s = a.setup;
-    return { dir: s.dir, entry: s.entry, sl: s.sl, R: s.R, key: s.key, market: false, beLevel: s.beLevel, q: (s.conf || 0) / 4 };
+  if (E.type === 'daytrade' || E.type === 'combo') {
+    const a = pxStrategy(cs, e, htf, MODES.percoco, { rr: spec.exit.rr || 4, minStop: 0.0025, anyHour: spec.hours !== 'ny' });
+    if (a && a.setup && (spec.hours === 'ny' || inHours(spec, c.t))) { const s = a.setup;
+      return { dir: s.dir, entry: s.entry, sl: s.sl, R: s.R, key: s.key, market: false, beLevel: s.beLevel, q: (s.conf || 0) / 4 }; }
+    if (E.type === 'daytrade') return null;
   }
   if (spec.hours === 'ny') { const m = nyMinutes(c.t); if (m < 570 || m >= 810) return null; }
+  else if (!inHours(spec, c.t)) return null;
+  if (E.type === 'retest' || E.type === 'combo') return retestSignal(cs, e, htf, atr);
   const stop = (d, ref) => ref - d * E.stopAtr * atr;
   if (E.type === 'pullback') {
     const f = ser.fast[e], s = ser.slow[e], fp = ser.fast[e - 1]; if (f == null || s == null || fp == null) return null;
@@ -4859,6 +4949,34 @@ function entrySignal(cs, e, cx, htf, spec, ser) {
     const sl = stop(d, c.c); return { dir: d, entry: c.c, sl, R: Math.abs(c.c - sl), key: c.t, market: true, q: d > 0 ? Math.min(1, (E.rsiLo - Math.min(r0, E.rsiLo)) / 10 + 0.3) : Math.min(1, (Math.max(r0, E.rsiHi) - E.rsiHi) / 10 + 0.3) };
   }
   return null;
+}
+
+/* Trend retest (continuation): the 1h structure trend points one way; on the entry chart a swing level breaks the same way
+   with a strong candle (body >= 50% of range, range >= 0.8 ATR) that leaves a fair value gap; price has not closed back
+   through the level since. Limit order at the level (+0.1 ATR): the retest of the broken level from the other side.
+   Stop 1 ATR beyond the level; break-even once price closes past the high (low) of the move after the break. */
+const RETEST = { look: 36, stopAtr: 1, w: 3 };
+function retestSignal(cs, e, htf, atr) {
+  const d = htf.trend || 0; if (!d || e < 140) return null;
+  const piv = pivots(cs, e - 140, e, RETEST.w), lv = piv.filter(p => p.t === (d > 0 ? 'H' : 'L'));
+  for (let b = e; b >= e - RETEST.look; b--) {
+    let L = null; for (const p of lv) if (p.k <= b - RETEST.w - 1) L = p; if (!L) return null;
+    const c = cs[b], pc = cs[b - 1];
+    if (!((c.c - L.p) * d > 0 && (pc.c - L.p) * d <= 0)) continue;
+    const rg = c.h - c.l; if (!(rg > 0 && Math.abs(c.c - c.o) / rg >= 0.5 && rg >= 0.8 * ATR(cs, b, 14) && (c.c - c.o) * d > 0)) return null;
+    let gap = false; for (let k = b; k <= Math.min(e, b + 2); k++) if (d > 0 ? cs[k].l > cs[k - 2].h : cs[k].h < cs[k - 2].l) gap = true;
+    if (!gap) return null;
+    let legX = c.c; for (let k = b + 1; k <= e; k++) { if ((cs[k].c - L.p) * d <= 0) return null; legX = d > 0 ? Math.max(legX, cs[k].h) : Math.min(legX, cs[k].l); }
+    const entry = L.p + d * 0.1 * atr, sl = L.p - d * RETEST.stopAtr * atr, R = Math.abs(entry - sl);
+    if ((cs[e].c - entry) * d <= 0 || (legX - entry) * d < 1 * R) return null;
+    return { dir: d, entry, sl, R, key: c.t + 1, market: false, beLevel: legX, q: 0.5 };
+  }
+  return null;
+}
+/* BTC trend for altcoins: the structure trend (BOS/CHoCH) of BTC's last closed 1h candles at time t. */
+function btcTrend(btcH, t) {
+  if (!btcH || btcH.length < 40) return 0; let i = btcH.length - 1; while (i >= 0 && btcH[i].t + 36e5 > t) i--;
+  return i >= 30 ? htfContext(btcH, i).trend || 0 : 0;
 }
 
 /* Confidence 0..1 from the trend strength, 4H agreement, the entry's own quality and volume. */
@@ -4898,7 +5016,7 @@ function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
   const ev = (k, c, o) => events.push(Object.assign({ k, t: c.t, sym: ctx.sym }, o));
   const fin = (p, px, c, why) => {
     const gross = p.realR + p.size * (px - p.entry) * p.dir / p.R, R = gross - feeP * p.entry / p.R;
-    const t = { t: c.t, dir: p.dir, entry: p.entry, exit: px, sl0: p.sl0, tp: p.tp, R: +R.toFixed(4), pnl: +(R * (p.riskUsd || 0)).toFixed(2), why: p.part ? why + ' (after partial)' : why,
+    const t = { t: c.t, dir: p.dir, entry: p.entry, exit: px, sl0: p.sl0, tp: p.tp, R: +R.toFixed(4), pnl: +(R * (p.riskUsd || 0)).toFixed(2), why: p.part || p.run ? why + ' (after partial)' : why,
       opened: p.openT, conf: p.conf, mult: p.mult };
     closed.push(t); history.push({ t: c.t, R }); ev('close', c, { dir: p.dir, px, R: t.R, pnl: t.pnl, why: t.why }); return t; };
   let hi = 0;
@@ -4931,7 +5049,13 @@ function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
           if (X.be) { const be = d > 0 ? pos.entry * 1.0004 : pos.entry * 0.9996; if ((be - pos.sl) * d > 0) { pos.sl = be; pos.be = true; } }
           ev('partial', c, { dir: d, px, pct: X.partial.pct, at: X.partial.at, sl: pos.sl });
         }
-        if (pos.tp != null && (d > 0 ? c.h >= pos.tp : c.l <= pos.tp)) { fin(pos, pos.tp, c, `Take profit ${X.rr}R`); pos = null; }
+        if (pos.tp != null && (d > 0 ? c.h >= pos.tp : c.l <= pos.tp)) {
+          if (X.runner.on && !pos.run) { const f = X.runner.pct / 100, px = pos.tp;
+            pos.realR += pos.size * f * X.rr; pos.size = +(pos.size * (1 - f)).toFixed(4); pos.run = true; pos.tp = null;
+            const be = d > 0 ? pos.entry * 1.0004 : pos.entry * 0.9996; if ((be - pos.sl) * d > 0) { pos.sl = be; pos.be = true; }
+            ev('partial', c, { dir: d, px, pct: X.runner.pct, at: X.rr, sl: pos.sl });
+          } else { fin(pos, pos.tp, c, `Take profit ${X.rr}R`); pos = null; }
+        }
         else if (X.maxBars && bars(pos.openT) >= X.maxBars) { fin(pos, c.c, c, 'Time exit'); pos = null; }
       }
     }
@@ -4940,6 +5064,9 @@ function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
       pos.peak = d > 0 ? Math.max(pos.peak, c.c) : Math.min(pos.peak, c.c);
       if (X.legBe && pos.beLevel != null && !pos.be && (c.c - pos.beLevel) * d > 0) { const be = d > 0 ? pos.entry * 1.0004 : pos.entry * 0.9996; if ((be - pos.sl) * d > 0) pos.sl = be; pos.be = true; }
       const armed = X.partial.on ? pos.part : (pos.peak - pos.entry) * d >= pos.R;
+      if (pos.run) { // runner: stop under the last confirmed swing low (above the last swing high for shorts), never backwards
+        const pv = pivots(cs, e - 40, e, 2).filter(p => p.t === (d > 0 ? 'L' : 'H')).pop();
+        if (pv) { const ns = pv.p - d * 0.1 * ATR(cs, e, 14); if ((ns - pos.sl) * d > 0 && (c.c - ns) * d > 0) { pos.sl = ns; pos.trailed = true; } } }
       if (X.trail.on && armed) { const ns = pos.peak - d * X.trail.atr * ATR(cs, e, 14); if ((ns - pos.sl) * d > 0 && (c.c - ns) * d > 0) { pos.sl = ns; pos.trailed = true; } }
       if (pos.sl !== old) ev('stop', c, { dir: d, sl: pos.sl, why: pos.trailed ? 'trail' : 'break-even' });
     }
@@ -4953,6 +5080,7 @@ function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
         let why = '';
         if (spec.side !== 'both' && (spec.side === 'long') !== (d > 0)) why = spec.side + ' only';
         const reg = spec.regime.on ? regimeAt(cx, c.t, d, spec) : null, mt = spec.mtf.on ? mtfAt(cx, c.t, d) : null;
+        if (!why && spec.btc.on && ctx.sym !== 'BTC' && ctx.btcH) { const bt = btcTrend(ctx.btcH, c.t); if (bt === -d) why = 'against the BTC trend'; }
         if (!why && reg && !reg.ok) why = reg.why; if (!why && mt && !mt.ok) why = mt.why;
         if (!why && dayR <= -spec.limits.dayLossR) { why = 'daily loss limit'; if (halt !== dk) { halt = dk; ev('halt', c, { why: `Daily loss limit hit (${dayR.toFixed(2)}R). No new trades until tomorrow (New York day).` }); } }
         if (!why && (td.filter(t => t.R < 0).length >= spec.limits.losses || td.length >= spec.limits.trades)) why = 'daily trade limit';
@@ -5027,7 +5155,7 @@ function walkForward(runs, start, end, train, test, minTrades = 8) {
   return { folds, oos, sum: summarize(oos) };
 }
 
-return {ENTRY_TYPES,DEFAULT_SPEC,normSpec,describeSpec,emaSeries,adxSeries,aggregateTf,prepContext,regimeAt,mtfAt,confidence,sizeMult,riskDollars,SPEC_OPT,ctxTf,TF_MS,stepSpec,backtestSpec,summarize,weeklyText,eventText,walkForward};
+return {ENTRY_TYPES,SESSIONS,inHours,DEFAULT_SPEC,normSpec,hoursText,describeSpec,emaSeries,adxSeries,aggregateTf,prepContext,regimeAt,mtfAt,RETEST,btcTrend,confidence,sizeMult,riskDollars,SPEC_OPT,ctxTf,TF_MS,stepSpec,backtestSpec,summarize,weeklyText,eventText,walkForward};
 })();
 /* Strategy builder: James's own bot strategy, built from blocks, backtested on Binance data and sent to the 24/7 server bot.
    Runs inside the desk script (after the onboarding code), so it can use $, toast, fetchK, M, SYMS and window.__obAcct.
@@ -5056,7 +5184,7 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
   <div class="ob-hd"><h3 id="sbTitle">${T('Strategi bot saya','My bot strategy')}</h3><input id="sbName" value="${e2(s.name)}" maxlength="60" aria-label="Name" class="sb-name"></div>
   <p class="cap">${T('Susun strategi dari blok di bawah, uji di data Binance, lalu kirim ke bot 24/7. Semua batas risiko tetap berlaku (rugi di stop maksimal 2% modal).','Build your strategy from the blocks below, test it on Binance data, then send it to the 24/7 bot. Every risk cap still applies (loss at the stop never above 2% of capital).')}</p>
   <section class="sb-sec"><h4>1 · ${T('Sinyal masuk','Entry signal')}</h4>
-   <div class="sb-cards">${Object.entries(SB.ENTRY_TYPES).map(([k,v])=>`<label class="sb-card ${E.type===k?'on':''}"><input type="radio" name="sbEntry" value="${k}" ${E.type===k?'checked':''}><b>${v.label}</b><span>${v.note}</span></label>`).join('')}</div>
+   <div class="sb-cards">${Object.entries(SB.ENTRY_TYPES).filter(([k,v])=>!v.hidden||E.type===k).map(([k,v])=>`<label class="sb-card ${E.type===k?'on':''}"><input type="radio" name="sbEntry" value="${k}" ${E.type===k?'checked':''}><b>${v.label}</b><span>${v.note}</span></label>`).join('')}</div>
    <div class="sb-row" id="sbEp">${E.type==='pullback'?nIn('sbFast',E.fast,3,100,1,'Fast EMA')+nIn('sbSlow',E.slow,5,300,1,'Slow EMA'):E.type==='breakout'?nIn('sbLook',E.look,5,300,1,T('Candle ke belakang','Candles back'))+nIn('sbStopA',E.stopAtr,.5,5,.1,'Stop (ATR)'):E.type==='reversal'?nIn('sbLo',E.rsiLo,5,45,1,'RSI oversold')+nIn('sbHi',E.rsiHi,55,95,1,'RSI overbought')+nIn('sbStopA',E.stopAtr,.5,5,.1,'Stop (ATR)'):`<span class="cap">${T('Aturan Day Trade bawaan (sweep, CHoCH, gap 50–61.8%).','Built-in Day Trade rules (sweep, CHoCH, 50–61.8% gap).')}</span>`}</div></section>
   <section class="sb-sec"><h4>2 · ${T('Filter','Filters')}</h4>
    <div class="sb-row">${tog('sbReg',s.regime.on,T('Filter tren (diam saat sideways)','Trend filter (sit out sideways markets)'))}${nIn('sbAdx',s.regime.adx,5,50,1,'ADX min (1h)')}${nIn('sbEma',s.regime.ema,20,400,1,'EMA (1h)')}</div>
@@ -5064,15 +5192,18 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
   <section class="sb-sec"><h4>3 · ${T('Keluar','Exits')}</h4>
    <div class="sb-row">${nIn('sbRR',X.rr,0,20,.5,T('Target akhir (R, 0 = tanpa)','Final target (R, 0 = none)'),80)}</div>
    <div class="sb-row">${tog('sbPart',X.partial.on,T('TP bertahap','Partial take profit'))}${nIn('sbPartPct',X.partial.pct,10,90,5,T('% ditutup','% closed'))}${nIn('sbPartAt',X.partial.at,.3,10,.1,T('di (R)','at (R)'))}${tog('sbBe',X.be,T('lalu SL ke break-even','then stop to break-even'))}</div>
+   <div class="sb-row">${tog('sbRun',X.runner.on,T('Runner: di target tutup sebagian, sisanya ikut swing (stop pindah ke break-even)','Runner: close part at the target, let the rest follow swing points (stop to break-even)'))}${nIn('sbRunPct',X.runner.pct,10,90,5,T('% ditutup di target','% closed at target'))}</div>
+   <p class="cap">${T('Tes 1 tahun Day Trade 5m: runner 50% +30R vs +17R tanpa runner (London + New York: +44R vs +28R).','1-year test, Day Trade 5m: 50% runner +30R vs +17R without (London + New York: +44R vs +28R).')}</p>
    <div class="sb-row">${tog('sbTrail',X.trail.on,T('Trailing stop untuk sisanya','Trailing stop for the rest'))}${nIn('sbTrailA',X.trail.atr,.5,10,.1,T('jarak (ATR)','distance (ATR)'))}${nIn('sbMaxB',X.maxBars,0,2000,1,T('Tutup setelah N candle (0 = tidak)','Close after N candles (0 = never)'),80)}</div></section>
   <section class="sb-sec"><h4>4 · ${T('Ukuran posisi','Position size')}</h4>
    <div class="sb-row">${tog('sbConf',s.size.conf.on,T('Skor kepercayaan per sinyal','Confidence score per signal'))}${nIn('sbCMin',s.size.conf.min,.25,1,.05,T('sinyal lemah ×','weak signal ×'))}${nIn('sbCMax',s.size.conf.max,1,2,.05,T('sinyal kuat ×','strong signal ×'))}</div>
    <p class="cap">${T('Ukuran dasar ikut Setelan bot (margin × leverage atau risiko %). Skor dari kekuatan tren (ADX), arah 4H, kualitas sinyal dan volume. Tetap tidak bisa melewati 2% modal.','Base size follows Bot settings (margin × leverage or risk %). The score comes from trend strength (ADX), the 4H direction, signal quality and volume. It can never pass 2% of capital.')}</p></section>
   <section class="sb-sec"><h4>5 · ${T('Batas harian dan pasar','Daily limits and market')}</h4>
    <div class="sb-row">${nIn('sbLoss',s.limits.losses,1,20,1,T('Kalah maks/hari','Max losses/day'))}${nIn('sbTrades',s.limits.trades,1,50,1,T('Trade maks/hari','Max trades/day'))}${nIn('sbDayR',s.limits.dayLossR,.5,50,.5,T('Kill switch harian (−R)','Daily kill switch (−R)'))}</div>
+   ${s.hours==='sessions'?`<div class="sb-row"><span class="cap">${T('Sesi','Sessions')}</span>${Object.entries(SB.SESSIONS).map(([k,v])=>`<label class="chip-s"><input type="checkbox" class="sbSess" value="${k}" ${s.sessions.includes(k)?'checked':''}> ${v.label}</label>`).join('')}</div>`:''}
    <div class="sb-row"><span class="cap">Coin</span>${['BTC','ETH','SOL','XRP'].map(k=>`<label class="chip-s"><input type="checkbox" class="sbCoin" value="${k}" ${s.coins.includes(k)?'checked':''}> ${k}</label>`).join('')}</div>
    <div class="sb-row"><label class="cap sb-n">Timeframe<select id="sbTf"><option value="1m" ${s.tf==='1m'?'selected':''}>1m · 15m context</option><option value="5m" ${s.tf==='5m'?'selected':''}>5m · 1h context</option><option value="15m" ${s.tf==='15m'?'selected':''}>15m · 1h context</option></select></label>
-    <label class="cap sb-n">${T('Jam','Hours')}<select id="sbHours"><option value="ny" ${s.hours==='ny'?'selected':''}>${T('Pembukaan NY saja','NY open only')}</option><option value="any" ${s.hours==='any'?'selected':''}>24h</option></select></label>
+    <label class="cap sb-n">${T('Jam','Hours')}<select id="sbHours"><option value="ny" ${s.hours==='ny'?'selected':''}>${T('Pembukaan NY saja','NY open only')}</option><option value="any" ${s.hours==='any'?'selected':''}>24h</option><option value="sessions" ${s.hours==='sessions'?'selected':''}>${T('Jam pilihan (sesi)','Chosen hours (sessions)')}</option></select></label>
     <label class="cap sb-n">${T('Arah','Side')}<select id="sbSide"><option value="both" ${s.side==='both'?'selected':''}>Long + short</option><option value="long" ${s.side==='long'?'selected':''}>Long only</option><option value="short" ${s.side==='short'?'selected':''}>Short only</option></select></label></div></section>
   <p class="sb-sum" id="sbSum">${e2(SB.describeSpec(s))}</p>
   <section class="sb-sec"><h4>6 · ${T('Uji','Test')}</h4>
@@ -5096,18 +5227,18 @@ function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,
   const type=(q('input[name=sbEntry]:checked')||{}).value||s.entry.type;
   return SB.normSpec({ name:v('sbName').value.trim()||s.name,
     entry:{...s.entry,type,fast:n('sbFast',s.entry.fast),slow:n('sbSlow',s.entry.slow),look:n('sbLook',s.entry.look),rsiLo:n('sbLo',s.entry.rsiLo),rsiHi:n('sbHi',s.entry.rsiHi),stopAtr:n('sbStopA',s.entry.stopAtr)},
-    tf:v('sbTf').value, hours:v('sbHours').value, side:v('sbSide').value, coins:qa('.sbCoin:checked').map(x=>x.value),
+    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, coins:qa('.sbCoin:checked').map(x=>x.value),
     regime:{on:c('sbReg'),adx:n('sbAdx'),ema:n('sbEma')}, mtf:{on:c('sbMtf'),ema:n('sbEma4')},
-    exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB')},
+    exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB'),runner:{on:c('sbRun'),pct:n('sbRunPct')}},
     size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')}}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR')} }); }
 const msg=(t,bad)=>{ const m=q('#sbMsg'); if(m){ m.textContent=t; m.classList.toggle('bad',!!bad); } };
 
 function wire(){
-  d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry', was=SP; SP=read(); if(typeChanged){ if(Object.values(SB.ENTRY_TYPES).some(v=>v.label===was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); }));
+  d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry'||el.id==='sbHours', was=SP; SP=read(); if(typeChanged){ if(Object.values(SB.ENTRY_TYPES).some(v=>v.label===was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); }));
   q('#sbReset').onclick=()=>{ SP=SB.normSpec(SB.DEFAULT_SPEC); LAST=null; render(); msg(T('Kembali ke bawaan. Tekan Simpan untuk menyimpan.','Back to the default. Press Save to keep it.')); };
   q('#sbSaveL').onclick=()=>{ SP=read(); save(SP); msg(T('Tersimpan di perangkat ini.','Saved on this device.')); };
   const sb=q('#sbSaveB'); if(sb) sb.onclick=async()=>{ SP=read(); save(SP); sb.disabled=true;
-    try{ const A=ACX(), code=(A.bot&&A.bot.telegram_code)||rndCode(); await OBA().save({strategy:SP,symbols:SP.coins,any_hour:SP.hours==='any',telegram_code:code,weekly_report:q('#sbWeekly')?q('#sbWeekly').checked:true,binance:q('#sbBin')?q('#sbBin').checked:false});
+    try{ const A=ACX(), code=(A.bot&&A.bot.telegram_code)||rndCode(); await OBA().save({strategy:SP,symbols:SP.coins,any_hour:SP.hours!=='ny',telegram_code:code,weekly_report:q('#sbWeekly')?q('#sbWeekly').checked:true,binance:q('#sbBin')?q('#sbBin').checked:false});
       msg(T('Tersimpan. Bot 24/7 memakai strategi ini mulai cek berikutnya (maks. 5 menit). Nyalakan bot di Akun kalau masih OFF.','Saved. The 24/7 bot uses this strategy from its next check (within 5 minutes). Turn the bot on in Account if it is off.')); render(); }
     catch(e){ msg(String(e.message||e),1); } finally{ sb.disabled=false; } };
   const run=q('#sbRun'); run.onclick=async()=>{ SP=read(); run.disabled=true; run.textContent=T('Memuat data Binance…','Loading Binance data…');

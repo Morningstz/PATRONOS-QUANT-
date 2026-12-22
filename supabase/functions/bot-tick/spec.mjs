@@ -4,7 +4,7 @@
 //   - the 24/7 server bot (supabase/functions/bot-tick, copied there by bot/extract.mjs),
 //   - research/walkforward.mjs (1-year walk-forward test).
 // Pure: candles + state in, new state + closed trades + events out. No network, no clock (ctx.now only).
-import { ATR, RSIat, isPiv, htfContext, nyMinutes, nyDay, MODES, pxStrategy } from './engine.mjs';
+import { ATR, RSIat, isPiv, pivots, htfContext, nyMinutes, nyDay, MODES, pxStrategy } from './engine.mjs';
 
 /* ---------- the spec ---------- */
 export const ENTRY_TYPES = {
@@ -12,16 +12,39 @@ export const ENTRY_TYPES = {
   pullback: { label: 'Trend pullback', note: 'Trend up (fast EMA above slow EMA), price dips to the fast EMA and closes back above it. Mirror for shorts.' },
   breakout: { label: 'Range breakout', note: 'Close beyond the highest high / lowest low of the last N candles. Stop a set number of ATRs away.' },
   reversal: { label: 'RSI reversal', note: 'RSI leaves oversold (long) or overbought (short). Best with the regime filter off.' },
+  // Tested Dec 2026 (research/upgrade-results.md): the trend retest lost in every version (-238R in a year), so it is not offered in the app.
+  retest: { hidden: true, label: 'Trend retest', note: 'With the 1h trend: a level breaks with a strong candle that leaves a gap, then a limit waits where price comes back to test the broken level from the other side.' },
+  combo: { hidden: true, label: 'Day Trade + Trend retest', note: 'Both setups: the Day Trade gap reaction and the trend retest, whichever comes first.' },
 };
+/* Trading hours. 'ny' = New York open 9:30-11:30; 'any' = 24h; 'sessions' = only inside the ticked market sessions
+   (each in its own city's time, so summer time is handled), and/or a custom window in UTC minutes. */
+export const SESSIONS = {
+  asia: { label: 'Asia (Tokyo 9:00-15:00)', tz: 'Asia/Tokyo', from: 540, to: 900 },
+  london: { label: 'London (8:00-12:00)', tz: 'Europe/London', from: 480, to: 720 },
+  newyork: { label: 'New York (9:30-16:00)', tz: 'America/New_York', from: 570, to: 960 },
+};
+const _tzF = {};
+function tzMinutes(t, tz) { try { const f = _tzF[tz] = _tzF[tz] || new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const p = f.formatToParts(new Date(t)); return (+p.find(x => x.type === 'hour').value) * 60 + (+p.find(x => x.type === 'minute').value); } catch (e) { return Math.floor(t / 6e4) % 1440; } }
+/* Is time t inside the spec's trading hours? */
+export function inHours(spec, t) {
+  if (spec.hours === 'any') return true;
+  if (spec.hours === 'ny') { const m = nyMinutes(t); return m >= 570 && m < 690; }
+  const inWin = (m, a, b) => (a <= b ? m >= a && m < b : m >= a || m < b);
+  for (const k of spec.sessions) { const S = SESSIONS[k]; if (S && inWin(tzMinutes(t, S.tz), S.from, S.to)) return true; }
+  const w = spec.custom; if (w && w.on) { const m = Math.floor(t / 6e4) % 1440; if (inWin(m, w.from, w.to)) return true; }
+  return false;
+}
 export const DEFAULT_SPEC = {
   v: 1, name: 'Patronos Day Trade',
   entry: { type: 'daytrade', fast: 20, slow: 50, look: 48, rsiLo: 30, rsiHi: 70, stopAtr: 1.5 },
-  tf: '5m', hours: 'ny', coins: ['BTC', 'ETH', 'SOL', 'XRP'], side: 'both',
+  tf: '5m', hours: 'ny', sessions: [], custom: { on: false, from: 0, to: 0 }, coins: ['BTC', 'ETH', 'SOL', 'XRP'], side: 'both',
+  btc: { on: false },                                // altcoins: no trade against the BTC 1h structure trend
   // Defaults = the original Day Trade bot. The 1-year walk-forward (research/walkforward-results.md, Dec 2026) found the
   // trend filter, 4H filter, partial TP and trailing did not improve it, so they start off and are the user's choice.
   regime: { on: false, adx: 20, ema: 200 },         // 1h ADX(14) >= adx and price on the trade's side of the 1h EMA
   mtf: { on: false, ema: 50 },                       // 4h close and 4h EMA slope agree with the trade
-  exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0 },
+  exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0, runner: { on: false, pct: 50 } },
   size: { conf: { on: false, min: 0.5, max: 1.5 } },
   limits: { losses: 2, trades: 3, dayLossR: 3 },
 };
@@ -37,15 +60,25 @@ export function normSpec(s) {
     v: 1, name: String(s.name || D.name).slice(0, 60),
     entry: { type: ENTRY_TYPES[e.type] ? e.type : 'daytrade', fast: Math.round(num(e.fast, 20, 3, 100)), slow: Math.round(num(e.slow, 50, 5, 300)),
       look: Math.round(num(e.look, 48, 5, 300)), rsiLo: num(e.rsiLo, 30, 5, 45), rsiHi: num(e.rsiHi, 70, 55, 95), stopAtr: num(e.stopAtr, 1.5, 0.5, 5) },
-    tf: ['1m', '15m'].includes(s.tf) ? s.tf : '5m', hours: s.hours === 'any' ? 'any' : 'ny', coins: coins.length ? coins : D.coins.slice(),
+    tf: ['1m', '15m'].includes(s.tf) ? s.tf : '5m', hours: ['any', 'sessions'].includes(s.hours) ? s.hours : 'ny', coins: coins.length ? coins : D.coins.slice(),
+    sessions: Array.isArray(s.sessions) ? [...new Set(s.sessions.filter(k => SESSIONS[k]))] : [],
+    custom: { on: bool((s.custom || {}).on, false), from: Math.round(num((s.custom || {}).from, 0, 0, 1439)), to: Math.round(num((s.custom || {}).to, 0, 0, 1439)) },
+    btc: { on: bool((s.btc || {}).on, false) },
     side: ['long', 'short'].includes(s.side) ? s.side : 'both',
     regime: { on: bool(r.on, D.regime.on), adx: num(r.adx, 20, 5, 50), ema: Math.round(num(r.ema, 200, 20, 400)) },
     mtf: { on: bool(m.on, D.mtf.on), ema: Math.round(num(m.ema, 50, 10, 200)) },
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
-      be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)) },
+      be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
+      runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
     size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi } },
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50) },
   };
+}
+export function hoursText(s) {
+  if (s.hours === 'any') return '24h'; if (s.hours === 'ny') return 'NY open only';
+  const b = s.sessions.map(k => SESSIONS[k].label.split(' (')[0]);
+  if (s.custom.on) { const f = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); b.push(`${f(s.custom.from)}-${f(s.custom.to)} UTC`); }
+  return b.length ? b.join(' + ') : 'no hours chosen';
 }
 /* One line a person can read, for lists, notes and Telegram. */
 export function describeSpec(s) {
@@ -55,8 +88,10 @@ export function describeSpec(s) {
   bits.push(x.rr ? `target ${x.rr}R` : 'no fixed target');
   if (x.partial.on) bits.push(`${x.partial.pct}% off at ${x.partial.at}R`);
   if (x.trail.on) bits.push(`trail ${x.trail.atr} ATR`);
+  if (x.runner.on) bits.push(`${100 - x.runner.pct}% runner on swing points`);
+  if (s.btc.on) bits.push('with the BTC trend');
   if (s.size.conf.on) bits.push(`size ${s.size.conf.min}–${s.size.conf.max}x by confidence`);
-  bits.push(s.hours === 'ny' ? 'NY open only' : '24h');
+  bits.push(hoursText(s));
   return bits.join(' · ');
 }
 
@@ -110,12 +145,15 @@ export function mtfAt(cx, t, dir) {
 /* ---------- entries: each returns a setup {dir, entry, sl, R, key, market, beLevel?, conf?} or null ---------- */
 function entrySignal(cs, e, cx, htf, spec, ser) {
   const E = spec.entry, c = cs[e], atr = ATR(cs, e, 14);
-  if (E.type === 'daytrade') {
-    const a = pxStrategy(cs, e, htf, MODES.percoco, { rr: spec.exit.rr || 4, minStop: 0.0025, anyHour: spec.hours === 'any' });
-    if (!a || !a.setup) return null; const s = a.setup;
-    return { dir: s.dir, entry: s.entry, sl: s.sl, R: s.R, key: s.key, market: false, beLevel: s.beLevel, q: (s.conf || 0) / 4 };
+  if (E.type === 'daytrade' || E.type === 'combo') {
+    const a = pxStrategy(cs, e, htf, MODES.percoco, { rr: spec.exit.rr || 4, minStop: 0.0025, anyHour: spec.hours !== 'ny' });
+    if (a && a.setup && (spec.hours === 'ny' || inHours(spec, c.t))) { const s = a.setup;
+      return { dir: s.dir, entry: s.entry, sl: s.sl, R: s.R, key: s.key, market: false, beLevel: s.beLevel, q: (s.conf || 0) / 4 }; }
+    if (E.type === 'daytrade') return null;
   }
   if (spec.hours === 'ny') { const m = nyMinutes(c.t); if (m < 570 || m >= 810) return null; }
+  else if (!inHours(spec, c.t)) return null;
+  if (E.type === 'retest' || E.type === 'combo') return retestSignal(cs, e, htf, atr);
   const stop = (d, ref) => ref - d * E.stopAtr * atr;
   if (E.type === 'pullback') {
     const f = ser.fast[e], s = ser.slow[e], fp = ser.fast[e - 1]; if (f == null || s == null || fp == null) return null;
@@ -138,6 +176,34 @@ function entrySignal(cs, e, cx, htf, spec, ser) {
     const sl = stop(d, c.c); return { dir: d, entry: c.c, sl, R: Math.abs(c.c - sl), key: c.t, market: true, q: d > 0 ? Math.min(1, (E.rsiLo - Math.min(r0, E.rsiLo)) / 10 + 0.3) : Math.min(1, (Math.max(r0, E.rsiHi) - E.rsiHi) / 10 + 0.3) };
   }
   return null;
+}
+
+/* Trend retest (continuation): the 1h structure trend points one way; on the entry chart a swing level breaks the same way
+   with a strong candle (body >= 50% of range, range >= 0.8 ATR) that leaves a fair value gap; price has not closed back
+   through the level since. Limit order at the level (+0.1 ATR): the retest of the broken level from the other side.
+   Stop 1 ATR beyond the level; break-even once price closes past the high (low) of the move after the break. */
+export const RETEST = { look: 36, stopAtr: 1, w: 3 };
+function retestSignal(cs, e, htf, atr) {
+  const d = htf.trend || 0; if (!d || e < 140) return null;
+  const piv = pivots(cs, e - 140, e, RETEST.w), lv = piv.filter(p => p.t === (d > 0 ? 'H' : 'L'));
+  for (let b = e; b >= e - RETEST.look; b--) {
+    let L = null; for (const p of lv) if (p.k <= b - RETEST.w - 1) L = p; if (!L) return null;
+    const c = cs[b], pc = cs[b - 1];
+    if (!((c.c - L.p) * d > 0 && (pc.c - L.p) * d <= 0)) continue;
+    const rg = c.h - c.l; if (!(rg > 0 && Math.abs(c.c - c.o) / rg >= 0.5 && rg >= 0.8 * ATR(cs, b, 14) && (c.c - c.o) * d > 0)) return null;
+    let gap = false; for (let k = b; k <= Math.min(e, b + 2); k++) if (d > 0 ? cs[k].l > cs[k - 2].h : cs[k].h < cs[k - 2].l) gap = true;
+    if (!gap) return null;
+    let legX = c.c; for (let k = b + 1; k <= e; k++) { if ((cs[k].c - L.p) * d <= 0) return null; legX = d > 0 ? Math.max(legX, cs[k].h) : Math.min(legX, cs[k].l); }
+    const entry = L.p + d * 0.1 * atr, sl = L.p - d * RETEST.stopAtr * atr, R = Math.abs(entry - sl);
+    if ((cs[e].c - entry) * d <= 0 || (legX - entry) * d < 1 * R) return null;
+    return { dir: d, entry, sl, R, key: c.t + 1, market: false, beLevel: legX, q: 0.5 };
+  }
+  return null;
+}
+/* BTC trend for altcoins: the structure trend (BOS/CHoCH) of BTC's last closed 1h candles at time t. */
+export function btcTrend(btcH, t) {
+  if (!btcH || btcH.length < 40) return 0; let i = btcH.length - 1; while (i >= 0 && btcH[i].t + 36e5 > t) i--;
+  return i >= 30 ? htfContext(btcH, i).trend || 0 : 0;
 }
 
 /* Confidence 0..1 from the trend strength, 4H agreement, the entry's own quality and volume. */
@@ -177,7 +243,7 @@ export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
   const ev = (k, c, o) => events.push(Object.assign({ k, t: c.t, sym: ctx.sym }, o));
   const fin = (p, px, c, why) => {
     const gross = p.realR + p.size * (px - p.entry) * p.dir / p.R, R = gross - feeP * p.entry / p.R;
-    const t = { t: c.t, dir: p.dir, entry: p.entry, exit: px, sl0: p.sl0, tp: p.tp, R: +R.toFixed(4), pnl: +(R * (p.riskUsd || 0)).toFixed(2), why: p.part ? why + ' (after partial)' : why,
+    const t = { t: c.t, dir: p.dir, entry: p.entry, exit: px, sl0: p.sl0, tp: p.tp, R: +R.toFixed(4), pnl: +(R * (p.riskUsd || 0)).toFixed(2), why: p.part || p.run ? why + ' (after partial)' : why,
       opened: p.openT, conf: p.conf, mult: p.mult };
     closed.push(t); history.push({ t: c.t, R }); ev('close', c, { dir: p.dir, px, R: t.R, pnl: t.pnl, why: t.why }); return t; };
   let hi = 0;
@@ -210,7 +276,13 @@ export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
           if (X.be) { const be = d > 0 ? pos.entry * 1.0004 : pos.entry * 0.9996; if ((be - pos.sl) * d > 0) { pos.sl = be; pos.be = true; } }
           ev('partial', c, { dir: d, px, pct: X.partial.pct, at: X.partial.at, sl: pos.sl });
         }
-        if (pos.tp != null && (d > 0 ? c.h >= pos.tp : c.l <= pos.tp)) { fin(pos, pos.tp, c, `Take profit ${X.rr}R`); pos = null; }
+        if (pos.tp != null && (d > 0 ? c.h >= pos.tp : c.l <= pos.tp)) {
+          if (X.runner.on && !pos.run) { const f = X.runner.pct / 100, px = pos.tp;
+            pos.realR += pos.size * f * X.rr; pos.size = +(pos.size * (1 - f)).toFixed(4); pos.run = true; pos.tp = null;
+            const be = d > 0 ? pos.entry * 1.0004 : pos.entry * 0.9996; if ((be - pos.sl) * d > 0) { pos.sl = be; pos.be = true; }
+            ev('partial', c, { dir: d, px, pct: X.runner.pct, at: X.rr, sl: pos.sl });
+          } else { fin(pos, pos.tp, c, `Take profit ${X.rr}R`); pos = null; }
+        }
         else if (X.maxBars && bars(pos.openT) >= X.maxBars) { fin(pos, c.c, c, 'Time exit'); pos = null; }
       }
     }
@@ -219,6 +291,9 @@ export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
       pos.peak = d > 0 ? Math.max(pos.peak, c.c) : Math.min(pos.peak, c.c);
       if (X.legBe && pos.beLevel != null && !pos.be && (c.c - pos.beLevel) * d > 0) { const be = d > 0 ? pos.entry * 1.0004 : pos.entry * 0.9996; if ((be - pos.sl) * d > 0) pos.sl = be; pos.be = true; }
       const armed = X.partial.on ? pos.part : (pos.peak - pos.entry) * d >= pos.R;
+      if (pos.run) { // runner: stop under the last confirmed swing low (above the last swing high for shorts), never backwards
+        const pv = pivots(cs, e - 40, e, 2).filter(p => p.t === (d > 0 ? 'L' : 'H')).pop();
+        if (pv) { const ns = pv.p - d * 0.1 * ATR(cs, e, 14); if ((ns - pos.sl) * d > 0 && (c.c - ns) * d > 0) { pos.sl = ns; pos.trailed = true; } } }
       if (X.trail.on && armed) { const ns = pos.peak - d * X.trail.atr * ATR(cs, e, 14); if ((ns - pos.sl) * d > 0 && (c.c - ns) * d > 0) { pos.sl = ns; pos.trailed = true; } }
       if (pos.sl !== old) ev('stop', c, { dir: d, sl: pos.sl, why: pos.trailed ? 'trail' : 'break-even' });
     }
@@ -232,6 +307,7 @@ export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
         let why = '';
         if (spec.side !== 'both' && (spec.side === 'long') !== (d > 0)) why = spec.side + ' only';
         const reg = spec.regime.on ? regimeAt(cx, c.t, d, spec) : null, mt = spec.mtf.on ? mtfAt(cx, c.t, d) : null;
+        if (!why && spec.btc.on && ctx.sym !== 'BTC' && ctx.btcH) { const bt = btcTrend(ctx.btcH, c.t); if (bt === -d) why = 'against the BTC trend'; }
         if (!why && reg && !reg.ok) why = reg.why; if (!why && mt && !mt.ok) why = mt.why;
         if (!why && dayR <= -spec.limits.dayLossR) { why = 'daily loss limit'; if (halt !== dk) { halt = dk; ev('halt', c, { why: `Daily loss limit hit (${dayR.toFixed(2)}R). No new trades until tomorrow (New York day).` }); } }
         if (!why && (td.filter(t => t.R < 0).length >= spec.limits.losses || td.length >= spec.limits.trades)) why = 'daily trade limit';

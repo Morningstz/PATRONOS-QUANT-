@@ -115,6 +115,7 @@ function pxStrategy(cs,e,htf,mode,opt={}){
   res.conf={fib618:res.retr>=.55&&res.retr<=.72, htfReact:res.htfReact, htfTrend:res.htfTrend===d, session:res.session};
   res.confCount=Object.values(res.conf).filter(Boolean).length;
   if((opt.sessionOnly||(mode.window&&!opt.anyHour)) && !res.session){ if(mode.window) res.reject='outside the NY open'; return res; }
+  if(opt.hoursOk && !opt.hoursOk(cs[e].t)){ res.reject='outside your chosen hours'; return res; }
   if(res.confCount<mode.minConf) return res;
   res.stage=5;
   const entry=mode.midEntry?fvg.mid:fvg.mid+d*.1*(fvg.top-fvg.bot);
