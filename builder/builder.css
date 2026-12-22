@@ -16,3 +16,10 @@
 #dlgSB .sb-week pre{white-space:pre-wrap;font-size:12px;margin:4px 0 0}
 #dlgSB .sb-week h4{margin:10px 0 0;font-size:12px}
 @media (max-width:600px){#dlgSB .sb-row{gap:8px}#dlgSB .sb-n input{width:64px!important}}
+/* breathing room on every screen: the dialog itself has padding 0 */
+#dlgSB form.sb{padding:18px 20px;box-sizing:border-box}
+#dlgSB .ob-hd{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#dlgSB .ob-hd h3{margin:0}
+#dlgSB input,#dlgSB select{max-width:100%;box-sizing:border-box}
+#dlgSB .ob-tbl{overflow-x:auto}
+@media (max-width:600px){#dlgSB form.sb{padding:14px 14px 16px}#dlgSB .sb-name{max-width:none;width:100%}#dlgSB .sb-cards{grid-template-columns:1fr 1fr}#dlgSB .sb-card{padding:8px}}

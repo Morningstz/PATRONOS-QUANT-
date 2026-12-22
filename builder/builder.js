@@ -21,7 +21,7 @@ setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.t
 const tog=(id,on,label)=>`<label class="ob-sw sb-sw"><input type="checkbox" id="${id}" ${on?'checked':''}><span>${label}</span></label>`;
 const nIn=(id,v,min,max,step,label,w)=>`<label class="cap sb-n">${label}<input id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${v}" style="width:${w||70}px"></label>`;
 function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=A.bot||{};
-  d.innerHTML=`<form method="dialog" class="sb">
+  d.innerHTML=`<form method="dialog" class="dl sb">
   <div class="ob-hd"><h3 id="sbTitle">${T('Strategi bot saya','My bot strategy')}</h3><input id="sbName" value="${e2(s.name)}" maxlength="60" aria-label="Name" class="sb-name"></div>
   <p class="cap">${T('Susun strategi dari blok di bawah, uji di data Binance, lalu kirim ke bot 24/7. Semua batas risiko tetap berlaku (rugi di stop maksimal 2% modal).','Build your strategy from the blocks below, test it on Binance data, then send it to the 24/7 bot. Every risk cap still applies (loss at the stop never above 2% of capital).')}</p>
   <section class="sb-sec"><h4>1 · ${T('Sinyal masuk','Entry signal')}</h4>
