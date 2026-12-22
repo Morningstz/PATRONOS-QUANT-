@@ -63,8 +63,8 @@ test('confidence sizing stays under the 2% cap; daily kill switch halts new trad
   assert.equal(S.riskDollars({ riskUsd: 100, maxRiskUsd: 120 }, 100, 99, 1.5), 120);
   assert.equal(S.riskDollars({ riskUsd: 100, maxRiskUsd: 200 }, 100, 99, 0.5), 50);
   assert.equal(S.riskDollars({ marginUsd: 100, lev: 5, maxRiskUsd: 200 }, 100, 99, 1), 5);
-  const spec = S.normSpec({}); assert.equal(S.sizeMult(spec, 0), 0.5); assert.equal(S.sizeMult(spec, 1), 1.5);
-  assert.equal(S.sizeMult(S.normSpec({ size: { conf: { on: false } } }), 1), 1);
+  const spec = S.normSpec({ size: { conf: { on: true } } }); assert.equal(S.sizeMult(spec, 0), 0.5); assert.equal(S.sizeMult(spec, 1), 1.5);
+  assert.equal(S.sizeMult(S.normSpec({}), 1), 1);
   const cs = series(3000, 0.0003), h = S.aggregateTf(cs, 3e5, 36e5), now = cs[cs.length - 1].t;
   const st = { lastT: cs[2000].t, order: null, pos: null, used: [] };
   const r = S.stepSpec(cs, h, st, { entry: { type: 'breakout' }, hours: 'any', regime: { on: false }, mtf: { on: false }, limits: { dayLossR: 1, trades: 50, losses: 20 } },

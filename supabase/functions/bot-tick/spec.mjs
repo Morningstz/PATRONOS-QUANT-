@@ -14,13 +14,15 @@ export const ENTRY_TYPES = {
   reversal: { label: 'RSI reversal', note: 'RSI leaves oversold (long) or overbought (short). Best with the regime filter off.' },
 };
 export const DEFAULT_SPEC = {
-  v: 1, name: 'Patronos Day Trade + filters',
+  v: 1, name: 'Patronos Day Trade',
   entry: { type: 'daytrade', fast: 20, slow: 50, look: 48, rsiLo: 30, rsiHi: 70, stopAtr: 1.5 },
   tf: '5m', hours: 'ny', coins: ['BTC', 'ETH', 'SOL', 'XRP'], side: 'both',
-  regime: { on: true, adx: 20, ema: 200 },          // 1h ADX(14) >= adx and price on the trade's side of the 1h EMA
-  mtf: { on: true, ema: 50 },                       // 4h close and 4h EMA slope agree with the trade
-  exit: { rr: 4, partial: { on: true, at: 1, pct: 50 }, be: true, trail: { on: true, atr: 2.5 }, legBe: true, maxBars: 0 },
-  size: { conf: { on: true, min: 0.5, max: 1.5 } },
+  // Defaults = the original Day Trade bot. The 1-year walk-forward (research/walkforward-results.md, Dec 2026) found the
+  // trend filter, 4H filter, partial TP and trailing did not improve it, so they start off and are the user's choice.
+  regime: { on: false, adx: 20, ema: 200 },         // 1h ADX(14) >= adx and price on the trade's side of the 1h EMA
+  mtf: { on: false, ema: 50 },                       // 4h close and 4h EMA slope agree with the trade
+  exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0 },
+  size: { conf: { on: false, min: 0.5, max: 1.5 } },
   limits: { losses: 2, trades: 3, dayLossR: 3 },
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
@@ -39,9 +41,9 @@ export function normSpec(s) {
     side: ['long', 'short'].includes(s.side) ? s.side : 'both',
     regime: { on: bool(r.on, D.regime.on), adx: num(r.adx, 20, 5, 50), ema: Math.round(num(r.ema, 200, 20, 400)) },
     mtf: { on: bool(m.on, D.mtf.on), ema: Math.round(num(m.ema, 50, 10, 200)) },
-    exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, true), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
-      be: bool(x.be, true), trail: { on: bool(tr.on, true), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)) },
-    size: { conf: { on: bool(c.on, true), min: lo, max: hi } },
+    exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
+      be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)) },
+    size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi } },
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50) },
   };
 }

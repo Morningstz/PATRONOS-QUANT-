@@ -72,7 +72,7 @@ function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,
 const msg=(t,bad)=>{ const m=q('#sbMsg'); if(m){ m.textContent=t; m.classList.toggle('bad',!!bad); } };
 
 function wire(){
-  d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry', was=SP; SP=read(); if(typeChanged){ if(/ \+ filters$/.test(was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label+' + filters'; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); }));
+  d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry', was=SP; SP=read(); if(typeChanged){ if(Object.values(SB.ENTRY_TYPES).some(v=>v.label===was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); }));
   q('#sbReset').onclick=()=>{ SP=SB.normSpec(SB.DEFAULT_SPEC); LAST=null; render(); msg(T('Kembali ke bawaan. Tekan Simpan untuk menyimpan.','Back to the default. Press Save to keep it.')); };
   q('#sbSaveL').onclick=()=>{ SP=read(); save(SP); msg(T('Tersimpan di perangkat ini.','Saved on this device.')); };
   const sb=q('#sbSaveB'); if(sb) sb.onclick=async()=>{ SP=read(); save(SP); sb.disabled=true;
@@ -101,7 +101,7 @@ function resHtml(r){ const row=(l,s)=>`<tr><td>${l}</td><td>${s.n}</td><td>${s.n
     :r.mine.R>r.ref.R?T('Lebih baik dari Day Trade bawaan pada periode ini.','Better than the built-in Day Trade over this period.'):T('Belum lebih baik dari Day Trade bawaan pada periode ini.','Not better than the built-in Day Trade over this period.');
   return `<div class="ob-tbl"><table><thead><tr><th>${r.days} ${T('hari','days')}</th><th>Trades</th><th>Win</th><th>Total R</th><th>Avg R</th><th>Max DD</th><th>PF</th></tr></thead><tbody>
    ${row('<b>'+e2(r.spec)+'</b>',r.mine)}${row(T('Day Trade bawaan','Built-in Day Trade'),r.ref)}${Object.entries(r.per).map(([k,s])=>row('&nbsp;&nbsp;'+k,s)).join('')}</tbody></table></div>
-   <p class="cap">${verdict} ${r.sample?T('(Sebagian coin memakai data contoh.)','(Some coins used sample data.)'):''} ${T('Biaya 0,07% sudah dihitung. Walk-forward 1 tahun ada di laporan riset.','0.07% fees included. The 1-year walk-forward test is in the research report.')}</p>`; }
+   <p class="cap">${verdict} ${r.sample?T('(Sebagian coin memakai data contoh.)','(Some coins used sample data.)'):''} ${T('Biaya 0,07% sudah dihitung. Uji walk-forward 1 tahun (Des 2026): belum ada kombinasi yang untung di luar sampel, jadi tetap di paper/testnet.','0.07% fees included. 1-year walk-forward test (Dec 2026): no combination made money out of sample yet, so stay on paper/testnet.')}</p>`; }
 
 /* ---------- weekly report (server bot trades) ---------- */
 function week(){ const el=q('#sbWeek'); if(!el) return; const A=ACX(); const tr=(A.trades||[]).map(x=>({t:Date.parse(x.closed_at),R:+x.r,pnl:+x.pnl,sym:x.symbol}));
