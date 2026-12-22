@@ -274,7 +274,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
 .chartbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-2px 0 8px;flex-wrap:wrap}
 .chartbar .seg button{padding:5px 10px}
 .cbtns{display:flex;gap:6px}
-.cchart{height:420px;border-radius:3px;cursor:crosshair;touch-action:none}
+.cchart{height:420px;border-radius:3px;cursor:crosshair;touch-action:pan-y}
 body.chartbig .cchart{height:min(78vh,820px)}
 .agstages{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
 .agstats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
@@ -2052,7 +2052,7 @@ $('#btnCSV').onclick=async()=>{ if(!journal.length){ toast('No closed trades to 
 /* ---------- render loop (DOM) ---------- */
 let sel=store.get('sel','BTC');
 $('#symTabs').innerHTML=SYMS.map(s=>`<button data-sym="${s}" aria-pressed="${s===sel}">${s}<i class="dot" id="sd_${s}"></i></button>`).join('');
-$('#symTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-sym]'); if(!b) return; sel=b.dataset.sym; CH.anim=performance.now(); CH.off=0; store.set('sel',sel); [...$('#symTabs').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); renderSlow(); });
+$('#symTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-sym]'); if(!b) return; if(b.dataset.sym!==sel){ CH.ys=null; CH.yc=null; } /* a hand-set price scale belongs to one coin */ sel=b.dataset.sym; CH.anim=performance.now(); CH.off=0; store.set('sel',sel); [...$('#symTabs').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); renderSlow(); });
 const STEPS=['Change of character','Gap from the move','At 61.8% retracement','Higher timeframe agrees','Confluence','Order'];
 $('#loop').innerHTML=STEPS.map((s,i)=>`<div class="step"><i>${i+1}</i><span>${s.split(' ')[0]}</span></div>`).join('');
 const FN=['Changes of character','Gap from the move','At 61.8%','HTF agrees','Confluence met','Orders'];
@@ -2175,7 +2175,9 @@ $('#research').remove();
 const CV=[];
 function reg(id,draw){ const c=document.getElementById(id); const o={c,ctx:c.getContext('2d'),draw,w:0,h:0,vis:true};
   const fit=()=>{ const r=c.getBoundingClientRect(), d=Math.min(devicePixelRatio||1,2); o.w=r.width; o.h=r.height; c.width=Math.max(1,Math.round(r.width*d)); c.height=Math.max(1,Math.round(r.height*d)); o.ctx.setTransform(d,0,0,d,0,0); };
-  new ResizeObserver(fit).observe(c); new IntersectionObserver(es=>es.forEach(e=>o.vis=e.isIntersecting)).observe(c); o.fit=fit; c.addEventListener('contextrestored',fit); fit(); CV.push(o); return o; }
+  /* resizing clears a canvas after this frame was drawn: only when the size really changed, and draw again at once so it never blinks */
+  const refit=()=>{ const r=c.getBoundingClientRect(), d=Math.min(devicePixelRatio||1,2); if(c.width===Math.max(1,Math.round(r.width*d))&&c.height===Math.max(1,Math.round(r.height*d))) return; fit(); if(o.w>2&&o.vis&&feed!=='connecting') try{ o.draw(o,performance.now()/1000); }catch(e){ fit(); } };
+  new ResizeObserver(refit).observe(c); new IntersectionObserver(es=>es.forEach(e=>o.vis=e.isIntersecting)).observe(c); o.fit=fit; c.addEventListener('contextrestored',fit); fit(); CV.push(o); return o; }
 /* Android drops canvas memory in the background: set every canvas up again when the desk is back on screen. */
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) CV.forEach(o=>{ try{ o.fit(); }catch(e){} }); });
 function text(ctx,s,x,y,col,size=10,align='left',weight=500,font='mono'){ ctx.fillStyle=col; ctx.font=`${weight} ${size}px ${font==='mono'?'"Geist Mono",ui-monospace,monospace':'"Schibsted Grotesk",system-ui,sans-serif'}`; ctx.textAlign=align; ctx.fillText(s,x,y); }
@@ -2634,7 +2636,7 @@ const CH={tf:store.get('chartTf',null)||PR().ltf,zoom:0,off:0,anim:performance.n
 const defZoom=()=>innerWidth<720?56:96;
 const tfLab=t=>t==='1d'?'1D':t;
 $('#tfSeg').innerHTML=TFS.map(t=>`<button data-tf="${t}">${tfLab(t)}</button>`).join('');
-function setTf(t){ CH.tf=t; store.set('chartTf',t); CH.off=0; CH.anim=performance.now(); segSet('#tfSeg','tf',t); }
+function setTf(t){ CH.ys=null; CH.yc=null; CH.tf=t; store.set('chartTf',t); CH.off=0; CH.anim=performance.now(); segSet('#tfSeg','tf',t); }
 setTf(TFS.includes(CH.tf)?CH.tf:'5m');
 $('#tfSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-tf]'); if(b) setTf(b.dataset.tf); });
 $('#czIn').onclick=()=>{ CH.zoom=Math.max(10,Math.round((CH.zoom||defZoom())*.75)); };
@@ -2696,7 +2698,7 @@ reg('cvSetup',(o,t)=>{
   const bg=ctx.createRadialGradient(w*.5,h*.4,10,w*.5,h*.5,Math.max(w,h)*.8); bg.addColorStop(0,A(C.panel,0)); bg.addColorStop(1,A(C.ink,.07)); ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
   ctx.save(); ctx.globalAlpha=.055; text(ctx,`${sel} · ${tfLab(tf)}`,w*.44,h*.52,C.ink,Math.min(96,w*.13),'center',800,'sans'); ctx.restore();
   const all=chartMemo(sel,tf);
-  if(!all||all.length<3){ text(ctx,feed!=='live'&&ms<p.ltfMs?'Finer than the engine timeframe: shown in the live app':'Loading candles…',w/2,h/2+40,C.muted,12,'center'); return; }
+  if(!all||all.length<3){ text(ctx,(feed==='replay'||feed==='synthetic')&&ms<p.ltfMs?'Finer than the engine timeframe: shown in the live app':'Loading candles…',w/2,h/2+40,C.muted,12,'center'); return; }
   const N=Math.min(all.length,CH.zoom||defZoom()); CH.off=Math.max(0,Math.min(CH.off|0,all.length-N));
   const end=all.length-CH.off, start=end-N, view=all.slice(start,end), closes=all.map(c=>c.c), e20=emaArr(closes,20), e50=emaArr(closes,50);
   const pad={l:8,r:74,t:28,b:22}, volH=(h-pad.t-pad.b)*.16, priceB=h-pad.b-volH-10, cw=(w-pad.l-pad.r)/N, xr=w-pad.r;
@@ -2709,7 +2711,8 @@ reg('cvSetup',(o,t)=>{
   if(plan&&!CH.ys) [plan.entry,plan.sl,plan.tp].forEach(v=>{ lo=Math.min(lo,v); hi=Math.max(hi,v); });
   const sp=(hi-lo)||hi*.001; lo-=sp*.06; hi+=sp*.06;
   // manual price scale (drag the price axis / drag the chart up and down); double-click returns to auto
-  if(CH.ys){ const span=(hi-lo)*CH.ys, c=CH.yc!=null?CH.yc:(hi+lo)/2; lo=c-span/2; hi=c+span/2; }
+  if(CH.ys){ const span=(hi-lo)*CH.ys, c=CH.yc!=null?CH.yc:(hi+lo)/2, l2=c-span/2, h2=c+span/2, seen=view.filter(x=>x.h>=l2&&x.l<=h2).length;
+    if(!seen&&!CH.drag){ CH.ys=null; CH.yc=null; } else { lo=l2; hi=h2; } } // never leave the chart empty: no candle in view = back to the automatic scale
   CH.geo={lo,hi,top:pad.t,bot:priceB,w,padR:pad.r};
   let eTop=0, eBot=0; const edge=(v,c2,l)=>{ const up=v>=hi, y=up?pad.t+2+eTop++*18:priceB-18-eBot++*18, t=`${up?'▲':'▼'} ${l}`; ctx.font='700 10px "Geist Mono",monospace'; const tw=ctx.measureText(t).width+12, x1=xr-tw-4;
     ctx.fillStyle=c2; ctx.globalAlpha=.92; rr(ctx,x1,y,tw,15,3); ctx.fill(); ctx.globalAlpha=1; text(ctx,t,x1+6,y+11,'#fff',10,'left',700); };
@@ -2797,8 +2800,11 @@ reg('cvSetup',(o,t)=>{
     if(drag&&pins.size===2&&drag.d){ const [a,b]=[...pins.values()]; CH.zoom=clamp(Math.round(drag.z*drag.d/Math.max(10,Math.hypot(a.x-b.x,a.y-b.y))),10,maxZ()); }
     else if(drag&&drag.axis){ CH.ys=clamp(drag.ys*Math.exp((e.clientY-drag.y)/160),.05,25); }
     else if(drag&&drag.x!=null&&pins.size===1){ const cw=(p.w-82)/(CH.zoom||defZoom()); CH.off=Math.max(0,drag.off+Math.round((e.clientX-drag.x)/cw));
-      const dy=e.clientY-drag.y; if(Math.abs(dy)>6||CH.ys){ if(!CH.ys){ toManual(); drag.yc=CH.yc; } CH.yc=drag.yc+dy*drag.pp; } } });
-  const up=e=>{ pins.delete(e.pointerId); if(!pins.size) drag=null; };
+      const dy=e.clientY-drag.y; if(e.pointerType!=='touch'&&(Math.abs(dy)>6||CH.ys)){ if(!CH.ys){ toManual(); drag.yc=CH.yc; } CH.yc=drag.yc+dy*drag.pp; } } });
+  // a finger moving up or down over the chart scrolls the page; only the price axis (and two fingers) belong to the chart
+  cv.addEventListener('touchstart',e=>{ const r=cv.getBoundingClientRect(), t=e.touches[0]; if(e.touches.length>1||(t&&onAxis({x:t.clientX-r.left,w:r.width}))) e.preventDefault(); },{passive:false});
+  cv.addEventListener('pointerdown',()=>{ CH.drag=true; });
+  const up=e=>{ pins.delete(e.pointerId); if(!pins.size){ drag=null; CH.drag=false; if(e.pointerType==='touch') CH.hover=null; } };
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up); cv.addEventListener('pointerleave',e=>{ CH.hover=null; if(!pins.size) drag=null; });
   cv.addEventListener('wheel',e=>{ e.preventDefault(); const p=pos(e);
     if(onAxis(p)){ toManual(true); CH.ys=clamp(CH.ys*(e.deltaY>0?1.1:.91),.05,25); return; }
@@ -3856,10 +3862,11 @@ function onboard(){ const d=$('#dlgWelcome'); d.returnValue='';
     const cap=Math.max(500,Math.min(1e8,+$('#capIn').value||10000)); START=cap; acct.dayStart=cap; acct.peak=cap; eqHist.length=0; store.set('capital',cap); store.set('onboarded',true);
     toast(`Desk ready: ${MODES[prof].label}, ${usd(cap,0)} paper capital.`); },{once:true}); d.showModal(); }
 (async()=>{
+  requestAnimationFrame(frame); // charts say "Loading candles" while prices load, instead of an empty box
   try{ await startLive(); }
   catch(e){ if(onHost()) liveRetry(); // on the web address: keep trying, never show old replay prices as if they were the market
     else if(typeof SNAP!=='undefined'&&SNAP) startReplay(); else { $('#feedTxt').textContent='Binance unreachable · retrying'; $('#feedDot').className='dot off'; setTimeout(()=>location.reload(),15000); return; } }
-  renderFast(); renderSlow(); requestAnimationFrame(frame);
+  renderFast(); renderSlow();
   await Promise.all([loadCal(),loadNews(),loadMk(),loadKalshi()]); renderExt(); guardTick();
   if(S.pm&&S.pm!=='off') boot('Prediction markets priced',pmRows.length+' contracts'); const gN=guardNow(); boot('Event guard',gN.next?'next: '+gN.next.t:'armed'); boot('Desk ready',matchMedia('(pointer:coarse)').matches?'tap Open':'press Enter'); if(matchMedia('(pointer:coarse)').matches){ const ih=$('#introHint'); if(ih) ih.textContent='Tap Open the desk to continue'; }
   setInterval(()=>{ renderExt(); guardTick(); },5000); setInterval(()=>{ loadMk(); loadKalshi(); },60000); setInterval(()=>{ loadCal(); loadNews(); },600000);
