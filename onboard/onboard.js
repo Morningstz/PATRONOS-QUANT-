@@ -176,6 +176,13 @@ const AC={sb:null,user:null,bot:null,trades:[],last:null,busy:false,err:''};
 const SYNC=['settings','capital','acctMode','onboarded','rec.v1','recBase','paperTrade','riskGuard','bots.v1','bxDca','bxGrid','venues','auto','botPos.v1','pmPos','tdSmart','tdType','tdUnit','theme','pcInd','pcDraw','ob.lang','ob.tourDone','ob.tips'];
 const raw=k=>{ try{ return localStorage.getItem('patronos.'+k); }catch(e){ return null; } };
 const hash=s=>{ let h=2166136261; s=String(s); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36)+':'+s.length; };
+/* The cloud (jsonb) gives objects back with their keys in another order. Compare the content, never the text: comparing the
+   text made every load look like new cloud data, and the desk reloaded forever after sign-in. */
+const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v);
+const canonRaw=l=>{ try{ return canon(JSON.parse(l)); }catch(e){ return String(l); } };
+/* Safety net: whatever the cause, the desk reloads itself for cloud data at most once in 10 minutes. */
+const RL_KEY='patronos.cloud.reloadAt', mayReload=()=>{ try{ return Date.now()-(+localStorage.getItem(RL_KEY)||0)>6e5; }catch(e){ return false; } };
+const markReload=()=>{ try{ localStorage.setItem(RL_KEY,String(Date.now())); return !!localStorage.getItem(RL_KEY); }catch(e){ return false; } };
 const META=()=>Object.assign({uid:null,pushed:{},at:0},store.get('cloud.meta',{}));
 function acctLabel(){ const u=AC.user; q('#obAcctTxt').textContent=u?(AC.bot&&AC.bot.enabled?T('Bot 24/7 ON','24/7 bot on'):T('Akun','Account')):T('Masuk','Sign in');
   q('#obAv').textContent=u?(u.email||'?')[0].toUpperCase():''; q('#obAv').hidden=!u; q('#obAcctBtn').classList.toggle('ob-in',!!u); }
@@ -192,18 +199,19 @@ function loadSb(){ if(AC.sb) return Promise.resolve(AC.sb); if(!onHost()) return
 const rid=r=>[r.t,r.sym,r.entry,r.exit,r.pnl,r.strat].join('|');
 function mergeRec(a,b){ const out={}; ['paper','real'].forEach(k=>{ const m=new Map(); [...((a||{})[k]||[]),...((b||{})[k]||[])].forEach(r=>{ if(r&&r.t) m.set(rid(r),r); }); out[k]=[...m.values()].sort((x,y)=>y.t-x.t).slice(0,2000); }); return out; }
 async function syncNow(full){ if(!AC.sb||!AC.user||AC.busy) return; AC.busy=true;
-  try{ const uid=AC.user.id, meta=META(), first=meta.uid!==uid; let changed=false;
+  try{ const uid=AC.user.id, meta=META(), first=meta.uid!==uid, adopt=first||mayReload(); let changed=false; if(first) meta.pushed={};
     if(full){ const {data,error}=await AC.sb.from('user_state').select('key,value,updated_at'); if(error) throw error;
       const cloud=new Map((data||[]).map(r=>[r.key,r]));
       for(const k of SYNC){ const c=cloud.get(k), l=raw(k);
-        if(k==='rec.v1'&&c&&l){ const m=JSON.stringify(mergeRec(JSON.parse(l),c.value)); if(m!==l){ localStorage.setItem('patronos.'+k,m); changed=true; } continue; }
-        if(!c) continue; const cv=JSON.stringify(c.value);
-        if(l==null||first||hash(l)===meta.pushed[k]){ if(cv!==l){ localStorage.setItem('patronos.'+k,cv); changed=true; } meta.pushed[k]=hash(cv); } } }
-    const rows=[]; for(const k of SYNC){ const l=raw(k); if(l==null||l.length>900000) continue; const h=hash(l); if(meta.pushed[k]===h&&!first) continue;
+        if(k==='rec.v1'&&c&&l){ const m=JSON.stringify(mergeRec(JSON.parse(l),c.value)); if(canonRaw(m)!==canonRaw(l)&&adopt){ localStorage.setItem('patronos.'+k,m); changed=true; } continue; }
+        if(!c) continue; const cv=JSON.stringify(c.value), cc=canon(c.value), lc=l==null?null:canonRaw(l);
+        if(lc===cc){ meta.pushed[k]=hash(cc); continue; }
+        if(adopt&&(l==null||first||hash(lc)===meta.pushed[k]||hash(l)===meta.pushed[k])){ localStorage.setItem('patronos.'+k,cv); changed=true; meta.pushed[k]=hash(cc); } } }
+    const rows=[]; for(const k of SYNC){ const l=raw(k); if(l==null||l.length>900000) continue; const h=hash(canonRaw(l)); if(meta.pushed[k]===h||meta.pushed[k]===hash(l)) continue;
       try{ rows.push({user_id:uid,key:k,value:JSON.parse(l),updated_at:new Date().toISOString()}); meta.pushed[k]=h; }catch(e){} }
     if(rows.length){ const {error}=await AC.sb.from('user_state').upsert(rows); if(error) throw error; }
     meta.uid=uid; meta.at=Date.now(); store.set('cloud.meta',meta); AC.last=meta.at; AC.err='';
-    if(changed){ toast(T('Data akun kamu dimuat dari cloud. Memuat ulang…','Your account data was loaded from the cloud. Reloading…')); setTimeout(()=>location.reload(),1200); }
+    if(changed&&mayReload()&&markReload()){ toast(T('Data akun kamu dimuat dari cloud. Memuat ulang…','Your account data was loaded from the cloud. Reloading…')); setTimeout(()=>location.reload(),1200); }
   }catch(e){ AC.err=String(e.message||e); }
   finally{ AC.busy=false; if(q('#dlgAcct').open) acRender(); } }
 async function botLoad(){ if(!AC.sb||!AC.user) return;
