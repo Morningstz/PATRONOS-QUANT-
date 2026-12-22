@@ -125,3 +125,16 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 #dlgBot .bs-sum b.amb{color:var(--amber,#E8A33D)}
 #dlgBot .bs-sum i{font-style:normal;color:var(--muted)}
 #dlgBot .bs-sum small{width:100%;color:var(--muted);font-size:12px}
+
+/* 24/7 server bot switch (Strategy panel) */
+.srv-box{margin-top:8px;border:1px solid var(--rule);border-radius:10px;padding:10px 12px;display:grid;gap:6px;background:var(--panel)}
+.srv-hd{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.srv-hd b{font-size:13px}
+.srv-sw{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:4px 12px 4px 4px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;min-height:32px}
+.srv-sw i{width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0006}
+.srv-sw.on{background:var(--up);color:#04130a;flex-direction:row-reverse;padding:4px 4px 4px 12px}
+.srv-sw.off{background:var(--down,#A5312C);color:#fff}
+.srv-sw:disabled{opacity:.6}
+.srv-pill{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px}
+.srv-pill.unk{background:var(--rule)}
+.srv-last{opacity:.8}

@@ -209,6 +209,10 @@ async function syncNow(full){ if(!AC.sb||!AC.user||AC.busy) return; AC.busy=true
 async function botLoad(){ if(!AC.sb||!AC.user) return;
   const [c,t]=await Promise.all([AC.sb.from('bot_config').select('*').maybeSingle(),AC.sb.from('bot_trades').select('*').order('closed_at',{ascending:false}).limit(200)]);
   AC.bot=c.data||null; AC.trades=t.data||[]; acctLabel(); srvToResults();
+  // the server bot's scan hours win over what this phone last saved, so the app always shows the server's real setting
+  if(AC.bot&&AC.bot.enabled){ const any=AC.bot.strategy&&AC.bot.strategy.hours?AC.bot.strategy.hours==='any':!!AC.bot.any_hour, os=q('#optSession');
+    if(os&&(S.nyOnly===false)!==any){ os.checked=!any; os.dispatchEvent(new Event('change')); } }
+  dispatchEvent(new Event('patronos:bot'));
   if(!(AC.bot&&AC.bot.enabled)&&!store.get('ob.botNudge',false)){ store.set('ob.botNudge',true); toast(T('Mau paper tetap jalan saat apps ditutup? Buka Akun dan nyalakan Bot server 24/7.','Want paper trading to keep running with the app closed? Open Account and turn on the 24/7 server bot.')); } }
 /* The 24/7 server bot's closed trades also go into Results (paper account), once each, tagged as the server bot. */
 function srvToResults(){ try{ if(!AC.trades.length) return; const have=new Set(REC.paper.filter(r=>r.sid).map(r=>r.sid)); let add=0;
@@ -217,6 +221,7 @@ function srvToResults(){ try{ if(!AC.trades.length) return; const have=new Set(R
     toast(T(`${add} trade dari bot server 24/7 masuk ke Results.`,`${add} trade${add>1?'s':''} from the 24/7 server bot added to Results.`)); }catch(e){} }
 window.__obAcct={get:()=>AC,save:p=>botSave(p)};
 async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour,margin_usd:AC.bot.margin_usd==null?null:+AC.bot.margin_usd,leverage:+AC.bot.leverage||5}:{},patch,{updated_at:new Date().toISOString()});
+  if(patch&&'any_hour' in patch&&!('strategy' in patch)&&AC.bot&&AC.bot.strategy) row.strategy=Object.assign({},AC.bot.strategy,{hours:patch.any_hour?'any':'ny'});
   const {error}=await AC.sb.from('bot_config').upsert(row); if(error) throw error; await botLoad(); }
 async function acInit(){ if(!onHost()){ acctLabel(); return; }
   try{ const sb=await loadSb(); const {data}=await sb.auth.getSession(); AC.user=data.session?data.session.user:null; acctExec();
@@ -437,10 +442,30 @@ function nyToggle(){ nySet(S.nyOnly===false); }
   if(lab){ lab.hidden=true; lab.style.display='none'; }
   if(card){ const sm=card.querySelector('small'); if(sm) sm.textContent=T('Reaksi dari fair value gap 15m · liquidity sweep · change of character · entry limit di tengah gap baru · stop di balik candle pembentuk gap · target 4R · stop ke break-even saat ekstrem leg tembus · maks. 2 rugi atau 3 trade sehari.','Reaction off a 15m fair value gap · liquidity sweep · change of character · limit entry at the new gap\'s midpoint · stop beyond the candles that built the gap · 4R target · stop to break-even when the leg extreme breaks · max 2 losses or 3 trades a day.');
     const sw=q('#swStrategy'); if(sw) sw.setAttribute('title',T('Bot nyala / mati','Bot on / off'));
-    card.insertAdjacentHTML('afterend',`<div class="ny-box"><span class="cap">${T('Kapan bot scan','When the bot scans')}</span><div class="ny-pick" id="nyPick"></div><p class="cap ny-status" id="nyStatus"></p></div>`);
+    card.insertAdjacentHTML('afterend',`<div class="ny-box"><span class="cap">${T('Kapan bot scan','When the bot scans')}</span><div class="ny-pick" id="nyPick"></div><p class="cap ny-status" id="nyStatus"></p><div class="srv-box" id="srvBox"></div></div>`);
     q('#nyPick').addEventListener('click',e=>{ const b=e.target.closest('[data-ny]'); if(b) nySet(b.dataset.ny==='ny'); });
     if(sw) sw.addEventListener('change',nyPaint); }
   const ms=q('#modeSeg'), row=ms&&ms.closest('.subopts'); if(row) row.style.display='none';
   nyPaint(); }
-{ const os=q('#optSession'); if(os) os.addEventListener('change',()=>{ if(AC.user&&AC.bot) botSave({any_hour:S.nyOnly===false}).catch(()=>{}); }); }
+{ const os=q('#optSession'); if(os) os.addEventListener('change',()=>{ if(AC.user&&AC.bot) botSave({any_hour:S.nyOnly===false}).then(srvPaint).catch(()=>{}); }); }
+/* 24/7 server bot: one big ON/OFF switch in the Strategy panel that shows the server's real state (not this phone's copy),
+   plus what it scans and when it last checked. The bot in the app stops when the phone locks; this one does not. */
+function srvPaint(){ const box=q('#srvBox'); if(!box) return; const b=AC.bot, on=!!(b&&b.enabled), e=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const hh=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  if(!AC.user){ box.innerHTML=`<div class="srv-hd"><b>${T('Bot server 24/7','24/7 server bot')}</b><span class="srv-pill unk">${T('Belum masuk','Not signed in')}</span></div>
+    <p class="cap">${T('Tetap scan walau HP terkunci. Masuk akun untuk melihat dan menyalakannya.','Keeps scanning with your phone locked. Sign in to see and switch it.')}</p><button type="button" class="btn amber" id="srvIn">${T('Masuk akun','Sign in')}</button>`;
+    q('#srvIn').onclick=()=>{ const a=q('#obAcctBtn'); if(a) a.click(); }; return; }
+  const sp=b&&b.strategy||{}, tf=sp.tf||'5m', ctx=tf==='1m'?'15m':'1h', any=sp.hours?sp.hours==='any':!!(b&&b.any_hour);
+  box.innerHTML=`<div class="srv-hd"><b>${T('Bot server 24/7','24/7 server bot')}</b>
+    <button type="button" class="srv-sw ${on?'on':'off'}" id="srvSw" role="switch" aria-checked="${on}"><i></i><span>${on?'ON':'OFF'}</span></button></div>
+    <p class="cap">${on?T(`<b>Nyala</b> · ${tf} · ${ctx} · ${any?'scan 24 jam':'hanya NY open'} · uang kertas. Tetap jalan walau HP terkunci.`,`<b>On</b> · ${tf} · ${ctx} · ${any?'scans 24 hours':'NY open only'} · paper money. Keeps running with your phone locked.`)
+      :T('<b>Mati.</b> Bot hanya jalan saat aplikasi terbuka di layar.','<b>Off.</b> The bot only runs while the app is open on screen.')}</p>
+    ${on&&b.last_run?`<p class="cap srv-last">${T('Cek terakhir','Last check')} ${hh(b.last_run)} · ${e(b.last_note||'')}</p>`:''}`;
+  q('#srvSw').onclick=async()=>{ const sw=q('#srvSw'); sw.disabled=true;
+    try{ await botSave(Object.assign({enabled:!on},b?{}:{symbols:['BTC','ETH','SOL','XRP'],capital:10000,risk_pct:1,any_hour:S.nyOnly===false})); toast(!on?T('Bot server ON. Cek pertama dalam 5 menit.','Server bot on. First check within 5 minutes.'):T('Bot server OFF.','Server bot off.')); }
+    catch(err){ toast(String(err.message||err)); } srvPaint(); }; }
+addEventListener('patronos:bot',()=>{ nyPaint(); srvPaint(); }); srvPaint();
+// refresh the status line now and then while the app is open (last check / note)
+setInterval(()=>{ if(!document.hidden) srvReload(); },60000);
+function srvReload(){ const A=OBA.get(); if(!A||!A.sb||!A.user) return; A.sb.from('bot_config').select('*').maybeSingle().then(r=>{ if(r.data){ A.bot=r.data; srvPaint(); } }).catch(()=>{}); }
 })();
