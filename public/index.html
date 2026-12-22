@@ -343,10 +343,6 @@ body.chartbig .cchart{height:min(78vh,820px)}
 .sv-chat li{grid-template-columns:62px 1fr}
 .sv-chat li .cx-txt,.sv-chat li .cx-card{grid-column:1/-1;padding-left:70px}
 @media (max-width:980px){ .cx-body{grid-template-columns:1fr} .cx-rooms{max-height:120px;border-right:0;border-bottom:1px solid #2a2310} .cx-info{display:none} .sv-body{grid-template-columns:1fr} .sv-side{border-left:0;border-top:1px solid #2a2310} .pmgrid,.labcols{grid-template-columns:1fr} }
-.ailist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:360px;overflow:auto}
-.aiv{border:1px solid var(--rule);border-left:3px solid var(--up);border-radius:4px;padding:8px 10px;font-size:12.5px;display:grid;gap:3px;background:var(--paper)}
-.aiv.no{border-left-color:var(--down)}
-@media (max-width:720px){.ailist{grid-template-columns:1fr}}
 .hqv{position:fixed;inset:0;z-index:92;background:#000;display:none}
 .hqv.on{display:block;animation:pop .25s ease-out}
 .hqv iframe{width:100%;height:100%;border:0;display:block}
@@ -711,6 +707,53 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 #dlgSB .ob-tbl{overflow-x:auto}
 @media (max-width:600px){#dlgSB form.sb{padding:14px 14px 16px}#dlgSB .sb-name{max-width:none;width:100%}#dlgSB .sb-cards{grid-template-columns:1fr 1fr}#dlgSB .sb-card{padding:8px}}
 </style><!--/sb:css-->
+<!--adv:css--><style id="advCss">
+.adv-top{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.adv-top .seg{margin:0}.adv-top .cap{display:inline-flex;gap:6px;align-items:center}
+.adv-sample{border:1px solid var(--amber);border-radius:4px;padding:6px 10px;font-size:12px;margin-bottom:10px}
+.adv-coins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.adv-coin{font:inherit;color:inherit;text-align:left;background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;cursor:pointer;display:grid;gap:6px;min-width:0;transition:border-color .2s,transform .2s}
+.adv-coin:hover{border-color:var(--muted);transform:translateY(-1px)}
+.adv-coin[aria-pressed="true"]{border-color:var(--amber);box-shadow:inset 0 2px 0 var(--amber)}
+.adv-coin>span{display:flex;justify-content:space-between;gap:8px;align-items:baseline;min-width:0;white-space:nowrap}
+.adv-coin b{font-size:14px}.adv-coin .n{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:13px}
+.adv-coin .s{font-size:11.5px;color:var(--muted)}.adv-coin .s i{font-style:normal;color:var(--ink);font-weight:600}
+.adv-band{position:relative;height:8px;border-radius:4px;background:color-mix(in srgb,var(--amber) 24%,var(--panel))}
+.adv-band i{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--amber) 62%,var(--panel));border-radius:4px}
+.adv-band u{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 2px var(--paper);transition:left .6s cubic-bezier(.2,.8,.2,1)}
+.adv-main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;align-items:start}
+.adv-chart{position:relative;min-width:0}.adv-chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.adv-chart text{font-family:var(--mono);font-size:11px;fill:var(--muted)}.adv-chart text.v{fill:var(--ink);font-weight:600}
+.adv-tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--rule);border-radius:4px;padding:6px 9px;font-size:11.5px;font-family:var(--mono);line-height:1.5;white-space:nowrap;z-index:2}
+.adv-key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:4px}
+.adv-key i{display:inline-block;width:14px;height:9px;border-radius:2px;margin-right:6px}
+.adv-in .adv-cone{animation:advCone .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes advCone{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.adv-side p.adv-h{font-size:12px;color:var(--muted);margin:0 0 4px;font-weight:500}
+.adv-side p.adv-big{font-size:clamp(20px,2.1vw,27px);font-weight:700;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;margin:0 0 4px}
+.adv-side{display:grid;gap:16px}.adv-side p{margin:0;font-size:13px;line-height:1.5}.adv-side p.m{color:var(--muted);font-size:12.5px}
+.adv-side>div+div,.adv-sec{border-top:1px solid var(--rule);padding-top:14px}
+.adv-sec{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.adv-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.adv-sec h3{margin:0 0 8px;font-size:14px;font-weight:700}
+.adv-win{display:grid;grid-template-columns:34px minmax(0,1fr) 132px;gap:8px 10px;align-items:center;font-size:12.5px;margin:10px 0}
+.adv-win .t{position:relative;height:10px;border-radius:2px 4px 4px 2px;background:var(--grid)}
+.adv-win .t i{position:absolute;left:0;top:0;bottom:0;background:var(--amber);border-radius:2px 4px 4px 2px}
+.adv-win .t u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.adv-win span{font-family:var(--mono);font-variant-numeric:tabular-nums}.adv-win .r{text-align:right;color:var(--muted);font-size:11.5px}.adv-win .r b{color:var(--ink)}
+.adv-chk{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px;font-size:12.5px}
+.adv-chk li{display:grid;grid-template-columns:18px 1fr;gap:6px}.adv-chk .y{color:var(--up);font-weight:700}.adv-chk .x{color:var(--down);font-weight:700}
+.adv-tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:10px}
+.adv-tr b{display:block;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.adv-dots{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:2px}
+.adv-dots i{aspect-ratio:1;max-height:14px;width:100%;border-radius:2px;background:color-mix(in srgb,var(--amber) 55%,var(--panel))}
+.adv-dots i.miss{background:transparent;box-shadow:inset 0 0 0 1.5px var(--down)}
+.adv-log{width:100%;border-collapse:collapse}.adv-log td,.adv-log th{font-size:12px}
+.adv-log td:last-child{font-family:var(--sans);white-space:normal;min-width:220px;color:var(--muted)}
+#pAI details{margin-top:12px;font-size:12.5px}#pAI summary{cursor:pointer;font-weight:600;padding:4px 0}#pAI details p{color:var(--muted);line-height:1.55;max-width:75ch;margin:6px 0}
+@media (max-width:980px){.adv-main,.adv-sec{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:720px){.adv-coins{grid-template-columns:repeat(2,minmax(0,1fr))}.adv-coin{padding:9px 10px}.adv-win{grid-template-columns:28px minmax(0,1fr) 122px}}
+</style><!--/adv:css-->
 <!--ui:ops--><script>document.documentElement.classList.add('pl');try{if(!localStorage.getItem('patronos.min.v1'))localStorage.setItem('patronos.min.v1',JSON.stringify({"h:strategy settings":1,pCal:1,"h:news":1,"h:backtest":1,"h:trade journal":1,"h:equity curve":1,"h:execution log":1}))}catch(e){}</script>
 <style id="plCss">
 /* Ops layout: flat panels with header strips, workspace rail / jump strip, top-bar Menu. Patronos colors. Active with <html class="pl">. */
@@ -1033,15 +1076,14 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
     <p class="fine">Shadow mode tracks quant P&amp;L without putting capital behind it.</p>
   </section>
 
-  <section class="p s12" id="pAI" data-adv>
-    <header><h2>AI confirmation agent</h2><span class="cap" id="aiSrc">—</span></header>
-    <div class="controls" style="align-items:center">
-      <div class="seg" id="aiSeg" role="group" aria-label="AI confirmation mode"><button data-ai="off">Off</button><button data-ai="advisory">Advisory</button><button data-ai="gate">Gate</button></div>
-      <label class="cap">Approve at <select id="aiMin" class="pmsel"><option value="50">50%+</option><option value="60">60%+</option><option value="70">70%+</option><option value="80">80%+</option></select></label>
-      <button class="btn" id="aiTest">Test on current chart</button><span class="cap" id="aiStats"></span>
+  <section class="p s12 hero" id="pAI" data-adv>
+    <header><h2>Advisory</h2><span class="cap" id="aiSrc"></span></header>
+    <div class="adv-top">
+      <div class="seg" id="aiSeg" role="group" aria-label="Advisory mode"><button data-ai="off">Off</button><button data-ai="advisory">Advisory</button><button data-ai="gate">Gate</button></div>
+      <label class="cap">Approve from rule score <select id="aiMin" class="pmsel"><option value="50">50</option><option value="60">60</option><option value="70">70</option><option value="80">80</option></select></label>
+      <span class="cap" id="aiStats"></span>
     </div>
-    <p class="fine" style="margin:0 0 8px">Before any Strategy or Lab order, the agent reads the setup, the higher-timeframe context, the quant signals, upcoming high-impact releases, recent headlines, your open positions and your last results, then approves or rejects with reasons. Gate mode blocks rejected setups; Advisory only records the verdict.</p>
-    <ul class="ailist" id="aiList"></ul>
+    <div id="advBody"></div>
   </section>
 
   <section class="p s12 hero" id="pPM" data-adv>
@@ -3236,6 +3278,7 @@ function aiContext(kind,s,st,a){
     eventRisk:{guardActive:g.blocked,highImpactNext12h:ev},news,
     portfolio:{open:positions.map(p=>({sym:p.sym,side:p.dir>0?'long':'short',sleeve:p.sleeve})),workingOrders:orders.map(o=>({sym:o.sym,side:o.dir>0?'long':'short'})),todayPnlPct:+((nav()-acct.dayStart)/acct.dayStart*100).toFixed(2),dailyLossLimitPct:S.daily},
     recentResultsR:rs,agent:AG.champ?{holdout:AG.champ.hold,validation:AG.champ.test,deployed:S.mode==='agent'}:null,
+    forecast:ADV?ADV.forecast(s):null,
     dataSource:feed==='live'?'live Binance':'replay of captured Binance candles'};
 }
 function aiLocal(ctx){ const reasons=[], risks=[]; let score=60;
@@ -3254,25 +3297,20 @@ async function aiReview(kind,s,st,a){
   if(onHost()&&exToken&&AI.server&&AI.server.configured){ try{ const resp=await fetch('/api/confirm',{method:'POST',headers:{'content-type':'application/json','x-exec-token':exToken},body:JSON.stringify(ctx)}); const j=await resp.json(); if(resp.ok) r=j; else log(`AI review failed (${j.error}); using local rules.`,'down'); }catch(e){ log('AI review unreachable; using local rules.','down'); } }
   if(!r) r=aiLocal(ctx);
   if(r.usage){ const inP=PRICE_IN[r.model]||2, outP=PRICE_OUT[r.model]||10; r.cost=(r.usage.input_tokens*inP+r.usage.output_tokens*outP)/1e6; AI.spent+=r.cost; store.set('aiSpent',AI.spent); }
-  const rec={t:Date.now(),kind,sym:s,side:ctx.side,entry:ctx.entry,rr:ctx.rewardToRisk,...r}; AI.reviews.unshift(rec); if(AI.reviews.length>60) AI.reviews.pop(); store.set('aiReviews',AI.reviews); renderAI();
+  const rec={t:Date.now(),kind,sym:s,side:ctx.side,entry:ctx.entry,sl:ctx.stop,tp:ctx.target,rr:ctx.rewardToRisk,real:!!(a&&a.setup&&a.setup.entry===st.entry),src:feed,...r}; AI.reviews.unshift(rec); if(AI.reviews.length>60) AI.reviews.pop(); store.set('aiReviews',AI.reviews); renderAI();
   return r; }
 async function aiGate(kind,s,st,a,place){
   if(S.ai==='off') return place();
   AI.pending.add(s); try{ const r=await aiReview(kind,s,st,a); const ok=r.decision==='approve'&&r.confidence>=S.aiMin;
-    log(`AI ${ok?'approved':'rejected'} ${kind} ${st.dir>0?'long':'short'} ${s} · ${r.confidence}% · ${r.summary}`,ok?'up':'down');
+    log(`AI ${ok?'approved':'rejected'} ${kind} ${st.dir>0?'long':'short'} ${s} · rule score ${r.confidence}/100 · ${r.summary}`,ok?'up':'down');
     AI.pending.delete(s); // the review is done: release the symbol before placing, or canOpen() would refuse it
-    if(ok||S.ai==='advisory') place(); else lastBlock[s]=`AI review rejected it (${r.confidence}%, needs ${S.aiMin}%)`; } finally{ AI.pending.delete(s); } }
-function renderAI(){ const el=$('#aiList'); if(!el) return;
-  el.innerHTML=AI.reviews.slice(0,14).map(r=>`<li class="aiv ${r.decision==='approve'?'ok':'no'}"><div><b>${r.decision==='approve'?'Approved':'Rejected'}</b> ${r.kind} ${r.side} ${r.sym} · ${r.confidence}% <span class="mut">· ${new Date(r.t).toTimeString().slice(0,5)}${r.model&&r.model!=='local rules'?' · '+esc(r.model):''}${r.cost?` · $${r.cost.toFixed(4)}`:''}</span></div><div>${esc(r.summary||'')}</div>${(r.reasons||[]).length?`<div class="up">+ ${r.reasons.map(esc).join(' · ')}</div>`:''}${(r.risks||[]).length?`<div class="down">− ${r.risks.map(esc).join(' · ')}</div>`:''}</li>`).join('')||'<li class="mut">No reviews yet. The agent reviews every setup the strategy or your Lab strategy produces.</li>';
-  const n=AI.reviews.length, ap=AI.reviews.filter(r=>r.decision==='approve').length;
-  $('#aiStats').textContent=`${n} reviews · ${n?Math.round(ap/n*100):0}% approved · spent $${AI.spent.toFixed(3)} on the model`;
-  { const src=$('#aiSrc'), on=AI.server&&AI.server.configured; src.textContent=on?`AI (${AI.server.model}) on your server · hard rules always apply`:''; src.hidden=!on; } }
+    if(ok||S.ai==='advisory') place(); else lastBlock[s]=`Advisory rejected it (rule score ${r.confidence}, needs ${S.aiMin})`; } finally{ AI.pending.delete(s); } }
 async function checkAI(){ if(!onHost()){ AI.server=null; renderAI(); return; } try{ AI.server=await getJSON('/api/confirm'); }catch(e){ AI.server=null; } renderAI(); }
 segSet('#aiSeg','ai',S.ai); $('#aiMin').value=String(S.aiMin);
 $('#aiSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-ai]'); if(!b) return; S.ai=b.dataset.ai; saveS(); segSet('#aiSeg','ai',S.ai); toast({off:'AI confirmation off: setups go straight to orders.',advisory:'Advisory: the agent reviews every setup and logs its view, but never blocks.',gate:'Gate: an order is placed only if the agent approves it.'}[S.ai]); });
 $('#aiMin').onchange=e=>{ S.aiMin=+e.target.value; saveS(); };
-$('#aiTest').onclick=async()=>{ const s=sel, m=M[s], a=m.an, px=m.price, atr=ATR(m.ltf,m.ltf.length-1); const st=a&&a.setup?a.setup:{dir:m.ctx.trend>=0?1:-1,entry:px,sl:px-(m.ctx.trend>=0?1:-1)*1.5*atr,tp:px+(m.ctx.trend>=0?1:-1)*4.5*atr,rr:3};
-  const b=$('#aiTest'); b.disabled=true; b.textContent='Reviewing…'; try{ const r=await aiReview('Test',s,st,a); toast(`${r.decision==='approve'?'Approved':'Rejected'} at ${r.confidence}%: ${r.summary}`); } finally{ b.disabled=false; b.textContent='Test on current chart'; } };
+async function aiTestRun(){ const s=sel, m=M[s], a=m.an, px=m.price, atr=ATR(m.ltf,m.ltf.length-1); const st=a&&a.setup?a.setup:{dir:m.ctx.trend>=0?1:-1,entry:px,sl:px-(m.ctx.trend>=0?1:-1)*1.5*atr,tp:px+(m.ctx.trend>=0?1:-1)*4.5*atr,rr:3};
+  const b=$('#aiTest'); if(b) b.disabled=true; try{ const r=await aiReview('Test',s,st,a); toast(`${r.decision==='approve'?'Approved':'Rejected'}, rule score ${r.confidence}/100: ${r.summary}`); } finally{ const c=$('#aiTest'); if(c) c.disabled=false; renderAI(); } }
 checkAI(); renderAI();
 
 /* ================= HEARTBEAT for Patronos HQ (same device only) ================= */
@@ -3318,7 +3356,7 @@ checkAI(); renderAI();
     'pm-scan':async()=>{ await Promise.all([loadMk(),loadKalshi()]); renderExt(); const e=pmRows.filter(r=>r.sig); return {ok:true,text:`Priced ${pmRows.length} markets; ${e.length} with edge${e[0]?`, best: ${e[0].platform} "${e[0].q.slice(0,60)}" ${(e[0].net*100).toFixed(1)}¢`:''}.`}; },
     'pm-paper':()=>{ S.pm='paper'; saveS(); segSet('#pmSeg','pm','paper'); return {ok:true,text:'Prediction bot paper-trades signals while autopilot is on.'}; },
     'pm-off':()=>{ S.pm='off'; saveS(); segSet('#pmSeg','pm','off'); return {ok:true,text:'Prediction bot off.'}; },
-    'ai-test':async()=>{ const s=sel, m=M[s], a=m.an, px=m.price, atr=ATR(m.ltf,m.ltf.length-1), d=m.ctx.trend>=0?1:-1; const st=a&&a.setup?a.setup:{dir:d,entry:px,sl:px-d*1.5*atr,tp:px+d*4.5*atr,rr:3}; const r=await aiReview('HQ test',s,st,a); return {ok:true,text:`${r.decision==='approve'?'Approve':'Reject'} ${st.dir>0?'long':'short'} ${s} at ${r.confidence}%: ${r.summary}`}; },
+    'ai-test':async()=>{ const s=sel, m=M[s], a=m.an, px=m.price, atr=ATR(m.ltf,m.ltf.length-1), d=m.ctx.trend>=0?1:-1; const st=a&&a.setup?a.setup:{dir:d,entry:px,sl:px-d*1.5*atr,tp:px+d*4.5*atr,rr:3}; const r=await aiReview('HQ test',s,st,a); return {ok:true,text:`${r.decision==='approve'?'Approve':'Reject'} ${st.dir>0?'long':'short'} ${s}, rule score ${r.confidence}/100: ${r.summary}`}; },
     'ai-gate':()=>{ S.ai='gate'; saveS(); segSet('#aiSeg','ai','gate'); return {ok:true,text:'Gate mode: only approved setups become orders.'}; },
     'ai-advisory':()=>{ S.ai='advisory'; saveS(); segSet('#aiSeg','ai','advisory'); return {ok:true,text:'Advisory mode: I review but never block.'}; },
     events:()=>{ const g=guardNow(), now=Date.now(); const up=(EXT.cal||[]).map(e=>({...e,ts:Date.parse(e.d)})).filter(e=>e.i==='High'&&e.ts>now).sort((a,b)=>a.ts-b.ts).slice(0,3);
@@ -5109,6 +5147,221 @@ function tgWire(){ const go=q('#sbTgGo'), chk=q('#sbTgChk');
   const off=q('#sbTgOff'); if(off) off.onclick=async()=>{ try{ await fn('unlink'); await OBA().save({}); render(); }catch(e){ msg(String(e.message||e),1); } }; }
 })();
 /*/sb:js*/
+/*adv:js*/
+const ADVM={"v":1,"trainedTo":"2025-12-22","range":{"4":{"w":[-0.5649353,0.1773896,0.2902573,0.3782326,0.141521,-0.1495779,-0.2475856,-0.05340739,0.1625457,-0.3947492],"k50":0.7269282,"k80":1.522574},"24":{"w":[-1.099498,0.1458636,0.1622377,0.4362596,0.1535868,0.04870096,-0.01463292,-0.01856499,0.008821711,-0.2275573],"k50":0.641833,"k80":1.381187}},"lean":{"mu":[0.002693106,0.004083004,0.006973325,0.01097977,0.02561388,0.042005,0.003026494,0.0007415474,0.00290252,0.008557989,0.01424643,0.01345736,-0.06147201,-0.05885477,-0.07743554,-0.1358305,0.00008163264,0.00007095325,0.01239318,0.03096261],"sd":[0.9678866,0.9771434,0.9892497,0.9936137,0.9705325,0.9296807,0.1629993,0.47561,0.4871033,0.4733762,0.2654262,0.2718218,0.3905212,0.2145032,0.4174515,0.3932358,0.7071298,0.7070838,0.9826521,1.013277],"w":[-0.03448986,-0.04603171,0.02453582,-0.04361517,0.005732743,0.03733582,0.001922267,0.02013865,0.0407278,-0.02934079,-0.1026502,-0.02844119,-0.008933043,0.002548936,0.005495803,0.02888916,-0.02328461,0.02116408,0.02066016,-0.0186034],"b":0.01314706,"min":0.07013692},"test":{"range4":{"n":35028,"in50":0.5157588,"in80":0.7967626},"range24":{"n":34948,"in50":0.5053222,"in80":0.8104899},"lean":{"n":1613,"share":0.04604888,"hit":0.5561066,"ci":[0.5165422,0.6011687],"bps":7.346146,"allHit":0.5007137,"allCi":[0.4913305,0.5101824],"calHit":0.5268879}},"setups":{"n":2111,"years":3,"cost":0.1583409,"win":{"1":0.5021,"2":0.3382,"4":0.216},"ci4":[0.1974,0.2349]}};
+const ADVE=(()=>{
+// Advisory forecast engine. Pure: closed 1h candles in, forecast out. The same code trains the model
+// (research/advisory-model.mjs) and runs in the desk (advisory/build.mjs injects it), so both see identical features.
+//   range: where price should close 4h / 24h from now (50% and 80% bands), from recent volatility and hour of day
+//   lean:  up/down over 4h, shown only when the model is unusually sure; otherwise "no clear direction"
+const HOUR = 36e5, WARM = 760;
+const FEATS = ['r1', 'r4', 'r12', 'r24', 'r72', 'r168', 'rsi', 'e20', 'e50', 'e200', 'p24', 'p168', 'tb4', 'tb24', 'vz', 'vr', 'hs', 'hc', 'b4', 'b24'];
+const clip = (x, a) => Math.max(-a, Math.min(a, x));
+/* Per-bar series for one coin. cs = closed 1h candles, oldest first. */
+function series(cs) {
+  const n = cs.length, z = () => new Float64Array(n + 1), S2 = z(), UP = z(), DN = z(), V = z(), TB = z(), lc = new Float64Array(n);
+  const E = { 20: new Float64Array(n), 50: new Float64Array(n), 200: new Float64Array(n) }, e = { 20: cs[0].c, 50: cs[0].c, 200: cs[0].c };
+  for (let i = 0; i < n; i++) { const c = cs[i]; lc[i] = Math.log(c.c); const r = i ? lc[i] - lc[i - 1] : 0;
+    S2[i + 1] = S2[i] + r * r; UP[i + 1] = UP[i] + Math.max(r, 0); DN[i + 1] = DN[i] + Math.max(-r, 0); V[i + 1] = V[i] + c.v; TB[i + 1] = TB[i] + (c.tb || 0);
+    for (const k of [20, 50, 200]) { const a = 2 / (k + 1); e[k] = c.c * a + e[k] * (1 - a); E[k][i] = Math.log(e[k]); } }
+  return { cs, n, lc, S2, UP, DN, V, TB, E };
+}
+const sum = (A, i, k) => A[i + 1] - A[i + 1 - k];
+const sig = (s, i, k) => Math.sqrt(sum(s.S2, i, k) / k) || 1e-6;
+const ret = (s, i, k) => clip((s.lc[i] - s.lc[i - k]) / (sig(s, i, 168) * Math.sqrt(k)), 4);
+/* Direction features at bar i. btc/bi = the BTC series and its bar with the same time. */
+function features(s, i, btc, bi) {
+  const c = s.cs[i], sg = sig(s, i, 168), pos = k => { let h = -Infinity, l = Infinity; for (let j = i - k + 1; j <= i; j++) { h = Math.max(h, s.cs[j].h); l = Math.min(l, s.cs[j].l); } return (c.c - l) / (h - l || 1e-9) - .5; };
+  const u = sum(s.UP, i, 14), d = sum(s.DN, i, 14), hr = (c.t / HOUR) % 24, tb = k => 10 * (sum(s.TB, i, k) / (sum(s.V, i, k) || 1e-9) - .5);
+  return [ret(s, i, 1), ret(s, i, 4), ret(s, i, 12), ret(s, i, 24), ret(s, i, 72), ret(s, i, 168), u / (u + d + 1e-12) - .5,
+    ...[20, 50, 200].map(k => clip((s.lc[i] - s.E[k][i]) / (sg * Math.sqrt(k)), 4)), pos(24), pos(168), tb(4), tb(24),
+    clip(Math.log(sum(s.V, i, 24) / 24 / (sum(s.V, i, 168) / 168 || 1e-9) || 1e-9), 2), clip(Math.log(sig(s, i, 24) / sg), 2),
+    Math.sin(hr * Math.PI / 12), Math.cos(hr * Math.PI / 12), ret(btc, bi, 4), ret(btc, bi, 24)];
+}
+/* Volatility features at bar i (log variance over 4h, 1d, 1w, 30d, plus hour of day and weekend). */
+function volFeatures(s, i) {
+  const t = s.cs[i].t, hr = (t / HOUR) % 24, wd = (Math.floor(t / 864e5) + 4) % 7, lv = k => Math.log(sum(s.S2, i, k) / k + 1e-10);
+  return [1, lv(4), lv(24), lv(168), lv(720), Math.sin(hr * Math.PI / 12), Math.cos(hr * Math.PI / 12), Math.sin(hr * Math.PI / 6), Math.cos(hr * Math.PI / 6), wd === 0 || wd === 6 ? 1 : 0];
+}
+const dot = (a, b) => { let r = 0; for (let k = 0; k < a.length; k++) r += a[k] * b[k]; return r; };
+/* Expected size of the move over h hours, as a log-return standard deviation. */
+const sigmaAt = (s, i, model, h) => Math.sqrt(Math.exp(dot(model.range[h].w, volFeatures(s, i))) * h);
+function probUp(x, model) { const m = model.lean; let z = m.b; for (let k = 0; k < x.length; k++) z += m.w[k] * (x[k] - m.mu[k]) / m.sd[k]; return 1 / (1 + Math.exp(-z)); }
+/* The forecast made at the close of bar i. */
+function forecastAt(s, i, btc, bi, model) {
+  if (i < WARM || bi < WARM) return null;
+  const px = s.cs[i].c, t = s.cs[i].t + HOUR, out = { t, px, range: {} };
+  for (const h of Object.keys(model.range)) { const m = model.range[h], sd = sigmaAt(s, i, model, +h);
+    out.range[h] = { sd, lo50: px * Math.exp(-m.k50 * sd), hi50: px * Math.exp(m.k50 * sd), lo80: px * Math.exp(-m.k80 * sd), hi80: px * Math.exp(m.k80 * sd) }; }
+  const p = probUp(features(s, i, btc, bi), model); out.p = p; out.lean = Math.abs(p - .5) >= model.lean.min ? (p > .5 ? 1 : -1) : 0;
+  return out;
+}
+/* Replays the forecasts of the last `days` days on real candles and scores them. */
+function trackRecord(s, btc, model, days = 30) {
+  const at = new Map(btc.cs.map((c, i) => [c.t, i])), r = { range: {}, lean: { n: 0, hit: 0 }, dots: [] };
+  for (const h of Object.keys(model.range)) r.range[h] = { n: 0, in50: 0, in80: 0 };
+  const from = Math.max(WARM, s.n - 1 - days * 24);
+  for (let i = from; i < s.n - 4; i++) { const bi = at.get(s.cs[i].t); if (bi == null) continue; const f = forecastAt(s, i, btc, bi, model); if (!f) continue;
+    for (const h of Object.keys(model.range)) { if (i + +h >= s.n) continue; const c = s.cs[i + +h].c, q = f.range[h], g = r.range[h]; g.n++; if (c >= q.lo50 && c <= q.hi50) g.in50++; if (c >= q.lo80 && c <= q.hi80) g.in80++; }
+    if (f.lean) { r.lean.n++; if ((s.cs[i + 4].c > f.px) === (f.lean > 0)) r.lean.hit++; }
+    if ((s.cs[i].t / HOUR + 1) % 4 === 0) { const q = f.range[4], c = s.cs[i + 4].c; r.dots.push({ t: f.t, lo: q.lo80, hi: q.hi80, c, ok: c >= q.lo80 && c <= q.hi80 }); } }
+  return r;
+}
+/* Trade maths: win rate a target of rr needs just to pay for losses and fees. */
+function breakEven(entry, stop, rr, fee = .0007) { const cost = fee * entry / Math.abs(entry - stop); return { cost, need: Math.min(1, (1 + cost) / (1 + rr)) }; }
+/* Did price reach the target or the stop first? candles after the review, stop first when both are in one candle. null = still open. */
+function resolve(cs, rec) { const d = rec.side === 'long' ? 1 : -1; let filled = false;
+  for (const c of cs) { if (c.t <= rec.t) continue;
+    let now = false; if (!filled) { if (d > 0 ? c.l <= rec.entry : c.h >= rec.entry) filled = now = true; else if (d > 0 ? c.h >= rec.tp : c.l <= rec.tp) return 'missed'; else continue; }
+    if (d > 0 ? c.l <= rec.sl : c.h >= rec.sl) return 'loss'; if (!now && (d > 0 ? c.h >= rec.tp : c.l <= rec.tp)) return 'win'; }
+  return null; }
+
+return {HOUR,FEATS,series,features,volFeatures,sigmaAt,probUp,forecastAt,trackRecord,breakEven,resolve};
+})();
+/* Advisory panel: price-range forecast, direction lean (only when the model is sure), trade check, and a live track record.
+   Runs inside the desk script, so it can use M, SYMS, sel, S, AI, fetchK, bxFetch, pfmt, esc. ADVE = advisory/engine.mjs, ADVM = advisory/model.json.
+   renderAI() is a function declaration on purpose: the desk calls it before this block has run. */
+var ADV;
+function renderAI(){ if(ADV) ADV.render(); }
+(function advisory(){
+const q=s=>document.querySelector(s), T=(id,en)=>window.__obT?window.__obT(id,en):en, H1=36e5, X=ADVM.test;
+const hh=t=>new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hourCycle:'h23'}), dd=t=>new Date(t).toLocaleDateString([], {day:'numeric',month:'short'});
+const pct=(v,d=0)=>(v*100).toFixed(d)+'%', num=(v,d)=>v.toFixed(d);
+const D={cs:{},f:{},tr:{},ser:{},sample:false,busy:false,err:'',key:'',tries:0,next:0};
+const root=q('#advBody'); if(!root) return;
+const visible=()=>root.offsetParent!==null;
+
+/* ---------- data: closed 1h candles, ~80 days live, or the bundled sample when there is no live feed ---------- */
+function compute(){
+  SYMS.forEach(s=>{ if(D.cs[s]) D.ser[s]=ADVE.series(D.cs[s]); });
+  const b=D.ser.BTC; if(!b) return; const at=new Map(b.cs.map((c,i)=>[c.t,i]));
+  SYMS.forEach(s=>{ const x=D.ser[s]; if(!x) return; const i=x.n-1, bi=at.get(x.cs[i].t); D.f[s]=bi==null?null:ADVE.forecastAt(x,i,b,bi,ADVM); D.tr[s]=ADVE.trackRecord(x,b,ADVM,30); });
+}
+const merge=(a,b)=>{ const m=new Map(a.map(c=>[c.t,c])); b.forEach(c=>m.set(c.t,c)); return [...m.values()].sort((x,y)=>x.t-y.t).slice(-2200); };
+async function load(){
+  if(D.busy||Date.now()<D.next||!visible()) return;
+  const live=feed==='live'; if(!live&&feed!=='replay') return;
+  if(!live){ if(D.sample) return; D.busy=true;
+    try{ await new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='vendor/advisory-sample.js'; s.onload=ok; s.onerror=no; document.head.appendChild(s); });
+      if(feed==='replay'){ SYMS.forEach(s=>D.cs[s]=window.__advSample[s].map((r,i)=>({t:window.__advSample.t0+i*H1,o:r[0],h:r[1],l:r[2],c:r[3],v:r[4],tb:r[5]}))); D.sample=true; compute(); } }
+    catch(e){ D.err=T('Data contoh tidak bisa dimuat.','The sample data could not be loaded.'); D.next=Date.now()+6e4; }
+    D.busy=false; render(); return; }
+  if(D.sample){ D.sample=false; D.cs={}; D.f={}; D.tr={}; D.ser={}; }
+  const last=Math.min(...SYMS.map(s=>D.cs[s]?D.cs[s].at(-1).t:0)); if(last&&Date.now()<last+2*H1+3000) return;
+  D.busy=true;
+  try{ await Promise.all(SYMS.map(async s=>{
+      if(!D.cs[s]){ const a=await fetchK(s,'1h',1000), b=await fetchK(s,'1h',1000,a[0].t); D.cs[s]=merge(b,a); } // endTime = first candle; fetchK drops that last one
+      else D.cs[s]=merge(D.cs[s],await fetchK(s,'1h',Math.min(1000,Math.ceil((Date.now()-D.cs[s].at(-1).t)/H1)+3))); }));
+    D.err=''; compute(); settle(true); D.next=Date.now()+15e3; }
+  catch(e){ D.err=T('Data Binance belum bisa dimuat. Dicoba lagi sebentar lagi.','Could not load Binance data. Trying again shortly.'); D.next=Date.now()+3e4; }
+  D.busy=false; render();
+}
+
+/* ---------- did past checks win? ---------- */
+async function settle(deep){ let ch=false;
+  for(const r of AI.reviews){ if(r.out||!r.sl||r.src!=='live'||feed!=='live') continue;
+    let cs=M[r.sym]&&M[r.sym].ltf||[]; if(!cs.length) continue;
+    if(cs[0].t>r.t){ if(!deep) continue; try{ cs=(await bxFetch(`/api/v3/klines?symbol=${r.sym}USDT&interval=5m&limit=1000&startTime=${r.t}`)).slice(0,-1).map(kl); }catch(e){ continue; } }
+    const o=ADVE.resolve(cs,r)||(Date.now()-r.t>3*864e5?'expired':null); if(o){ r.out=o; ch=true; } }
+  if(ch) store.set('aiReviews',AI.reviews); return ch; }
+
+/* ---------- pieces ---------- */
+const leanTxt=f=>f.lean?(f.lean>0?T('▲ Condong naik','▲ Leans up'):T('▼ Condong turun','▼ Leans down')):T('Arah belum jelas','No clear direction');
+const livePx=s=>!D.sample&&M[s].price?M[s].price:D.f[s].px;
+function coins(){ return `<div class="adv-coins">${SYMS.map(s=>{ const f=D.f[s]; if(!f) return ''; const r=f.range[4], px=livePx(s), x=v=>Math.max(0,Math.min(100,(v-r.lo80)/(r.hi80-r.lo80)*100));
+  return `<button type="button" class="adv-coin" data-advsym="${s}" aria-pressed="${s===sel}"><span><b>${s}</b><span class="n">${pfmt(px)}</span></span>
+   <div class="adv-band" aria-hidden="true"><i style="left:${x(r.lo50)}%;right:${100-x(r.hi50)}%"></i><u style="left:${x(px)}%"></u></div>
+   <span class="s"><span class="n s">${pfmt(r.lo80)}</span><span class="n s">${pfmt(r.hi80)}</span></span><span class="s">${f.lean?`<i>${leanTxt(f)}</i>`:leanTxt(f)}</span></button>`; }).join('')}</div>`; }
+/* sd between the two tested horizons: straight line in log-log */
+function sdAt(f,h){ const a=f.range[4].sd, b=f.range[24].sd, g=Math.log(b/a)/Math.log(6); return h<=4?a*Math.sqrt(h/4):a*Math.pow(h/4,g); }
+const kAt=(k,h)=>{ const a=ADVM.range[4][k], b=ADVM.range[24][k]; return h<=4?a:a+(b-a)*Math.log(h/4)/Math.log(6); };
+const band=(f,k,h,d)=>f.px*Math.exp(d*kAt(k,h)*sdAt(f,h));
+let G=null;
+function chart(){ const s=sel, f=D.f[s], cs=D.cs[s].slice(-48), W=Math.max(300,Math.round(q('#advBody').clientWidth*(innerWidth>980?.61:1))), Hh=W<520?250:300, L=6, R=70, Tp=14, B=26, past=.58;
+  const lo=Math.min(...cs.map(c=>c.l),band(f,'k80',24,-1)), hi=Math.max(...cs.map(c=>c.h),band(f,'k80',24,1)), pad=(hi-lo)*.05, x0=L+(W-L-R)*past;
+  const xs=h=>h<=0?x0+h*(x0-L)/47:x0+h*(W-R-x0)/24, y=v=>Tp+(hi+pad-v)/(hi-lo+2*pad)*(Hh-Tp-B), p1=v=>v.toFixed(1);
+  const line=cs.map((c,i)=>`${i?'L':'M'}${p1(xs(i-cs.length+1))} ${p1(y(c.c))}`).join('');
+  const area=k=>{ const up=[],dn=[]; for(let h=0;h<=24;h+=h<4?.5:1){ up.push(`${p1(xs(h))} ${p1(y(h?band(f,k,h,1):f.px))}`); dn.unshift(`${p1(xs(h))} ${p1(y(h?band(f,k,h,-1):f.px))}`); } return `M${up.join('L')}L${dn.join('L')}Z`; };
+  const grid=[0,1,2,3].map(i=>{ const v=lo+(hi-lo)*i/3; return `<line x1="${L}" x2="${W-R}" y1="${p1(y(v))}" y2="${p1(y(v))}" stroke="var(--grid)"/>`; }).join('');
+  const ends=[band(f,'k80',24,1),f.px,band(f,'k80',24,-1)], lbl=ends.map((v,i)=>`<text class="${i===1?'':'v'}" x="${W-R+6}" y="${p1(y(v)+4)}">${pfmt(v)}</text>`).join('');
+  G={xs,y,x0,W,Hh,L,R,f,cs};
+  return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${T(`Harga ${s} 48 jam terakhir dan rentang perkiraan 24 jam ke depan`,`${s} price over the last 48 hours and the expected range for the next 24 hours`)}">${grid}
+   <g class="adv-cone"><path d="${area('k80')}" fill="var(--amber)" fill-opacity=".2"/><path d="${area('k50')}" fill="var(--amber)" fill-opacity=".34"/></g>
+   <line x1="${x0}" x2="${x0}" y1="${Tp}" y2="${Hh-B}" stroke="var(--muted)" stroke-dasharray="2 3"/><path d="${line}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
+   <circle cx="${x0}" cy="${p1(y(f.px))}" r="4.5" fill="var(--ink)" stroke="var(--panel)" stroke-width="2"/>${lbl}
+   <text x="${L}" y="${Hh-8}">−48h</text><text x="${x0}" y="${Hh-8}" text-anchor="middle">${hh(f.t)}</text><text x="${p1(xs(4))}" y="${Hh-8}" text-anchor="${W<520?'start':'middle'}" ${W<520?'visibility="hidden"':''}>+4h</text><text x="${W-R}" y="${Hh-8}" text-anchor="end">+24h</text>
+   <line id="advX" y1="${Tp}" y2="${Hh-B}" stroke="var(--ink)" stroke-opacity=".5" visibility="hidden"/></svg><div class="adv-tip" id="advTip" hidden></div>
+   <div class="adv-key"><span><i style="background:color-mix(in srgb,var(--amber) 48%,var(--panel))"></i>${T('peluang 50%','50% chance')}</span><span><i style="background:color-mix(in srgb,var(--amber) 20%,var(--panel))"></i>${T('peluang 80%','80% chance')}</span><span>${T('Jam dalam waktu lokal kamu','Times are your local time')}</span></div>`; }
+function side(){ const s=sel, f=D.f[s], a=f.range[4], b=f.range[24], L=X.lean;
+  return `<div><p class="adv-h">${T(`${s} sampai ${hh(f.t+4*H1)}, peluang 80% di antara`,`${s} until ${hh(f.t+4*H1)}, 80% chance between`)}</p><p class="adv-big">${pfmt(a.lo80)} – ${pfmt(a.hi80)}</p>
+    <p class="m">${T('Dalam 24 jam','Over 24 hours')}: ${pfmt(b.lo80)} – ${pfmt(b.hi80)}</p></div>
+   <div><p class="adv-h">${T('Arah 4 jam ke depan','Direction, next 4 hours')}</p><p class="adv-big">${leanTxt(f)}</p>
+    <p class="m">${f.lean?T(`Sinyal seperti ini benar ${pct(L.hit)} dari waktu dalam uji 12 bulan. Tipis: rata-rata geraknya hanya setara biaya trading.`,`Calls like this were right ${pct(L.hit)} of the time in the 12-month test. That is thin: the average move only equals the trading fee.`)
+      :T('Naik dan turun hampir sama peluangnya. Model hanya memilih arah saat cukup yakin, sekitar 1 dari 20 jam.','Up and down are about equally likely. The model only picks a side when it is sure enough, about 1 hour in 20.')}</p></div>`; }
+
+function check(){ const s=sel, m=M[s], live=m.an&&m.an.setup, r=AI.reviews.find(x=>x.sym===s&&x.sl), st=live?{side:live.dir>0?'long':'short',entry:live.entry,sl:live.sl,tp:live.tp,rr:live.rr||4,real:true}:r;
+  const btn=`<button class="btn" id="aiTest">${T(`Cek chart ${s} sekarang`,`Check the ${s} chart now`)}</button>`;
+  const head=`<div class="adv-row"><h3>${T('Cek trade','Trade check')} · ${s}</h3>${btn}</div>`;
+  if(!st) return `<div>${head}<p class="cap" style="font-size:12.5px">${T('Belum ada setup di chart ini. Setiap setup dari bot otomatis dicek di sini sebelum order dibuat.','No setup on this chart yet. Every bot setup is checked here before an order is placed.')}</p></div>`;
+  const cost=ADVE.breakEven(st.entry,st.sl,4).cost, W=ADVM.setups, sw=PR().ltf==='5m'&&st.real, rrs=sw?[1,2,4]:[+(+st.rr).toFixed(1)], mv=Math.abs(st.tp/st.entry-1), f=D.f[s], up=st.side==='long';
+  const rows=rrs.map(rr=>{ const need=ADVE.breakEven(st.entry,st.sl,rr).need, w=sw?W.win[rr]:null; return `<span>${rr}R</span><div class="t">${w!=null?`<i style="width:${w*100}%"></i>`:''}<u style="left:${need*100}%"></u></div><span class="r">${w!=null?`<b>${pct(w)}</b> · `:''}${T('perlu','needs')} ${pct(need)}</span>`; }).join('');
+  const when=live?T('Setup aktif di chart','Setup on the chart now'):`${r.kind==='Test'&&!r.real?T('Contoh, bukan setup bot','Example, not a bot setup'):T('Cek terakhir','Last check')} · ${dd(r.t)} ${hh(r.t)}`;
+  return `<div>${head}<p style="margin:0;font-size:13px"><b class="${up?'up':'down'}">${up?'Long':'Short'}</b> ${T('masuk','entry')} ${pfmt(st.entry)} · stop ${pfmt(st.sl)} · target ${pfmt(st.tp)} <span class="cap">(${when})</span></p>
+   <div class="adv-win">${rows}</div>
+   <p class="cap" style="margin:0">${sw?T(`Batang = seberapa sering ${W.n.toLocaleString()} setup serupa (3 tahun) mencapai target sebelum stop. Garis = yang dibutuhkan untuk balik modal setelah biaya.`,`Bar = how often ${W.n.toLocaleString()} similar setups (3 years) reached the target before the stop. Line = what it takes to break even after fees.`):T('Garis = peluang menang yang dibutuhkan untuk balik modal setelah biaya. Setup ini belum punya data uji.','Line = the win rate needed to break even after fees. This kind of trade has no test data yet.')}${f?' '+T(`Target berjarak ${pct(mv,2)}; dalam 24 jam harga biasanya bergerak sampai ${pct(f.range[24].hi80/f.px-1,2)}.`,`The target is ${pct(mv,2)} away; in 24 hours price usually moves up to ${pct(f.range[24].hi80/f.px-1,2)}.`):''}</p>
+   ${r&&!live?`<ul class="adv-chk">${(r.reasons||[]).map(x=>`<li><span class="y">✓</span><span>${esc(x)}</span></li>`).join('')}${(r.risks||[]).map(x=>`<li><span class="x">✕</span><span>${esc(x)}</span></li>`).join('')}</ul>`:''}</div>`; }
+function record(){ const t=D.tr[sel], g=t.range[4], L=SYMS.reduce((a,s)=>{ const x=D.tr[s]; if(x){ a.n+=x.lean.n; a.hit+=x.lean.hit; } return a; },{n:0,hit:0}), dots=t.dots.slice(-180);
+  return `<div><h3>${T('Rapor prediksi, 30 hari terakhir','Forecast track record, last 30 days')} · ${sel}</h3><div class="adv-tr"><div><b>${g.n?pct(g.in80/g.n):'—'}</b><span class="cap">${T('harga berakhir di dalam rentang 80% (4 jam)','of prices ended inside the 80% range (4h)')}</span></div>
+   <div><b>${L.n?`${L.hit}/${L.n}`:'—'}</b><span class="cap">${T('tebakan arah benar, 4 coin','direction calls right, all 4 coins')}</span></div></div>
+   <div class="adv-dots" role="img" aria-label="${T('Hasil tiap 4 jam','Result of every 4 hours')}">${dots.map(x=>`<i class="${x.ok?'':'miss'}" title="${dd(x.t)} ${hh(x.t)} · ${pfmt(x.lo)} – ${pfmt(x.hi)} · ${T('berakhir','ended')} ${pfmt(x.c)}"></i>`).join('')}</div>
+   <div class="adv-key" style="margin-top:8px"><span><i style="background:color-mix(in srgb,var(--amber) 55%,var(--panel))"></i>${T('di dalam rentang','inside the range')}</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--down)"></i>${T('meleset','missed')}</span><span>${T('satu kotak = 4 jam','one box = 4 hours')}</span></div></div>`; }
+const OUT={win:[()=>T('Kena target','Hit target'),'up'],loss:[()=>T('Kena stop','Hit stop'),'down'],missed:[()=>T('Tidak terisi','Never filled'),'mut'],expired:[()=>T('Kedaluwarsa','Expired'),'mut']};
+function logTbl(){ const rs=AI.reviews.slice(0,14); if(!rs.length) return `<p class="empty">${T('Belum ada cek trade.','No trade checks yet.')}</p>`;
+  const done=AI.reviews.filter(r=>r.out==='win'||r.out==='loss'), sc=k=>{ const a=done.filter(r=>r.decision===k); return `${a.filter(r=>r.out==='win').length}/${a.length}`; };
+  return `${done.length?`<p class="cap">${T('Kena target','Hit target')}: ${T('disetujui','approved')} ${sc('approve')} · ${T('ditolak','rejected')} ${sc('reject')}</p>`:''}<div class="scroll"><table class="adv-log"><thead><tr><th>${T('Waktu','Time')}</th><th>Coin</th><th>${T('Penilaian','Verdict')}</th><th class="r">${T('Skor aturan','Rule score')}</th><th>${T('Hasil','Outcome')}</th><th>${T('Alasan','Why')}</th></tr></thead><tbody>${rs.map(r=>{ const o=OUT[r.out]; return `<tr><td>${dd(r.t)} ${hh(r.t)}</td><td><b>${esc(r.sym)}</b> <span class="${r.side==='long'?'up':'down'}">${esc(r.side)}</span></td><td class="${r.decision==='approve'?'up':'down'}">${r.decision==='approve'?T('✓ Disetujui','✓ Approved'):T('✕ Ditolak','✕ Rejected')}</td><td class="r">${+r.confidence}/100</td><td class="${o?o[1]:'mut'}">${o?o[0]():r.sl&&r.src==='live'?T('Berjalan','Open'):'—'}</td><td>${esc([...(r.risks||[]),...(r.reasons||[])].join(' · ')||r.summary||'')}</td></tr>`; }).join('')}</tbody></table></div>`; }
+const about=()=>{ const L=X.lean, a=X.range4, b=X.range24; return `<p>${T(`Model dilatih pada data 1 jam Binance (BTC, ETH, SOL, XRP) sampai ${ADVM.trainedTo}, lalu diuji pada 12 bulan sesudahnya yang belum pernah dilihatnya.`,`The model was trained on Binance 1-hour data (BTC, ETH, SOL, XRP) up to ${ADVM.trainedTo}, then tested on the following 12 months it had never seen.`)}</p>
+  <p>${T(`Rentang harga: rentang 80% menampung ${pct(a.in80,1)} hasil 4 jam dan ${pct(b.in80,1)} hasil 24 jam. Ini bagian yang bisa diandalkan.`,`Price range: the 80% range held ${pct(a.in80,1)} of 4-hour and ${pct(b.in80,1)} of 24-hour results. This is the dependable part.`)}</p>
+  <p>${T(`Arah: jika menebak setiap jam, model benar ${pct(L.allHit,1)}, sama dengan lempar koin. Saat paling yakin, ${pct(L.hit,1)} (kisaran ${pct(L.ci[0])} sampai ${pct(L.ci[1])}). Karena itu arah biasanya tidak ditampilkan.`,`Direction: guessing every hour, the model is right ${pct(L.allHit,1)}, a coin flip. When it is surest, ${pct(L.hit,1)} (likely between ${pct(L.ci[0])} and ${pct(L.ci[1])}). That is why it usually shows no direction.`)}</p>
+  <p>${T('Skor aturan (0–100) menghitung poin dari trend, gap, berita, posisi terbuka, dan rugi beruntun. Skor ini bukan peluang menang. Mode Gate memakainya untuk menahan order; mode Advisory hanya mencatat.','The rule score (0–100) adds points for trend, gaps, news, open positions and losing streaks. It is not a win chance. Gate mode uses it to block orders; Advisory mode only records it.')}</p>`; };
+
+{ const l=q('#aiMin').parentNode.firstChild; l.textContent=T('Setujui mulai skor aturan ','Approve from rule score '); }
+let logOpen=false, aboutOpen=false;
+function render(){ if(!visible()) return;
+  const src=q('#aiSrc'), f=D.f[sel]; src.hidden=false;
+  src.textContent=f?`${D.sample?T('data contoh','sample data'):T('live','live')} · ${T('dibuat','made at')} ${hh(f.t)}, ${T('berikutnya','next')} ${hh(f.t+H1)}`:'';
+  q('#aiStats').textContent=S.ai==='gate'?T('Order di bawah skor ini ditahan.','Orders below this score are blocked.'):S.ai==='off'?T('Setup langsung menjadi order tanpa dicek.','Setups become orders without a check.'):T('Hanya mencatat penilaian, tidak menahan order.','Records its verdict, never blocks an order.');
+  if(!f){ root.innerHTML=`<p class="empty">${D.err||T('Menghitung prediksi dari data Binance…','Working out the forecast from Binance data…')}</p>`; return; }
+  if(root.contains(document.activeElement)&&document.activeElement.id==='aiTest'&&document.activeElement.disabled) return; // a check is running
+  const key=sel+f.t, anim=key!==D.key; D.key=key; const foc=root.contains(document.activeElement)?document.activeElement:null, fk=foc&&(foc.id?'#'+foc.id:foc.dataset.advsym?`[data-advsym="${foc.dataset.advsym}"]`:null);
+  root.innerHTML=`${D.sample?`<div class="adv-sample">${T(`Contoh dengan data nyata ${dd(f.t)}. Prediksi live muncul di aplikasi Patronos.`,`Example with real data from ${dd(f.t)}. Live forecasts appear in the Patronos app.`)}</div>`:D.err?`<div class="adv-sample">${D.err}</div>`:''}${coins()}
+   <div class="adv-main"><div class="adv-chart ${anim?'adv-in':''}" id="advChart">${chart()}</div><div class="adv-side">${side()}</div></div>
+   <div class="adv-sec">${check()}${record()}</div>
+   <details id="advLog" ${logOpen?'open':''}><summary>${T('Riwayat cek trade','Trade check history')} (${AI.reviews.length})</summary>${logTbl()}</details>
+   <details id="advAbout" ${aboutOpen?'open':''}><summary>${T('Seberapa bisa dipercaya prediksi ini?','How far can you trust this forecast?')}</summary>${about()}</details>`;
+  if(fk){ const e=root.querySelector(fk); if(e) e.focus({preventScroll:true}); }
+}
+/* ---------- events (delegated, the body is redrawn) ---------- */
+root.addEventListener('click',e=>{ const c=e.target.closest('[data-advsym]'); if(c){ const t=q(`#symTabs [data-sym="${c.dataset.advsym}"]`); if(t) t.click(); render(); return; } if(e.target.closest('#aiTest')) aiTestRun(); });
+root.addEventListener('toggle',e=>{ if(e.target.id==='advLog') logOpen=e.target.open; if(e.target.id==='advAbout') aboutOpen=e.target.open; },true);
+const tipOff=()=>{ const t=q('#advTip'), x=q('#advX'); if(t) t.hidden=true; if(x) x.setAttribute('visibility','hidden'); };
+root.addEventListener('pointermove',e=>{ const box=q('#advChart'), svg=box&&box.querySelector('svg'); if(!svg||!svg.contains(e.target)||!G) return tipOff();
+  const r=svg.getBoundingClientRect(), px=(e.clientX-r.left)*G.W/r.width; if(px>G.W-G.R+4) return tipOff();
+  let h=px<=G.x0?Math.round((px-G.x0)/((G.x0-G.L)/47)):Math.round((px-G.x0)/((G.W-G.R-G.x0)/24)); h=Math.max(-47,Math.min(24,h)); const f=G.f, X0=G.xs(h), t=q('#advTip'), l=q('#advX');
+  l.setAttribute('x1',X0); l.setAttribute('x2',X0); l.setAttribute('visibility','visible'); const c=G.cs[G.cs.length-1+h];
+  t.innerHTML=h<=0?`${dd(f.t+h*H1)} ${hh(f.t+h*H1)}<br><b>${pfmt(c.c)}</b>`:`${dd(f.t+h*H1)} ${hh(f.t+h*H1)} (+${h}h)<br>80%: <b>${pfmt(band(f,'k80',h,-1))} – ${pfmt(band(f,'k80',h,1))}</b><br>50%: ${pfmt(band(f,'k50',h,-1))} – ${pfmt(band(f,'k50',h,1))}`;
+  t.hidden=false; const xx=X0*r.width/G.W; t.style.top='6px'; t.style.left=Math.max(0,Math.min(r.width-t.offsetWidth,xx>r.width/2?xx-t.offsetWidth-10:xx+10))+'px'; });
+root.addEventListener('pointerleave',tipOff);
+let hover=false; root.addEventListener('pointerenter',()=>hover=true); root.addEventListener('pointerleave',()=>hover=false);
+q('#aiSeg').addEventListener('click',()=>setTimeout(render,0));
+q('#symTabs').addEventListener('click',()=>setTimeout(render,0)); let rz=0; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(render,150); });
+
+/* What the server AI (when set up) gets to see of the forecast. */
+ADV={render,forecast(s){ const f=D.f[s]; if(!f||D.sample) return null; const r=f.range[4], g=f.range[24]; return {range80Next4h:[+r.lo80.toPrecision(6),+r.hi80.toPrecision(6)],range80Next24h:[+g.lo80.toPrecision(6),+g.hi80.toPrecision(6)],direction4h:f.lean>0?'up':f.lean<0?'down':'unclear'}; }};
+const tick=async()=>{ if(!visible()||document.hidden) return; await load(); if(await settle(false)) render(); else if(!hover&&D.f[sel]) render(); };
+setInterval(tick,5000); setTimeout(()=>{ render(); tick(); },300); q('#btnView')&&q('#btnView').addEventListener('click',()=>setTimeout(()=>{ render(); tick(); },60));
+new MutationObserver(()=>{ if(visible()&&!root.querySelector('.adv-chart')) { render(); tick(); } }).observe(q('#pAI'),{attributes:true,attributeFilter:['class']});
+})();
+/*/adv:js*/
 })();
 
 </script>
