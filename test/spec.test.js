@@ -10,7 +10,7 @@ function series(n, drift = 0, seed = 7) {
 
 test('normSpec clamps bad input and keeps risk caps', async () => {
   const S = await import('../bot/spec.mjs');
-  const s = S.normSpec({ entry: { type: 'hack' }, size: { conf: { on: true, min: 0, max: 99 } }, exit: { rr: -5, partial: { pct: 500 } }, coins: ['DOGE', 'BTC'], tf: '1m' });
+  const s = S.normSpec({ entry: { type: 'hack' }, size: { conf: { on: true, min: 0, max: 99 } }, exit: { rr: -5, partial: { pct: 500 } }, coins: ['DOGE', 'BTC'], tf: '3m' });
   assert.equal(s.entry.type, 'daytrade'); assert.equal(s.size.conf.min, 0.25); assert.equal(s.size.conf.max, 2);
   assert.equal(s.exit.rr, 0); assert.equal(s.exit.partial.pct, 90); assert.deepEqual(s.coins, ['BTC']); assert.equal(s.tf, '5m');
   assert.deepEqual(S.normSpec(null), S.normSpec(S.DEFAULT_SPEC));
@@ -86,4 +86,15 @@ test('weekly report and walk-forward', async () => {
   const wf = S.walkForward(runs, 0, 120 * d, 30 * d, 30 * d, 5);
   assert.equal(wf.folds.length, 3); assert.equal(wf.folds[0].pick, 'a'); assert.equal(wf.folds[2].pick, 'b'); assert.equal(wf.oos.length, 90);
   assert.equal(S.eventText({ k: 'skip' }), null); assert.match(S.eventText({ k: 'halt', why: 'x', sym: 'BTC' }), /KILL SWITCH/);
+});
+
+test('1m entries use 15m context; 4h trend built from 15m', async () => {
+  const S = await import('../bot/spec.mjs');
+  assert.equal(S.ctxTf('1m'), '15m'); assert.equal(S.ctxTf('5m'), '1h'); assert.equal(S.normSpec({ tf: '1m' }).tf, '1m');
+  let s = 3; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647 - 0.5; };
+  const cs = []; let p = 100; for (let i = 0; i < 6000; i++) { const o = p; p *= 1 + r() * 0.002; cs.push({ t: Date.UTC(2026, 5, 1) + i * 6e4, o, h: Math.max(o, p) * 1.0008, l: Math.min(o, p) * 0.9992, c: p, v: 1 }); }
+  const h = S.aggregateTf(cs, 6e4, 9e5);
+  const tr = S.backtestSpec(cs, h, { tf: '1m', entry: { type: 'breakout' }, hours: 'any', regime: { on: true }, mtf: { on: false } });
+  tr.forEach(t => assert.ok(Number.isFinite(t.R)));
+  const cx = S.prepContext(h, S.normSpec({ regime: { on: true } }), 9e5); assert.ok(cx.h4.length >= 20);
 });

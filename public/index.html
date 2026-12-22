@@ -3250,10 +3250,10 @@ async function aiGate(kind,s,st,a,place){
     AI.pending.delete(s); // the review is done: release the symbol before placing, or canOpen() would refuse it
     if(ok||S.ai==='advisory') place(); else lastBlock[s]=`AI review rejected it (${r.confidence}%, needs ${S.aiMin}%)`; } finally{ AI.pending.delete(s); } }
 function renderAI(){ const el=$('#aiList'); if(!el) return;
-  el.innerHTML=AI.reviews.slice(0,14).map(r=>`<li class="aiv ${r.decision==='approve'?'ok':'no'}"><div><b>${r.decision==='approve'?'Approved':'Rejected'}</b> ${r.kind} ${r.side} ${r.sym} · ${r.confidence}% <span class="mut">· ${new Date(r.t).toTimeString().slice(0,5)} · ${esc(r.model)}${r.cost?` · $${r.cost.toFixed(4)}`:''}</span></div><div>${esc(r.summary||'')}</div>${(r.reasons||[]).length?`<div class="up">+ ${r.reasons.map(esc).join(' · ')}</div>`:''}${(r.risks||[]).length?`<div class="down">− ${r.risks.map(esc).join(' · ')}</div>`:''}</li>`).join('')||'<li class="mut">No reviews yet. The agent reviews every setup the strategy or your Lab strategy produces.</li>';
+  el.innerHTML=AI.reviews.slice(0,14).map(r=>`<li class="aiv ${r.decision==='approve'?'ok':'no'}"><div><b>${r.decision==='approve'?'Approved':'Rejected'}</b> ${r.kind} ${r.side} ${r.sym} · ${r.confidence}% <span class="mut">· ${new Date(r.t).toTimeString().slice(0,5)}${r.model&&r.model!=='local rules'?' · '+esc(r.model):''}${r.cost?` · $${r.cost.toFixed(4)}`:''}</span></div><div>${esc(r.summary||'')}</div>${(r.reasons||[]).length?`<div class="up">+ ${r.reasons.map(esc).join(' · ')}</div>`:''}${(r.risks||[]).length?`<div class="down">− ${r.risks.map(esc).join(' · ')}</div>`:''}</li>`).join('')||'<li class="mut">No reviews yet. The agent reviews every setup the strategy or your Lab strategy produces.</li>';
   const n=AI.reviews.length, ap=AI.reviews.filter(r=>r.decision==='approve').length;
   $('#aiStats').textContent=`${n} reviews · ${n?Math.round(ap/n*100):0}% approved · spent $${AI.spent.toFixed(3)} on the model`;
-  $('#aiSrc').textContent=AI.server&&AI.server.configured?`AI (${AI.server.model}) on your server · hard rules always apply`:onHost()?'Local rules (free AI review: add GEMINI_API_KEY in Vercel)':'Local rules'; }
+  { const src=$('#aiSrc'), on=AI.server&&AI.server.configured; src.textContent=on?`AI (${AI.server.model}) on your server · hard rules always apply`:''; src.hidden=!on; } }
 async function checkAI(){ if(!onHost()){ AI.server=null; renderAI(); return; } try{ AI.server=await getJSON('/api/confirm'); }catch(e){ AI.server=null; } renderAI(); }
 segSet('#aiSeg','ai',S.ai); $('#aiMin').value=String(S.aiMin);
 $('#aiSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-ai]'); if(!b) return; S.ai=b.dataset.ai; saveS(); segSet('#aiSeg','ai',S.ai); toast({off:'AI confirmation off: setups go straight to orders.',advisory:'Advisory: the agent reviews every setup and logs its view, but never blocks.',gate:'Gate: an order is placed only if the agent approves it.'}[S.ai]); });
@@ -4674,7 +4674,7 @@ function normSpec(s) {
     v: 1, name: String(s.name || D.name).slice(0, 60),
     entry: { type: ENTRY_TYPES[e.type] ? e.type : 'daytrade', fast: Math.round(num(e.fast, 20, 3, 100)), slow: Math.round(num(e.slow, 50, 5, 300)),
       look: Math.round(num(e.look, 48, 5, 300)), rsiLo: num(e.rsiLo, 30, 5, 45), rsiHi: num(e.rsiHi, 70, 55, 95), stopAtr: num(e.stopAtr, 1.5, 0.5, 5) },
-    tf: s.tf === '15m' ? '15m' : '5m', hours: s.hours === 'any' ? 'any' : 'ny', coins: coins.length ? coins : D.coins.slice(),
+    tf: ['1m', '15m'].includes(s.tf) ? s.tf : '5m', hours: s.hours === 'any' ? 'any' : 'ny', coins: coins.length ? coins : D.coins.slice(),
     side: ['long', 'short'].includes(s.side) ? s.side : 'both',
     regime: { on: bool(r.on, D.regime.on), adx: num(r.adx, 20, 5, 50), ema: Math.round(num(r.ema, 200, 20, 400)) },
     mtf: { on: bool(m.on, D.mtf.on), ema: Math.round(num(m.ema, 50, 10, 200)) },
@@ -4731,7 +4731,7 @@ function prepContext(h, spec, htfMs = 36e5) {
 const lastIdx = (arr, t, len) => { let lo = 0, hi = arr.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (arr[m].t + len <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; };
 
 /* Trend regime on the 1h chart at time t (only fully closed candles). dir = +1 long / -1 short. */
-function regimeAt(cx, t, dir, spec) {
+function regimeAt(cx, t, dir, spec) { // on the context chart (1h, or 15m for 1m entries)
   const i = lastIdx(cx.h, t, cx.htfMs); if (i < 0) return { ok: false, adx: null, why: 'no 1h data' };
   const a = cx.adxH[i], e = cx.emaH[i]; if (!a || e == null) return { ok: false, adx: a ? a.adx : null, why: 'trend filter warming up' };
   const side = (cx.h[i].c - e) * dir > 0, strong = a.adx >= spec.regime.adx, di = dir > 0 ? a.pdi >= a.ndi : a.ndi >= a.pdi;
@@ -4797,16 +4797,19 @@ function riskDollars(ctx, entry, sl, mult = 1) {
 }
 
 /* ---------- the bot, bar by bar ----------
-   cs: closed entry-timeframe candles oldest first; h: closed 1h candles; st: saved state or null;
+   cs: closed entry-timeframe candles oldest first; h: closed context candles (ctxTf: 15m for 1m entries, else 1h); st: saved state or null;
    ctx: {riskUsd | marginUsd+lev, maxRiskUsd, tradesToday:[{t,R}], canOpen, sym}. Returns {st, closed, events}.
    events: {k:'order'|'fill'|'partial'|'stop'|'close'|'cancel'|'halt'|'skip', t, ...} for notes, Telegram and Binance. */
 const SPEC_OPT = { fee: 0.0007, expiry: 20, warm: 140 };
+/* Context (higher) timeframe for an entry timeframe: 1m entries read 15m context (like the desk's 1m · 15m preset), others 1h. */
+const ctxTf = tf => (tf === '1m' ? '15m' : '1h');
+const TF_MS = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '1h': 36e5 };
 function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
-  spec = normSpec(spec); const closed = [], events = [], ltfMs = spec.tf === '15m' ? 9e5 : 3e5;
+  spec = normSpec(spec); const closed = [], events = [], ltfMs = TF_MS[spec.tf], htfMs = TF_MS[ctxTf(spec.tf)];
   if (!cs || cs.length < opt.warm + 10) return { st, closed, events: [{ k: 'note', text: 'not enough candles' }] };
   if (!st || !st.lastT) return { st: { lastT: cs[cs.length - 1].t, order: null, pos: null, used: [], halt: null }, closed, events: [{ k: 'note', text: 'started' }] };
   st = JSON.parse(JSON.stringify(st)); const used = new Set(st.used || []); let { order, pos } = st; let halt = st.halt || null;
-  const cx = prepContext(h, spec), feeP = opt.fee ?? 0.0007, history = [...(ctx.tradesToday || [])], X = spec.exit;
+  const cx = prepContext(h, spec, htfMs), feeP = opt.fee ?? 0.0007, history = [...(ctx.tradesToday || [])], X = spec.exit;
   const ser = spec.entry.type === 'pullback' ? { fast: emaSeries(cs, spec.entry.fast), slow: emaSeries(cs, spec.entry.slow) } : null;
   const ev = (k, c, o) => events.push(Object.assign({ k, t: c.t, sym: ctx.sym }, o));
   const fin = (p, px, c, why) => {
@@ -4940,7 +4943,7 @@ function walkForward(runs, start, end, train, test, minTrades = 8) {
   return { folds, oos, sum: summarize(oos) };
 }
 
-return {ENTRY_TYPES,DEFAULT_SPEC,normSpec,describeSpec,emaSeries,adxSeries,aggregateTf,prepContext,regimeAt,mtfAt,confidence,sizeMult,riskDollars,SPEC_OPT,stepSpec,backtestSpec,summarize,weeklyText,eventText,walkForward};
+return {ENTRY_TYPES,DEFAULT_SPEC,normSpec,describeSpec,emaSeries,adxSeries,aggregateTf,prepContext,regimeAt,mtfAt,confidence,sizeMult,riskDollars,SPEC_OPT,ctxTf,TF_MS,stepSpec,backtestSpec,summarize,weeklyText,eventText,walkForward};
 })();
 /* Strategy builder: James's own bot strategy, built from blocks, backtested on Binance data and sent to the 24/7 server bot.
    Runs inside the desk script (after the onboarding code), so it can use $, toast, fetchK, M, SYMS and window.__obAcct.
@@ -4984,7 +4987,7 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
   <section class="sb-sec"><h4>5 · ${T('Batas harian dan pasar','Daily limits and market')}</h4>
    <div class="sb-row">${nIn('sbLoss',s.limits.losses,1,20,1,T('Kalah maks/hari','Max losses/day'))}${nIn('sbTrades',s.limits.trades,1,50,1,T('Trade maks/hari','Max trades/day'))}${nIn('sbDayR',s.limits.dayLossR,.5,50,.5,T('Kill switch harian (−R)','Daily kill switch (−R)'))}</div>
    <div class="sb-row"><span class="cap">Coin</span>${['BTC','ETH','SOL','XRP'].map(k=>`<label class="chip-s"><input type="checkbox" class="sbCoin" value="${k}" ${s.coins.includes(k)?'checked':''}> ${k}</label>`).join('')}</div>
-   <div class="sb-row"><label class="cap sb-n">Timeframe<select id="sbTf"><option value="5m" ${s.tf==='5m'?'selected':''}>5m</option><option value="15m" ${s.tf==='15m'?'selected':''}>15m</option></select></label>
+   <div class="sb-row"><label class="cap sb-n">Timeframe<select id="sbTf"><option value="1m" ${s.tf==='1m'?'selected':''}>1m · 15m context</option><option value="5m" ${s.tf==='5m'?'selected':''}>5m · 1h context</option><option value="15m" ${s.tf==='15m'?'selected':''}>15m · 1h context</option></select></label>
     <label class="cap sb-n">${T('Jam','Hours')}<select id="sbHours"><option value="ny" ${s.hours==='ny'?'selected':''}>${T('Pembukaan NY saja','NY open only')}</option><option value="any" ${s.hours==='any'?'selected':''}>24h</option></select></label>
     <label class="cap sb-n">${T('Arah','Side')}<select id="sbSide"><option value="both" ${s.side==='both'?'selected':''}>Long + short</option><option value="long" ${s.side==='long'?'selected':''}>Long only</option><option value="short" ${s.side==='short'?'selected':''}>Short only</option></select></label></div></section>
   <p class="sb-sum" id="sbSum">${e2(SB.describeSpec(s))}</p>
@@ -5029,15 +5032,16 @@ function wire(){
   tgWire(); }
 
 /* ---------- backtest: this strategy vs the built-in Day Trade, same coins, same candles ---------- */
-async function candles(sym,tf,days){ const ms=tf==='15m'?9e5:tf==='1h'?36e5:3e5, need=Math.round(days*864e5/ms)+(tf==='1h'?260:160);
+async function candles(sym,tf,days){ const ms=SB.TF_MS[tf]||3e5, need=Math.round(days*864e5/ms)+(tf==='1h'||tf==='15m'?260:160);
   if(!onHost()&&feed!=='live'){ const a=(M[sym]&&M[sym].data[tf])||[]; return a.slice(-need); }
   let out=[], end=null; while(out.length<need){ const k=await fetchK(sym,tf,1000,end); if(!k.length) break; out=k.concat(out); end=k[0].t-1; if(k.length<900) break; await new Promise(r=>setTimeout(r,60)); }
   return out.slice(-need); }
-async function backtest(spec,days){ const base=SB.normSpec({...SB.DEFAULT_SPEC,regime:{on:false},mtf:{on:false},exit:{rr:4,partial:{on:false},be:false,trail:{on:false},legBe:true},size:{conf:{on:false}},hours:'ny'});
+async function backtest(spec,days){ if(spec.tf==='1m') days=Math.min(days,14); // 1m history is heavy to download
+  const base=SB.normSpec({...SB.DEFAULT_SPEC,regime:{on:false},mtf:{on:false},exit:{rr:4,partial:{on:false},be:false,trail:{on:false},legBe:true},size:{conf:{on:false}},hours:'ny'});
   const mine=[], ref=[], per={}; let sample=false;
-  for(const s of spec.coins){ const [cs,cr,h]=await Promise.all([candles(s,spec.tf,days),spec.tf==='5m'?null:candles(s,'5m',days),candles(s,'1h',days)]);
+  for(const s of spec.coins){ const [cs,cr,h,h1]=await Promise.all([candles(s,spec.tf,days),spec.tf==='5m'?null:candles(s,'5m',days),candles(s,SB.ctxTf(spec.tf),days),spec.tf==='1m'?candles(s,'1h',days):null]);
     if(cs.length<400){ sample=true; continue; } await new Promise(r=>setTimeout(r,20));
-    const a=SB.backtestSpec(cs,h,spec,{riskUsd:100}).map(t=>({...t,sym:s})), b=SB.backtestSpec(cr||cs,h,base,{riskUsd:100}).map(t=>({...t,sym:s}));
+    const a=SB.backtestSpec(cs,h,spec,{riskUsd:100}).map(t=>({...t,sym:s})), b=SB.backtestSpec(cr||cs,h1||h,base,{riskUsd:100}).map(t=>({...t,sym:s}));
     mine.push(...a); ref.push(...b); per[s]=SB.summarize(a); }
   return {days,mine:SB.summarize(mine),ref:SB.summarize(ref),per,trades:mine.sort((x,y)=>y.t-x.t).slice(0,30),sample,spec:spec.name}; }
 function resHtml(r){ const row=(l,s)=>`<tr><td>${l}</td><td>${s.n}</td><td>${s.n?(s.win*100).toFixed(0)+'%':'—'}</td><td class="${s.R>=0?'up':'dn'}">${s.n?fx(s.R)+'R':'—'}</td><td>${s.n?fx(s.avgR,3):'—'}</td><td>${s.n?s.maxDD.toFixed(2)+'R':'—'}</td><td>${s.n?(s.pf===Infinity?'∞':s.pf):'—'}</td></tr>`;

@@ -37,7 +37,7 @@ export function normSpec(s) {
     v: 1, name: String(s.name || D.name).slice(0, 60),
     entry: { type: ENTRY_TYPES[e.type] ? e.type : 'daytrade', fast: Math.round(num(e.fast, 20, 3, 100)), slow: Math.round(num(e.slow, 50, 5, 300)),
       look: Math.round(num(e.look, 48, 5, 300)), rsiLo: num(e.rsiLo, 30, 5, 45), rsiHi: num(e.rsiHi, 70, 55, 95), stopAtr: num(e.stopAtr, 1.5, 0.5, 5) },
-    tf: s.tf === '15m' ? '15m' : '5m', hours: s.hours === 'any' ? 'any' : 'ny', coins: coins.length ? coins : D.coins.slice(),
+    tf: ['1m', '15m'].includes(s.tf) ? s.tf : '5m', hours: s.hours === 'any' ? 'any' : 'ny', coins: coins.length ? coins : D.coins.slice(),
     side: ['long', 'short'].includes(s.side) ? s.side : 'both',
     regime: { on: bool(r.on, D.regime.on), adx: num(r.adx, 20, 5, 50), ema: Math.round(num(r.ema, 200, 20, 400)) },
     mtf: { on: bool(m.on, D.mtf.on), ema: Math.round(num(m.ema, 50, 10, 200)) },
@@ -94,7 +94,7 @@ export function prepContext(h, spec, htfMs = 36e5) {
 const lastIdx = (arr, t, len) => { let lo = 0, hi = arr.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (arr[m].t + len <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; };
 
 /* Trend regime on the 1h chart at time t (only fully closed candles). dir = +1 long / -1 short. */
-export function regimeAt(cx, t, dir, spec) {
+export function regimeAt(cx, t, dir, spec) { // on the context chart (1h, or 15m for 1m entries)
   const i = lastIdx(cx.h, t, cx.htfMs); if (i < 0) return { ok: false, adx: null, why: 'no 1h data' };
   const a = cx.adxH[i], e = cx.emaH[i]; if (!a || e == null) return { ok: false, adx: a ? a.adx : null, why: 'trend filter warming up' };
   const side = (cx.h[i].c - e) * dir > 0, strong = a.adx >= spec.regime.adx, di = dir > 0 ? a.pdi >= a.ndi : a.ndi >= a.pdi;
@@ -160,16 +160,19 @@ export function riskDollars(ctx, entry, sl, mult = 1) {
 }
 
 /* ---------- the bot, bar by bar ----------
-   cs: closed entry-timeframe candles oldest first; h: closed 1h candles; st: saved state or null;
+   cs: closed entry-timeframe candles oldest first; h: closed context candles (ctxTf: 15m for 1m entries, else 1h); st: saved state or null;
    ctx: {riskUsd | marginUsd+lev, maxRiskUsd, tradesToday:[{t,R}], canOpen, sym}. Returns {st, closed, events}.
    events: {k:'order'|'fill'|'partial'|'stop'|'close'|'cancel'|'halt'|'skip', t, ...} for notes, Telegram and Binance. */
 export const SPEC_OPT = { fee: 0.0007, expiry: 20, warm: 140 };
+/* Context (higher) timeframe for an entry timeframe: 1m entries read 15m context (like the desk's 1m · 15m preset), others 1h. */
+export const ctxTf = tf => (tf === '1m' ? '15m' : '1h');
+export const TF_MS = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '1h': 36e5 };
 export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
-  spec = normSpec(spec); const closed = [], events = [], ltfMs = spec.tf === '15m' ? 9e5 : 3e5;
+  spec = normSpec(spec); const closed = [], events = [], ltfMs = TF_MS[spec.tf], htfMs = TF_MS[ctxTf(spec.tf)];
   if (!cs || cs.length < opt.warm + 10) return { st, closed, events: [{ k: 'note', text: 'not enough candles' }] };
   if (!st || !st.lastT) return { st: { lastT: cs[cs.length - 1].t, order: null, pos: null, used: [], halt: null }, closed, events: [{ k: 'note', text: 'started' }] };
   st = JSON.parse(JSON.stringify(st)); const used = new Set(st.used || []); let { order, pos } = st; let halt = st.halt || null;
-  const cx = prepContext(h, spec), feeP = opt.fee ?? 0.0007, history = [...(ctx.tradesToday || [])], X = spec.exit;
+  const cx = prepContext(h, spec, htfMs), feeP = opt.fee ?? 0.0007, history = [...(ctx.tradesToday || [])], X = spec.exit;
   const ser = spec.entry.type === 'pullback' ? { fast: emaSeries(cs, spec.entry.fast), slow: emaSeries(cs, spec.entry.slow) } : null;
   const ev = (k, c, o) => events.push(Object.assign({ k, t: c.t, sym: ctx.sym }, o));
   const fin = (p, px, c, why) => {

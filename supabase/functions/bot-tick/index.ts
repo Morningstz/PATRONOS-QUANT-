@@ -7,7 +7,7 @@
 // (SIGNAL_URL + SIGNAL_SECRET). The Vercel server keeps its own rails: testnet and dry run unless switched there.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
-import { stepSpec, normSpec, eventText } from './spec.mjs';
+import { stepSpec, normSpec, eventText, ctxTf } from './spec.mjs';
 
 const BINANCE = 'https://data-api.binance.vision/api/v3/klines';
 async function klines(sym: string, interval: string, limit: number) {
@@ -50,12 +50,12 @@ Deno.serve(async (req) => {
   if (error) return json({ error: error.message }, 500);
   if (!cfgs?.length) return json({ ok: true, users: 0 });
 
-  // candles once per coin and timeframe: 5m or 15m entries, 1h context (1000 bars: EMA 200 and 4h trend need history)
+  // candles once per coin and timeframe: 1m/5m/15m entries, 15m or 1h context (1000 bars: EMA 200 and 4h trend need history)
   const need = new Set<string>();
-  for (const c of cfgs) { const tf = c.strategy ? normSpec(c.strategy).tf : '5m'; for (const s of c.symbols as string[]) { need.add(`${s}|${tf}`); need.add(`${s}|1h`); } }
+  for (const c of cfgs) { const tf = c.strategy ? normSpec(c.strategy).tf : '5m'; for (const s of c.symbols as string[]) { need.add(`${s}|${tf}`); need.add(`${s}|${ctxTf(tf)}`); } }
   const candles: Record<string, any[] | { err: string }> = {};
   await Promise.all([...need].map(async (k) => { const [s, tf] = k.split('|');
-    try { candles[k] = await klines(s, tf, tf === '1h' ? 1000 : 401); } catch (e) { candles[k] = { err: String((e as Error).message || e) }; } }));
+    try { candles[k] = await klines(s, tf, tf === '1h' || tf === '15m' ? 1000 : 401); } catch (e) { candles[k] = { err: String((e as Error).message || e) }; } }));
 
   const report: unknown[] = [];
   for (const cfg of cfgs) {
@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
       const toEx = !!(cfg.binance && SIGNAL_URL && SIGNAL_SECRET && OWNERS.includes(String(cfg.user_id).toLowerCase()));
       const mode = toEx ? 'Paper + Binance' : 'Paper';
       for (const s of cfg.symbols as string[]) {
-        const cs = candles[`${s}|${spec ? spec.tf : '5m'}`], h = candles[`${s}|1h`];
+        const etf = spec ? spec.tf : '5m', cs = candles[`${s}|${etf}`], h = candles[`${s}|${ctxTf(etf)}`];
         if (!Array.isArray(cs) || !Array.isArray(h)) { notes.push(`${s}: ${(cs as any)?.err || (h as any)?.err || 'no data'}`); continue; }
         let prev = states?.find((x) => x.symbol === s)?.state || null;
         const ctx = { riskUsd, marginUsd: Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * 0.02, tradesToday: history, canOpen: equity > 0, sym: s };

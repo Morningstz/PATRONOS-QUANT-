@@ -40,7 +40,7 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
   <section class="sb-sec"><h4>5 · ${T('Batas harian dan pasar','Daily limits and market')}</h4>
    <div class="sb-row">${nIn('sbLoss',s.limits.losses,1,20,1,T('Kalah maks/hari','Max losses/day'))}${nIn('sbTrades',s.limits.trades,1,50,1,T('Trade maks/hari','Max trades/day'))}${nIn('sbDayR',s.limits.dayLossR,.5,50,.5,T('Kill switch harian (−R)','Daily kill switch (−R)'))}</div>
    <div class="sb-row"><span class="cap">Coin</span>${['BTC','ETH','SOL','XRP'].map(k=>`<label class="chip-s"><input type="checkbox" class="sbCoin" value="${k}" ${s.coins.includes(k)?'checked':''}> ${k}</label>`).join('')}</div>
-   <div class="sb-row"><label class="cap sb-n">Timeframe<select id="sbTf"><option value="5m" ${s.tf==='5m'?'selected':''}>5m</option><option value="15m" ${s.tf==='15m'?'selected':''}>15m</option></select></label>
+   <div class="sb-row"><label class="cap sb-n">Timeframe<select id="sbTf"><option value="1m" ${s.tf==='1m'?'selected':''}>1m · 15m context</option><option value="5m" ${s.tf==='5m'?'selected':''}>5m · 1h context</option><option value="15m" ${s.tf==='15m'?'selected':''}>15m · 1h context</option></select></label>
     <label class="cap sb-n">${T('Jam','Hours')}<select id="sbHours"><option value="ny" ${s.hours==='ny'?'selected':''}>${T('Pembukaan NY saja','NY open only')}</option><option value="any" ${s.hours==='any'?'selected':''}>24h</option></select></label>
     <label class="cap sb-n">${T('Arah','Side')}<select id="sbSide"><option value="both" ${s.side==='both'?'selected':''}>Long + short</option><option value="long" ${s.side==='long'?'selected':''}>Long only</option><option value="short" ${s.side==='short'?'selected':''}>Short only</option></select></label></div></section>
   <p class="sb-sum" id="sbSum">${e2(SB.describeSpec(s))}</p>
@@ -85,15 +85,16 @@ function wire(){
   tgWire(); }
 
 /* ---------- backtest: this strategy vs the built-in Day Trade, same coins, same candles ---------- */
-async function candles(sym,tf,days){ const ms=tf==='15m'?9e5:tf==='1h'?36e5:3e5, need=Math.round(days*864e5/ms)+(tf==='1h'?260:160);
+async function candles(sym,tf,days){ const ms=SB.TF_MS[tf]||3e5, need=Math.round(days*864e5/ms)+(tf==='1h'||tf==='15m'?260:160);
   if(!onHost()&&feed!=='live'){ const a=(M[sym]&&M[sym].data[tf])||[]; return a.slice(-need); }
   let out=[], end=null; while(out.length<need){ const k=await fetchK(sym,tf,1000,end); if(!k.length) break; out=k.concat(out); end=k[0].t-1; if(k.length<900) break; await new Promise(r=>setTimeout(r,60)); }
   return out.slice(-need); }
-async function backtest(spec,days){ const base=SB.normSpec({...SB.DEFAULT_SPEC,regime:{on:false},mtf:{on:false},exit:{rr:4,partial:{on:false},be:false,trail:{on:false},legBe:true},size:{conf:{on:false}},hours:'ny'});
+async function backtest(spec,days){ if(spec.tf==='1m') days=Math.min(days,14); // 1m history is heavy to download
+  const base=SB.normSpec({...SB.DEFAULT_SPEC,regime:{on:false},mtf:{on:false},exit:{rr:4,partial:{on:false},be:false,trail:{on:false},legBe:true},size:{conf:{on:false}},hours:'ny'});
   const mine=[], ref=[], per={}; let sample=false;
-  for(const s of spec.coins){ const [cs,cr,h]=await Promise.all([candles(s,spec.tf,days),spec.tf==='5m'?null:candles(s,'5m',days),candles(s,'1h',days)]);
+  for(const s of spec.coins){ const [cs,cr,h,h1]=await Promise.all([candles(s,spec.tf,days),spec.tf==='5m'?null:candles(s,'5m',days),candles(s,SB.ctxTf(spec.tf),days),spec.tf==='1m'?candles(s,'1h',days):null]);
     if(cs.length<400){ sample=true; continue; } await new Promise(r=>setTimeout(r,20));
-    const a=SB.backtestSpec(cs,h,spec,{riskUsd:100}).map(t=>({...t,sym:s})), b=SB.backtestSpec(cr||cs,h,base,{riskUsd:100}).map(t=>({...t,sym:s}));
+    const a=SB.backtestSpec(cs,h,spec,{riskUsd:100}).map(t=>({...t,sym:s})), b=SB.backtestSpec(cr||cs,h1||h,base,{riskUsd:100}).map(t=>({...t,sym:s}));
     mine.push(...a); ref.push(...b); per[s]=SB.summarize(a); }
   return {days,mine:SB.summarize(mine),ref:SB.summarize(ref),per,trades:mine.sort((x,y)=>y.t-x.t).slice(0,30),sample,spec:spec.name}; }
 function resHtml(r){ const row=(l,s)=>`<tr><td>${l}</td><td>${s.n}</td><td>${s.n?(s.win*100).toFixed(0)+'%':'—'}</td><td class="${s.R>=0?'up':'dn'}">${s.n?fx(s.R)+'R':'—'}</td><td>${s.n?fx(s.avgR,3):'—'}</td><td>${s.n?s.maxDD.toFixed(2)+'R':'—'}</td><td>${s.n?(s.pf===Infinity?'∞':s.pf):'—'}</td></tr>`;
