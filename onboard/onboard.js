@@ -204,7 +204,7 @@ async function syncNow(full){ if(!AC.sb||!AC.user||AC.busy) return; AC.busy=true
       const cloud=new Map((data||[]).map(r=>[r.key,r]));
       for(const k of SYNC){ const c=cloud.get(k), l=raw(k);
         if(k==='rec.v1'&&c&&l){ const m=JSON.stringify(mergeRec(JSON.parse(l),c.value)); if(canonRaw(m)!==canonRaw(l)&&adopt){ localStorage.setItem('patronos.'+k,m); changed=true; } continue; }
-        if(!c) continue; const cv=JSON.stringify(c.value), cc=canon(c.value), lc=l==null?null:canonRaw(l);
+        if(!c||(k==='botPos.v1'&&l!=null&&!first)) continue; const cv=JSON.stringify(c.value), cc=canon(c.value), lc=l==null?null:canonRaw(l);
         if(lc===cc){ meta.pushed[k]=hash(cc); continue; }
         if(adopt&&(l==null||first||hash(lc)===meta.pushed[k]||hash(l)===meta.pushed[k])){ localStorage.setItem('patronos.'+k,cv); changed=true; meta.pushed[k]=hash(cc); } } }
     const rows=[]; for(const k of SYNC){ const l=raw(k); if(l==null||l.length>900000) continue; const h=hash(canonRaw(l)); if(meta.pushed[k]===h||meta.pushed[k]===hash(l)) continue;

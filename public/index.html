@@ -1728,14 +1728,53 @@ async function bxFetch(path,ms=6000){ const go=async base=>{ const ctl=new Abort
   if(!BX_RELAY){ try{ return await go('https://data-api.binance.vision'); }catch(e){ if(!onHost()) throw e; BX_RELAY=true; } }
   return go('/bx'); }
 const kl=r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],tb:+r[9]});
-async function fetchK(sym,tf,limit=1000,end){ const j=await bxFetch(`/api/v3/klines?symbol=${sym}USDT&interval=${tf}&limit=${limit}${end?'&endTime='+end:''}`); return j.slice(0,-1).map(kl); }
+async function fetchK(sym,tf,limit=1000,end,ms){ const j=await bxFetch(`/api/v3/klines?symbol=${sym}USDT&interval=${tf}&limit=${limit}${end?'&endTime='+end:''}`,ms); return j.slice(0,-1).map(kl); }
+/* One slow or failed candle request must never take the desk down (phones on mobile data): every request gets three tries,
+   the desk opens as soon as the strategy's own timeframes are in, and the other timeframes follow in the background. */
+const napMs=ms=>new Promise(r=>setTimeout(r,ms));
+async function fetchKR(sym,tf,limit=1000){ for(let i=0;;i++){ try{ return await fetchK(sym,tf,limit,0,12000); }catch(e){ if(i>=2) throw e; await napMs(700*(i+1)); } } }
+async function fillTfs(tries=0){ const miss=SYMS.flatMap(s=>['15m','1m','4h','1d','5m','1h'].filter(tf=>!(M[s].data[tf]||[]).length).map(tf=>[s,tf])); if(!miss.length) return;
+  await Promise.all(miss.map(([s,tf])=>fetchKR(s,tf).then(d=>{ M[s].data[tf]=d; }).catch(()=>{}))); setTimeout(()=>fillTfs(tries+1),Math.min(60000,5000*(tries+1))); }
 async function startLive(){
-  const tfs=['1m','5m','15m','1h','4h','1d'];
-  const res=await Promise.all(SYMS.flatMap(s=>tfs.map(tf=>fetchK(s,tf).then(d=>[s,tf,d]))));
-  res.forEach(([s,tf,d])=>M[s].data[tf]=d);
+  const p0=PR(), core=[...new Set([p0.ltf,p0.htf])];
+  const res=await Promise.all(SYMS.flatMap(s=>core.map(tf=>fetchKR(s,tf).then(d=>{ if(!d.length) throw new Error('no candles'); return [s,tf,d]; }))));
+  res.forEach(([s,tf,d])=>M[s].data[tf]=d); fillTfs();
   feed='live'; boot('Market data relay',BX_RELAY?'live · Binance via Patronos relay':'live · Binance · 4 assets'); loadPreset(); if(BX_RELAY) startPoll(); else openWS(); setFeedPill();
   log('Connected to Binance public market data.');
 }
+function liveRetry(){ let n=0; log('Binance prices could not be loaded. Trying again automatically.','down'); setFeedPill(); $('#feedTxt').textContent='Reconnecting…';
+  const go=async()=>{ if(feed==='live') return; if(document.hidden){ setTimeout(go,3000); return; } try{ await startLive(); renderFast(); renderSlow(); toast('Connected to live prices again.'); }catch(e){ if(feed!=='live'){ n++; $('#feedTxt').textContent='Reconnecting…'; setTimeout(go,Math.min(30000,3000*n)); } } };
+  setTimeout(go,3000); }
+/* The phone was asleep or the connection dropped: load the candles that were missed, run waiting orders and open positions
+   through them, and close the hole in every chart. While this runs, live ticks wait (feedHold). */
+let feedHold=false, feedAt=0;
+function mergeBars(a,b,max){ const m=new Map(); (a||[]).forEach(c=>m.set(c.t,c)); (b||[]).forEach(c=>m.set(c.t,c)); return [...m.values()].sort((x,y)=>x.t-y.t).slice(-max); }
+async function feedResync(){ if(feedHold||feed!=='live') return; feedHold=true; const p=PR();
+  try{ const core=[...new Set([p.ltf,p.htf])], got=await Promise.all(SYMS.flatMap(s=>core.map(tf=>fetchKR(s,tf).then(d=>[s,tf,d])))); if(PR()!==p) return;
+    got.forEach(([s,tf,d])=>{ M[s].data[tf]=mergeBars(M[s].data[tf],d,1500); });
+    SYMS.forEach(s=>{ const m=M[s], from=m.ltf.length?m.ltf[m.ltf.length-1].t+p.ltfMs:0, get=tf=>got.find(g=>g[0]===s&&g[1]===tf)[2], fresh=get(p.ltf), miss=fresh.filter(c=>c.t>=from);
+      m.htf=mergeBars(m.htf,get(p.htf),400); m.ctx=htfContext(m.htf,m.htf.length-1); if(!miss.length) return;
+      const mine=orders.filter(o=>o.sym===s).map(o=>[o,(m.ltf[o.e0]||{}).t||o.created]); m.ltf=mergeBars(m.ltf,fresh,900); m.pend=[]; m.cur=null;
+      mine.forEach(([o,t0])=>{ o.e0=barIdx(m.ltf,t0); }); m.price=m.ltf[m.ltf.length-1].c;
+      [...orders,...positions].filter(x=>x.sym===s).forEach(x=>walkBars(x,miss));
+      m.an=pxStrategy(m.ltf,m.ltf.length-1,m.ctx,activeMode(),activeOpt()); });
+    SYMS.forEach(s=>['1m','5m','15m','1h','4h','1d'].filter(tf=>!core.includes(tf)).forEach(tf=>fetchKR(s,tf).then(d=>{ M[s].data[tf]=mergeBars(M[s].data[tf],d,1500); }).catch(()=>{})));
+  }catch(e){ log('Missed candles could not be loaded yet. Trying again.','mut'); setTimeout(feedResync,8000); }
+  finally{ feedHold=false; feedAt=Date.now(); bpSave(); } }
+const barIdx=(cs,t)=>{ let i=cs.length-1; while(i>0&&cs[i].t>t) i--; return i; };
+/* Runs a waiting order or an open bot position through candles it missed. When one candle holds both outcomes the worse one counts. */
+function walkBars(x,bars){ const d=x.dir, exp=(activeOpt().expiry||20)*PR().ltfMs, away='while the app was closed', cs=M[x.sym].ltf; let p=positions.includes(x)?x:null, n=0;
+  const t0=p?0:(cs[x.e0]||{}).t||x.created;
+  for(const c of bars){ n++;
+    if(!p){ if(!orders.includes(x)) return;
+      if(d>0?c.l<=x.entry:c.h>=x.entry){ fill(x); p=positions.find(q=>q.id===x.id&&q.sym===x.sym); if(!p) return; p.openT=c.t; if(d>0?c.l<=p.sl:c.h>=p.sl){ closePos(p,p.sl,'Stop hit '+away); return; } continue; }
+      if((d>0?c.h-x.tp:x.tp-c.l)>=0){ cancelOrder(x,'target reached before fill, '+away); return; }
+      if(c.t-t0>exp){ cancelOrder(x,'expired '+away); return; } continue; }
+    if(!positions.includes(p)) return;
+    if(p.sl&&(d>0?c.l<=p.sl:c.h>=p.sl)){ closePos(p,p.sl,(p.be?'Break-even stop hit ':'Stop hit ')+away); return; }
+    if(p.tp&&!p.part&&(d>0?c.h>=p.tp:c.l<=p.tp)){ if(p.sleeve==='Strategy'&&activeRunner()) partial(p,p.tp); else { closePos(p,p.tp,'Target hit '+away); return; } }
+    if(p.sleeve==='Strategy'&&!p.be&&p.beLevel&&(c.c-p.beLevel)*d>0){ p.sl=d>0?Math.max(p.sl,p.entry*1.0004):Math.min(p.sl,p.entry*.9996); p.be=true; } } }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&feed==='live'&&feedAt&&Date.now()-feedAt>60e3) feedResync(); });
 function openWS(){
   const old=ws; ws=null; if(old){ old.onclose=null; try{ old.close(); }catch(e){} }
   const p=PR(), streams=SYMS.flatMap(s=>{ const l=s.toLowerCase()+'usdt'; return [`${l}@aggTrade`,`${l}@kline_${p.ltf}`,`${l}@kline_${p.htf}`]; }).join('/');
@@ -1745,21 +1784,21 @@ function openWS(){
   setTimeout(()=>{ if(ws===me&&!gotWS&&feed==='live'&&onHost()){ BX_RELAY=true; log('Live stream blocked on this network. Using the Patronos relay for prices.','mut'); startPoll(); } },15000);
   me.onclose=()=>{ if(feed==='live'&&ws===me){ log('Stream dropped. Reconnecting…','down'); setTimeout(()=>{ if(feed==='live'&&ws===me) openWS(); },3000); } };
 }
-function wsMsg(m){ const d=m.data; if(!d) return; const sym=(d.s||'').replace('USDT',''); if(!M[sym]) return;
+function wsMsg(m){ const d=m.data; if(!d||feedHold) return; feedAt=Date.now(); const sym=(d.s||'').replace('USDT',''); if(!M[sym]) return;
     if(d.e==='aggTrade'){ stats.feedLat=Math.max(0,Date.now()-d.E); const q=+d.q; if(d.m) M[sym].ofiS+=q; else M[sym].ofiB+=q; liveAgg(sym,+d.p,d.T,q,!d.m); onTick(sym,+d.p,d.T); }
     else if(d.e==='kline'){ const k=d.k, c={t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,tb:+k.V};
       const arr=M[sym].data[k.i]; if(arr&&arr.length){ const lb=arr[arr.length-1]; if(lb.t===c.t) Object.assign(lb,c); }
-      if(k.i===PR().ltf){ M[sym].cur=c; if(k.x) closeLtf(sym,c); }
-      else if(k.i===PR().htf && k.x) closeHtf(sym,c); } }
+      if(k.i===PR().ltf){ M[sym].cur=c; if(k.x){ const l=M[sym].ltf, lt=l.length?l[l.length-1].t:0; if(lt&&c.t-lt>PR().ltfMs){ feedResync(); return; } if(c.t>lt) closeLtf(sym,c); } }
+      else if(k.i===PR().htf && k.x){ const l=M[sym].htf; if(!l.length||c.t>l[l.length-1].t) closeHtf(sym,c); } } }
 function startPoll(){ if(BX_POLL) return; const old=ws; ws=null; if(old){ old.onclose=null; try{ old.close(); }catch(e){} }
   const seen={}; let kAt=0, busy=false;
-  const tick=async()=>{ if(feed!=='live'||busy||document.hidden) return; busy=true;
+  const tick=async()=>{ if(feed!=='live'||busy||document.hidden||feedHold) return; busy=true;
     try{ const j=await bxFetch(`/api/v3/ticker/price?symbols=${encodeURIComponent(JSON.stringify(SYMS.map(s=>s+'USDT')))}`,5000), now=Date.now();
       j.forEach(t=>wsMsg({data:{e:'aggTrade',s:t.symbol,p:t.price,q:'0',m:false,T:now,E:now}})); }catch(e){}
     if(Date.now()-kAt>8000){ kAt=Date.now(); const p=PR();
       for(const s of SYMS) for(const tf of [...new Set([p.ltf,p.htf])]){ try{ const rows=await bxFetch(`/api/v3/klines?symbol=${s}USDT&interval=${tf}&limit=2`,5000), arr=M[s].data[tf], key=s+tf;
         if(seen[key]==null) seen[key]=arr&&arr.length?arr[arr.length-1].t:0;
-        rows.forEach((r,i)=>{ const closed=i<rows.length-1; if(closed&&r[0]<=seen[key]) return; if(closed) seen[key]=r[0]; wsMsg({data:{e:'kline',s:s+'USDT',k:{t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5],V:r[9],i:tf,x:closed}}}); }); }catch(e){} } }
+        rows.forEach((r,i)=>{ const closed=i<rows.length-1; if(feedHold||closed&&r[0]<=seen[key]) return; if(closed) seen[key]=r[0]; wsMsg({data:{e:'kline',s:s+'USDT',k:{t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5],V:r[9],i:tf,x:closed}}}); }); }catch(e){} } }
     busy=false; };
   BX_POLL=setInterval(tick,2000); tick(); setFeedPill(); }
 
@@ -1875,9 +1914,9 @@ function whyBlocked(s,dir){ if(acct.killed) return 'Daily loss limit hit: autopi
   if((positions.filter(p=>p.sleeve==='Strategy').length+orders.length)>=S.maxPos) return `Max ${S.maxPos} positions + orders reached (Risk settings)`;
   if(dir!=null&&[...positions.filter(p=>p.sleeve==='Strategy'),...orders].filter(x=>x.dir===dir).length>=2) return `Already 2 ${dir>0?'longs':'shorts'} open (correlation cap)`; return ''; }
 function canOpen(s,dir){ return dayOk()&&!AI.pending.has(s)&&auto&&!acct.killed&&!guardNow().blocked&&(dir==null||[...positions.filter(p=>p.sleeve==='Strategy'),...orders].filter(x=>x.dir===dir).length<2)&&VS[VEN[s]]!=='off'&&(positions.filter(p=>p.sleeve==='Strategy').length+orders.length)<S.maxPos&&!positions.some(p=>p.sym===s&&p.sleeve==='Strategy')&&!orders.some(o=>o.sym===s); }
-function placeOrder(s,st,e){ const o={id:oid++,sym:s,...st,e0:e,created:Date.now()}; orders.push(o); stats.orders++;
+function placeOrder(s,st,e){ const o={id:oid++,sym:s,...st,e0:e,created:Date.now()}; orders.push(o); stats.orders++; bpSave();
   log(`LIMIT ${st.dir>0?'BUY':'SELL'} ${s} @ ${pfmt(st.entry)} · stop ${pfmt(st.sl)} · target ${pfmt(st.tp)} (${st.rr}R) · ${st.conf} confluence${st.conf===1?'':'s'}`); meshEvent('strategy','amber'); }
-function cancelOrder(o,why){ orders=orders.filter(x=>x!==o); log(`${o.sym} order cancelled: ${why}.`,'mut'); }
+function cancelOrder(o,why){ orders=orders.filter(x=>x!==o); bpSave(); log(`${o.sym} order cancelled: ${why}.`,'mut'); }
 /* Day-trade money management: 1R is fixed; the risk ladder only raises it after new profit and cuts it in drawdowns. */
 function nyLocal(m){ const d=new Date(), off=(nyMinutes(d.getTime())-(d.getUTCHours()*60+d.getUTCMinutes())+1440)%1440, l=((m-off-d.getTimezoneOffset())%1440+1440)%1440; return String(Math.floor(l/60)).padStart(2,'0')+':'+String(l%60).padStart(2,'0'); }
 function rStats(){ const tr=journal.filter(j=>j.sleeve==='Strategy'&&j.R!=null).slice().reverse(); let cum=0,peak=0,dd=0,ls=0,mls=0,cur=0,w=0,step=0,mult=1;
@@ -1906,7 +1945,7 @@ function fill(o){ orders=orders.filter(x=>x!==o);
   else { const risk=(S.bSize==='usd'&&S.pcRiskUsd>0?S.pcRiskUsd:eq*S.riskPct/100)*rMult(); qty=risk/o.R; }
   if(qty*o.entry>maxN) qty=maxN/o.entry;
   const p={id:o.id,sym:o.sym,sleeve:'Strategy',dir:o.dir,entry:o.entry,sl:o.sl,sl0:o.sl,tp:o.tp,R:o.R,beLevel:o.beLevel,qty,qty0:qty,riskUsd:qty*o.R,fees:qty*o.entry*.0002,be:false,part:false,realized:0,openT:Date.now()};
-  positions.push(p); mirrorEntry(o.sym,o.dir>0?'BUY':'SELL',qty,o.sl,o.tp); log(`FILLED ${o.dir>0?'long':'short'} ${o.sym} ${fmt(qty,qty<1?4:2)} @ ${pfmt(o.entry)} · risking ${usd(p.riskUsd)} · margin ${usd(qty*o.entry/Math.max(1,S.lev))} at ${S.lev}× (${S.bSize==='musd'?usd(S.exMarginUsd)+' margin':S.bSize==='margin'?S.bMarginPct+'% margin':S.bSize==='usd'&&S.pcRiskUsd>0?usd(S.pcRiskUsd)+' risk':S.riskPct+'% risk'})`,'up'); meshEvent('strategy','amber'); }
+  positions.push(p); bpSave(); mirrorEntry(o.sym,o.dir>0?'BUY':'SELL',qty,o.sl,o.tp); log(`FILLED ${o.dir>0?'long':'short'} ${o.sym} ${fmt(qty,qty<1?4:2)} @ ${pfmt(o.entry)} · risking ${usd(p.riskUsd)} · margin ${usd(qty*o.entry/Math.max(1,S.lev))} at ${S.lev}× (${S.bSize==='musd'?usd(S.exMarginUsd)+' margin':S.bSize==='margin'?S.bMarginPct+'% margin':S.bSize==='usd'&&S.pcRiskUsd>0?usd(S.pcRiskUsd)+' risk':S.riskPct+'% risk'})`,'up'); meshEvent('strategy','amber'); }
 function pnlOf(p){ const m=M[p.sym].price; return (m-p.entry)*p.qty*p.dir - p.fees + p.realized; }
 function unreal(){ return positions.reduce((s,p)=>s+((M[p.sym].price-p.entry)*p.qty*p.dir-p.fees),0); }
 function partial(p,px){ mirror(p.sym,p.dir>0?'SELL':'BUY',p.qty/2,true).then(()=>mirrorStop(p.sym,p.sl)); const q=p.qty/2, pl=(px-p.entry)*q*p.dir-q*px*.0005-p.fees/2; p.fees/=2; p.qty-=q; p.realized+=pl; acct.realized+=pl; acct.perReal+=pl; p.part=true;
@@ -1918,7 +1957,7 @@ function closePos(p,px,why){
   if(p.sleeve==='Strategy') acct.perReal+=pl; else if(p.sleeve==='Custom') acct.cReal=(acct.cReal||0)+pl; else acct.qReal+=pl;
   const total=pl+p.realized, R=p.riskUsd?total/p.riskUsd:0;
   if(p.sleeve==='Strategy'){ if(total>0){acct.wins++;acct.gw+=total;} else {acct.losses++;acct.gl-=total;} acct.sumR+=R; acct.nR++; }
-  positions=positions.filter(x=>x!==p);
+  positions=positions.filter(x=>x!==p); bpSave();
   journal.unshift({t:Date.now(),sym:p.sym,dir:p.dir,sleeve:p.sleeve,entry:p.entry,exit:px,sl:p.sl0||p.sl||null,tp:p.tp||null,openT:p.openT||null,pnl:total,R:(p.sleeve==='Strategy'||p.sleeve==='Custom')?R:null,why});
   if(journal.length>300) journal.pop();
   log(`${why}: ${p.sym} ${p.dir>0?'long':'short'} closed ${sgn(total)}${(p.sleeve==='Strategy'||p.sleeve==='Custom')?` (${R>=0?'+':''}${R.toFixed(2)}R)`:''}`,total>=0?'up':'down');
@@ -1977,6 +2016,7 @@ $('#modeSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-mode
 $('#qSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-q]'); if(!b||b.dataset.q==='live') return; S.quant=b.dataset.q; saveS(); segSet('#qSeg','q',S.quant); toast({off:'Quant sleeve off.',shadow:'Quant sleeve in shadow: P&L tracked, no capital.',live:'Quant sleeve can allocate paper capital when its gate is open.'}[S.quant]); });
 $('#presetSeg').addEventListener('click',async e=>{ const b=e.target.closest('[data-preset]'); if(!b||b.dataset.preset===S.preset) return;
   if(positions.length||orders.length){ if(!await confirmDlg('Switch timeframes?','Open positions and orders will be closed so the engine can reload candles.','Switch')) return; [...positions].forEach(p=>closePos(p,M[p.sym].price,'Timeframe switch')); orders=[]; }
+  if(feed==='live'){ const q=PRESETS[b.dataset.preset]; try{ await Promise.all(SYMS.flatMap(s=>[q.ltf,q.htf].filter(tf=>!(M[s].data[tf]||[]).length).map(tf=>fetchKR(s,tf).then(d=>{ M[s].data[tf]=d; })))); }catch(e){ toast('Those candles could not be loaded. Try again in a moment.'); return; } }
   S.preset=b.dataset.preset; saveS(); segSet('#presetSeg','preset',S.preset); loadPreset(); if(feed==='live') openWS(); toast(`Now ${PR().label}.`); });
 
 /* What one bot trade puts in, in the units Bot settings uses (margin $ x leverage, or risk). */
@@ -2135,7 +2175,9 @@ $('#research').remove();
 const CV=[];
 function reg(id,draw){ const c=document.getElementById(id); const o={c,ctx:c.getContext('2d'),draw,w:0,h:0,vis:true};
   const fit=()=>{ const r=c.getBoundingClientRect(), d=Math.min(devicePixelRatio||1,2); o.w=r.width; o.h=r.height; c.width=Math.max(1,Math.round(r.width*d)); c.height=Math.max(1,Math.round(r.height*d)); o.ctx.setTransform(d,0,0,d,0,0); };
-  new ResizeObserver(fit).observe(c); new IntersectionObserver(es=>es.forEach(e=>o.vis=e.isIntersecting)).observe(c); fit(); CV.push(o); return o; }
+  new ResizeObserver(fit).observe(c); new IntersectionObserver(es=>es.forEach(e=>o.vis=e.isIntersecting)).observe(c); o.fit=fit; c.addEventListener('contextrestored',fit); fit(); CV.push(o); return o; }
+/* Android drops canvas memory in the background: set every canvas up again when the desk is back on screen. */
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) CV.forEach(o=>{ try{ o.fit(); }catch(e){} }); });
 function text(ctx,s,x,y,col,size=10,align='left',weight=500,font='mono'){ ctx.fillStyle=col; ctx.font=`${weight} ${size}px ${font==='mono'?'"Geist Mono",ui-monospace,monospace':'"Schibsted Grotesk",system-ui,sans-serif'}`; ctx.textAlign=align; ctx.fillText(s,x,y); }
 function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 function cub(a,b,c,d,t){ const u=1-t; return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d; }
@@ -3473,14 +3515,15 @@ function loadLW(){ return new Promise((res,rej)=>{ if(window.LightweightCharts) 
 function pcTheme(){ const dark=getComputedStyle(document.body).backgroundColor.match(/\d+/g).slice(0,3).reduce((a,b)=>a+ +b,0)<200;
   return dark?{bg:'#060607',fg:'#CFC8B9',grid:'rgba(255,255,255,.05)',up:'#33C27F',down:'#EF5350',vol:'rgba(150,150,160,.35)',dark}:{bg:'#FFFDF8',fg:'#3A342C',grid:'rgba(0,0,0,.05)',up:'#26A269',down:'#E0453D',vol:'rgba(120,110,100,.3)',dark}; }
 /* data */
-async function pcFetch(sym,tf){ if(onHost()||feed==='live'){ try{ const j=await bxFetch(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000`,8000); if(Array.isArray(j)){ PC.live=true; return j.map(k=>({time:k[0]/1e3,open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5],tb:+k[9]})); } }catch(e){} }
-  PC.live=false; const base=sym.replace('USDT',''); const d=M[base]&&M[base].data[tf]; return d&&d.length?d.map(c=>({time:c.t/1e3,open:c.o,high:c.h,low:c.l,close:c.c,volume:c.v,tb:c.tb})):[]; }
+async function pcFetch(sym,tf){ if(onHost()||feed==='live'){ try{ const j=await bxFetch(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000`,8000); if(Array.isArray(j)&&j.length){ return j.map(k=>({time:k[0]/1e3,open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5],tb:+k[9]})); } }catch(e){} if(onHost()) return null; }
+  const base=sym.replace('USDT',''); const d=M[base]&&M[base].data[tf]; return d&&d.length?d.map(c=>({time:c.t/1e3,open:c.o,high:c.h,low:c.l,close:c.c,volume:c.v,tb:c.tb})):[]; }
 /* indicators */
 const emaS=(a,n)=>{ const k=2/(n+1); let v=null; return a.map(x=>v=v==null?x:x*k+v*(1-k)); };
 function rsiS(c,n=14){ const out=new Array(c.length).fill(null); let g=0,l=0; for(let i=1;i<c.length;i++){ const d=c[i]-c[i-1]; if(i<=n){ g+=Math.max(d,0); l+=Math.max(-d,0); if(i===n){ g/=n; l/=n; out[i]=l?100-100/(1+g/l):100; } } else { g=(g*(n-1)+Math.max(d,0))/n; l=(l*(n-1)+Math.max(-d,0))/n; out[i]=l?100-100/(1+g/l):100; } } return out; }
 function heikin(b){ const o=[]; b.forEach((x,i)=>{ const c=(x.open+x.high+x.low+x.close)/4, op=i?(o[i-1].open+o[i-1].close)/2:(x.open+x.close)/2; o.push({time:x.time,open:op,high:Math.max(x.high,op,c),low:Math.min(x.low,op,c),close:c}); }); return o; }
 /* build / rebuild */
-function pcBuild(){ const LW=LightweightCharts, th=pcTheme(), el=$('#pcMain'), sub=$('#pcSub'); el.innerHTML=''; sub.innerHTML=''; PC.s={}; PC.subS={}; PC.lines=[]; PC.trendSeries=[]; PC.posLines=[];
+function pcBuild(){ const LW=LightweightCharts, th=pcTheme(), el=$('#pcMain'), sub=$('#pcSub');
+  [PC.chart,PC.sub].forEach(c=>{ try{ c&&c.remove(); }catch(e){} }); PC.chart=PC.sub=PC.main=null; // free the old charts, phones run out of canvas memory el.innerHTML=''; sub.innerHTML=''; PC.s={}; PC.subS={}; PC.lines=[]; PC.trendSeries=[]; PC.posLines=[];
   const base={autoSize:true,layout:{background:{type:'solid',color:th.bg},textColor:th.fg,fontFamily:'"Geist Mono", ui-monospace, monospace',fontSize:11},grid:{vertLines:{color:th.grid},horzLines:{color:th.grid}},
     crosshair:{mode:LW.CrosshairMode.Normal,vertLine:{color:th.dark?'#666':'#999',labelBackgroundColor:'#E08A3C'},horzLine:{color:th.dark?'#666':'#999',labelBackgroundColor:'#E08A3C'}},rightPriceScale:{borderColor:th.grid,mode:PC.log?LW.PriceScaleMode.Logarithmic:LW.PriceScaleMode.Normal},
     timeScale:{borderColor:th.grid,timeVisible:true,secondsVisible:false,rightOffset:8,barSpacing:8},localization:{locale:'en-US',priceFormatter:p=>pfmt(p)},handleScale:{axisPressedMouseMove:true},handleScroll:true};
@@ -3535,16 +3578,29 @@ function pcDrawings(){ PC.lines.forEach(l=>{ try{ PC.main.removePriceLine(l); }c
 /* live updates */
 function pcStream(){ if(PC.ws){ try{ PC.ws.close(); }catch(e){} PC.ws=null; } if(!PC.live) return;
   let lastFull=0;
-  if(BX_RELAY){ const sym=PC.sym, tf=PC.tf, tok={close(){ clearInterval(id); }}, id=setInterval(async()=>{ if(PC.ws!==tok||document.hidden) return; try{ const rows=await bxFetch(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=2`,5000); if(PC.ws!==tok) return; rows.forEach((r,i)=>onK({t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5],V:r[9],x:i<rows.length-1})); }catch(e){} },3000); PC.ws=tok; return; }
+  if(BX_RELAY){ const sym=PC.sym, tf=PC.tf, tok={close(){ clearInterval(id); }}, id=setInterval(async()=>{ if(PC.ws!==tok||document.hidden) return; try{ const rows=await bxFetch(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=2`,5000); if(PC.ws!==tok) return; const lb=PC.bars[PC.bars.length-1]; if(lb&&rows[0][0]/1e3>lb.time){ pcLoad(true); return; } rows.forEach((r,i)=>onK({t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5],V:r[9],x:i<rows.length-1})); }catch(e){} },3000); PC.ws=tok; return; }
   const ws=new WebSocket(`wss://data-stream.binance.vision/ws/${PC.sym.toLowerCase()}@kline_${PC.tf}`); PC.ws=ws;
   ws.onmessage=ev=>{ let m; try{ m=JSON.parse(ev.data); }catch(e){ return; } if(m.k) onK(m.k); };
   function onK(k){ const bar={time:k.t/1e3,open:+k.o,high:+k.h,low:+k.l,close:+k.c,volume:+k.v,tb:+k.V}, b=PC.bars, last=b[b.length-1];
     if(last&&last.time===bar.time) b[b.length-1]=bar; else if(!last||bar.time>last.time){ b.push(bar); if(b.length>1500) b.shift(); }
+    if(last&&bar.time<last.time&&!k.x) return;
     const now=Date.now(); if(k.x||now-lastFull>1500){ lastFull=now; pcSetData(false); } else { const t=PC.type; PC.main.update(t==='line'||t==='area'?{time:bar.time,value:bar.close}:t==='heikin'?heikin(b).pop():bar); } }
-  ws.onclose=()=>{ if(PC.ws===ws) setTimeout(()=>{ if(PC.ws===ws) pcStream(); },3000); }; }
-async function pcLoad(){ $('#pcState').textContent='Loading…'; try{ await loadLW(); }catch(e){ $('#pcState').textContent='The chart library could not load.'; return; }
-  PC.bars=await pcFetch(PC.sym,PC.tf); if(!PC.bars.length){ $('#pcState').textContent=`No ${PC.tf} data for ${PC.sym} offline. Online, the desk loads any Binance symbol and timeframe.`; if(PC.chart) PC.main.setData([]); return; }
-  $('#pcState').textContent=''; if(!PC.ready){ PC.ready=true; pcBuild(); } else pcSetData(true); pcDrawings(); pcStream(); }
+  ws.onclose=()=>{ if(PC.ws===ws) setTimeout(()=>{ if(PC.ws===ws) pcLoad(true); },3000); }; }
+/* Loads the chart. A failed load keeps trying by itself, and only the newest request may draw (fast coin or timeframe taps).
+   quiet = refresh of the chart already on screen: keep it visible while loading. */
+let pcTok=0, pcTries=0, pcTimer=0, pcShown='', pcAt=0;
+function pcRetry(msg){ $('#pcState').textContent=msg; clearTimeout(pcTimer); pcTimer=setTimeout(()=>{ if(PC.tab==='pro') pcLoad(true); },Math.min(20000,2500*++pcTries)); }
+async function pcLoad(quiet){ const tok=++pcTok, sym=PC.sym, tf=PC.tf, key=sym+tf; clearTimeout(pcTimer); if(!quiet) pcTries=0; if(pcShown!==key||!quiet) $('#pcState').textContent='Loading…';
+  try{ await loadLW(); }catch(e){ if(tok===pcTok) pcRetry('The chart could not load. Trying again…'); return; }
+  const bars=await pcFetch(sym,tf); if(tok!==pcTok) return;
+  if(!bars||!bars.length){ if(pcShown!==key){ if(PC.ws){ try{ PC.ws.close(); }catch(e){} PC.ws=null; } PC.bars=[]; pcShown=''; if(PC.chart) pcBuild(); $('#pcLegend').innerHTML=''; }
+    if(onHost()) pcRetry('Connection to Binance dropped. Trying again…'); else $('#pcState').textContent=`No ${tf} data for ${sym} offline. Online, the desk loads any Binance symbol and timeframe.`; return; }
+  const same=pcShown===key; PC.live=onHost()||feed==='live'; PC.bars=bars; pcShown=key; pcTries=0; pcAt=Date.now(); $('#pcState').textContent='';
+  try{ if(!PC.main){ PC.ready=true; pcBuild(); } else { pcSetData(!same); pcDrawings(); } }
+  catch(e){ console.error('pro chart',e); PC.draw[sym]=(PC.draw[sym]||[]).filter(d=>d&&(d.k==='h'?d.price>0:d.a&&d.b&&d.a.time<d.b.time)); try{ pcBuild(); }catch(x){ pcShown=''; pcRetry('The chart hit an error. Loading it again…'); return; } }
+  pcStream(); }
+/* back from the background: fill the candles that were missed */
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&PC.ready&&PC.tab==='pro'&&Date.now()-pcAt>60e3) pcLoad(true); });
 /* Coin picker like TradingView's: every Binance USDT pair, search, favorites, gainers, volume. */
 const PCX={tick:null,at:0,list:'vol',i:0,rows:[],fav:store.get('pcFav',['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT'])};
 const pcBad=s=>!/USDT$/.test(s)||/(UP|DOWN|BULL|BEAR)USDT$/.test(s)||/^(USDC|FDUSD|TUSD|BUSD|USDP|DAI|EUR|AEUR|EURI|USD1|XUSD|BFUSD|RLUSD)USDT$/.test(s);
@@ -3763,18 +3819,25 @@ $('#resFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; 
   recSave(); resRender(); toast(`Restored ${added} trade${added===1?'':'s'} from the backup.`); }catch(err){ toast('That file is not a Patronos results backup.'); } };
 $('#resClr').onclick=async()=>{ const a=RES.acct||acctNow(); $('#dlgRes').close(); const ok=await confirmBox(`Reset the ${a} record?`,`<p>Deletes all ${REC[a].length} saved ${a} trades on this device. Download a backup first if you may want them back.</p>`,a==='real'); if(ok){ REC[a]=[]; recSave(); if(a==='paper') store.set('recBase',Date.now()); toast(`The ${a} record is empty.`); } resOpen(); };
 
-/* bot paper positions survive closing the app: saved every few seconds, restored once live prices are in */
-const BP_KEY='botPos.v1'; let bpRestored=false;
-function bpSave(){ if(!bpRestored||acctNow()!=='paper'||feed!=='live') return; store.set(BP_KEY,{t:Date.now(),pos:positions.filter(p=>p.sleeve==='Strategy'||p.sleeve==='Custom'||p.sleeve==='Quant').map(p=>Object.assign({},p))}); }
+/* Bot paper positions AND waiting limit orders survive a refresh or closing the app: saved on every change and every few seconds,
+   restored once live prices are in, after running them through the candles they missed. */
+const BP_KEY='botPos.v1'; var bpRestored=false;
+function bpSave(){ if(!bpRestored||feedHold||acctNow()!=='paper'||feed!=='live') return;
+  store.set(BP_KEY,{t:feedAt||Date.now(),preset:S.preset,pos:positions.filter(p=>p.sleeve==='Strategy'||p.sleeve==='Custom').map(p=>Object.assign({},p)),
+    ord:orders.map(o=>Object.assign({},o,{t0:(M[o.sym].ltf[o.e0]||{}).t||o.created})),used:SYMS.reduce((a,s)=>(a[s]=[...M[s].used].slice(-20),a),{})}); }
 function bpRestore(){ if(bpRestored) return; const saved=store.get(BP_KEY,null);
   if(feed!=='live'||acctNow()!=='paper'){ if(feed!=='connecting') bpRestored=true; return; }
-  if(!saved||!saved.pos||!saved.pos.length){ bpRestored=true; return; }
-  if(!saved.pos.every(p=>M[p.sym]&&M[p.sym].price>0)) return; bpRestored=true; let n=0, shut=0;
-  saved.pos.forEach(p=>{ if(positions.some(x=>x.sym===p.sym&&x.sleeve===p.sleeve)) return; positions.push(p); n++; const px=M[p.sym].price;
-    if(p.sleeve==='Quant'){ closePos(p,px,'Quant sleeve removed: the bot trades only the Patronos Day Trade Strategy'); shut++; return; }
-    if(p.sl&&(p.dir>0?px<=p.sl:px>=p.sl)){ closePos(p,p.sl,'Stop hit while the app was closed'); shut++; }
-    else if(p.tp&&(p.dir>0?px>=p.tp:px<=p.tp)){ closePos(p,p.tp,'Target hit while the app was closed'); shut++; } });
-  if(n){ log(`Restored ${n} open paper position${n===1?'':'s'} from your last visit${shut?`; ${shut} closed at its stop or target, which was hit while the app was closed`:''}.`,'mut'); toast(`Restored ${n} open paper position${n===1?'':'s'}.`); } }
+  if(!saved){ bpRestored=true; return; }
+  const pos=(saved.pos||[]).filter(p=>p&&M[p.sym]&&p.sleeve!=='Quant'), ord=(saved.ord||[]).filter(o=>o&&M[o.sym]&&o.entry>0&&o.sl>0&&o.tp>0&&(saved.preset||S.preset)===S.preset);
+  if(![...pos,...ord].every(p=>M[p.sym].price>0)) return;
+  const from=(saved.t||Date.now())-PR().ltfMs, back=[];
+  SYMS.forEach(s=>((saved.used||{})[s]||[]).forEach(k=>M[s].used.add(k)));
+  oid=Math.max(oid,...[...pos,...ord].map(x=>(+x.id||0)+1));
+  pos.forEach(p=>{ if(positions.some(x=>x.sym===p.sym&&x.sleeve===p.sleeve)) return; positions.push(p); back.push(p); });
+  ord.forEach(x=>{ if(orders.some(o=>o.sym===x.sym)||positions.some(q=>q.sym===x.sym&&q.sleeve==='Strategy')) return; const o=Object.assign({},x,{e0:barIdx(M[x.sym].ltf,x.t0||x.created)}); delete o.t0; if(o.key!=null) M[o.sym].used.add(o.key); orders.push(o); back.push(o); });
+  back.forEach(x=>{ try{ walkBars(x,M[x.sym].ltf.filter(c=>c.t>from&&c.t>=(x.created||x.openT||0)-PR().ltfMs)); }catch(e){ console.error('restore',e); } });
+  bpRestored=true; bpSave(); const nP=positions.length, nO=orders.length;
+  if(back.length){ log(`Restored from your last visit: ${nP} open position${nP===1?'':'s'}, ${nO} waiting limit order${nO===1?'':'s'}${back.length>nP+nO?`; ${back.length-nP-nO} finished while the app was closed`:''}.`,'mut'); if(nP+nO) toast(`Restored: ${nP} open position${nP===1?'':'s'}, ${nO} limit order${nO===1?'':'s'}.`); } }
 setInterval(()=>{ bpRestore(); bpSave(); },3000);
 addEventListener('visibilitychange',()=>{ if(document.hidden) bpSave(); }); addEventListener('pagehide',bpSave);
 let acctAsked=false;
@@ -3782,7 +3845,8 @@ function acctFirst(){ if(acctAsked||VIA_LINK) return; acctAsked=true; const go=(
   if(!ACCT){ if($('#dlgMode').open) return; modeOpen().then(go); } else go(); }
 if(!store.get('onboarded',false)||!ACCT){ if(window.__pxIntro&&window.__pxIntro()) window.addEventListener('px:entered',()=>setTimeout(acctFirst,200),{once:true}); else setTimeout(acctFirst,600); }
 /* ---------- boot ---------- */
-function frame(ts){ const t=ts/1000; CV.forEach(o=>{ if(o.vis&&o.w>2){ o.ctx.clearRect(0,0,o.w,o.h); o.draw(o,t); } }); requestAnimationFrame(frame); }
+/* One chart that fails on one frame must not stop the others, or itself on the next frame. */
+function frame(ts){ requestAnimationFrame(frame); const t=ts/1000; CV.forEach(o=>{ if(!(o.vis&&o.w>2)) return; try{ o.ctx.clearRect(0,0,o.w,o.h); o.draw(o,t); }catch(e){ if(!o.err){ o.err=1; console.error('chart '+o.c.id,e); } try{ o.fit(); }catch(x){} } }); }
 setAuto(auto); setFeedPill();
 setInterval(()=>{ $('#clock').textContent=hhmmss(new Date()); },1000);
 setInterval(renderFast,300); setInterval(renderSlow,900);
@@ -3792,7 +3856,8 @@ function onboard(){ const d=$('#dlgWelcome'); d.returnValue='';
     toast(`Desk ready: ${MODES[prof].label}, ${usd(cap,0)} paper capital.`); },{once:true}); d.showModal(); }
 (async()=>{
   try{ await startLive(); }
-  catch(e){ if(typeof SNAP!=='undefined'&&SNAP) startReplay(); else { $('#feedTxt').textContent='Binance unreachable · retrying'; $('#feedDot').className='dot off'; setTimeout(()=>location.reload(),15000); return; } }
+  catch(e){ if(onHost()) liveRetry(); // on the web address: keep trying, never show old replay prices as if they were the market
+    else if(typeof SNAP!=='undefined'&&SNAP) startReplay(); else { $('#feedTxt').textContent='Binance unreachable · retrying'; $('#feedDot').className='dot off'; setTimeout(()=>location.reload(),15000); return; } }
   renderFast(); renderSlow(); requestAnimationFrame(frame);
   await Promise.all([loadCal(),loadNews(),loadMk(),loadKalshi()]); renderExt(); guardTick();
   if(S.pm&&S.pm!=='off') boot('Prediction markets priced',pmRows.length+' contracts'); const gN=guardNow(); boot('Event guard',gN.next?'next: '+gN.next.t:'armed'); boot('Desk ready',matchMedia('(pointer:coarse)').matches?'tap Open':'press Enter'); if(matchMedia('(pointer:coarse)').matches){ const ih=$('#introHint'); if(ih) ih.textContent='Tap Open the desk to continue'; }
@@ -4453,7 +4518,7 @@ async function syncNow(full){ if(!AC.sb||!AC.user||AC.busy) return; AC.busy=true
       const cloud=new Map((data||[]).map(r=>[r.key,r]));
       for(const k of SYNC){ const c=cloud.get(k), l=raw(k);
         if(k==='rec.v1'&&c&&l){ const m=JSON.stringify(mergeRec(JSON.parse(l),c.value)); if(canonRaw(m)!==canonRaw(l)&&adopt){ localStorage.setItem('patronos.'+k,m); changed=true; } continue; }
-        if(!c) continue; const cv=JSON.stringify(c.value), cc=canon(c.value), lc=l==null?null:canonRaw(l);
+        if(!c||(k==='botPos.v1'&&l!=null&&!first)) continue; const cv=JSON.stringify(c.value), cc=canon(c.value), lc=l==null?null:canonRaw(l);
         if(lc===cc){ meta.pushed[k]=hash(cc); continue; }
         if(adopt&&(l==null||first||hash(lc)===meta.pushed[k]||hash(l)===meta.pushed[k])){ localStorage.setItem('patronos.'+k,cv); changed=true; meta.pushed[k]=hash(cc); } } }
     const rows=[]; for(const k of SYNC){ const l=raw(k); if(l==null||l.length>900000) continue; const h=hash(canonRaw(l)); if(meta.pushed[k]===h||meta.pushed[k]===hash(l)) continue;
