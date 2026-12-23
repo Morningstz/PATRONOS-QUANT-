@@ -228,3 +228,8 @@ label.set-r,button.set-r{cursor:pointer}
 .set-r :focus-visible,button.set-r:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 @media (max-width:460px){.set-r:has(.seg){flex-wrap:wrap}}
 @media (prefers-reduced-motion:reduce){.set-r input[role=switch],.set-r input[role=switch]::after{transition:none}}
+/* Binance Demo box: one line per wallet */
+.da-mini .da-nm{flex-basis:100%}
+.da-mini .da-ln{display:flex;flex-wrap:wrap;flex:1 1 260px;gap:2px 10px;align-items:baseline}
+.da-ln em{min-width:54px;font-style:normal;font-size:13px;color:var(--muted)}
+.da-ln strong{color:var(--ink)}
