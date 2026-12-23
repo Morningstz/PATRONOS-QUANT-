@@ -805,6 +805,7 @@ label.set-r,button.set-r{cursor:pointer}
 .da-noapp>#tradeHist{border-top:0;margin-top:0}
 .th-bx{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:10px 2px}
 .th-bx .th-t{text-align:left}
+#pNav:not(.nav-demo) .nav-bx,.nav-demo .nav-sim{display:none!important}
 </style><!--/ob:css-->
 <!--sb:css--><style id="sbCss">
 /* Strategy builder dialog (#dlgSB), Patronos amber/black palette via the desk's variables */
@@ -4795,8 +4796,19 @@ setInterval(raPoll,10000); setTimeout(raPoll,2500);
 /* Results (Real): add Binance's own realized P&L next to the desk's record. */
 if(typeof resRender==='function'){ const rr0=resRender; resRender=function(){ rr0.apply(this,arguments); try{ const a=(typeof RES!=='undefined'&&RES.acct)||acctNow(), d=RA.data, el=q('#resSub');
   if(a==='real'&&el&&d&&d.pnl) el.textContent+=` Binance realized P&L (fees and funding included): today ${sgn(d.pnl.today)}, this week ${sgn(d.pnl.week)}.`; }catch(e){} }; }
-function raPaint(){ const real=acctNow()==='real', cap=q('#pNav>header .cap'), big=q('#pnlBig'), lbl=big&&big.previousElementSibling;
+/* Signed in with Binance Demo connected: NAV and the header show that account (Futures + Spot) in Paper and Real mode alike, and the
+   P&L is the same 7 days as Trade history, so the two always agree. */
+const T=(id,en)=>window.__obT?window.__obT(id,en):en, demo=()=>window.__demoNav?window.__demoNav():null, kv=document.createElement('div'); kv.className='kv nav-bx'; { const k0=q('#pNav .kv'); if(k0){ k0.classList.add('nav-sim'); k0.after(kv); } }
+function navPaint(x){ const put=(e,t)=>{ e=q(e); if(e&&e.textContent!==t) e.textContent=t; }, wk=x.closed.filter(c=>c.t>Date.now()-7*864e5), sum=f=>wk.filter(f).reduce((a,c)=>a+c.pnl,0), all=sum(()=>1), won=wk.filter(c=>c.pnl>0).length, today=x.pnl?x.pnl.today:null, b=q('#pnlBig');
+  put('#pNav>header .cap','Binance Demo'); put('#hEq',usd(x.total,0)); put('#hDay',today==null?'—':sgn(today,0)); q('#hDay').className=today==null?'':cls(today);
+  if(b.previousElementSibling.textContent!==T('Untung/rugi 7 hari','P&L, last 7 days')) b.previousElementSibling.textContent=T('Untung/rugi 7 hari','P&L, last 7 days'); put('#pnlBig',sgn(all)); b.className='big '+cls(all);
+  const h=[['Futures',sgn(sum(c=>c.mk==='futures')),cls(sum(c=>c.mk==='futures'))],['Spot',sgn(sum(c=>c.mk==='spot')),cls(sum(c=>c.mk==='spot'))],[T('Untung / rugi','Won / lost'),`${won} / ${wk.length-won}`,'']].map(([k,v,c])=>`<div><span>${k}</span><b class="${c}">${v}</b></div>`).join(''); if(kv._h!==h){ kv._h=h; kv.innerHTML=h; }
+  put('#wRisk',typeof sizeLine==='function'?sizeLine(x.fut):'—'); const lim=x.lim||S.daily, day0=x.wallet-(today||0), l=today<0&&day0>0?-today/day0*100:0;
+  put('#wDD',`${l.toFixed(2)}% ${T('dari','of')} ${lim}%`); q('#ddBar').style.width=Math.min(100,lim?l/lim*100:0)+'%'; put('#killTxt',x.kill?'Kill switch on (server)':`${sgn(today||0,0)} · limit −${usd(day0*lim/100,0)}`);
+  put('#wOpenRisk',x.open?`${x.open} ${T('posisi terbuka','open positions')}`:T('Tidak ada posisi','None open')); }
+function raPaint(){ const x=demo(); q('#pNav').classList.toggle('nav-demo',!!x); const real=acctNow()==='real', cap=q('#pNav>header .cap'), big=q('#pnlBig'), lbl=big&&big.previousElementSibling;
   const pc=q('#pPos>header .cap'); if(pc) pc.textContent=real?'Desk prices of the trades it mirrors · exact Binance numbers are in Trade':'Manual override is always available';
+  if(x) return navPaint(x);
   if(!real){ if(cap) cap.textContent='Paper account'; if(lbl) lbl.textContent='All-time P&L'; return; }
   const d=RA.data; if(cap) cap.textContent=d?`Binance ${d.mkt==='spot'?'Spot (USDT)':'Futures'}${d.testnet?' · demo':' · real money'}`:'Real account · connecting';
   ['#wPer','#wQ','#wAvg'].forEach(k=>{ const e=q(k); if(e){ e.textContent='—'; e.title='Real trade results are in Results'; } });
@@ -4812,7 +4824,7 @@ function raPaint(){ const real=acctNow()==='real', cap=q('#pNav>header .cap'), b
   q('#killTxt').textContent=d.risk&&d.risk.killSwitch?'Kill switch on (server)':`${sgn(today||0,0)} · limit −${usd(dayStart*lim/100,0)}`;
   const n=(d.positions||[]).length; q('#wOpenRisk').textContent=n?`${n} open on Binance`:'None open'; }
 /* The desk repaints these every 300 ms from the paper simulation; repaint right after it (before the browser draws) in Real mode. */
-{ let painting=false; const mo=new MutationObserver(()=>{ if(painting||acctNow()!=='real') return; painting=true; try{ raPaint(); }catch(e){} mo.takeRecords(); painting=false; });
+{ let painting=false; const mo=new MutationObserver(()=>{ if(painting||(acctNow()!=='real'&&!demo())) return; painting=true; try{ raPaint(); }catch(e){} mo.takeRecords(); painting=false; });
   ['#hEq','#hDay','#pnlBig','#wRisk','#killTxt','#wDD','#wOpenRisk','#wPer'].forEach(k=>{ const e=q(k); if(e) mo.observe(e,{childList:true,characterData:true,subtree:true}); });
   setInterval(()=>{ painting=true; try{ raPaint(); }catch(e){} mo.takeRecords(); painting=false; },1000); }
 })();
@@ -5074,6 +5086,8 @@ async function load(force){ const A=OBA.get()||{}; if(!onHost()||!A.user||D.busy
 function keepClosed(){ const key='bxClosed.'+(D.d.testnet?'demo':'live'), had=store.get(key,[])||[], by=new Map(had.map(x=>[x.id,x]));
   for(const [mk,l] of [['futures',D.d.closed],['spot',D.s&&D.s.closed]]) for(const x of l||[]) by.set(mk+x.symbol+Math.floor(x.time/6e4),{id:mk+x.symbol+Math.floor(x.time/6e4),mk,sym:coin(x.symbol),t:x.time,pnl:x.pnl});
   D.c=[...by.values()].sort((a,b)=>b.t-a.t).slice(0,300); if(JSON.stringify(D.c)!==JSON.stringify(had)) store.set(key,D.c); }
+window.__demoNav=()=>{ const A=OBA.get()||{}, d=D.d; if(!A.user||!d||!d.testnet||!D.s) return null; const ps=(d.positions||[]).map(p=>livePos(p,D.px)), s=spotNow(), fut=d.balance.wallet+ps.reduce((a,p)=>a+p.pnl,0);
+  return {closed:D.c||[],pnl:d.pnl,wallet:d.balance.wallet,fut,total:fut+s.balance.wallet+s.bot.reduce((a,p)=>a+p.notional,0),open:ps.length+s.bot.length,lim:d.risk&&d.risk.maxDailyLossPct,kill:!!(d.risk&&d.risk.killSwitch)}; };
 window.__demoClosed=()=>(OBA.get()||{}).user&&D.d?D.c||[]:null;
 const act=(mk,p)=>`<div class="da-act"><button type="button" class="btn" data-pm="tpsl" data-mk="${mk}" data-sym="${esc(p.symbol)}">${T('Atur TP / SL','Set TP / SL')}</button><button type="button" class="btn warn" data-pm="close" data-mk="${mk}" data-sym="${esc(p.symbol)}">${T('Tutup posisi','Close position')}</button></div>`;
 function posRow(p,d){ const long=p.amt>0, st=(d.stops||[]).filter(s=>s.symbol===p.symbol), sl=st.find(s=>/^STOP/.test(s.type||'')), tp=st.find(s=>/^TAKE/.test(s.type||''));

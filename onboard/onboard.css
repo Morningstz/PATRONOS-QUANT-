@@ -257,3 +257,4 @@ label.set-r,button.set-r{cursor:pointer}
 .da-noapp>#tradeHist{border-top:0;margin-top:0}
 .th-bx{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:10px 2px}
 .th-bx .th-t{text-align:left}
+#pNav:not(.nav-demo) .nav-bx,.nav-demo .nav-sim{display:none!important}
