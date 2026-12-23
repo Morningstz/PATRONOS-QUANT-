@@ -2,15 +2,17 @@
 // (see supabase/migrations/*_bot_cron.sql). For each user with the server bot on:
 //   - bot_config.strategy set  -> that user's own strategy from the builder (spec.mjs stepSpec: filters, partial TP, trailing, confidence sizing)
 //   - strategy.gold.on       -> gold (XAUUSDT futures) as well, with its own strategy and size (gold.mjs); its trades do not use up the coins' daily limit
+//   - a position closed by hand on Binance also ends the bot's own paper trade on that coin (sync.mjs)
 //   - bot_config.strategy null -> the original Patronos Day Trade bot (step.mjs), unchanged
 // It saves orders/positions and closed trades, sends Telegram alerts (TELEGRAM_BOT_TOKEN + the user's linked chat) and,
 // for accounts in private.bot_binance_owner who turned "Send to Binance" on, posts each step to /api/signal on Vercel with a
 // one-time ticket. The Vercel server keeps its own rails: Binance Demo unless both live switches are set there.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
-import { stepSpec, normSpec, eventText, ctxTf } from './spec.mjs';
+import { stepSpec, normSpec, eventText, ctxTf, TF_MS } from './spec.mjs';
 import { stepGold, GOLD } from './gold.mjs';
 import { sendPush, pushText } from './push.mjs';
+import { reached, flatOn, syncFlat } from './sync.mjs';
 
 const BINANCE = 'https://data-api.binance.vision/api/v3/klines';
 async function klines(sym: string, interval: string, limit: number) {
@@ -52,6 +54,10 @@ async function toBinance(db: any, user: string, msg: Record<string, unknown>) {
 /* Leverage and margin mode per coin as set on Binance now ({} when it cannot be read: the bot then uses its own setting). */
 async function onBinance(db: any, user: string) {
   try { const r = await post(db, user, { action: 'check' }); return (r?.ok && (await r.json()).settings) || {}; } catch (_) { return {}; }
+}
+/* What is open on Binance now, for the coins the bot still holds on paper (null = could not be read). */
+async function openOnBinance(db: any, user: string, market?: string) {
+  try { const r = await post(db, user, { action: 'check', ...(market ? { market } : {}) }); return r?.ok ? await r.json() : null; } catch (_) { return null; }
 }
 /* Phone notifications: every device the user switched on (user_state rows "push:<device>"). Never blocks the bot.
    What the push service answered is logged and kept in the row as `last`, so Settings can show whether a message went out. */
@@ -110,6 +116,7 @@ Deno.serve(async (req) => {
       const toEx = cfg.binance === true;
       const toSpot = toEx && (spec ? spec.spot : true);
       const set: any = toEx && spec?.fut.follow ? await onBinance(db, cfg.user_id) : {};
+      const held: { s: string; st: any; tfMs: number; spot: boolean }[] = []; // paper trades still open after this run, to compare with Binance
       const mode = toEx ? 'Paper + Binance' : 'Paper';
       for (const s of [...cfg.symbols as string[], ...(spec?.gold.on ? [GOLD.sym] : [])]) {
         const isGold = s === GOLD.sym; if (isGold && !gold?.m5) { notes.push(`${s}: ${gold?.err || 'no data'}`); continue; }
@@ -140,6 +147,7 @@ Deno.serve(async (req) => {
           if (!isGold) closed.forEach((t: any) => history.push({ t: t.t, R: t.R }));
         }
         // only events from the last 15 minutes go out (a long gap would otherwise replay old ones)
+        let sent = false;
         const fresh = evs.filter((e: any) => e.t > Date.now() - 15 * 6e4);
         for (const e of fresh) {
           await telegram(cfg.telegram_chat, eventText(e, isGold ? GOLD : spec, mode));
@@ -147,11 +155,24 @@ Deno.serve(async (req) => {
           if (b) { // longs also go to spot (buy only); the two orders do not wait for each other
             const { marginUsd, leverage: _l, marginType: _m, ...sp } = b as any; if (marginUsd) sp.sizeUsd = +Math.min(marginUsd * lev, spec?.spotUsd ?? 500).toFixed(2);
             [ex.fut, ex.spot] = await Promise.all([toBinance(db, cfg.user_id, b), toSpot && !isGold && e.dir > 0 ? toBinance(db, cfg.user_id, { ...sp, market: 'spot', id: b.id + '-spot' }) : '']);
+            if (e.k === 'fill') sent = reached(ex);
             text.push(`Binance ${b.action}: ${ex.fut}${ex.spot ? ' · spot: ' + ex.spot : ''}`);
           }
           await phones(db, cfg.user_id, e, ex);
         }
+        if (st?.pos && evs.some((e: any) => e.k === 'fill') && !sent) { // never reached Binance: paper only, so there is nothing to compare
+          st = { ...st, pos: { ...st.pos, noEx: true } }; await db.from('bot_state').update({ state: st }).eq('user_id', cfg.user_id).eq('symbol', s);
+        } else if (toEx && st?.pos && !st.pos.noEx) held.push({ s, st, tfMs: TF_MS[etf as '5m'], spot: toSpot && !isGold && st.pos.dir > 0 });
         if (text.length) notes.push(`${s}: ${text.slice(-3).join(', ')}`);
+      }
+      // closed by hand on Binance: let go of the paper trade, so the bot looks for a new setup on that coin
+      if (held.length) {
+        const [fut, spot] = await Promise.all([openOnBinance(db, cfg.user_id), held.some((x) => x.spot) ? openOnBinance(db, cfg.user_id, 'spot') : null]);
+        for (const x of held) {
+          const r = syncFlat(x.st, flatOn(`${x.s}USDT`, fut, spot, x.spot), Date.now(), x.tfMs); if (!r.changed) continue;
+          await db.from('bot_state').update({ state: r.st, updated_at: new Date().toISOString() }).eq('user_id', cfg.user_id).eq('symbol', x.s);
+          if (r.dropped) { notes.push(`${x.s}: closed on Binance, looking for a new setup`); console.log('closed on Binance', x.s); }
+        }
       }
     } catch (e) { notes.push('error: ' + String((e as Error).message || e)); }
     const note = (notes.join(' · ') || 'Checked, no new setup').slice(0, 500);
