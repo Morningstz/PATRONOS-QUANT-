@@ -687,6 +687,28 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 .ny-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ny-chips small{opacity:.7}
 .ny-chips input[type=time]{font:inherit;background:var(--panel);color:inherit;border:1px solid var(--rule);border-radius:6px;padding:3px 6px}
+/* trade history under Positions & orders */
+.th{margin-top:18px;padding-top:14px;border-top:1px solid var(--rule)}
+.th-hd{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between}
+.th-hd h3{margin:0;font-size:16px}
+.th-f{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.th-f .chip-s{min-height:34px}
+.th-f .chip-s[aria-pressed=true]{border-color:var(--amber);color:var(--amber);font-weight:700}
+.th-day{margin:14px 0 2px;font-size:12px;font-weight:600;color:var(--muted)}
+.th-row{border-top:1px solid var(--rule)}
+.th-main{display:grid;grid-template-columns:1fr auto;gap:3px 12px;width:100%;padding:10px 2px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.th-main:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.th-l i{font-style:normal;font-size:12.5px}
+.th-l .th-src{color:var(--muted);margin-left:4px}
+.th-pl,.th-r,.th-px,.th-t{font-variant-numeric:tabular-nums}
+.th-pl,.th-r,.th-t{text-align:right}
+.th-why,.th-r{font-size:13px}
+.th-px,.th-t{font-size:12px;color:var(--muted)}
+.th-chart canvas{width:100%;height:260px;display:block}
+.th-chart canvas[hidden]{display:none}
+.th-in{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin:10px 0;padding:10px 12px;border:1px solid var(--rule);border-radius:10px}
+.th-none{padding:12px 0}
+.th-more{width:100%;margin-top:10px}
 </style><!--/ob:css-->
 <!--sb:css--><style id="sbCss">
 /* Strategy builder dialog (#dlgSB), Patronos amber/black palette via the desk's variables */
@@ -3688,7 +3710,8 @@ function recShot(r){ const shot=shotMake(r); if(!shot) return; const all=store.g
   try{ store.set(SHOT_KEY,all); }catch(e){} r.shot=1; }
 /* Builds the chart from candles in memory; also used for older trades that have no saved chart, while their candles are still loaded. */
 function shotMake(r){ const m=M[r.sym]; if(!m||!r.entry||!r.exit) return null; const tEnd=r.t, tOpen=r.openT||tEnd;
-  const tf=['1m','5m','15m','1h','4h','1d'].find(x=>m.data[x]&&m.data[x].length&&(tEnd-tOpen)/TFMS[x]+40<=110)||'1d', ms=TFMS[tf], src=m.data[tf]||[];
+  const tf=['1m','5m','15m','1h','4h','1d'].find(x=>m.data[x]&&m.data[x].length&&(tEnd-tOpen)/TFMS[x]+40<=110)||'1d'; return shotFrom(r,tf,m.data[tf]||[]); }
+function shotFrom(r,tf,src){ const ms=TFMS[tf], tEnd=r.t, tOpen=r.openT||tEnd;
   let cs=src.filter(c=>c.t>=tOpen-30*ms&&c.t<=tEnd+ms); if(cs.length>110) cs=cs.slice(-110); if(cs.length<5||cs[cs.length-1].t<tEnd-2*ms) return null;
   const dp=Math.max(0,Math.min(8,-Math.floor(Math.log10(Math.abs(r.entry)))+5)), k=10**dp;
   return {tf,ms,t0:cs[0].t,dp,c:cs.map(c=>[c.o,c.h,c.l,c.c].map(v=>Math.round(v*k))),sym:r.sym,dir:r.dir,entry:r.entry,exit:r.exit,sl:r.sl||null,tp:r.tp||null,openT:tOpen,closeT:tEnd}; }
@@ -4550,7 +4573,9 @@ function srvToResults(){ try{ if(!AC.trades.length) return; const have=new Set(R
     AC.trades.forEach(x=>{ const sid='srv:'+x.id; if(have.has(sid)) return; add++; REC.paper.push({t:Date.parse(x.closed_at)||Date.now(),acct:'paper',src:'live',sid,strat:'Patronos Day Trade (server 24/7)',sym:x.symbol,dir:+x.dir,entry:+x.entry,exit:+x.exit,pnl:+(+x.pnl).toFixed(4),R:+(+x.r).toFixed(4),why:x.why||'Server bot',openT:Date.parse(x.opened_at)||null}); });
     if(!add) return; REC.paper.sort((a,b)=>b.t-a.t); if(REC.paper.length>REC_MAX) REC.paper.length=REC_MAX; recSave(); if(q('#dlgRes')&&q('#dlgRes').open) resRender();
     toast(T(`${add} trade dari bot server 24/7 masuk ke Results.`,`${add} trade${add>1?'s':''} from the 24/7 server bot added to Results.`)); }catch(e){} }
-window.__obAcct={get:()=>AC,save:p=>botSave(p)};
+window.__obAcct={get:()=>AC,save:p=>botSave(p),trades:()=>tradesLoad()};
+/* Only the server bot's closed trades: lets the history pick up a new trade while the app stays open. */
+async function tradesLoad(){ if(!AC.sb||!AC.user) return; const {data}=await AC.sb.from('bot_trades').select('*').order('closed_at',{ascending:false}).limit(200); if(data){ AC.trades=data; srvToResults(); } }
 async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour,margin_usd:AC.bot.margin_usd==null?null:+AC.bot.margin_usd,leverage:+AC.bot.leverage||5}:{},patch,{updated_at:new Date().toISOString()});
   if(patch&&'any_hour' in patch&&!('strategy' in patch)&&AC.bot&&AC.bot.strategy) row.strategy=Object.assign({},AC.bot.strategy,{hours:patch.any_hour?(AC.bot.strategy.hours==='sessions'?'sessions':'any'):'ny'});
   const {error}=await AC.sb.from('bot_config').upsert(row); if(error) throw error; await botLoad(); }
@@ -4840,7 +4865,50 @@ function srvPaint(){ const box=q('#srvBox'); if(!box) return; const b=AC.bot, on
 addEventListener('patronos:bot',()=>{ nyPaint(); srvPaint(); }); srvPaint();
 // refresh the status line now and then while the app is open (last check / note)
 setInterval(()=>{ if(!document.hidden) srvReload(); },60000);
-function srvReload(){ const A=OBA.get(); if(!A||!A.sb||!A.user) return; A.sb.from('bot_config').select('*').maybeSingle().then(r=>{ if(r.data){ A.bot=r.data; srvPaint(); } }).catch(()=>{}); }
+function srvReload(){ const A=OBA.get(); if(!A||!A.sb||!A.user) return; A.sb.from('bot_config').select('*').maybeSingle().then(r=>{ if(r.data){ A.bot=r.data; srvPaint(); } }).catch(()=>{}); if(OBA.trades) OBA.trades().catch(()=>{}); }
+})();
+
+/* ---------- trade history: what the bot traded before, under Positions & orders ----------
+   Reads the same saved record as Results (REC), so server-bot, in-app and manual trades sit in one list, newest first. */
+(function tradeHistory(){ const sec=document.querySelector('#pPos'); if(!sec) return; const T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=window.__obAcct||{get:()=>({})};
+sec.insertAdjacentHTML('beforeend','<div class="th" id="tradeHist"></div>'); const box=sec.querySelector('#tradeHist'), H={f:'all',n:10,open:null,key:''};
+const kind=r=>r.sid?'server':r.strat==='Manual (Trade panel)'?'manual':'app';
+const flat=r=>/break-even/i.test(r.why||'')||(r.R!=null&&Math.abs(r.R)<.1);
+function rows(){ const a=acctNow(), l=REC[a].filter(r=>r.src==='live'&&r.strat!=='Quant sleeve'&&r.sym); return a==='real'?l.concat(REC.paper.filter(r=>r.sid)).sort((x,y)=>y.t-x.t):l; }
+function why(w){ w=String(w||''); const p=/after partial/i.test(w), b=w.replace(/ \(after partial\)/i,''); let m;
+  const t=/^stop loss/i.test(b)?T('Kena stop loss','Hit the stop loss'):/^break-even/i.test(b)?T('Tutup di titik impas','Closed at break-even'):/^trailing/i.test(b)?T('Kena trailing stop','Hit the trailing stop'):(m=/^take profit\s*(.*)/i.exec(b))?T('Kena take profit','Hit the take profit')+(m[1]?' '+m[1]:''):/^time exit/i.test(b)?T('Batas waktu habis','Time limit reached'):/^manual/i.test(b)?T('Ditutup manual','Closed by hand'):b;
+  return p?t+T(' (setelah ambil untung sebagian)',' (after taking part of the profit)'):t; }
+const hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}), dk=t=>new Date(t).toDateString();
+const day=t=>dk(t)===dk(Date.now())?T('Hari ini','Today'):dk(t)===dk(Date.now()-864e5)?T('Kemarin','Yesterday'):new Date(t).toLocaleDateString(T('id-ID','en-GB'),{weekday:'long',day:'numeric',month:'short'});
+const dur=ms=>{ const m=Math.max(0,Math.round(ms/6e4)); return m<60?m+T(' menit',' min'):m<1440?Math.floor(m/60)+T(' jam ',' h ')+(m%60?m%60+T(' menit',' min'):''):Math.floor(m/1440)+T(' hari ',' d ')+Math.floor(m%1440/60)+T(' jam',' h'); };
+const idOf=r=>r.sid||recId(r);
+function paint(){ const all=rows(), A=OBA.get()||{}, cnt=k=>k==='all'?all.length:all.filter(r=>kind(r)===k).length, list=H.f==='all'?all:all.filter(r=>kind(r)===H.f);
+  const wk=list.filter(r=>r.t>Date.now()-7*864e5), fl=wk.filter(flat).length, w=wk.filter(r=>!flat(r)&&r.pnl>0).length, net=wk.reduce((s,r)=>s+r.pnl,0);
+  const name={all:T('Semua','All'),server:T('Bot server','Server bot'),app:T('Bot aplikasi','In-app bot'),manual:'Manual'};
+  let last='', out=''; list.slice(0,H.n).forEach(r=>{ const d=day(r.t); if(d!==last){ out+=`<h4 class="th-day">${esc(d)}</h4>`; last=d; } const id=idOf(r), f=flat(r), c=f?'mut':r.pnl>=0?'up':'down';
+    out+=`<article class="th-row"><button type="button" class="th-main" data-th="${esc(id)}" aria-expanded="${H.open===id}">
+      <span class="th-l"><b>${esc(r.sym)}</b> <i class="${r.dir>0?'up':'down'}">${r.dir>0?'Long':'Short'}</i> <i class="th-src">${name[kind(r)]}</i></span><b class="th-pl ${c}">${sgn(r.pnl)}</b>
+      <span class="th-why">${esc(why(r.why))}</span><span class="th-r ${c}">${r.R!=null?(r.R>=0?'+':'')+r.R.toFixed(2)+'R':''}</span>
+      <span class="th-px">${pfmt(r.entry)} → ${pfmt(r.exit)}</span><span class="th-t">${r.openT?hm(r.openT)+' – ':''}${hm(r.t)}${r.openT?' · '+dur(r.t-r.openT):''}</span></button>${H.open===id?'<div class="th-chart"><canvas></canvas><p class="cap"></p></div>':''}</article>`; });
+  const needIn=onHost()&&!A.user&&(H.f==='all'||H.f==='server');
+  box.innerHTML=`<div class="th-hd"><h3>${T('Riwayat trade','Trade history')}</h3><span class="cap">${wk.length?`${T('7 hari','7 days')}: ${wk.length} trade · ${w} ${T('untung','won')} · ${wk.length-w-fl} ${T('rugi','lost')}${fl?` · ${fl} ${T('impas','break-even')}`:''} · <b class="${net>=0?'up':'down'}">${sgn(net)}</b>`:T('Belum ada trade 7 hari ini','No trades in the last 7 days')}</span></div>
+    <div class="th-f" role="group" aria-label="${T('Pilih sumber trade','Choose the trade source')}">${Object.keys(name).map(k=>`<button type="button" class="chip-s" data-thf="${k}" aria-pressed="${H.f===k}">${name[k]} ${cnt(k)}</button>`).join('')}</div>
+    ${needIn?`<p class="th-in"><span>${T('Masuk akun untuk melihat trade bot server.','Sign in to see the server bot\'s trades.')}</span><button type="button" class="btn amber" data-thin>${T('Masuk akun','Sign in')}</button></p>`:''}
+    ${out||`<p class="cap th-none">${T('Belum ada trade yang selesai. Trade muncul di sini setelah posisinya ditutup.','No finished trades yet. A trade shows up here once its position closes.')}</p>`}
+    ${list.length>H.n?`<button type="button" class="btn th-more" data-thm>${T(`Lihat ${Math.min(20,list.length-H.n)} trade lagi`,`Show ${Math.min(20,list.length-H.n)} more`)}</button>`:''}`;
+  if(H.open){ const r=list.find(x=>idOf(x)===H.open); if(r) chart(r); } }
+/* The trade on its chart: saved picture first, then candles in memory, then Binance history. */
+async function chart(r){ const id=idOf(r), here=()=>box.querySelector('.th-chart'); let sh=(store.get(SHOT_KEY,{})||{})[recId(r)]||shotMake(r); const op=r.openT||r.t;
+  if((!sh||sh.t0>op)&&r.entry&&r.exit){ here().querySelector('p').textContent=T('Memuat chart…','Loading the chart…');
+    try{ const tf=['5m','15m','1h','4h','1d'].find(x=>(r.t-op)/TFMS[x]+40<=110)||'1d', ms=TFMS[tf], k=await bxFetch(`/api/v3/klines?symbol=${r.sym}USDT&interval=${tf}&startTime=${op-32*ms}&endTime=${r.t+10*ms}&limit=200`,8000);
+      sh=shotFrom(r,tf,k.map(x=>({t:x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4]})))||sh; }catch(e){} }
+  const el=here(); if(!el||H.open!==id) return; el.querySelector('p').textContent=sh?'':T('Chart tidak bisa dimuat. Cek koneksi lalu coba lagi.','The chart could not be loaded. Check your connection and try again.'); el.querySelector('canvas').hidden=!sh; if(sh) shotDraw(el.querySelector('canvas'),sh,r); }
+box.addEventListener('click',e=>{ const f=e.target.closest('[data-thf]'), t=e.target.closest('[data-th]');
+  if(f){ H.f=f.dataset.thf; H.n=10; H.open=null; paint(); } else if(t){ H.open=H.open===t.dataset.th?null:t.dataset.th; paint(); }
+  else if(e.target.closest('[data-thm]')){ H.n+=20; paint(); } else if(e.target.closest('[data-thin]')){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); } });
+// repaint only when something changed, so an open chart does not flicker
+function tick(){ const l=rows(), A=OBA.get()||{}, k=[acctNow(),l.length,l[0]&&l[0].t,!!A.user,T('id','en'),dk(Date.now())].join('|'); if(k!==H.key){ H.key=k; paint(); } }
+addEventListener('patronos:bot',tick); setInterval(()=>{ if(!document.hidden) tick(); },3000); tick();
 })();
 /*/ob:js*/
 /*sb:js*/
