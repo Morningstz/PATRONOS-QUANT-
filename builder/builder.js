@@ -11,7 +11,7 @@ let SP=load(), LAST=null;
 
 const d=document.createElement('dialog'); d.id='dlgSB'; d.className='wide'; d.setAttribute('aria-labelledby','sbTitle'); document.body.appendChild(d);
 // entry points: top bar + Day Trade rulebook header
-const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv){ const n=SB.normSpec(srv); SP.spot=n.spot; SP.spotUsd=n.spotUsd; SP.fut=n.fut; } /* these are set in Settings and Bot settings */ render(); d.showModal(); };
+const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv){ const n=SB.normSpec(srv); SP.spot=n.spot; SP.spotUsd=n.spotUsd; SP.fut=n.fut; SP.gold=n.gold; } /* these are set in Settings and Bot settings */ render(); d.showModal(); };
 // after the rest of the desk script (onboarding adds the Account button), whatever the injection order
 setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.top .tools'), b=`<button class="btn" id="sbBtn" title="">${T('Strategi saya','My strategy')}</button>`;
   if(acct) acct.insertAdjacentHTML('beforebegin',b); else if(tools) tools.insertAdjacentHTML('afterbegin',b);
@@ -20,6 +20,8 @@ setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.t
 
 const tog=(id,on,label)=>`<label class="ob-sw sb-sw"><input type="checkbox" id="${id}" ${on?'checked':''}><span>${label}</span></label>`;
 const nIn=(id,v,min,max,step,label,w)=>`<label class="cap sb-n">${label}<input id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${v}" style="width:${w||70}px"></label>`;
+/* What gold's size means in dollars. The stop was about 1.5% away in the middle trade of the 1-year test (0.9% to 4%). */
+function goldTxt(g){ const pos=g.marginUsd*g.lev, f=v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:0}); return T(`Posisi ${f(pos)}. Kena stop biasanya rugi sekitar ${f(pos*.016)} termasuk biaya, kena target untung sekitar ${f(pos*.044)}. Rugi di stop dibatasi 2% modal.`,`Position ${f(pos)}. A stop usually costs about ${f(pos*.016)} with fees, a target makes about ${f(pos*.044)}. The loss at the stop is capped at 2% of capital.`); }
 function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=A.bot||{};
   d.innerHTML=`<form method="dialog" class="dl sb">
   <div class="ob-hd"><h3 id="sbTitle">${T('Strategi bot saya','My bot strategy')}</h3><input id="sbName" value="${e2(s.name)}" maxlength="60" aria-label="Name" class="sb-name"></div>
@@ -46,6 +48,10 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
    <div class="sb-row"><label class="cap sb-n">Timeframe<select id="sbTf"><option value="1m" ${s.tf==='1m'?'selected':''}>1m · 15m context</option><option value="5m" ${s.tf==='5m'?'selected':''}>5m · 1h context</option><option value="15m" ${s.tf==='15m'?'selected':''}>15m · 1h context</option></select></label>
     <label class="cap sb-n">${T('Jam','Hours')}<select id="sbHours"><option value="ny" ${s.hours==='ny'?'selected':''}>${T('Pembukaan NY saja','NY open only')}</option><option value="any" ${s.hours==='any'?'selected':''}>24h</option><option value="sessions" ${s.hours==='sessions'?'selected':''}>${T('Jam pilihan (sesi)','Chosen hours (sessions)')}</option></select></label>
     <label class="cap sb-n">${T('Arah','Side')}<select id="sbSide"><option value="both" ${s.side==='both'?'selected':''}>Long + short</option><option value="long" ${s.side==='long'?'selected':''}>Long only</option><option value="short" ${s.side==='short'?'selected':''}>Short only</option></select></label></div></section>
+  <section class="sb-sec"><h4>${T('Emas (XAUUSDT)','Gold (XAUUSDT)')}</h4>
+   <div class="sb-row">${tog('sbGold',s.gold.on,T('Trading emas juga, 24 jam, hanya Futures','Trade gold too, 24 hours, Futures only'))}${nIn('sbGoldM',s.gold.marginUsd,5,100000,5,'Margin ($)',80)}${nIn('sbGoldL',s.gold.lev,1,125,1,'Leverage')}</div>
+   <p class="cap" id="sbGoldS">${goldTxt(s.gold)}</p>
+   <p class="cap">${T('Emas memakai strateginya sendiri, bukan blok di atas: ikut tren di chart 4 jam, masuk saat harga mundur ke EMA 20, stop 2 ATR, target 3R. Tes di XAUUSDT 1 tahun: 29 trade, +28R. Tes 5 tahun di emas PAXG: 116 trade, +18R, dengan 2021 rugi 14R. Belum terbukti untung ke depan. Trade emas tidak memakai jatah batas harian coin.','Gold uses its own strategy, not the blocks above: it follows the trend on the 4-hour chart, enters when price dips back to the EMA 20, stop 2 ATR, target 3R. 1-year XAUUSDT test: 29 trades, +28R. 5-year test on PAXG gold: 116 trades, +18R, with a 14R loss in 2021. Future profit is not proven. Gold trades do not use up the coins\' daily limit.')}</p></section>
   <p class="sb-sum" id="sbSum">${e2(SB.describeSpec(s))}</p>
   <section class="sb-sec"><h4>6 · ${T('Uji','Test')}</h4>
    <div class="sb-row"><label class="cap sb-n">${T('Data','Data')}<select id="sbDays"><option value="30">30 ${T('hari','days')}</option><option value="90" selected>90 ${T('hari','days')}</option><option value="180">180 ${T('hari','days')}</option></select></label>
@@ -68,14 +74,14 @@ function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,
   const type=(q('input[name=sbEntry]:checked')||{}).value||s.entry.type;
   return SB.normSpec({ name:v('sbName').value.trim()||s.name,
     entry:{...s.entry,type,fast:n('sbFast',s.entry.fast),slow:n('sbSlow',s.entry.slow),look:n('sbLook',s.entry.look),rsiLo:n('sbLo',s.entry.rsiLo),rsiHi:n('sbHi',s.entry.rsiHi),stopAtr:n('sbStopA',s.entry.stopAtr)},
-    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, coins:qa('.sbCoin:checked').map(x=>x.value),
+    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, gold:{on:c('sbGold',s.gold.on),marginUsd:n('sbGoldM',s.gold.marginUsd),lev:n('sbGoldL',s.gold.lev)}, coins:qa('.sbCoin:checked').map(x=>x.value),
     regime:{on:c('sbReg'),adx:n('sbAdx'),ema:n('sbEma')}, mtf:{on:c('sbMtf'),ema:n('sbEma4')},
     exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB'),runner:{on:c('sbRun'),pct:n('sbRunPct')}},
     size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')}}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR')} }); }
 const msg=(t,bad)=>{ const m=q('#sbMsg'); if(m){ m.textContent=t; m.classList.toggle('bad',!!bad); } };
 
 function wire(){
-  d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry'||el.id==='sbHours', was=SP; SP=read(); if(typeChanged){ if(Object.values(SB.ENTRY_TYPES).some(v=>v.label===was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); }));
+  d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry'||el.id==='sbHours', was=SP; SP=read(); if(typeChanged){ if(Object.values(SB.ENTRY_TYPES).some(v=>v.label===was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); q('#sbGoldS').textContent=goldTxt(SP.gold); }));
   q('#sbReset').onclick=()=>{ SP=SB.normSpec(SB.DEFAULT_SPEC); LAST=null; render(); msg(T('Kembali ke bawaan. Tekan Simpan untuk menyimpan.','Back to the default. Press Save to keep it.')); };
   q('#sbSaveL').onclick=()=>{ SP=read(); save(SP); msg(T('Tersimpan di perangkat ini.','Saved on this device.')); };
   const sb=q('#sbSaveB'); if(sb) sb.onclick=async()=>{ SP=read(); save(SP); sb.disabled=true;

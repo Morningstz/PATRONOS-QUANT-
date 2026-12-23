@@ -47,6 +47,7 @@ export const DEFAULT_SPEC = {
   exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0, runner: { on: false, pct: 50 } },
   size: { conf: { on: false, min: 0.5, max: 1.5 } },
   limits: { losses: 2, trades: 3, dayLossR: 3 },
+  gold: { on: false, marginUsd: 100, lev: 20 },      // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
@@ -75,6 +76,7 @@ export function normSpec(s) {
       runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
     size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi } },
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50) },
+    gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)) },
   };
 }
 export function hoursText(s) {
@@ -95,6 +97,7 @@ export function describeSpec(s) {
   if (s.btc.on) bits.push('with the BTC trend');
   if (s.size.conf.on) bits.push(`size ${s.size.conf.min}–${s.size.conf.max}x by confidence`);
   bits.push(hoursText(s));
+  if (s.gold.on) bits.push('+ gold');
   return bits.join(' · ');
 }
 

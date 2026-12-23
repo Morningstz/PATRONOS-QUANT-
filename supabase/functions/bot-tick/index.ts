@@ -1,6 +1,7 @@
 // Patronos 24/7 server bot (paper, optionally mirrored to the owner's Binance). Called every 5 minutes by pg_cron
 // (see supabase/migrations/*_bot_cron.sql). For each user with the server bot on:
 //   - bot_config.strategy set  -> that user's own strategy from the builder (spec.mjs stepSpec: filters, partial TP, trailing, confidence sizing)
+//   - strategy.gold.on       -> gold (XAUUSDT futures) as well, with its own strategy and size (gold.mjs); its trades do not use up the coins' daily limit
 //   - bot_config.strategy null -> the original Patronos Day Trade bot (step.mjs), unchanged
 // It saves orders/positions and closed trades, sends Telegram alerts (TELEGRAM_BOT_TOKEN + the user's linked chat) and,
 // for accounts in private.bot_binance_owner who turned "Send to Binance" on, posts each step to /api/signal on Vercel with a
@@ -8,6 +9,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
 import { stepSpec, normSpec, eventText, ctxTf } from './spec.mjs';
+import { stepGold, GOLD } from './gold.mjs';
 import { sendPush, pushText } from './push.mjs';
 
 const BINANCE = 'https://data-api.binance.vision/api/v3/klines';
@@ -16,6 +18,17 @@ async function klines(sym: string, interval: string, limit: number) {
   if (!r.ok) throw new Error(`Binance ${sym} ${interval}: ${r.status}`);
   const rows = await r.json();
   return toCandles(rows.slice(0, -1)); // drop the candle that is still forming
+}
+/* Gold (XAUUSDT) is a futures contract, so it is not on the spot data host. Straight from Binance Futures, else through the Vercel
+   server. Gold is never traded on a stand-in price: no candles = no new trade, and Binance still holds the stop and target. */
+async function goldKlines(interval: string, limit: number, days: number) {
+  try {
+    const r = await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=XAUUSDT&interval=${interval}&limit=${limit}`, { signal: AbortSignal.timeout(6000) });
+    if (r.ok) return toCandles((await r.json()).slice(0, -1));
+  } catch (_) { /* next source */ }
+  const r = await fetch(`${new URL(SIGNAL_URL).origin}/api/klines?symbol=XAUUSDT&market=futures&interval=${interval}&days=${days}`, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`gold ${interval}: ${r.status}`);
+  return (await r.json()).candles.map((x: number[]) => ({ t: x[0], o: x[1], h: x[2], l: x[3], c: x[4], v: x[5], tb: x[6] }));
 }
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 const TG = Deno.env.get('TELEGRAM_BOT_TOKEN') || '';
@@ -80,15 +93,17 @@ Deno.serve(async (req) => {
   const candles: Record<string, any[] | { err: string }> = {};
   await Promise.all([...need].map(async (k) => { const [s, tf] = k.split('|');
     try { candles[k] = await klines(s, tf, tf === '1h' || tf === '15m' ? 1000 : 401); } catch (e) { candles[k] = { err: String((e as Error).message || e) }; } }));
+  let gold: any = null;
+  if (cfgs.some((c) => c.strategy?.gold?.on === true)) try { const [m5, h4] = await Promise.all([goldKlines('5m', 401, 2), goldKlines('4h', 701, 116)]); gold = { m5, h4 }; } catch (e) { gold = { err: String((e as Error).message || e) }; }
 
   const report: unknown[] = [];
   for (const cfg of cfgs) {
     const notes: string[] = [];
     try {
-      const { data: tr } = await db.from('bot_trades').select('closed_at,r,pnl').eq('user_id', cfg.user_id).order('closed_at', { ascending: false }).limit(5000);
+      const { data: tr } = await db.from('bot_trades').select('symbol,closed_at,r,pnl').eq('user_id', cfg.user_id).order('closed_at', { ascending: false }).limit(5000);
       const realized = (tr || []).reduce((s, x) => s + Number(x.pnl), 0);
       const equity = Number(cfg.capital) + realized;
-      const history = (tr || []).filter((x) => Date.parse(x.closed_at) > Date.now() - 2 * 864e5).map((x) => ({ t: Date.parse(x.closed_at), R: Number(x.r) }));
+      const history = (tr || []).filter((x) => x.symbol !== GOLD.sym && Date.parse(x.closed_at) > Date.now() - 2 * 864e5).map((x) => ({ t: Date.parse(x.closed_at), R: Number(x.r) }));
       const riskUsd = Math.max(0, equity * Number(cfg.risk_pct) / 100);
       const { data: states } = await db.from('bot_state').select('symbol,state').eq('user_id', cfg.user_id);
       const spec = cfg.strategy ? normSpec(cfg.strategy) : null;
@@ -96,14 +111,18 @@ Deno.serve(async (req) => {
       const toSpot = toEx && (spec ? spec.spot : true);
       const set: any = toEx && spec?.fut.follow ? await onBinance(db, cfg.user_id) : {};
       const mode = toEx ? 'Paper + Binance' : 'Paper';
-      for (const s of cfg.symbols as string[]) {
-        const etf = spec ? spec.tf : '5m', cs = candles[`${s}|${etf}`], h = candles[`${s}|${ctxTf(etf)}`];
+      for (const s of [...cfg.symbols as string[], ...(spec?.gold.on ? [GOLD.sym] : [])]) {
+        const isGold = s === GOLD.sym; if (isGold && !gold?.m5) { notes.push(`${s}: ${gold?.err || 'no data'}`); continue; }
+        const etf = spec ? spec.tf : '5m', cs = isGold ? gold.m5 : candles[`${s}|${etf}`], h = isGold ? gold.h4 : candles[`${s}|${ctxTf(etf)}`];
         if (!Array.isArray(cs) || !Array.isArray(h)) { notes.push(`${s}: ${(cs as any)?.err || (h as any)?.err || 'no data'}`); continue; }
-        const lev = set[`${s}USDT`]?.leverage || Number(cfg.leverage) || 5, marginType = set[`${s}USDT`]?.marginType || spec?.fut.margin || 'ISOLATED';
+        const lev = isGold ? spec!.gold.lev : set[`${s}USDT`]?.leverage || Number(cfg.leverage) || 5, marginType = set[`${s}USDT`]?.marginType || spec?.fut.margin || 'ISOLATED';
         let prev = states?.find((x) => x.symbol === s)?.state || null;
-        const ctx = { riskUsd, marginUsd: Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * 0.02, tradesToday: history, canOpen: equity > 0, sym: s };
+        const ctx = { riskUsd, marginUsd: isGold ? spec!.gold.marginUsd : Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * 0.02, tradesToday: history, canOpen: equity > 0, sym: s };
         let closed: any[], st: any, evs: any[] = [], text: string[] = [];
-        if (spec) {
+        if (isGold) {
+          const r = stepGold(cs, h, prev, { ...ctx, now: Date.now() }); st = r.st; closed = r.closed; evs = r.events;
+          text = evs.map((e: any) => e.k === 'note' ? e.text : `${e.k}${e.why ? ' (' + e.why + ')' : ''}`);
+        } else if (spec) {
           // switching engines (or strategies of a different timeframe) starts the coin fresh
           if (prev && (prev.engine !== 'spec' || prev.tf !== spec.tf)) { if (prev.pos) notes.push(`${s}: open paper position dropped (strategy changed)`); prev = null; }
           const r = stepSpec(cs, h, prev, spec, ctx); st = { ...r.st, engine: 'spec', tf: spec.tf }; closed = r.closed; evs = r.events;
@@ -118,16 +137,16 @@ Deno.serve(async (req) => {
         if (closed.length) {
           await db.from('bot_trades').upsert(closed.map((t: any) => ({ user_id: cfg.user_id, symbol: s, dir: t.dir, entry: t.entry, exit: t.exit, r: t.R, pnl: t.pnl, why: t.why, conf: t.conf ?? null, mult: t.mult ?? null,
             opened_at: t.opened ? new Date(t.opened).toISOString() : null, closed_at: new Date(t.t).toISOString() })), { onConflict: 'user_id,symbol,closed_at', ignoreDuplicates: true });
-          closed.forEach((t: any) => history.push({ t: t.t, R: t.R }));
+          if (!isGold) closed.forEach((t: any) => history.push({ t: t.t, R: t.R }));
         }
         // only events from the last 15 minutes go out (a long gap would otherwise replay old ones)
         const fresh = evs.filter((e: any) => e.t > Date.now() - 15 * 6e4);
         for (const e of fresh) {
-          await telegram(cfg.telegram_chat, eventText(e, spec, mode));
+          await telegram(cfg.telegram_chat, eventText(e, isGold ? GOLD : spec, mode));
           const ex: any = {}, b = toEx ? signalFor(e, s, lev, marginType) : null;
           if (b) { // longs also go to spot (buy only); the two orders do not wait for each other
             const { marginUsd, leverage: _l, marginType: _m, ...sp } = b as any; if (marginUsd) sp.sizeUsd = +Math.min(marginUsd * lev, spec?.spotUsd ?? 500).toFixed(2);
-            [ex.fut, ex.spot] = await Promise.all([toBinance(db, cfg.user_id, b), toSpot && e.dir > 0 ? toBinance(db, cfg.user_id, { ...sp, market: 'spot', id: b.id + '-spot' }) : '']);
+            [ex.fut, ex.spot] = await Promise.all([toBinance(db, cfg.user_id, b), toSpot && !isGold && e.dir > 0 ? toBinance(db, cfg.user_id, { ...sp, market: 'spot', id: b.id + '-spot' }) : '']);
             text.push(`Binance ${b.action}: ${ex.fut}${ex.spot ? ' · spot: ' + ex.spot : ''}`);
           }
           await phones(db, cfg.user_id, e, ex);

@@ -1849,7 +1849,9 @@ const REST='https://data-api.binance.vision/api/v3/klines', WSS='wss://data-stre
    /bx/* is a Vercel rewrite to data-api.binance.vision (public candles and prices only, no keys, no server function),
    and live prices are polled every 2 seconds instead of streamed. */
 let BX_RELAY=false, BX_POLL=null;
-async function bxFetch(path,ms=6000){ const go=async base=>{ const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),ms); try{ const r=await fetch(base+path,{signal:ctl.signal}); if(!r.ok) throw new Error('http '+r.status); return await r.json(); } finally{ clearTimeout(to); } };
+async function bxFetch(path,ms=6000){ const gold=/^\/api\/v3\/klines\?symbol=XAUUSDT&(.*)/.exec(path); // gold is a futures contract: its candles come through the Patronos server
+  if(gold){ const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),Math.max(ms,8000)); try{ const r=await fetch('/api/klines?market=futures&raw=1&symbol=XAUUSDT&'+gold[1],{signal:ctl.signal}); if(!r.ok) throw new Error('http '+r.status); return await r.json(); } finally{ clearTimeout(to); } }
+  const go=async base=>{ const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),ms); try{ const r=await fetch(base+path,{signal:ctl.signal}); if(!r.ok) throw new Error('http '+r.status); return await r.json(); } finally{ clearTimeout(to); } };
   if(!BX_RELAY){ try{ return await go('https://data-api.binance.vision'); }catch(e){ if(!onHost()) throw e; BX_RELAY=true; } }
   return go('/bx'); }
 const kl=r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],tb:+r[9]});
@@ -2813,7 +2815,7 @@ const POS_OR='#F7931A';
 function exLivePos(){ const a=TD.acct.futures, d=(!a||a.paper)&&window.__demoPos?window.__demoPos():null, mk=(x,tag)=>((x&&x.positions)||[]).map(p=>({...p,tag:p.tag||tag,stops:p.stops||((x.stops||[]).filter(s=>s.symbol===p.symbol&&s.trigger>0))}));
   return [...mk(a,a&&(a.paper?'PAPER':a.testnet?'BINANCE DEMO':'BINANCE')),...(d||[])]; }
 /* Which coin's position lines the charts show: 'auto' = the newest trade, a coin = stay on it, 'none' = no lines. */
-let posPick=store.get('posPick','auto'); if(posPick!=='auto'&&posPick!=='none'&&!SYMS.includes(posPick)) posPick='auto';
+let posPick=store.get('posPick','auto'); if(posPick!=='auto'&&posPick!=='none'&&posPick!=='XAU'&&!SYMS.includes(posPick)) posPick='auto';
 const posLinesOn=()=>posPick!=='none';
 function exLivePnl(p){ if(p.live) return {px:p.mark,pnl:p.pnl}; const m=M[p.symbol.replace(/USDT$/,'')], px=m&&m.price||p.mark; return {px,pnl:(px-p.entry)*p.amt}; }
 function qfmt(q){ return +(+q).toPrecision(5); }
@@ -2826,7 +2828,7 @@ function liveStrip(){ const el=$('#livePos'); if(!el) return; const out=[], a=TD
   // When the bot opens a trade (or places its order) on another coin, both charts jump to it so its entry, cut loss and take profit lines are in view.
   const keys=[...positions.map(p=>[p.sym,'P'+p.sym+p.entry]),...orders.map(o=>[o.sym,'O'+o.sym+o.entry]),...exLivePos().map(p=>[p.symbol.replace(/USDT$/,''),'X'+p.symbol+p.entry])]; posPickPaint();
   if(!lpDemo&&window.__demoPos&&window.__demoPos()){ lpDemo=true; if(lpSeen) keys.forEach(k=>lpSeen.add(k[1])); if(posPick==='auto'&&keys.length&&!keys.some(k=>k[0]===sel)) followPos(keys[0][0],false,true); } // first read of the account: nothing is new
-  if(posPick!=='auto'){ if(!lpSeen&&posPick!=='none') followPos(posPick,false,true); else if(posPick!=='none'&&posPick!==sel){ posPick=sel; store.set('posPick',posPick); posPickPaint(); } lpSeen=new Set(keys.map(k=>k[1])); return; }
+  if(posPick!=='auto'){ if(!lpSeen&&posPick!=='none') followPos(posPick,false,true); else if(posPick!=='none'&&posPick!=='XAU'&&posPick!==sel){ posPick=sel; store.set('posPick',posPick); posPickPaint(); } lpSeen=new Set(keys.map(k=>k[1])); return; }
   if(lpSeen){ const fresh=keys.find(k=>!lpSeen.has(k[1])); if(fresh) followPos(fresh[0],true); }
   else if(keys.length&&!keys.some(k=>k[0]===sel)) followPos(keys[0][0],false);
   lpSeen=new Set(keys.map(k=>k[1])); }
@@ -2835,7 +2837,7 @@ function posPickPaint(){ const el=$('#posPick'); if(!el) return; const T=(id,en)
   positions.forEach(p=>{ sum[p.sym]=(sum[p.sym]||0)+pnlOf(p); }); exLivePos().forEach(p=>{ const b=p.symbol.replace(/USDT$/,''); sum[b]=(sum[b]||0)+exLivePnl(p).pnl; });
   const chip=(v,l,c='',t='')=>`<button type="button" class="chip-s ${c}" data-pick="${v}" aria-pressed="${posPick===v}" title="${t}">${l}</button>`;
   const h=`<span>${T('Garis posisi','Position lines')}</span>`+chip('auto',T('Otomatis','Auto'),'',T('Chart pindah ke trade terbaru','The chart moves to the newest trade'))
-    +SYMS.map(s=>chip(s,`<b>${s}</b>${s in sum?`<i class="${sum[s]>=0?'up':'down'}">${sgn(sum[s])}</i>`:''}`,s in sum?'':'nopos',s in sum?'':T('Tidak ada posisi terbuka','No open position'))).join('')
+    +[...SYMS,...(('XAU' in sum)||posPick==='XAU'?['XAU']:[])].map(s=>chip(s,`<b>${s}</b>${s in sum?`<i class="${sum[s]>=0?'up':'down'}">${sgn(sum[s])}</i>`:''}`,s in sum?'':'nopos',s in sum?'':T('Tidak ada posisi terbuka','No open position'))).join('')
     +chip('none',T('Tanpa garis','No lines'));
   if(h!==ppHtml){ ppHtml=h; morph(el,h); el.setAttribute('aria-label',T('Pilih coin untuk garis posisi','Choose the coin for the position lines')); } }
 $('#posPick').addEventListener('click',e=>{ const b=e.target.closest('[data-pick]'); if(!b) return; posPick=b.dataset.pick; store.set('posPick',posPick); if(posPick!=='auto'&&posPick!=='none') followPos(posPick,false,true); else try{ pcMarkers(); }catch(x){} liveStrip(); });
@@ -3744,7 +3746,7 @@ function pcDrawings(){ PC.lines.forEach(l=>{ try{ PC.main.removePriceLine(l); }c
 /* live updates */
 function pcStream(){ if(PC.ws){ try{ PC.ws.close(); }catch(e){} PC.ws=null; } if(!PC.live) return;
   let lastFull=0;
-  if(BX_RELAY){ const sym=PC.sym, tf=PC.tf, tok={close(){ clearInterval(id); }}, id=setInterval(async()=>{ if(PC.ws!==tok||document.hidden) return; try{ const rows=await bxFetch(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=2`,5000); if(PC.ws!==tok) return; const lb=PC.bars[PC.bars.length-1]; if(lb&&rows[0][0]/1e3>lb.time){ pcLoad(true); return; } rows.forEach((r,i)=>onK({t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5],V:r[9],x:i<rows.length-1})); }catch(e){} },3000); PC.ws=tok; return; }
+  if(BX_RELAY||PC.sym==='XAUUSDT'){ const sym=PC.sym, tf=PC.tf, tok={close(){ clearInterval(id); }}, id=setInterval(async()=>{ if(PC.ws!==tok||document.hidden) return; try{ const rows=await bxFetch(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=2`,5000); if(PC.ws!==tok) return; const lb=PC.bars[PC.bars.length-1]; if(lb&&rows[0][0]/1e3>lb.time){ pcLoad(true); return; } rows.forEach((r,i)=>onK({t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5],V:r[9],x:i<rows.length-1})); }catch(e){} },3000); PC.ws=tok; return; }
   const ws=new WebSocket(`wss://data-stream.binance.vision/ws/${PC.sym.toLowerCase()}@kline_${PC.tf}`); PC.ws=ws;
   ws.onmessage=ev=>{ let m; try{ m=JSON.parse(ev.data); }catch(e){ return; } if(m.k) onK(m.k); };
   function onK(k){ const bar={time:k.t/1e3,open:+k.o,high:+k.h,low:+k.l,close:+k.c,volume:+k.v,tb:+k.V}, b=PC.bars, last=b[b.length-1];
@@ -3772,7 +3774,7 @@ const PCX={tick:null,at:0,list:'vol',i:0,rows:[],fav:store.get('pcFav',['BTCUSDT
 const pcBad=s=>!/USDT$/.test(s)||/(UP|DOWN|BULL|BEAR)USDT$/.test(s)||/^(USDC|FDUSD|TUSD|BUSD|USDP|DAI|EUR|AEUR|EURI|USD1|XUSD|BFUSD|RLUSD)USDT$/.test(s);
 async function pcTickers(force){ if(!force&&PCX.tick&&Date.now()-PCX.at<30000) return PCX.tick;
   try{ const j=await bxFetch('/api/v3/ticker/24hr',8000);
-    PCX.tick=j.filter(t=>!pcBad(t.symbol)&&+t.quoteVolume>0&&+t.count>0).map(t=>({s:t.symbol,p:+t.lastPrice,c:+t.priceChangePercent,v:+t.quoteVolume})); PCX.at=Date.now(); }
+    PCX.tick=j.filter(t=>!pcBad(t.symbol)&&+t.quoteVolume>0&&+t.count>0).map(t=>({s:t.symbol,p:+t.lastPrice,c:+t.priceChangePercent,v:+t.quoteVolume})).concat({s:'XAUUSDT',p:0,c:0,v:0,off:true}); PCX.at=Date.now(); }
   catch(e){ if(!PCX.tick) PCX.tick=PCSYMS.map(s=>{ const m=M[s.replace(/USDT$/,'')]; return {s,p:m&&m.price||0,c:0,v:0,off:true}; }); }
   return PCX.tick; }
 const pcVol=v=>v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':v?v.toFixed(0):'—';
@@ -3810,7 +3812,7 @@ function pcOM(){ const box=$('#pcOmBox'), base=PC.sym.replace(/USDT$/,'');
 function pcMinSet(){ const m=!!PC.min, w=$('#pPro'); w.classList.toggle('min',m); $('#pcMin').textContent=m?'▢ Restore':'— Minimize'; $('#pcMin').setAttribute('aria-expanded',!m); $('#pcMinBar').hidden=!m;
   $('#pcMinTxt').textContent=m?`${PC.sym.replace(/USDT$/,'')}/USDT · ${PC.tf} · ${PC.tab==='tv'?'TradingView':PC.tab==='om'?'OpenMarket':'Patronos Pro'} (minimized)`:''; }
 function pcTV(){ const box=$('#pcTvBox'); if(!onHost()){ box.innerHTML='<p class="cap" style="padding:20px">The TradingView chart needs an internet connection to tradingview.com. It loads when the desk runs on its web address.</p>'; return; }
-  const dark=pcTheme().dark, src=`https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent('BINANCE:'+PC.sym)}&interval=${TVI[PC.tf]}&theme=${dark?'dark':'light'}&style=1&timezone=Etc%2FUTC&withdateranges=1&hide_side_toolbar=0&allow_symbol_change=1&save_image=1&details=1&calendar=0&locale=en`;
+  const dark=pcTheme().dark, src=`https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent('BINANCE:'+PC.sym+(PC.sym==='XAUUSDT'?'.P':''))}&interval=${TVI[PC.tf]}&theme=${dark?'dark':'light'}&style=1&timezone=Etc%2FUTC&withdateranges=1&hide_side_toolbar=0&allow_symbol_change=1&save_image=1&details=1&calendar=0&locale=en`;
   if(box.dataset.src!==src){ box.dataset.src=src; box.innerHTML=`<iframe title="TradingView chart" src="${src}" style="width:100%;height:100%;border:0" allowfullscreen></iframe>`; } }
 (function wirePC(){
   $('#pcTf').innerHTML=PCTF.map(t=>`<button data-tf="${t}">${t==='1d'?'1D':t==='1w'?'1W':t}</button>`).join('');
@@ -4711,7 +4713,7 @@ async function botLoad(){ if(!AC.sb||!AC.user) return;
   if(!(AC.bot&&AC.bot.enabled)&&!store.get('ob.botNudge',false)){ store.set('ob.botNudge',true); toast(T('Mau paper tetap jalan saat apps ditutup? Buka Akun dan nyalakan Bot server 24/7.','Want paper trading to keep running with the app closed? Open Account and turn on the 24/7 server bot.')); } }
 /* The 24/7 server bot's closed trades also go into Results (paper account), once each, tagged as the server bot. */
 function srvToResults(){ try{ if(!AC.trades.length) return; const have=new Set(REC.paper.filter(r=>r.sid).map(r=>r.sid)); let add=0;
-    AC.trades.forEach(x=>{ const sid='srv:'+x.id; if(have.has(sid)) return; add++; REC.paper.push({t:Date.parse(x.closed_at)||Date.now(),acct:'paper',src:'live',sid,strat:'Patronos Day Trade (server 24/7)',sym:x.symbol,dir:+x.dir,entry:+x.entry,exit:+x.exit,pnl:+(+x.pnl).toFixed(4),R:+(+x.r).toFixed(4),why:x.why||'Server bot',openT:Date.parse(x.opened_at)||null}); });
+    AC.trades.forEach(x=>{ const sid='srv:'+x.id; if(have.has(sid)) return; add++; REC.paper.push({t:Date.parse(x.closed_at)||Date.now(),acct:'paper',src:'live',sid,strat:x.symbol==='XAU'?'Patronos Gold (server 24/7)':'Patronos Day Trade (server 24/7)',sym:x.symbol,dir:+x.dir,entry:+x.entry,exit:+x.exit,pnl:+(+x.pnl).toFixed(4),R:+(+x.r).toFixed(4),why:x.why||'Server bot',openT:Date.parse(x.opened_at)||null}); });
     if(!add) return; REC.paper.sort((a,b)=>b.t-a.t); if(REC.paper.length>REC_MAX) REC.paper.length=REC_MAX; recSave(); if(q('#dlgRes')&&q('#dlgRes').open) resRender();
     toast(T(`${add} trade dari bot server 24/7 masuk ke Results.`,`${add} trade${add>1?'s':''} from the 24/7 server bot added to Results.`)); }catch(e){} }
 window.__obAcct={get:()=>AC,save:p=>botSave(p),trades:()=>tradesLoad()};
@@ -5225,13 +5227,13 @@ function paint(){ const A=OBA.get()||{}, u=A.user, b=A.bot, st=b&&b.strategy, th
   const h=`<form method="dialog" class="dl set"><div class="set-hd"><h3 id="setT">${T('Pengaturan','Settings')}</h3><button class="btn" value="ok">${T('Tutup','Close')}</button>${msg?`<p class="cap ${bad?'down':''}" role="status">${esc(msg)}</p>`:''}</div>
   ${u?'':`<button type="button" class="btn amber set-in" data-go="acct">${T('Masuk akun','Sign in')}</button>`}
   <section><h4>${T('Notifikasi','Notifications')}</h4>${push(u)}</section>
-  <section><h4>${T('Bot 24 jam','24-hour bot')}</h4>${u?sw('bot',b&&b.enabled,T('Bot server','Server bot'),T('Mencari setup dan trading walau HP mati. Kalau dimatikan, posisi di Binance tetap dijaga SL dan TP.','Looks for setups and trades with the phone off. If you switch it off, positions on Binance keep their SL and TP.'))+go('risk',T('Ukuran, leverage, batas harian, dan jam','Size, leverage, daily limits and hours'),b?`$${+b.margin_usd||0} × ${((st||{}).fut||{}).follow?T('leverage Binance','Binance leverage'):`${+b.leverage||5}× ${((st||{}).fut||{}).margin==='CROSSED'?'Cross':'Isolated'}`}`:'')+go('strat',T('Strategi saya','My strategy'),st?esc(st.name||''):''):signin}</section>
+  <section><h4>${T('Bot 24 jam','24-hour bot')}</h4>${u?sw('bot',b&&b.enabled,T('Bot server','Server bot'),T('Mencari setup dan trading walau HP mati. Kalau dimatikan, posisi di Binance tetap dijaga SL dan TP.','Looks for setups and trades with the phone off. If you switch it off, positions on Binance keep their SL and TP.'))+go('risk',T('Ukuran, leverage, batas harian, dan jam','Size, leverage, daily limits and hours'),b?`$${+b.margin_usd||0} × ${((st||{}).fut||{}).follow?T('leverage Binance','Binance leverage'):`${+b.leverage||5}× ${((st||{}).fut||{}).margin==='CROSSED'?'Cross':'Isolated'}`}`:'')+(st?sw('gold',(st.gold||{}).on===true,T('Emas (XAUUSDT)','Gold (XAUUSDT)'),T('Strategi khusus emas, dicek 24 jam, hanya di Futures. Sekitar 2 sampai 3 trade per bulan. Ukurannya diatur di Strategi saya.','Its own gold strategy, checked 24 hours, Futures only. About 2 to 3 trades a month. Set its size in My strategy.')):'')+go('strat',T('Strategi saya','My strategy'),st?esc(st.name||''):''):signin}</section>
   <section><h4>Binance</h4>${!u?signin:!b?note(T('Nyalakan bot server dulu.','Turn on the server bot first.')):sw('bx',b.binance,T('Kirim trade bot ke Binance','Send bot trades to Binance'),(window.__bxLive?T('Memakai uang asli.','Uses real money.'):T('Sekarang memakai Binance Demo (uang latihan).','Uses Binance Demo now (practice money).'))+T(' Dimatikan: hanya paper di Patronos.',' Off: paper in Patronos only.'))+(st?sw('spot',st.spot!==false,T('Beli juga di Spot','Also buy on Spot'),T('Hanya untuk setup Long, tanpa leverage. Futures tetap Long dan Short.','Long setups only, no leverage. Futures still trades long and short.'),!b.binance):'')}</section>
   <section><h4>${T('Tampilan','Display')}</h4><div class="set-r"><b>${T('Bahasa','Language')}</b>${seg('lang',T('id','en'),[['id','Indonesia'],['en','English']])}</div><div class="set-r"><b>${T('Tema','Theme')}</b>${seg('theme',th,[['auto',T('Ikuti HP','Phone')],['dark',T('Gelap','Dark')],['light',T('Terang','Light')]])}</div></section>
   <section><h4>${T('Akun dan aplikasi','Account and app')}</h4>${u?go('acct',T('Akun dan simpan ke cloud','Account and cloud saving'),A.last?T('Tersimpan','Saved'):''):''}${inst&&!inst.hidden?go('inst',T('Pasang di layar utama HP','Install on the home screen'),''):''}${go('help',T('Bantuan dan istilah','Help and glossary'),'')}${go('upd',T('Muat versi terbaru','Load the latest version'),'')}</section></form>`;
   if(h!==html){ const y=(d.firstElementChild||{}).scrollTop||0, dy=d.scrollTop, f=document.activeElement&&d.contains(document.activeElement)?document.activeElement.dataset.set:''; html=h; d.innerHTML=h; d.firstElementChild.scrollTop=y; d.scrollTop=dy; if(f){ const e=d.querySelector(`[data-set="${f}"]`); if(e) e.focus({preventScroll:true}); } } }
 async function save(k,v){ const b=OBA.get().bot||{}; busy=k; msg=''; paint();
-  try{ if(k==='spot'){ const s={...b.strategy,spot:v}; await OBA.save({strategy:s}); const l=store.get('strategy.v1',null); if(l) store.set('strategy.v1',{...l,spot:v}); }
+  try{ if(k==='spot'||k==='gold'){ const p=k==='spot'?{spot:v}:{gold:{marginUsd:100,lev:20,...(b.strategy||{}).gold,on:v}}; await OBA.save({strategy:{...b.strategy,...p}}); const l=store.get('strategy.v1',null); if(l) store.set('strategy.v1',{...l,...p}); }
     else await OBA.save(k==='bot'?{enabled:v}:{binance:v}); msg=T('Tersimpan. Berlaku mulai cek bot berikutnya, paling lama 5 menit.','Saved. Used from the bot\'s next check, within 5 minutes.'); bad=false; }
   catch(e){ msg=T('Belum tersimpan: ','Not saved: ')+String(e&&e.message||e); bad=true; } busy=''; html=''; paint(); }
 d.addEventListener('change',e=>{ const k=e.target.dataset.set, v=e.target.checked; if(!k) return; if(k==='push') P().act(v?'on':'off').then(()=>{ html=''; paint(); }); else if(k.startsWith('ev:')) P().act('pref',k.slice(3),v).then(()=>{ html=''; paint(); }); else save(k,v); });
@@ -5323,6 +5325,7 @@ const DEFAULT_SPEC = {
   exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0, runner: { on: false, pct: 50 } },
   size: { conf: { on: false, min: 0.5, max: 1.5 } },
   limits: { losses: 2, trades: 3, dayLossR: 3 },
+  gold: { on: false, marginUsd: 100, lev: 20 },      // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
@@ -5351,6 +5354,7 @@ function normSpec(s) {
       runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
     size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi } },
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50) },
+    gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)) },
   };
 }
 function hoursText(s) {
@@ -5371,6 +5375,7 @@ function describeSpec(s) {
   if (s.btc.on) bits.push('with the BTC trend');
   if (s.size.conf.on) bits.push(`size ${s.size.conf.min}–${s.size.conf.max}x by confidence`);
   bits.push(hoursText(s));
+  if (s.gold.on) bits.push('+ gold');
   return bits.join(' · ');
 }
 
@@ -5676,7 +5681,7 @@ let SP=load(), LAST=null;
 
 const d=document.createElement('dialog'); d.id='dlgSB'; d.className='wide'; d.setAttribute('aria-labelledby','sbTitle'); document.body.appendChild(d);
 // entry points: top bar + Day Trade rulebook header
-const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv){ const n=SB.normSpec(srv); SP.spot=n.spot; SP.spotUsd=n.spotUsd; SP.fut=n.fut; } /* these are set in Settings and Bot settings */ render(); d.showModal(); };
+const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv){ const n=SB.normSpec(srv); SP.spot=n.spot; SP.spotUsd=n.spotUsd; SP.fut=n.fut; SP.gold=n.gold; } /* these are set in Settings and Bot settings */ render(); d.showModal(); };
 // after the rest of the desk script (onboarding adds the Account button), whatever the injection order
 setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.top .tools'), b=`<button class="btn" id="sbBtn" title="">${T('Strategi saya','My strategy')}</button>`;
   if(acct) acct.insertAdjacentHTML('beforebegin',b); else if(tools) tools.insertAdjacentHTML('afterbegin',b);
@@ -5685,6 +5690,8 @@ setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.t
 
 const tog=(id,on,label)=>`<label class="ob-sw sb-sw"><input type="checkbox" id="${id}" ${on?'checked':''}><span>${label}</span></label>`;
 const nIn=(id,v,min,max,step,label,w)=>`<label class="cap sb-n">${label}<input id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${v}" style="width:${w||70}px"></label>`;
+/* What gold's size means in dollars. The stop was about 1.5% away in the middle trade of the 1-year test (0.9% to 4%). */
+function goldTxt(g){ const pos=g.marginUsd*g.lev, f=v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:0}); return T(`Posisi ${f(pos)}. Kena stop biasanya rugi sekitar ${f(pos*.016)} termasuk biaya, kena target untung sekitar ${f(pos*.044)}. Rugi di stop dibatasi 2% modal.`,`Position ${f(pos)}. A stop usually costs about ${f(pos*.016)} with fees, a target makes about ${f(pos*.044)}. The loss at the stop is capped at 2% of capital.`); }
 function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=A.bot||{};
   d.innerHTML=`<form method="dialog" class="dl sb">
   <div class="ob-hd"><h3 id="sbTitle">${T('Strategi bot saya','My bot strategy')}</h3><input id="sbName" value="${e2(s.name)}" maxlength="60" aria-label="Name" class="sb-name"></div>
@@ -5711,6 +5718,10 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
    <div class="sb-row"><label class="cap sb-n">Timeframe<select id="sbTf"><option value="1m" ${s.tf==='1m'?'selected':''}>1m · 15m context</option><option value="5m" ${s.tf==='5m'?'selected':''}>5m · 1h context</option><option value="15m" ${s.tf==='15m'?'selected':''}>15m · 1h context</option></select></label>
     <label class="cap sb-n">${T('Jam','Hours')}<select id="sbHours"><option value="ny" ${s.hours==='ny'?'selected':''}>${T('Pembukaan NY saja','NY open only')}</option><option value="any" ${s.hours==='any'?'selected':''}>24h</option><option value="sessions" ${s.hours==='sessions'?'selected':''}>${T('Jam pilihan (sesi)','Chosen hours (sessions)')}</option></select></label>
     <label class="cap sb-n">${T('Arah','Side')}<select id="sbSide"><option value="both" ${s.side==='both'?'selected':''}>Long + short</option><option value="long" ${s.side==='long'?'selected':''}>Long only</option><option value="short" ${s.side==='short'?'selected':''}>Short only</option></select></label></div></section>
+  <section class="sb-sec"><h4>${T('Emas (XAUUSDT)','Gold (XAUUSDT)')}</h4>
+   <div class="sb-row">${tog('sbGold',s.gold.on,T('Trading emas juga, 24 jam, hanya Futures','Trade gold too, 24 hours, Futures only'))}${nIn('sbGoldM',s.gold.marginUsd,5,100000,5,'Margin ($)',80)}${nIn('sbGoldL',s.gold.lev,1,125,1,'Leverage')}</div>
+   <p class="cap" id="sbGoldS">${goldTxt(s.gold)}</p>
+   <p class="cap">${T('Emas memakai strateginya sendiri, bukan blok di atas: ikut tren di chart 4 jam, masuk saat harga mundur ke EMA 20, stop 2 ATR, target 3R. Tes di XAUUSDT 1 tahun: 29 trade, +28R. Tes 5 tahun di emas PAXG: 116 trade, +18R, dengan 2021 rugi 14R. Belum terbukti untung ke depan. Trade emas tidak memakai jatah batas harian coin.','Gold uses its own strategy, not the blocks above: it follows the trend on the 4-hour chart, enters when price dips back to the EMA 20, stop 2 ATR, target 3R. 1-year XAUUSDT test: 29 trades, +28R. 5-year test on PAXG gold: 116 trades, +18R, with a 14R loss in 2021. Future profit is not proven. Gold trades do not use up the coins\' daily limit.')}</p></section>
   <p class="sb-sum" id="sbSum">${e2(SB.describeSpec(s))}</p>
   <section class="sb-sec"><h4>6 · ${T('Uji','Test')}</h4>
    <div class="sb-row"><label class="cap sb-n">${T('Data','Data')}<select id="sbDays"><option value="30">30 ${T('hari','days')}</option><option value="90" selected>90 ${T('hari','days')}</option><option value="180">180 ${T('hari','days')}</option></select></label>
@@ -5733,14 +5744,14 @@ function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,
   const type=(q('input[name=sbEntry]:checked')||{}).value||s.entry.type;
   return SB.normSpec({ name:v('sbName').value.trim()||s.name,
     entry:{...s.entry,type,fast:n('sbFast',s.entry.fast),slow:n('sbSlow',s.entry.slow),look:n('sbLook',s.entry.look),rsiLo:n('sbLo',s.entry.rsiLo),rsiHi:n('sbHi',s.entry.rsiHi),stopAtr:n('sbStopA',s.entry.stopAtr)},
-    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, coins:qa('.sbCoin:checked').map(x=>x.value),
+    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, gold:{on:c('sbGold',s.gold.on),marginUsd:n('sbGoldM',s.gold.marginUsd),lev:n('sbGoldL',s.gold.lev)}, coins:qa('.sbCoin:checked').map(x=>x.value),
     regime:{on:c('sbReg'),adx:n('sbAdx'),ema:n('sbEma')}, mtf:{on:c('sbMtf'),ema:n('sbEma4')},
     exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB'),runner:{on:c('sbRun'),pct:n('sbRunPct')}},
     size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')}}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR')} }); }
 const msg=(t,bad)=>{ const m=q('#sbMsg'); if(m){ m.textContent=t; m.classList.toggle('bad',!!bad); } };
 
 function wire(){
-  d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry'||el.id==='sbHours', was=SP; SP=read(); if(typeChanged){ if(Object.values(SB.ENTRY_TYPES).some(v=>v.label===was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); }));
+  d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry'||el.id==='sbHours', was=SP; SP=read(); if(typeChanged){ if(Object.values(SB.ENTRY_TYPES).some(v=>v.label===was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); q('#sbGoldS').textContent=goldTxt(SP.gold); }));
   q('#sbReset').onclick=()=>{ SP=SB.normSpec(SB.DEFAULT_SPEC); LAST=null; render(); msg(T('Kembali ke bawaan. Tekan Simpan untuk menyimpan.','Back to the default. Press Save to keep it.')); };
   q('#sbSaveL').onclick=()=>{ SP=read(); save(SP); msg(T('Tersimpan di perangkat ini.','Saved on this device.')); };
   const sb=q('#sbSaveB'); if(sb) sb.onclick=async()=>{ SP=read(); save(SP); sb.disabled=true;
