@@ -71,6 +71,13 @@ button,input,select{font:inherit;color:inherit}
 .tdacctbar{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--muted);padding:6px 2px 8px;border-bottom:1px solid var(--rule);margin-bottom:6px}.tdacctbar b{color:var(--ink);font-family:var(--mono);font-weight:600}
 .tdwarn{color:var(--amber)}
 .livepos{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}
+.pospick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0 8px}
+.pospick>span{font-size:12px;color:var(--muted);margin-right:2px}
+.pospick .chip-s{min-height:34px;padding:4px 12px;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+.pospick .chip-s b{font-weight:600}.pospick .chip-s i{font-style:normal;margin-left:5px;font-family:var(--mono)}
+.pospick .chip-s.nopos{color:var(--muted)}
+.pospick .chip-s[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:#14110b}
+.pospick .chip-s[aria-pressed=true] i{color:inherit!important}.pospick .chip-s[aria-pressed=false] i.up{color:var(--up)}.pospick .chip-s[aria-pressed=false] i.down{color:var(--down)}
 .livepos .lpnone{font-size:12px;color:var(--muted);padding:4px 0}
 .livepos .lp{flex:none;display:grid;grid-template-columns:auto auto;gap:1px 10px;align-items:baseline;text-align:left;border:1px solid var(--rule);border-left:3px solid var(--muted);border-radius:6px;padding:6px 10px;background:var(--panel);color:var(--ink);font:inherit;font-size:11.5px;cursor:pointer}
 .livepos .lp[aria-pressed=true]{box-shadow:0 0 0 1px var(--amber)}
@@ -1051,6 +1058,7 @@ label.set-r,button.set-r{cursor:pointer}
   <section class="p s6 hero">
     <header><h2 id="chartTitle">Chart</h2><div class="symtabs" id="symTabs"></div></header>
     <div class="chartbar"><div class="seg" id="tfSeg" role="group" aria-label="Timeframe"></div><div class="cbtns"><button class="chip-s" id="czOut" aria-label="Zoom out">−</button><button class="chip-s" id="czIn" aria-label="Zoom in">+</button><button class="chip-s" id="czLive" title="Back to the latest candle and auto price scale">Live edge</button><button class="chip-s" id="czLbl" title="Line labels: short, full or hidden. Hover a line to see its full details.">Labels: short</button><button class="chip-s" id="czBig">⤢ Bigger</button></div></div>
+    <div id="posPick" class="pospick" role="group"></div>
     <div id="livePos" class="livepos" aria-live="off"></div>
     <canvas id="cvSetup" class="cchart"></canvas>
     <div class="legend" style="margin-top:8px">
@@ -2767,25 +2775,41 @@ function emaArr(a,n){ const k=2/(n+1); let v=a[0]; return a.map((x,i)=>i?(v=x*k+
 const easeO=x=>1-Math.pow(1-x,3);
 /* Open positions, live: paper and the Binance account, refreshed every second above the top chart. */
 const POS_OR='#F7931A';
-function exLivePos(){ const a=TD.acct.futures; return a&&a.positions||[]; }
-function exLivePnl(p){ const m=M[p.symbol.replace(/USDT$/,'')], px=m&&m.price||p.mark; return {px,pnl:(px-p.entry)*p.amt}; }
+/* Every open position the charts can draw, each with its own stops and label: the account in the Trade panel, plus Binance Demo
+   (read by the Demo box) while the Trade panel is on its paper account. Spot shows only when the coin has no futures position there. */
+function exLivePos(){ const a=TD.acct.futures, d=(!a||a.paper)&&window.__demoPos?window.__demoPos():null, mk=(x,tag)=>((x&&x.positions)||[]).map(p=>({...p,tag:p.tag||tag,stops:p.stops||((x.stops||[]).filter(s=>s.symbol===p.symbol&&s.trigger>0))}));
+  return [...mk(a,a&&(a.paper?'PAPER':a.testnet?'BINANCE DEMO':'BINANCE')),...(d||[])]; }
+/* Which coin's position lines the charts show: 'auto' = the newest trade, a coin = stay on it, 'none' = no lines. */
+let posPick=store.get('posPick','auto'); if(posPick!=='auto'&&posPick!=='none'&&!SYMS.includes(posPick)) posPick='auto';
+const posLinesOn=()=>posPick!=='none';
+function exLivePnl(p){ if(p.live) return {px:p.mark,pnl:p.pnl}; const m=M[p.symbol.replace(/USDT$/,'')], px=m&&m.price||p.mark; return {px,pnl:(px-p.entry)*p.amt}; }
 function qfmt(q){ return +(+q).toPrecision(5); }
 function liveStrip(){ const el=$('#livePos'); if(!el) return; const out=[], a=TD.acct.futures;
   positions.forEach(p=>{ const m=M[p.sym]; if(!m||!m.price) return; const pl=pnlOf(p), R=Math.abs(p.entry-(p.sl0||p.sl))||p.R||1, r=(m.price-p.entry)*p.dir/R;
     out.push(`<button class="lp ${pl>=0?'up':'down'}" data-lsym="${p.sym}" aria-pressed="${p.sym===sel}"><b>${p.sym} ${p.dir>0?'Long':'Short'}</b><i>${r>=0?'+':''}${r.toFixed(2)}R</i><span>${qfmt(p.qty)} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(m.price)}</span><b class="v">${sgn(pl)}</b><em>Paper</em></button>`); });
   exLivePos().forEach(p=>{ const b=p.symbol.replace(/USDT$/,''), {px,pnl}=exLivePnl(p), roe=p.margin?pnl/p.margin*100:0;
-    out.push(`<button class="lp ${pnl>=0?'up':'down'}" data-lsym="${esc(b)}" aria-pressed="${b===sel}"><b>${esc(b)} ${p.amt>0?'Long':'Short'} ${p.leverage}×</b><i>${roe>=0?'+':''}${roe.toFixed(2)}%</i><span>${qfmt(Math.abs(p.amt))} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(px)}</span><b class="v">${sgn(pnl)}</b><span>Margin ${usd(p.margin)}</span><span>Ratio ${p.marginRatio!=null?p.marginRatio.toFixed(2)+'%':'—'}</span><em>${a.paper?'Paper manual':'Binance '+(a.testnet?'demo':'LIVE')} · ${String(p.marginType||'').toLowerCase()==='cross'?'Cross':'Isolated'}${p.liq?' · liq '+pfmt(p.liq):''}</em></button>`); });
+    out.push(`<button class="lp ${pnl>=0?'up':'down'}" data-lsym="${esc(b)}" aria-pressed="${b===sel}"><b>${esc(b)} ${p.spot?'Spot':`${p.amt>0?'Long':'Short'} ${p.leverage}×`}</b><i>${roe>=0?'+':''}${roe.toFixed(2)}%</i><span>${qfmt(Math.abs(p.amt))} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(px)}</span><b class="v">${sgn(pnl)}</b><span>${p.spot?'Value':'Margin'} ${usd(p.margin)}</span><span>${p.spot?'':`Ratio ${p.marginRatio!=null?p.marginRatio.toFixed(2)+'%':'—'}`}</span><em>${p.tag==='PAPER'?'Paper manual':p.tag==='BINANCE'?'Binance LIVE':'Binance demo'}${p.spot?' · Spot':` · ${/^cross/i.test(p.marginType||'')?'Cross':'Isolated'}`}${p.liq?' · liq '+pfmt(p.liq):''}</em></button>`); });
   el.innerHTML=out.length?out.join(''):`<div class="lpnone">No open positions${a&&!a.paper?` · Binance ${a.testnet?'demo':'live'} connected`:''}</div>`;
   // When the bot opens a trade (or places its order) on another coin, both charts jump to it so its entry, cut loss and take profit lines are in view.
-  const keys=[...positions.map(p=>[p.sym,'P'+p.sym+p.entry]),...orders.map(o=>[o.sym,'O'+o.sym+o.entry]),...exLivePos().map(p=>[p.symbol.replace(/USDT$/,''),'X'+p.symbol+p.entry])];
+  const keys=[...positions.map(p=>[p.sym,'P'+p.sym+p.entry]),...orders.map(o=>[o.sym,'O'+o.sym+o.entry]),...exLivePos().map(p=>[p.symbol.replace(/USDT$/,''),'X'+p.symbol+p.entry])]; posPickPaint();
+  if(!lpDemo&&window.__demoPos&&window.__demoPos()){ lpDemo=true; if(lpSeen) keys.forEach(k=>lpSeen.add(k[1])); if(posPick==='auto'&&keys.length&&!keys.some(k=>k[0]===sel)) followPos(keys[0][0],false,true); } // first read of the account: nothing is new
+  if(posPick!=='auto'){ if(!lpSeen&&posPick!=='none') followPos(posPick,false,true); else if(posPick!=='none'&&posPick!==sel){ posPick=sel; store.set('posPick',posPick); posPickPaint(); } lpSeen=new Set(keys.map(k=>k[1])); return; }
   if(lpSeen){ const fresh=keys.find(k=>!lpSeen.has(k[1])); if(fresh) followPos(fresh[0],true); }
   else if(keys.length&&!keys.some(k=>k[0]===sel)) followPos(keys[0][0],false);
   lpSeen=new Set(keys.map(k=>k[1])); }
-var lpSeen=null;
-function followPos(base,say){ let moved=false; try{ if(TFMS[CH.tf]>9e5){ setTf(PR().ltf); moved=true; } }catch(e){} if(base!==sel){ const t=$(`#symTabs [data-sym="${base}"]`); if(t){ t.click(); moved=true; } }
+var lpSeen=null, lpDemo=false, ppHtml='';
+function posPickPaint(){ const el=$('#posPick'); if(!el) return; const T=(id,en)=>window.__obT?window.__obT(id,en):en, sum={};
+  positions.forEach(p=>{ sum[p.sym]=(sum[p.sym]||0)+pnlOf(p); }); exLivePos().forEach(p=>{ const b=p.symbol.replace(/USDT$/,''); sum[b]=(sum[b]||0)+exLivePnl(p).pnl; });
+  const chip=(v,l,c='',t='')=>`<button type="button" class="chip-s ${c}" data-pick="${v}" aria-pressed="${posPick===v}" title="${t}">${l}</button>`;
+  const h=`<span>${T('Garis posisi','Position lines')}</span>`+chip('auto',T('Otomatis','Auto'),'',T('Chart pindah ke trade terbaru','The chart moves to the newest trade'))
+    +SYMS.map(s=>chip(s,`<b>${s}</b>${s in sum?`<i class="${sum[s]>=0?'up':'down'}">${sgn(sum[s])}</i>`:''}`,s in sum?'':'nopos',s in sum?'':T('Tidak ada posisi terbuka','No open position'))).join('')
+    +chip('none',T('Tanpa garis','No lines'));
+  if(h!==ppHtml){ ppHtml=h; const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.pick:null; el.innerHTML=h; el.setAttribute('aria-label',T('Pilih coin untuk garis posisi','Choose the coin for the position lines')); if(f){ const b=el.querySelector(`[data-pick="${f}"]`); if(b) b.focus({preventScroll:true}); } } }
+$('#posPick').addEventListener('click',e=>{ const b=e.target.closest('[data-pick]'); if(!b) return; posPick=b.dataset.pick; store.set('posPick',posPick); if(posPick!=='auto'&&posPick!=='none') followPos(posPick,false,true); else try{ pcMarkers(); }catch(x){} liveStrip(); });
+function followPos(base,say,keepTf){ let moved=false; try{ if(!keepTf&&TFMS[CH.tf]>9e5){ setTf(PR().ltf); moved=true; } }catch(e){} if(base!==sel){ const t=$(`#symTabs [data-sym="${base}"]`); if(t){ t.click(); moved=true; } }
   try{ if(PC.sym!==base+'USDT'){ PC.sym=base+'USDT'; store.set('pcSym',PC.sym); pcRender(); if(PC.tab==='pro') pcLoad(); moved=true; } else pcMarkers(); }catch(e){}
   if(say&&moved) toast(`Chart switched to ${base}: new trade, its entry, cut loss and take profit are on the chart.`); }
-$('#livePos').addEventListener('click',e=>{ const b=e.target.closest('[data-lsym]'); if(b) followPos(b.dataset.lsym,false); });
+$('#livePos').addEventListener('click',e=>{ const b=e.target.closest('[data-lsym]'); if(!b) return; if(posPick!=='auto'){ posPick=b.dataset.lsym; store.set('posPick',posPick); } followPos(b.dataset.lsym,false); });
 async function exAcctPoll(){ if(TD.paper||!onHost()||!exToken||!exInfo||!exInfo.configured||TD.busy||document.hidden||(TD.visible&&TD.m==='futures')) return;
   try{ const r=await fetch('/api/account?market=futures',{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(r.ok){ TD.acct.futures=j; exFutRender(); try{ pcMarkers(); }catch(e){} beCheck(j); } }catch(e){} }
 /* Smart Trade on Binance: once TP1 has filled (the position got smaller), move the stop to break-even. Runs while the desk is open. */
@@ -2804,12 +2828,12 @@ reg('cvSetup',(o,t)=>{
   const N=Math.min(all.length,CH.zoom||defZoom()); CH.off=Math.max(0,Math.min(CH.off|0,all.length-N));
   const end=all.length-CH.off, start=end-N, view=all.slice(start,end), closes=all.map(c=>c.c), e20=emaArr(closes,20), e50=emaArr(closes,50);
   const pad={l:8,r:74,t:28,b:22}, volH=(h-pad.t-pad.b)*.16, priceB=h-pad.b-volH-10, cw=(w-pad.l-pad.r)/N, xr=w-pad.r;
-  const onLtf=tf===p.ltf, extra=[...orders.filter(x=>x.sym===sel),...positions.filter(x=>x.sym===sel&&x.sl)];
+  const onLtf=tf===p.ltf, extra=posLinesOn()?[...orders.filter(x=>x.sym===sel),...positions.filter(x=>x.sym===sel&&x.sl)]:[];
   let lo=Infinity,hi=-Infinity; view.forEach(c=>{ lo=Math.min(lo,c.l); hi=Math.max(hi,c.h); });
   if(!CH.ys) extra.forEach(x=>{ lo=Math.min(lo,x.sl,x.tp||x.sl,x.entry); hi=Math.max(hi,x.sl,x.tp||x.sl,x.entry); });
-  const exP=exLivePos().filter(p=>p.symbol===sel+'USDT'), exA=TD.acct.futures, exStops=sym=>((exA&&exA.stops)||[]).filter(s=>s.symbol===sym&&s.trigger);
-  if(!CH.ys) exP.forEach(p=>[p.entry,...exStops(p.symbol).map(s=>s.trigger)].forEach(v=>{ lo=Math.min(lo,v); hi=Math.max(hi,v); }));
-  const plan=CH.off===0&&!extra.length&&!exP.length&&m.an&&m.an.setup?m.an.setup:null;
+  const exP=posLinesOn()?exLivePos().filter(p=>p.symbol===sel+'USDT'):[];
+  if(!CH.ys) exP.forEach(p=>[p.entry,...p.stops.map(s=>s.trigger)].forEach(v=>{ lo=Math.min(lo,v); hi=Math.max(hi,v); }));
+  const plan=posLinesOn()&&CH.off===0&&!extra.length&&!exP.length&&m.an&&m.an.setup?m.an.setup:null;
   if(plan&&!CH.ys) [plan.entry,plan.sl,plan.tp].forEach(v=>{ lo=Math.min(lo,v); hi=Math.max(hi,v); });
   const sp=(hi-lo)||hi*.001; lo-=sp*.06; hi+=sp*.06;
   // manual price scale (drag the price axis / drag the chart up and down); double-click returns to auto
@@ -2865,9 +2889,9 @@ reg('cvSetup',(o,t)=>{
     [[x.entry,POS_OR,`${side}${isPos?' '+sgn(pnlOf(x)):''}`,`${side} · ENTRY ${pfmt(x.entry)}${isPos?` · P&L ${sgn(pnlOf(x))}`:''}`,[]],[x.tp,C.up,`TP +${tR}R`,x.tp?`TAKE PROFIT ${pfmt(x.tp)} · +${tR}R${q?` · +${usd(Math.abs(x.tp-x.entry)*q,0)}`:''}`:'',[7,4]],[x.sl,C.down,x.be?'BE':'SL −1R',`${x.be?'STOP · BREAK-EVEN':'CUT LOSS'} ${pfmt(x.sl)}${x.be?'':` · −1R${q?` · −${usd(Math.abs(x.entry-x.sl)*q,0)}`:''}`}`,[7,4]]].forEach(([v,c2,sh,l,d])=>{ if(!v) return; if(!(v>lo&&v<hi)) return edge(v,c2,sh); lvl(v,c2,sh,l,d,x0); }); });
   if(plan){ const ye=Y(plan.entry), yt=Y(plan.tp), ys=Y(plan.sl), x0=pad.l+(xr-pad.l)*.55; ctx.fillStyle=A(C.up,.05); ctx.fillRect(x0,Math.min(ye,yt),xr-x0,Math.abs(yt-ye)); ctx.fillStyle=A(C.down,.05); ctx.fillRect(x0,Math.min(ye,ys),xr-x0,Math.abs(ys-ye));
     [[plan.entry,POS_OR,`PLAN ${plan.dir>0?'BUY':'SELL'}`,`PLAN ${plan.dir>0?'BUY':'SELL'} · ENTRY ${pfmt(plan.entry)}`],[plan.tp,C.up,`PLAN TP +${plan.rr||4}R`,`PLAN TAKE PROFIT ${pfmt(plan.tp)} · +${plan.rr||4}R`],[plan.sl,C.down,'PLAN SL',`PLAN CUT LOSS ${pfmt(plan.sl)} · −1R`]].forEach(([v,c2,sh,l])=>lvl(v,c2,sh,l,[4,4],x0,1.2)); }
-  exP.forEach(p=>{ const {pnl}=exLivePnl(p), long=p.amt>0, tag=exA.paper?'PAPER':exA.testnet?'BINANCE DEMO':'BINANCE', roe=p.margin?pnl/p.margin*100:0;
-    const rows=[[p.entry,POS_OR,`${long?'LONG':'SHORT'} ${p.leverage}× ${sgn(pnl)}`,`${tag} ${long?'LONG':'SHORT'} ${qfmt(Math.abs(p.amt))} · ${p.leverage}× · ENTRY ${pfmt(p.entry)} · ${sgn(pnl)} (${roe>=0?'+':''}${roe.toFixed(1)}%)`,[]]];
-    exStops(p.symbol).filter(s=>s.trigger>0).forEach(s=>{ const tp=/TAKE/.test(s.type), tr=/TRAIL/.test(s.type); rows.push([s.trigger,tp?C.up:C.down,tr?'TRAIL':tp?(s.n?'TP'+s.n:'TP'):'SL',`${tag} ${tr?'TRAILING STOP':tp?'TAKE PROFIT'+(s.n?' '+s.n:''):'STOP LOSS'} ${pfmt(s.trigger)} · ${sgn((s.trigger-p.entry)*p.amt)}`,[7,4]]); });
+  exP.forEach(p=>{ const {pnl}=exLivePnl(p), long=p.amt>0, tag=p.tag, side=p.spot?'SPOT BUY':`${long?'LONG':'SHORT'} ${p.leverage}×`, roe=p.margin?pnl/p.margin*100:0;
+    const rows=[[p.entry,POS_OR,`${side} ${sgn(pnl)}`,`${tag} ${side} · ${qfmt(Math.abs(p.amt))} · ENTRY ${pfmt(p.entry)} · ${sgn(pnl)} (${roe>=0?'+':''}${roe.toFixed(1)}%)`,[]]];
+    p.stops.forEach(s=>{ const tp=/TAKE/.test(s.type), tr=/TRAIL/.test(s.type); rows.push([s.trigger,tp?C.up:C.down,tr?'TRAIL':tp?(s.n?'TP'+s.n:'TP'):'SL',`${tag} ${tr?'TRAILING STOP':tp?'TAKE PROFIT'+(s.n?' '+s.n:''):'STOP LOSS'} ${pfmt(s.trigger)} · ${sgn((s.trigger-p.entry)*p.amt)}`,[7,4]]); });
     if(p.liq) rows.push([p.liq,'#B57EDC','LIQ',`LIQUIDATION ${pfmt(p.liq)}`,[2,3]]);
     rows.forEach(([v,c2,sh,l,dash])=>{ if(!(v>lo&&v<hi)) return edge(v,c2,sh); lvl(v,c2,sh,l,dash,pad.l); }); });
   const last=view[view.length-1], lx=X(view.length-1), px=CH.off===0?(m.price||last.c):last.c, py=Math.max(pad.t+8,Math.min(priceB-8,Y(px))), col=px>=last.o?C.up:C.down;
@@ -3667,11 +3691,11 @@ function pcMarkers(){ if(!PC.main||!PC.bars.length) return; const base=PC.sym.re
   PC.posLines.forEach(l=>{ try{ PC.main.removePriceLine(l); }catch(e){} }); PC.posLines=[];
   PC.lvls=[]; const lastC=b[b.length-1].close;
   if(!PC.main.__lvl){ PC.main.__lvl=1; PC.main.applyOptions({autoscaleInfoProvider:orig=>{ const r=orig(); if(!r||!r.priceRange||!(PC.lvls&&PC.lvls.length)) return r; return {priceRange:{minValue:Math.min(r.priceRange.minValue,...PC.lvls),maxValue:Math.max(r.priceRange.maxValue,...PC.lvls)},margins:r.margins}; }}); }
-  if($('#pcOverlay').checked){ const L=(v,c,t,st=0,w=2)=>{ if(!v) return; PC.posLines.push(PC.main.createPriceLine({price:v,color:c,lineWidth:w,lineStyle:st,axisLabelVisible:true,title:t})); if(!/LIQ/.test(t)&&Math.abs(v/lastC-1)<.15) PC.lvls.push(v); };
-    const pp=positions.filter(p=>p.sym===base), oo=orders.filter(o=>o.sym===base), ex=(typeof exLivePos==='function'?exLivePos():[]).filter(p=>p.symbol===PC.sym), exA=TD.acct.futures;
+  if($('#pcOverlay').checked&&posLinesOn()){ const L=(v,c,t,st=0,w=2)=>{ if(!v) return; PC.posLines.push(PC.main.createPriceLine({price:v,color:c,lineWidth:w,lineStyle:st,axisLabelVisible:true,title:t})); if(!/LIQ/.test(t)&&Math.abs(v/lastC-1)<.15) PC.lvls.push(v); };
+    const pp=positions.filter(p=>p.sym===base), oo=orders.filter(o=>o.sym===base), ex=(typeof exLivePos==='function'?exLivePos():[]).filter(p=>p.symbol===PC.sym);
     pp.forEach(p=>{ L(p.entry,POS_OR,`${p.dir>0?'LONG':'SHORT'} ${sgn(pnlOf(p))}`,0,1.5); L(p.tp,'#26A269','TP',2,1); L(p.sl,'#E0453D',p.be?'BE':'SL',2,1); });
     oo.forEach(o=>{ L(o.entry,POS_OR,`${o.dir>0?'BUY':'SELL'} LMT`,1,1); L(o.tp,'#26A269','TP',2,1); L(o.sl,'#E0453D','SL',2,1); });
-    ex.forEach(p=>{ const {pnl}=exLivePnl(p); L(p.entry,POS_OR,`${p.amt>0?'LONG':'SHORT'} ${p.leverage}× ${sgn(pnl)}`,0,1.5); ((exA&&exA.stops)||[]).filter(x=>x.symbol===PC.sym).filter(x=>x.trigger>0).forEach(x=>{ const tp=/TAKE/.test(x.type), tr=/TRAIL/.test(x.type); L(x.trigger,tp?'#26A269':'#E0453D',tr?'TRAIL':tp?(x.n?'TP'+x.n:'TP'):'SL',2,1); }); L(p.liq,'#B57EDC','LIQ',3,1); });
+    ex.forEach(p=>{ const {pnl}=exLivePnl(p); L(p.entry,POS_OR,`${p.spot?'SPOT':`${p.amt>0?'LONG':'SHORT'} ${p.leverage}×`} ${sgn(pnl)}`,0,1.5); p.stops.forEach(x=>{ const tp=/TAKE/.test(x.type), tr=/TRAIL/.test(x.type); L(x.trigger,tp?'#26A269':'#E0453D',tr?'TRAIL':tp?(x.n?'TP'+x.n:'TP'):'SL',2,1); }); L(p.liq,'#B57EDC','LIQ',3,1); });
     const mm=M[base], pl=!pp.length&&!oo.length&&!ex.length&&mm&&mm.an&&mm.an.setup;
     if(pl){ L(pl.entry,POS_OR,`PLAN ${pl.dir>0?'BUY':'SELL'}`,2,1); L(pl.tp,'#26A269',`PLAN TP`,2,1); L(pl.sl,'#E0453D','PLAN SL',2,1); } } }
 function pcLegend(param){ const b=PC.bars; if(!b.length) return; let x=b[b.length-1]; if(param&&param.time){ const f=b.find(y=>y.time===param.time); if(f) x=f; } const ch=(x.close/x.open-1)*100;
@@ -5041,6 +5065,12 @@ mini.onclick=()=>{ const A=OBA.get()||{}; if(!A.user){ const a=document.querySel
 box.addEventListener('click',e=>{ if(e.target.closest('[data-dain]')){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); } });
 let had=false; setInterval(()=>{ const u=!!(OBA.get()||{}).user; if(u!==had){ had=u; if(!u){ D.d=D.s=null; D.err=''; } load(true); } },1000);
 setInterval(load,10000); setInterval(()=>{ if(D.d&&!document.hidden) paint(); },1000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); }); paint(); window.__demoAcct=()=>load(true);
+/* The same positions for the charts' lines; null until the account has been read. */
+window.__demoPos=()=>{ const A=OBA.get()||{}, d=D.d; if(!A.user||!d) return null; const tag=d.testnet?'BINANCE DEMO':'BINANCE';
+  const f=(d.positions||[]).map(p=>({...livePos(p,D.px),live:true,tag,stops:(d.stops||[]).filter(s=>s.symbol===p.symbol&&s.trigger>0)})), s=spotNow();
+  const sp=((s&&s.bot)||[]).filter(p=>!f.some(x=>x.symbol===p.symbol)).map(p=>({symbol:p.symbol,amt:p.qty,entry:p.entry,mark:p.mark,pnl:p.pnl,margin:p.notional,leverage:1,spot:true,live:true,tag,
+    stops:[p.sl&&{symbol:p.symbol,type:'STOP',trigger:p.sl},p.tp&&{symbol:p.symbol,type:'TAKE_PROFIT',trigger:p.tp}].filter(Boolean)}));
+  return [...f,...sp]; };
 })();
 
 /* ---------- Phone notifications: the 24/7 bot tells this phone when it opens or closes a position ---------- */

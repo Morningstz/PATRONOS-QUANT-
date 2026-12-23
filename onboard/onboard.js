@@ -616,6 +616,12 @@ mini.onclick=()=>{ const A=OBA.get()||{}; if(!A.user){ const a=document.querySel
 box.addEventListener('click',e=>{ if(e.target.closest('[data-dain]')){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); } });
 let had=false; setInterval(()=>{ const u=!!(OBA.get()||{}).user; if(u!==had){ had=u; if(!u){ D.d=D.s=null; D.err=''; } load(true); } },1000);
 setInterval(load,10000); setInterval(()=>{ if(D.d&&!document.hidden) paint(); },1000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); }); paint(); window.__demoAcct=()=>load(true);
+/* The same positions for the charts' lines; null until the account has been read. */
+window.__demoPos=()=>{ const A=OBA.get()||{}, d=D.d; if(!A.user||!d) return null; const tag=d.testnet?'BINANCE DEMO':'BINANCE';
+  const f=(d.positions||[]).map(p=>({...livePos(p,D.px),live:true,tag,stops:(d.stops||[]).filter(s=>s.symbol===p.symbol&&s.trigger>0)})), s=spotNow();
+  const sp=((s&&s.bot)||[]).filter(p=>!f.some(x=>x.symbol===p.symbol)).map(p=>({symbol:p.symbol,amt:p.qty,entry:p.entry,mark:p.mark,pnl:p.pnl,margin:p.notional,leverage:1,spot:true,live:true,tag,
+    stops:[p.sl&&{symbol:p.symbol,type:'STOP',trigger:p.sl},p.tp&&{symbol:p.symbol,type:'TAKE_PROFIT',trigger:p.tp}].filter(Boolean)}));
+  return [...f,...sp]; };
 })();
 
 /* ---------- Phone notifications: the 24/7 bot tells this phone when it opens or closes a position ---------- */
