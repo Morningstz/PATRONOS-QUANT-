@@ -735,6 +735,40 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 .da-mu{font-size:12.5px;color:var(--muted)}
 .da-dot{display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--up)}
 .uimin-on>.da,.uimin-on>.da-mini{display:none}
+/* Phone notifications */
+.pn{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0 0 14px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px}
+.pn-t{flex:1 1 220px;display:grid;gap:2px}
+.pn-t span{font-size:13px;color:var(--muted)}
+.pn .btn{min-height:40px}
+.pn p{flex-basis:100%;margin:0}
+.uimin-on>.pn{display:none}
+.pn[hidden]{display:none}
+/* Settings */
+.top .brand #setBtn{display:inline-flex;align-items:center;gap:7px;min-height:40px;margin-left:auto}
+#dlgSet .set{display:grid;gap:16px;padding:0 18px 18px;background:inherit}
+.set-hd{position:sticky;top:0;z-index:1;flex-wrap:wrap;padding:14px 0 10px;background:inherit;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.set-hd h3,.set h4,.set .cap{margin:0}
+.set h4{padding-bottom:6px;font-size:12.5px;font-weight:600;color:var(--amber)}
+.set-hd .cap{flex-basis:100%}
+.set section{display:grid}
+.set section>.btn{justify-self:start;min-height:42px;margin-top:8px}
+.set-in{justify-self:start;min-height:42px}
+.set-r{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:48px;padding:9px 0;border:0;border-top:1px solid var(--rule);background:none;color:var(--ink);font:inherit;text-align:left}
+label.set-r,button.set-r{cursor:pointer}
+.set-r b{font-size:14.5px;font-weight:600}
+.set-r small{display:block;margin-top:2px;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.set-r i{font-style:normal;font-size:20px;color:var(--muted)}
+.set-r .seg{flex:none}
+.set-sub{padding-left:14px}
+.set-sub b{font-weight:400}
+.set-r input[role=switch]{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:46px;height:26px;margin:0;padding:0;border:1px solid var(--muted);border-radius:13px;background:none;cursor:pointer;transition:background .15s,border-color .15s}
+.set-r input[role=switch]::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.set-r input[role=switch]:checked{border-color:var(--amber);background:var(--amber)}
+.set-r input[role=switch]:checked::after{transform:translateX(20px);background:#0B0C0F}
+.set-r input[role=switch]:disabled{opacity:.45;cursor:default}
+.set-r :focus-visible,button.set-r:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+@media (max-width:460px){.set-r:has(.seg){flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){.set-r input[role=switch],.set-r input[role=switch]::after{transition:none}}
 </style><!--/ob:css-->
 <!--sb:css--><style id="sbCss">
 /* Strategy builder dialog (#dlgSB), Patronos amber/black palette via the desk's variables */
@@ -4576,7 +4610,7 @@ function acctLabel(){ const u=AC.user; q('#obAcctTxt').textContent=u?(AC.bot&&AC
    /api/account carries the account's access token, and the server checks it against EXEC_OWNERS. */
 function acctExec(){ if(AC.user&&!store.get('exToken','')) exToken='account'; else if(!AC.user&&exToken==='account') exToken=''; }
 (function(){ const f0=window.fetch.bind(window);
-  window.fetch=async(u,o)=>{ try{ const url=typeof u==='string'?u:(u&&u.url)||''; if(AC.sb&&AC.user&&/^\/api\/(order|account)\b/.test(url)){ const {data}=await AC.sb.auth.getSession(); const t=data&&data.session&&data.session.access_token;
+  window.fetch=async(u,o)=>{ try{ const url=typeof u==='string'?u:(u&&u.url)||''; if(AC.sb&&AC.user&&/^\/api\/(order|account|push)\b/.test(url)){ const {data}=await AC.sb.auth.getSession(); const t=data&&data.session&&data.session.access_token;
       if(t){ o=Object.assign({},o||{}); const h=new Headers(o.headers||{}); h.set('authorization','Bearer '+t); if(exToken==='account') h.delete('x-exec-token'); o.headers=h; } } }catch(e){} return f0(u,o); }; })();
 function loadSb(){ if(AC.sb) return Promise.resolve(AC.sb); if(!onHost()) return Promise.reject(new Error('not on host'));
   return new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='/vendor/supabase-2.120.1.js'; s.onload=()=>{ try{ AC.sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'patronos.cloud.auth'}}); ok(AC.sb); }catch(e){ no(e); } }; s.onerror=()=>no(new Error('could not load sign-in')); document.head.appendChild(s); }); }
@@ -4958,13 +4992,19 @@ const mini=document.createElement('button'), box=document.createElement('div'); 
 nav.querySelector('header').after(mini); pos.querySelector('header').after(box);
 const D={d:null,at:0,err:'',busy:false,html:'',mini:''}, coin=s=>String(s||'').replace(/USDT$/,''), when=t=>new Date(t).toLocaleString(T('id-ID','en-GB'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 async function load(force){ const A=OBA.get()||{}; if(!onHost()||!A.user||D.busy||(document.hidden&&!force)) return paint(); D.busy=true; paint();
-  try{ const r=await fetch('/api/account?market=futures',{headers:{'x-exec-token':exToken||''}}), j=await r.json().catch(()=>({}));
-    if(r.ok&&j.balance){ D.d=j; D.at=Date.now(); D.err=''; } else D.err=r.status===401?T('Akun ini tidak punya akses ke akun Binance di server.','This account has no access to the Binance account on the server.'):r.status===503?T('Kunci Binance Demo belum ada di server.','There are no Binance Demo keys on the server yet.'):T('Binance menolak: ','Binance refused: ')+(j.error||r.status); }
+  try{ const get=q=>fetch('/api/account?market='+q,{headers:{'x-exec-token':exToken||''}}), sp=get('spot&bot=1').then(async r=>({ok:r.ok,...await r.json()})).catch(()=>null), r=await get('futures'), j=await r.json().catch(()=>({})), s=await sp; if(s&&s.bot) D.s=s; D.sErr=s&&s.ok?'':(s&&s.error)||T('server tidak menjawab','no answer');
+    if(r.ok&&j.balance){ window.__bxLive=!j.testnet; D.d=j; D.at=Date.now(); D.err=''; } else D.err=r.status===401?T('Akun ini tidak punya akses ke akun Binance di server.','This account has no access to the Binance account on the server.'):r.status===503?T('Kunci Binance Demo belum ada di server.','There are no Binance Demo keys on the server yet.'):T('Binance menolak: ','Binance refused: ')+(j.error||r.status); }
   catch(e){ D.err=T('Server tidak menjawab. Dicoba lagi otomatis.','The server did not answer. Trying again automatically.'); } finally{ D.busy=false; paint(); } }
 function posRow(p,d){ const long=p.amt>0, st=(d.stops||[]).filter(s=>s.symbol===p.symbol), sl=st.find(s=>/^STOP/.test(s.type||'')), tp=st.find(s=>/^TAKE/.test(s.type||''));
   return `<article class="da-row"><span><b>${esc(coin(p.symbol))}</b> <i class="${long?'up':'down'}">${long?'Long':'Short'}</i> <i class="da-mu">${p.leverage}×</i></span><b class="${p.pnl>=0?'up':'down'}">${sgn(p.pnl)}</b>
     <span class="da-mu">${T('Masuk','Entry')} ${pfmt(p.entry)} · ${T('sekarang','now')} ${pfmt(p.mark)}</span><span class="da-mu">${usd(p.notional)}</span>
     <span class="da-mu">SL ${sl&&sl.trigger?pfmt(sl.trigger):`<b class="down">${T('tidak ada','none')}</b>`} · TP ${tp&&tp.trigger?pfmt(tp.trigger):'—'}</span></article>`; }
+/* Spot: the bot buys only; coins the owner holds himself are not listed. */
+function spotHtml(){ const s=D.s, c=(s&&s.closed)||[]; if(!s) return `<h4>Spot</h4><p class="cap ${D.sErr?'down':''}">${D.sErr?T('Spot belum terbaca: ','Spot could not be read: ')+esc(D.sErr):T('Membaca…','Reading…')}</p>`;
+  return `<h4>${T('Spot · beli saja','Spot · buy only')} · ${T('saldo','balance')} ${usd(s.balance.available)} USDT</h4>${s.bot.map(p=>`<article class="da-row"><span><b>${esc(coin(p.symbol))}</b> <i class="up">${T('Beli','Buy')}</i> <i class="da-mu">Spot</i></span><b class="${p.pnl>=0?'up':'down'}">${sgn(p.pnl)}</b>
+    <span class="da-mu">${T('Masuk','Entry')} ${pfmt(p.entry)} · ${T('sekarang','now')} ${pfmt(p.mark)}</span><span class="da-mu">${usd(p.notional)}</span>
+    <span class="da-mu">SL ${p.sl?pfmt(p.sl):'—'} · TP ${p.tp?pfmt(p.tp):'—'}</span></article>`).join('')||`<p class="cap">${T('Belum ada. Bot ikut beli di Spot saat ada setup Long.','None yet. The bot also buys on Spot when there is a Long setup.')}</p>`}
+    ${c.length?`<h4>${T('Spot ditutup minggu ini','Spot closed this week')}</h4>${c.map(x=>`<article class="da-row"><span><b>${esc(coin(x.symbol))}</b> <i class="da-mu">${when(x.time)}</i></span><b class="${x.pnl>=0?'up':'down'}">${sgn(x.pnl)}</b></article>`).join('')}`:''}`; }
 function paint(){ const A=OBA.get()||{}, d=D.d, live=d&&!d.testnet, name=live?T('Binance · uang asli','Binance · real money'):'Binance Demo'; let h, m;
   const old=d&&Date.now()-D.at>9e4;
   if(!onHost()){ mini.hidden=box.hidden=true; return; } mini.hidden=box.hidden=false;
@@ -4972,17 +5012,84 @@ function paint(){ const A=OBA.get()||{}, d=D.d, live=d&&!d.testnet, name=live?T(
     h=`<p class="th-in"><span>${T('Masuk akun untuk melihat saldo dan posisi Binance Demo.','Sign in to see your Binance Demo balance and positions.')}</span><button type="button" class="btn amber" data-dain>${T('Masuk akun','Sign in')}</button></p>`; }
   else if(!d){ const t=D.err||T('Membaca akun dari Binance…','Reading the account from Binance…'); m=`<b>${name}</b><span>${esc(t)}</span>`; h=`<p class="cap">${esc(t)}</p>`; }
   else { const b=d.balance, ps=d.positions||[], open=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+open, today=d.pnl?d.pnl.today:null, c=d.closed||[];
-    m=`<b>${name}</b><strong>${usd(eq)}</strong><span>${ps.length?`${ps.length} ${T('posisi terbuka','open')} · <i class="${open>=0?'up':'down'}">${sgn(open)}</i>`:T('Belum ada posisi','No open position')}</span>`;
+    m=`<b>${name}</b><strong>${usd(eq)}</strong><span>${ps.length?`${ps.length} ${T('posisi terbuka','open')} · <i class="${open>=0?'up':'down'}">${sgn(open)}</i>`:T('Belum ada posisi','No open position')}${D.s&&D.s.bot.length?` · Spot ${D.s.bot.length}`:''}</span>`;
     h=`<dl class="da-kv"><div><dt>${T('Saldo','Balance')}</dt><dd>${usd(eq)}</dd></div><div><dt>${T('Bisa dipakai','Available')}</dt><dd>${usd(b.available)}</dd></div><div><dt>${T('Hari ini','Today')}</dt><dd class="${today==null?'':today>=0?'up':'down'}">${today==null?'—':sgn(today)}</dd></div><div><dt>${T('Minggu ini','This week')}</dt><dd class="${!d.pnl?'':d.pnl.week>=0?'up':'down'}">${d.pnl?sgn(d.pnl.week):'—'}</dd></div></dl>
-      <h4>${T('Posisi terbuka','Open positions')}</h4>${ps.map(p=>posRow(p,d)).join('')||`<p class="cap">${T('Belum ada. Trade bot server berikutnya muncul di sini.','None yet. The server bot\'s next trade shows up here.')}</p>`}
-      ${c.length?`<h4>${T('Ditutup minggu ini','Closed this week')}</h4>${c.map(x=>`<article class="da-row"><span><b>${esc(coin(x.symbol))}</b> <i class="da-mu">${when(x.time)}</i></span><b class="${x.pnl>=0?'up':'down'}">${sgn(x.pnl)}</b></article>`).join('')}`:''}
+      <h4>${T('Futures · posisi terbuka','Futures · open positions')}</h4>${ps.map(p=>posRow(p,d)).join('')||`<p class="cap">${T('Belum ada. Trade bot server berikutnya muncul di sini.','None yet. The server bot\'s next trade shows up here.')}</p>`}
+      ${c.length?`<h4>${T('Futures ditutup minggu ini','Futures closed this week')}</h4>${c.map(x=>`<article class="da-row"><span><b>${esc(coin(x.symbol))}</b> <i class="da-mu">${when(x.time)}</i></span><b class="${x.pnl>=0?'up':'down'}">${sgn(x.pnl)}</b></article>`).join('')}`:''}
+      ${spotHtml()}
       ${old||D.err?`<p class="cap down">${esc(D.err||'')} ${T('Data terakhir','Last data')} ${when(D.at)}.</p>`:''}`; }
   h=`<div class="th-hd"><h3>${name}</h3><span class="cap">${d&&!D.err&&!old?`<i class="da-dot"></i>${T('Tersambung, dibaca langsung dari Binance','Connected, read straight from Binance')}`:''}</span></div>${h}`;
   if(m!==D.mini){ D.mini=m; mini.innerHTML=m; } if(h!==D.html){ D.html=h; box.innerHTML=h; } }
 mini.onclick=()=>{ const A=OBA.get()||{}; if(!A.user){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); return; } pos.classList.remove('uimin-on'); box.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}); };
 box.addEventListener('click',e=>{ if(e.target.closest('[data-dain]')){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); } });
-let had=false; setInterval(()=>{ const u=!!(OBA.get()||{}).user; if(u!==had){ had=u; if(!u){ D.d=null; D.err=''; } load(true); } },1000);
+let had=false; setInterval(()=>{ const u=!!(OBA.get()||{}).user; if(u!==had){ had=u; if(!u){ D.d=D.s=null; D.err=''; } load(true); } },1000);
 setInterval(load,15000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); }); paint(); window.__demoAcct=()=>load(true);
+})();
+
+/* ---------- Phone notifications: the 24/7 bot tells this phone when it opens or closes a position ---------- */
+(function phoneNotif(){ const after=document.querySelector('#demoMini'); if(!after||!onHost()) return; const T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=window.__obAcct||{get:()=>({})};
+const box=document.createElement('div'); box.className='pn'; box.id='phoneNotif'; after.after(box);
+const N={on:null,busy:false,msg:'',bad:false,html:''}, can='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const sw=()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(new Error(T('Aplikasi belum siap. Muat ulang lalu coba lagi.','The app is not ready yet. Reload and try again.'))),8000))]);
+const say=(t,bad)=>{ N.msg=t; N.bad=!!bad; paint(); };
+async function check(){ if(!can){ N.on=false; return paint(); } try{ const r=await sw(), s=await r.pushManager.getSubscription(), m=store.get('push.dev',null), u=(OBA.get()||{}).user; N.on=!!(s&&m&&m.endpoint===s.endpoint&&u&&m.uid===u.id&&Notification.permission==='granted'); }catch(e){ N.on=false; } paint(); }
+async function test(sub){ const r=await fetch('/api/push',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({sub})}); if(!r.ok) throw new Error(((await r.json().catch(()=>({}))).error)||r.status); }
+async function on(){ const A=OBA.get()||{}; const p=await Notification.requestPermission(); if(p!=='granted') return say(p==='denied'?T('Izin notifikasi diblokir. Buka Setelan HP, Aplikasi, Patronos (atau Chrome), Notifikasi, lalu izinkan.','Notifications are blocked. Open phone Settings, Apps, Patronos (or Chrome), Notifications, and allow them.'):T('Izin belum diberikan. Tekan Nyalakan lagi lalu pilih Izinkan.','Permission was not given. Press Turn on again and choose Allow.'),1);
+  const r=await sw(), was=await r.pushManager.getSubscription(); if(was) await was.unsubscribe();
+  const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']), raw=new Uint8Array(await crypto.subtle.exportKey('raw',k.publicKey)), jwk=await crypto.subtle.exportKey('jwk',k.privateKey);
+  const s=(await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw})).toJSON(), id=(store.get('push.dev',null)||{}).id||crypto.randomUUID().slice(0,12);
+  const sub={endpoint:s.endpoint,keys:s.keys,vapid:{pub:b64(raw),jwk:{kty:jwk.kty,crv:jwk.crv,x:jwk.x,y:jwk.y,d:jwk.d}},lang:T('id','en'),ev:store.get('push.ev',{})};
+  const {error}=await A.sb.from('user_state').upsert({user_id:A.user.id,key:'push:'+id,value:sub,updated_at:new Date().toISOString()}); if(error) throw error;
+  store.set('push.dev',{id,uid:A.user.id,endpoint:s.endpoint}); N.on=true; await test(sub); say(T('Menyala. Notifikasi tes sudah dikirim ke HP ini.','On. A test notification was sent to this phone.')); }
+async function off(){ const A=OBA.get()||{}, m=store.get('push.dev',null), s=await (await sw()).pushManager.getSubscription(); if(m){ const {error}=await A.sb.from('user_state').delete().eq('user_id',A.user.id).eq('key','push:'+m.id); if(error) throw error; } if(s) await s.unsubscribe(); store.set('push.dev',null); N.on=false; say(T('Notifikasi dimatikan.','Notifications are off.')); }
+const row=async()=>{ const m=store.get('push.dev',null), {data,error}=await OBA.get().sb.from('user_state').select('value').eq('key','push:'+m.id).maybeSingle(); if(error) throw error; return data&&{id:m.id,value:data.value}; };
+/* Which events buzz this phone: fill, close, partial, halt. Missing = on. */
+async function pref(k,v){ const ev={...store.get('push.ev',{}),[k]:v}, r=await row(); if(!r) return on(); const {error}=await OBA.get().sb.from('user_state').upsert({user_id:OBA.get().user.id,key:'push:'+r.id,value:{...r.value,ev},updated_at:new Date().toISOString()}); if(error) throw error; store.set('push.ev',ev); }
+async function again(){ const r=await row(); if(!r) return on(); await test(r.value); say(T('Notifikasi tes sudah dikirim.','Test notification sent.')); }
+function paint(){ dispatchEvent(new Event('patronos:push')); box.hidden=N.on!==false; /* once on, it lives in Settings */ const u=(OBA.get()||{}).user, b=(a,t,c)=>`<button type="button" class="btn ${c||''}" data-pn="${a}" ${N.busy?'disabled':''}>${t}</button>`;
+  const h=`<div class="pn-t"><b>${T('Notifikasi HP','Phone notifications')}</b><span>${!can?T('Browser ini belum mendukung notifikasi. Buka Patronos di Chrome.','This browser does not support notifications. Open Patronos in Chrome.'):!u?T('Masuk akun dulu untuk menyalakannya.','Sign in first to turn them on.'):N.on?T('Menyala. Kamu diberi tahu saat bot server membuka atau menutup posisi.','On. You hear when the server bot opens or closes a position.'):T('Beri tahu saya saat bot server membuka atau menutup posisi.','Tell me when the server bot opens or closes a position.')}</span></div>${!can?'':!u?b('in',T('Masuk akun','Sign in')):N.on?b('test',T('Kirim tes','Send a test'))+b('off',T('Matikan','Turn off')):b('on',N.busy?T('Menyalakan…','Turning on…'):T('Nyalakan','Turn on'),'amber')}${N.msg?`<p class="cap ${N.bad?'down':''}" role="status">${esc(N.msg)}</p>`:''}`;
+  if(h!==N.html){ N.html=h; box.innerHTML=h; } }
+async function act(a,...v){ if(N.busy) return; if(a==='in'){ const q=document.querySelector('#obAcctBtn'); if(q) q.click(); return; }
+  N.busy=true; N.msg=''; paint(); try{ await ({on,off,test:again,pref})[a](...v); }catch(err){ say(T('Belum berhasil: ','That did not work: ')+String(err&&err.message||err),1); } finally{ N.busy=false; paint(); } }
+box.addEventListener('click',e=>{ const x=e.target.closest('[data-pn]'); if(x) act(x.dataset.pn); });
+window.__push={state:N,can,act};
+let was=null; setInterval(()=>{ const u=((OBA.get()||{}).user||{}).id||''; if(u!==was){ was=u; check(); } },1000); paint();
+})();
+
+/* ---------- Settings: one place for notifications, the 24/7 bot, Binance, display and account ---------- */
+(function settings(){ const brand=document.querySelector('.top .brand'); if(!brand) return; const T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=window.__obAcct||{get:()=>({})}, P=()=>window.__push, q=s=>document.querySelector(s);
+const btn=document.createElement('button'); btn.type='button'; btn.className='btn'; btn.id='setBtn'; btn.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.8 1.2v.2a2 2 0 1 1-4 0V21a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.9l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.9-2.8l.1.1a1.7 1.7 0 0 0 2.8-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0 1.2 2.8h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span></span>'; brand.append(btn);
+const d=document.createElement('dialog'); d.id='dlgSet'; d.className='wide'; d.setAttribute('aria-labelledby','setT'); document.body.append(d);
+let busy='', msg='', bad=false, html='';
+const sw=(k,on,t,sub,off)=>`<label class="set-r"><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><input type="checkbox" role="switch" data-set="${k}" ${on?'checked':''} ${off||busy?'disabled':''}></label>`;
+const go=(k,t,sub)=>`<button type="button" class="set-r" data-go="${k}"><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><i aria-hidden="true">›</i></button>`;
+const seg=(k,cur,o)=>`<div class="seg" role="group">${o.map(([v,l])=>`<button type="button" data-seg="${k}" data-v="${v}" aria-pressed="${v===cur}">${l}</button>`).join('')}</div>`;
+const note=t=>`<p class="cap">${t}</p>`;
+function push(u){ const p=P(); if(!p) return note(T('Notifikasi hanya berjalan di alamat web Patronos.','Notifications only work on the Patronos web address.')); const N=p.state, ev=store.get('push.ev',{})||{}, on=!!N.on, e=(k,t)=>sw('ev:'+k,ev[k]!==false,t,'',!on||N.busy);
+  if(!p.can) return note(T('Browser ini belum mendukung notifikasi. Buka Patronos di Chrome.','This browser does not support notifications. Open Patronos in Chrome.'));
+  return sw('push',on,T('Notifikasi di HP ini','Notifications on this phone'),N.busy?T('Sebentar…','One moment…'):T('Tetap masuk saat aplikasi ditutup.','They arrive with the app closed.'),!u||N.busy)+`<div class="set-sub">${e('fill',T('Posisi dibuka','Position opened'))}${e('close',T('Posisi ditutup, dengan untung atau rugi','Position closed, with profit or loss'))}${e('partial',T('Sebagian untung diambil','Part of the profit taken'))}${e('halt',T('Bot berhenti karena batas rugi harian','Bot stopped at the daily loss limit'))}</div>${on?`<button type="button" class="btn" data-go="test" ${N.busy?'disabled':''}>${T('Kirim notifikasi tes','Send a test notification')}</button>`:''}${N.msg?`<p class="cap ${N.bad?'down':''}" role="status">${esc(N.msg)}</p>`:''}`; }
+function paint(){ const A=OBA.get()||{}, u=A.user, b=A.bot, st=b&&b.strategy, th=document.documentElement.dataset.theme||'auto', inst=q('#btnInstall'), signin=note(T('Masuk akun dulu untuk mengatur bagian ini.','Sign in first to change this.'));
+  const h=`<form method="dialog" class="dl set"><div class="set-hd"><h3 id="setT">${T('Pengaturan','Settings')}</h3><button class="btn" value="ok">${T('Tutup','Close')}</button>${msg?`<p class="cap ${bad?'down':''}" role="status">${esc(msg)}</p>`:''}</div>
+  ${u?'':`<button type="button" class="btn amber set-in" data-go="acct">${T('Masuk akun','Sign in')}</button>`}
+  <section><h4>${T('Notifikasi','Notifications')}</h4>${push(u)}</section>
+  <section><h4>${T('Bot 24 jam','24-hour bot')}</h4>${u?sw('bot',b&&b.enabled,T('Bot server','Server bot'),T('Mencari setup dan trading walau HP mati. Kalau dimatikan, posisi di Binance tetap dijaga SL dan TP.','Looks for setups and trades with the phone off. If you switch it off, positions on Binance keep their SL and TP.'))+go('risk',T('Ukuran, leverage, batas harian, dan jam','Size, leverage, daily limits and hours'),b?`$${+b.margin_usd||0} × ${+b.leverage||5}`:'')+go('strat',T('Strategi saya','My strategy'),st?esc(st.name||''):''):signin}</section>
+  <section><h4>Binance</h4>${!u?signin:!b?note(T('Nyalakan bot server dulu.','Turn on the server bot first.')):sw('bx',b.binance,T('Kirim trade bot ke Binance','Send bot trades to Binance'),(window.__bxLive?T('Memakai uang asli.','Uses real money.'):T('Sekarang memakai Binance Demo (uang latihan).','Uses Binance Demo now (practice money).'))+T(' Dimatikan: hanya paper di Patronos.',' Off: paper in Patronos only.'))+(st?sw('spot',st.spot!==false,T('Beli juga di Spot','Also buy on Spot'),T('Hanya untuk setup Long, tanpa leverage. Futures tetap Long dan Short.','Long setups only, no leverage. Futures still trades long and short.'),!b.binance):'')}</section>
+  <section><h4>${T('Tampilan','Display')}</h4><div class="set-r"><b>${T('Bahasa','Language')}</b>${seg('lang',T('id','en'),[['id','Indonesia'],['en','English']])}</div><div class="set-r"><b>${T('Tema','Theme')}</b>${seg('theme',th,[['auto',T('Ikuti HP','Phone')],['dark',T('Gelap','Dark')],['light',T('Terang','Light')]])}</div></section>
+  <section><h4>${T('Akun dan aplikasi','Account and app')}</h4>${u?go('acct',T('Akun dan simpan ke cloud','Account and cloud saving'),A.last?T('Tersimpan','Saved'):''):''}${inst&&!inst.hidden?go('inst',T('Pasang di layar utama HP','Install on the home screen'),''):''}${go('help',T('Bantuan dan istilah','Help and glossary'),'')}${go('upd',T('Muat versi terbaru','Load the latest version'),'')}</section></form>`;
+  if(h!==html){ const y=(d.firstElementChild||{}).scrollTop||0, dy=d.scrollTop, f=document.activeElement&&d.contains(document.activeElement)?document.activeElement.dataset.set:''; html=h; d.innerHTML=h; d.firstElementChild.scrollTop=y; d.scrollTop=dy; if(f){ const e=d.querySelector(`[data-set="${f}"]`); if(e) e.focus({preventScroll:true}); } } }
+async function save(k,v){ const b=OBA.get().bot||{}; busy=k; msg=''; paint();
+  try{ if(k==='spot'){ const s={...b.strategy,spot:v}; await OBA.save({strategy:s}); const l=store.get('strategy.v1',null); if(l) store.set('strategy.v1',{...l,spot:v}); }
+    else await OBA.save(k==='bot'?{enabled:v}:{binance:v}); msg=T('Tersimpan. Berlaku mulai cek bot berikutnya, paling lama 5 menit.','Saved. Used from the bot\'s next check, within 5 minutes.'); bad=false; }
+  catch(e){ msg=T('Belum tersimpan: ','Not saved: ')+String(e&&e.message||e); bad=true; } busy=''; html=''; paint(); }
+d.addEventListener('change',e=>{ const k=e.target.dataset.set, v=e.target.checked; if(!k) return; if(k==='push') P().act(v?'on':'off').then(()=>{ html=''; paint(); }); else if(k.startsWith('ev:')) P().act('pref',k.slice(3),v).then(()=>{ html=''; paint(); }); else save(k,v); });
+d.addEventListener('click',e=>{ const s=e.target.closest('[data-seg]'), g=e.target.closest('[data-go]');
+  if(s){ const v=s.dataset.v; if(s.dataset.seg==='lang'){ if(v!==T('id','en')) q(`#obLang [data-l="${v}"]`).click(); return; } if(v==='auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme=v; store.set('theme',v==='auto'?null:v); readColors(); paint(); return; }
+  if(!g) return; const k=g.dataset.go; if(k==='test') return P().act('test'); if(k==='upd'){ g.disabled=true; const r=()=>location.reload(); if('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(x=>x&&x.update()).then(r,r); else r(); return; }
+  const to=q({risk:'#btnRisk',strat:'#sbBtn',acct:'#obAcctBtn',inst:'#btnInstall',help:'#obHelpBtn'}[k]); d.close(); if(to) to.click(); });
+const label=()=>{ btn.lastElementChild.textContent=T('Pengaturan','Settings'); }; label();
+btn.onclick=()=>{ msg=''; html=''; label(); paint(); d.showModal(); };
+['patronos:push','patronos:bot'].forEach(n=>addEventListener(n,()=>{ if(d.open) paint(); })); setInterval(()=>{ if(d.open) paint(); },1500);
 })();
 
 /* ---------- "How to read this" on the lower panels: what it shows, and whether the bot uses it ---------- */
@@ -5082,6 +5189,7 @@ function normSpec(s) {
     custom: { on: bool((s.custom || {}).on, false), from: Math.round(num((s.custom || {}).from, 0, 0, 1439)), to: Math.round(num((s.custom || {}).to, 0, 0, 1439)) },
     btc: { on: bool((s.btc || {}).on, false) },
     side: ['long', 'short'].includes(s.side) ? s.side : 'both',
+    spot: bool(s.spot, true), // with "Send to Binance" on: buys go to spot too (never leveraged, never short)
     regime: { on: bool(r.on, D.regime.on), adx: num(r.adx, 20, 5, 50), ema: Math.round(num(r.ema, 200, 20, 400)) },
     mtf: { on: bool(m.on, D.mtf.on), ema: Math.round(num(m.ema, 50, 10, 200)) },
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
@@ -5414,7 +5522,7 @@ let SP=load(), LAST=null;
 
 const d=document.createElement('dialog'); d.id='dlgSB'; d.className='wide'; d.setAttribute('aria-labelledby','sbTitle'); document.body.appendChild(d);
 // entry points: top bar + Day Trade rulebook header
-const open=()=>{ SP=load(); render(); d.showModal(); };
+const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv&&'spot' in srv) SP.spot=srv.spot!==false; /* also switched in Settings */ render(); d.showModal(); };
 // after the rest of the desk script (onboarding adds the Account button), whatever the injection order
 setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.top .tools'), b=`<button class="btn" id="sbBtn" title="">${T('Strategi saya','My strategy')}</button>`;
   if(acct) acct.insertAdjacentHTML('beforebegin',b); else if(tools) tools.insertAdjacentHTML('afterbegin',b);
@@ -5456,7 +5564,7 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
    <div id="sbRes" class="sb-res">${LAST?resHtml(LAST):`<p class="cap">${T('Belum diuji. Hasil masa lalu tidak menjamin hasil ke depan.','Not tested yet. Past results do not promise future ones.')}</p>`}</div></section>
   <section class="sb-sec"><h4>7 · ${T('Jalankan','Run it')}</h4>
    ${signed?`<p class="cap">${T('Bot server 24/7','24/7 server bot')}: <b>${b.enabled?T('ON','On'):T('OFF','Off')}</b> · ${b.strategy?T('memakai','running')+' “'+e2(b.strategy.name||'')+'”':T('memakai Day Trade bawaan','running the built-in Day Trade')}</p>
-   <div class="sb-row">${tog('sbBin',!!b.binance,T('Kirim trade bot ke akun Binance saya','Send the bot\'s trades to my Binance account'))}</div>
+   <div class="sb-row">${tog('sbBin',!!b.binance,T('Kirim trade bot ke akun Binance saya','Send the bot\'s trades to my Binance account'))}${tog('sbSpot',SP.spot,T('Beli juga di Spot (tanpa leverage, tidak pernah short)','Also buy on Spot (no leverage, never short)'))}</div>
    <p class="cap">${T('Lewat server Patronos kamu (Vercel): Binance Demo dan dry run sampai kamu sendiri mengubahnya di Vercel. Hanya akun pemilik server yang bisa.','Goes through your Patronos server (Vercel): Binance Demo and dry run until you change that yourself in Vercel. Only the server owner\'s account can do this.')}</p>
    <div class="sb-row" id="sbTg"><span class="cap">Telegram: <b id="sbTgSt">${b.telegram_chat?T('terhubung','connected'):T('belum terhubung','not connected')}</b></span>
     ${b.telegram_chat?`<button type="button" class="chip-s" id="sbTgTest">${T('Kirim tes','Send a test')}</button><button type="button" class="chip-s" id="sbTgRep">${T('Kirim laporan minggu ini','Send this week\'s report')}</button><button type="button" class="chip-s" id="sbTgOff">${T('Putuskan','Disconnect')}</button>`:`<button type="button" class="chip-s" id="sbTgGo">${T('Hubungkan Telegram','Connect Telegram')}</button><button type="button" class="chip-s" id="sbTgChk" hidden>${T('Sudah tekan Start','I pressed Start')}</button>`}
@@ -5471,7 +5579,7 @@ function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,
   const type=(q('input[name=sbEntry]:checked')||{}).value||s.entry.type;
   return SB.normSpec({ name:v('sbName').value.trim()||s.name,
     entry:{...s.entry,type,fast:n('sbFast',s.entry.fast),slow:n('sbSlow',s.entry.slow),look:n('sbLook',s.entry.look),rsiLo:n('sbLo',s.entry.rsiLo),rsiHi:n('sbHi',s.entry.rsiHi),stopAtr:n('sbStopA',s.entry.stopAtr)},
-    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, coins:qa('.sbCoin:checked').map(x=>x.value),
+    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), coins:qa('.sbCoin:checked').map(x=>x.value),
     regime:{on:c('sbReg'),adx:n('sbAdx'),ema:n('sbEma')}, mtf:{on:c('sbMtf'),ema:n('sbEma4')},
     exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB'),runner:{on:c('sbRun'),pct:n('sbRunPct')}},
     size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')}}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR')} }); }

@@ -11,7 +11,7 @@ let SP=load(), LAST=null;
 
 const d=document.createElement('dialog'); d.id='dlgSB'; d.className='wide'; d.setAttribute('aria-labelledby','sbTitle'); document.body.appendChild(d);
 // entry points: top bar + Day Trade rulebook header
-const open=()=>{ SP=load(); render(); d.showModal(); };
+const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv&&'spot' in srv) SP.spot=srv.spot!==false; /* also switched in Settings */ render(); d.showModal(); };
 // after the rest of the desk script (onboarding adds the Account button), whatever the injection order
 setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.top .tools'), b=`<button class="btn" id="sbBtn" title="">${T('Strategi saya','My strategy')}</button>`;
   if(acct) acct.insertAdjacentHTML('beforebegin',b); else if(tools) tools.insertAdjacentHTML('afterbegin',b);
@@ -53,7 +53,7 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
    <div id="sbRes" class="sb-res">${LAST?resHtml(LAST):`<p class="cap">${T('Belum diuji. Hasil masa lalu tidak menjamin hasil ke depan.','Not tested yet. Past results do not promise future ones.')}</p>`}</div></section>
   <section class="sb-sec"><h4>7 · ${T('Jalankan','Run it')}</h4>
    ${signed?`<p class="cap">${T('Bot server 24/7','24/7 server bot')}: <b>${b.enabled?T('ON','On'):T('OFF','Off')}</b> · ${b.strategy?T('memakai','running')+' “'+e2(b.strategy.name||'')+'”':T('memakai Day Trade bawaan','running the built-in Day Trade')}</p>
-   <div class="sb-row">${tog('sbBin',!!b.binance,T('Kirim trade bot ke akun Binance saya','Send the bot\'s trades to my Binance account'))}</div>
+   <div class="sb-row">${tog('sbBin',!!b.binance,T('Kirim trade bot ke akun Binance saya','Send the bot\'s trades to my Binance account'))}${tog('sbSpot',SP.spot,T('Beli juga di Spot (tanpa leverage, tidak pernah short)','Also buy on Spot (no leverage, never short)'))}</div>
    <p class="cap">${T('Lewat server Patronos kamu (Vercel): Binance Demo dan dry run sampai kamu sendiri mengubahnya di Vercel. Hanya akun pemilik server yang bisa.','Goes through your Patronos server (Vercel): Binance Demo and dry run until you change that yourself in Vercel. Only the server owner\'s account can do this.')}</p>
    <div class="sb-row" id="sbTg"><span class="cap">Telegram: <b id="sbTgSt">${b.telegram_chat?T('terhubung','connected'):T('belum terhubung','not connected')}</b></span>
     ${b.telegram_chat?`<button type="button" class="chip-s" id="sbTgTest">${T('Kirim tes','Send a test')}</button><button type="button" class="chip-s" id="sbTgRep">${T('Kirim laporan minggu ini','Send this week\'s report')}</button><button type="button" class="chip-s" id="sbTgOff">${T('Putuskan','Disconnect')}</button>`:`<button type="button" class="chip-s" id="sbTgGo">${T('Hubungkan Telegram','Connect Telegram')}</button><button type="button" class="chip-s" id="sbTgChk" hidden>${T('Sudah tekan Start','I pressed Start')}</button>`}
@@ -68,7 +68,7 @@ function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,
   const type=(q('input[name=sbEntry]:checked')||{}).value||s.entry.type;
   return SB.normSpec({ name:v('sbName').value.trim()||s.name,
     entry:{...s.entry,type,fast:n('sbFast',s.entry.fast),slow:n('sbSlow',s.entry.slow),look:n('sbLook',s.entry.look),rsiLo:n('sbLo',s.entry.rsiLo),rsiHi:n('sbHi',s.entry.rsiHi),stopAtr:n('sbStopA',s.entry.stopAtr)},
-    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, coins:qa('.sbCoin:checked').map(x=>x.value),
+    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), coins:qa('.sbCoin:checked').map(x=>x.value),
     regime:{on:c('sbReg'),adx:n('sbAdx'),ema:n('sbEma')}, mtf:{on:c('sbMtf'),ema:n('sbEma4')},
     exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB'),runner:{on:c('sbRun'),pct:n('sbRunPct')}},
     size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')}}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR')} }); }

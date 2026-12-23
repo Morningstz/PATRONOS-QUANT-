@@ -8,6 +8,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
 import { stepSpec, normSpec, eventText, ctxTf } from './spec.mjs';
+import { sendPush, pushText } from './push.mjs';
 
 const BINANCE = 'https://data-api.binance.vision/api/v3/klines';
 async function klines(sym: string, interval: string, limit: number) {
@@ -29,8 +30,14 @@ async function toBinance(db: any, user: string, msg: Record<string, unknown>) {
   try { const body = JSON.stringify(msg), { data: ticket } = await db.rpc('signal_ticket_new', { u: user, h: await sha(body) });
     if (!ticket) return 'refused: this account may not use the Binance keys';
     const r = await fetch(SIGNAL_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-bot-ticket': ticket }, signal: AbortSignal.timeout(20000), body });
-    const j = await r.json().catch(() => ({})); return r.ok ? (j.dryRun ? 'dry run' : 'sent') : `refused: ${j.error || r.status}`; }
+    const j = await r.json().catch(() => ({})); return r.ok ? (j.dryRun ? 'dry run' : j.closed === false ? 'nothing to close' : 'sent') : `refused: ${j.error || r.status}`; }
   catch (e) { return 'unreachable: ' + String((e as Error).message || e); }
+}
+/* Phone notifications: every device the user switched on (user_state rows "push:<device>"). Never blocks the bot. */
+async function phones(db: any, user: string, ev: any, ex: any) {
+  try { const { data } = await db.from('user_state').select('key,value').eq('user_id', user).like('key', 'push:%').limit(5);
+    await Promise.all((data || []).map(async (d: any) => { const m = d.value?.ev?.[ev.k] === false ? null : pushText(ev, d.value?.lang, ex); if (!m) return;
+      const r = await sendPush(d.value, m).catch(() => null); if (r?.gone) await db.from('user_state').delete().eq('user_id', user).eq('key', d.key); })); } catch (_) { /* the trade is saved either way */ }
 }
 /* One bot event -> the matching /api/signal call. */
 function signalFor(ev: any, sym: string, lev: number) {
@@ -72,6 +79,7 @@ Deno.serve(async (req) => {
       const spec = cfg.strategy ? normSpec(cfg.strategy) : null;
       const lev = Number(cfg.leverage) || 5;
       const toEx = cfg.binance === true;
+      const toSpot = toEx && (spec ? spec.spot : true);
       const mode = toEx ? 'Paper + Binance' : 'Paper';
       for (const s of cfg.symbols as string[]) {
         const etf = spec ? spec.tf : '5m', cs = candles[`${s}|${etf}`], h = candles[`${s}|${ctxTf(etf)}`];
@@ -100,7 +108,12 @@ Deno.serve(async (req) => {
         const fresh = evs.filter((e: any) => e.t > Date.now() - 15 * 6e4);
         for (const e of fresh) {
           await telegram(cfg.telegram_chat, eventText(e, spec, mode));
-          if (toEx) { const b = signalFor(e, s, lev); if (b) text.push(`Binance ${b.action}: ${await toBinance(db, cfg.user_id, b)}`); }
+          const ex: any = {}, b = toEx ? signalFor(e, s, lev) : null;
+          if (b) { // longs also go to spot (buy only); the two orders do not wait for each other
+            [ex.fut, ex.spot] = await Promise.all([toBinance(db, cfg.user_id, b), toSpot && e.dir > 0 ? toBinance(db, cfg.user_id, { ...b, market: 'spot', id: b.id + '-spot' }) : '']);
+            text.push(`Binance ${b.action}: ${ex.fut}${ex.spot ? ' · spot: ' + ex.spot : ''}`);
+          }
+          await phones(db, cfg.user_id, e, ex);
         }
         if (text.length) notes.push(`${s}: ${text.slice(-3).join(', ')}`);
       }

@@ -65,6 +65,7 @@ export function normSpec(s) {
     custom: { on: bool((s.custom || {}).on, false), from: Math.round(num((s.custom || {}).from, 0, 0, 1439)), to: Math.round(num((s.custom || {}).to, 0, 0, 1439)) },
     btc: { on: bool((s.btc || {}).on, false) },
     side: ['long', 'short'].includes(s.side) ? s.side : 'both',
+    spot: bool(s.spot, true), // with "Send to Binance" on: buys go to spot too (never leveraged, never short)
     regime: { on: bool(r.on, D.regime.on), adx: num(r.adx, 20, 5, 50), ema: Math.round(num(r.ema, 200, 20, 400)) },
     mtf: { on: bool(m.on, D.mtf.on), ema: Math.round(num(m.ema, 50, 10, 200)) },
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },

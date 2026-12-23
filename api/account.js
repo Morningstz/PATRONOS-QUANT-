@@ -7,6 +7,7 @@ const { allowed } = require('../lib/auth');
 const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
 const { pnlFrom, windowStarts } = require('../lib/risk');
+const { positionsFrom, closedFrom } = require('../lib/botspot');
 
 async function handler(req, res, deps = {}) {
   const cfg = deps.cfg || config();
@@ -22,8 +23,14 @@ async function handler(req, res, deps = {}) {
       const [acc, open] = await Promise.all([sx.account(), sx.openOrders().catch(() => [])]);
       const bal = (acc.balances || []).map(b => ({ asset: b.asset, free: +b.free, locked: +b.locked })).filter(b => b.free + b.locked > 0);
       const usdt = bal.find(b => b.asset === 'USDT') || { free: 0, locked: 0 };
+      let bot, closed; // &bot=1: only what the 24/7 bot bought (lib/botspot.js), with prices
+      if (/[?&]bot=1\b/.test(req.url)) {
+        const [hist, pos] = await Promise.all([Promise.all(cfg.symbols.map(s => sx.allOrders(s).catch(() => []))),
+          Promise.all(positionsFrom(open).map(async p => { const mark = await sx.price(p.symbol); return { ...p, mark, pnl: +((mark - p.entry) * p.qty).toFixed(2), notional: +(mark * p.qty).toFixed(2) }; }))]);
+        bot = pos; closed = closedFrom(hist.flat(), windowStarts().week).slice(0, 20);
+      }
       return send(res, 200, {
-        testnet: cfg.testnet, market: 'spot',
+        testnet: cfg.testnet, market: 'spot', bot, closed,
         balance: { asset: 'USDT', wallet: usdt.free + usdt.locked, available: usdt.free, unrealized: 0 },
         holdings: bal.filter(b => b.asset !== 'USDT'),
         positions: [],

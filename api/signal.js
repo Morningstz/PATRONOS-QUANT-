@@ -15,6 +15,7 @@
    SIGNAL_DRY_RUN is on by default: the signal is checked and the plan returned, nothing is sent.
    The 24/7 bot signs in with a one-time ticket (x-bot-ticket, lib/ticket.js) instead of the secret. On Binance Demo its orders
    are sent unless SIGNAL_DRY_RUN is set; with real money it needs SIGNAL_DRY_RUN=false like every other signal.
+   With "market":"spot" the bot's ticketed messages go through lib/botspot.js: buy only, and it only ever sells what it bought itself.
    "action":"check" (ticket only) reads the balance and position mode and places nothing. */
 const crypto = require('crypto');
 const { config } = require('../lib/config');
@@ -25,6 +26,7 @@ const { notify } = require('../lib/notify');
 const order = require('./order');
 const { riskGate } = require('../lib/risk');
 const { redeem } = require('../lib/ticket');
+const botspot = require('../lib/botspot');
 
 const BUY = new Set(['buy', 'long', 'enter_long']), SELL = new Set(['sell', 'short', 'enter_short']), CLOSE = new Set(['close', 'exit', 'flat', 'close_all']);
 
@@ -104,11 +106,22 @@ async function handler(req, res, deps = {}) {
   } else if (!same(sig.secret || req.headers['x-signal-secret'], cfg.signal.secret)) return send(res, 401, { error: 'Bad or missing signal secret.' });
   else if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN.' });
   const spot = sig.market === 'spot';
-  if (spot && !cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured.' });
+  if (spot && !cfg.spotConfigured && !(ticket && cfg.spot.key && cfg.spot.secret)) return send(res, 503, { error: 'Spot is not configured.' });
   const client = spot ? (deps.spot || createSpotClient(cfg)) : (deps.client || createClient(cfg));
   const tag = `${cfg.testnet ? 'DEMO' : 'LIVE'}${cfg.signal.dryRun ? ' · DRY RUN' : ''}`;
   const say = t => (deps.notify || notify)(cfg, `Patronos signal ${sig.id ? '#' + sig.id + ' ' : ''}· ${tag}\n${t}`);
   try {
+    if (ticket && spot) {
+      if (sig.action === 'check') {
+        const acc = await client.account(), u = (acc.balances || []).find(b => b.asset === 'USDT') || {};
+        return send(res, 200, { ok: true, market: 'spot', testnet: cfg.testnet, dryRun: cfg.signal.dryRun, canTrade: !!acc.canTrade, available: +u.free || 0 });
+      }
+      const symbol = normSymbol(sig.symbol);
+      if (!cfg.symbols.includes(symbol)) return send(res, 400, { error: `Symbol ${symbol || '(none)'} is not allowed.`, testnet: cfg.testnet });
+      const [code, out] = await botspot.run(sig, symbol, cfg, client);
+      await say(`Spot ${sig.action} ${symbol}: ${out.error || out.note || 'done'}`);
+      return send(res, code, out);
+    }
     if (ticket && sig.action === 'check') {
       const [bal, mode] = await Promise.all([client.balances(), client.positionMode()]);
       const u = (bal || []).find(b => b.asset === 'USDT') || {};
