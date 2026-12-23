@@ -922,9 +922,9 @@ label.set-r,button.set-r{cursor:pointer}
 .pl .p>header{margin:0 -12px 10px;padding:7px 12px;background:var(--hd);border-bottom:1px solid var(--rule);align-items:center;min-height:38px}
 .pl .p h2{font-size:12.5px;font-weight:600;letter-spacing:.01em}
 .pl .p h2::before{width:6px;height:6px;background:var(--amber);border-radius:1px}
-.pl .p.uimin-on,.pl #pPro.min{padding-bottom:0;padding-top:0}
-.pl .p.uimin-on>header,.pl #pPro.min>header{margin-bottom:0;border-bottom:0}
-.pl .p.uimin-on>header h2::before,.pl #pPro.min>header h2::before{background:var(--muted)}
+.pl body:not(.lite) .p.uimin-on,.pl #pPro.min{padding-bottom:0;padding-top:0}
+.pl body:not(.lite) .p.uimin-on>header,.pl #pPro.min>header{margin-bottom:0;border-bottom:0}
+.pl body:not(.lite) .p.uimin-on>header h2::before,.pl #pPro.min>header h2::before{background:var(--muted)}
 .pl .desk .p::after{display:none}.pl .desk .p:hover{border-color:var(--rule)}
 .pl .p.plhit{box-shadow:0 0 0 1px var(--amber)}
 .pl .cap{font-size:11.5px}
@@ -967,12 +967,12 @@ label.set-r,button.set-r{cursor:pointer}
 .p>header .uimin{order:99;margin-left:auto;align-self:center;font-family:var(--mono);line-height:1.2}
 .p>header .uimin:hover{border-color:var(--ink)}
 .p>header h2{cursor:pointer;user-select:none}
-.p.uimin-on{padding-top:9px;padding-bottom:9px}
-.p.uimin-on>:not(header){display:none!important}
-.p.uimin-on>header{margin-bottom:0;align-items:center}
-.p.uimin-on>header>:not(h2):not(.uimin){display:none!important}
-.p.uimin-on>header h2::before{background:var(--amber)}
-.p.uimin-on>header h2::after{content:"minimized";font-family:var(--mono);font-size:10.5px;font-weight:500;color:var(--muted);letter-spacing:.02em;margin-left:4px}
+body:not(.lite) .p.uimin-on{padding-top:9px;padding-bottom:9px}
+body:not(.lite) .p.uimin-on>:not(header){display:none!important}
+body:not(.lite) .p.uimin-on>header{margin-bottom:0;align-items:center}
+body:not(.lite) .p.uimin-on>header>:not(h2):not(.uimin){display:none!important}
+body:not(.lite) .p.uimin-on>header h2::before{background:var(--amber)}
+body:not(.lite) .p.uimin-on>header h2::after{content:"minimized";font-family:var(--mono);font-size:10.5px;font-weight:500;color:var(--muted);letter-spacing:.02em;margin-left:4px}
 .btn.uiall[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
 /* Pro chart: same folded look as the other panels */
 #pPro.min{padding-top:9px;padding-bottom:9px}
@@ -982,6 +982,91 @@ label.set-r,button.set-r{cursor:pointer}
 #pPro.min>header h2::before{background:var(--amber)}
 #pPro.min>header h2::after{content:"minimized";font-family:var(--mono);font-size:10.5px;font-weight:500;color:var(--muted);letter-spacing:.02em;margin-left:4px}
 </style><!--/ui:css-->
+<!--lt:css--><style id="ltCss">
+/* Patronos Lite: phone-first view (Beranda, Chart, Trade, Bot). Pro = the full desk. Active with <body class="lite">. */
+.ltbar,.lttabs,#ltHome,#ltBot{display:none}
+body.lite{background:var(--paper);background-image:none;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+body.lite .top,body.lite .ticker,body.lite .plrail,body.lite .pljump,body.lite .disc,body.lite .uimin{display:none!important}
+body.lite .ltbar{display:flex;max-width:none;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:30;padding:calc(10px + env(safe-area-inset-top,0px)) 20px 10px;background:color-mix(in srgb,var(--paper) 94%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ltbrand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;letter-spacing:-.01em;min-width:0}
+.ltbrand svg{width:19px;height:26px;color:var(--amber);flex:none}
+.ltright{display:flex;align-items:center;gap:8px}
+.ltseg{display:flex;border:1px solid var(--rule);border-radius:999px;padding:2px}
+.ltseg button{border:0;background:none;color:var(--muted);font:600 12px var(--sans);min-height:32px;padding:0 12px;border-radius:999px;cursor:pointer}
+.ltseg button[aria-pressed=true]{background:var(--ink);color:var(--paper);font-weight:700}
+.ltico{width:44px;height:44px;border-radius:999px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+body.lite .lttabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--panel) 96%,transparent);border-top:1px solid var(--rule);padding:0 8px env(safe-area-inset-bottom,0px);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.lttabs{justify-content:center}
+.lttabs button{flex:1;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0 10px;border:0;background:none;color:var(--muted);font:500 11.5px var(--sans);cursor:pointer;min-height:56px}
+.lttabs button[aria-current=page]{color:var(--amber);font-weight:700}
+.lttabs svg{width:22px;height:22px}
+/* the desk becomes one calm column, only the open tab's panels show */
+body.lite main.desk{display:flex!important;flex-direction:column;gap:24px;max-width:560px;margin:0 auto!important;padding:4px 20px 28px!important}
+body.lite main.desk>*{display:none!important}
+body.lite[data-ltab=home] main.desk>[data-lt~=home],body.lite[data-ltab=chart] main.desk>[data-lt~=chart],body.lite[data-ltab=trade] main.desk>[data-lt~=trade],body.lite[data-ltab=bot] main.desk>[data-lt~=bot]{display:block!important}
+body.lite main.desk>section.p{border-radius:10px}
+body.lite #ltHome,body.lite #ltBot{background:none;border:0;padding:0;order:-1}
+/* home */
+.lth-lbl{margin:0;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.lth-badge{font:600 11px var(--mono);border:1px solid var(--rule);border-radius:999px;padding:2px 8px;color:var(--ink)}
+.lth-nav{margin:6px 0 0;font:600 clamp(38px,11vw,52px)/1 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.lth-day{margin:8px 0 0;font:500 14px var(--mono)}
+.lth-day span{font-family:var(--sans);color:var(--muted)}
+.ltcard{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px;margin-top:24px}
+.ltrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ltbot-t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.ltbot-t i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.ltbot-t i.on{background:var(--up);box-shadow:0 0 0 4px color-mix(in srgb,var(--up) 20%,transparent)}
+.ltsub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.ltsw{width:52px;height:30px;border-radius:999px;border:0;background:var(--rule);position:relative;cursor:pointer;flex:none}
+.ltsw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
+.ltsw[aria-pressed=true]{background:var(--amber)}.ltsw[aria-pressed=true]::after{left:25px;background:var(--on-accent)}
+.ltgrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--rule);padding-top:12px;margin-top:14px}
+.ltgrid3 p{margin:0;font-size:11.5px;color:var(--muted)}.ltgrid3 b{display:block;margin-top:2px;font:600 13px var(--mono)}
+.ltsec{margin-top:28px}
+.ltsec>h2{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--rule);font-size:13px;font-weight:600;color:var(--muted)}
+.ltsec>h2 button{border:0;background:none;color:var(--amber);font:500 12.5px var(--sans);cursor:pointer;min-height:32px}
+.ltsec .livepos{display:flex;flex-direction:column;gap:8px}
+.ltsec .livepos .lp{width:100%}
+.ltgal{display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px 4px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.ltgal::-webkit-scrollbar{display:none}
+.ltart{flex:none;width:164px;scroll-snap-align:start;border:1px solid var(--rule);border-radius:10px;overflow:hidden;background:var(--panel);color:var(--ink);text-align:left;padding:0;cursor:pointer;font:inherit}
+.ltart .fr{height:100px;border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--paper) 70%,var(--panel))}
+.ltart svg{display:block;width:100%;height:100px}
+.ltart .cap2{padding:10px 12px 12px}
+.ltart b{font-size:14px}.ltart b span{color:var(--muted);font-weight:400}
+.ltart .pr{display:flex;justify-content:space-between;margin-top:4px;font:500 13px var(--mono)}
+/* bot tab hero */
+.ltk{margin:0;font-size:13px;color:var(--amber);font-weight:600}
+.lth1{margin:8px 0 0;font-size:clamp(30px,9vw,40px);line-height:1.05;font-weight:800;letter-spacing:-.025em}
+.ltlead{margin:10px 0 0;font-size:14.5px;color:var(--muted);max-width:420px}
+.ltbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.ltbtns button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);font:700 14px var(--sans);cursor:pointer}
+.ltbtns button.pri{background:var(--amber);border-color:var(--amber);color:var(--on-accent)}
+/* Pro top bar: way back to Lite */
+.ltpro{margin-right:2px}
+@media (prefers-reduced-motion:reduce){ .ltsw::after{transition:none} }
+
+/* generative + interactive layer */
+.lthero{position:relative;margin:-4px -20px 0;padding:22px 20px 26px;overflow:hidden;border-radius:0 0 18px 18px;isolation:isolate;touch-action:pan-y}
+.lthero>canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block}
+.lthero::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,transparent 55%,var(--paper))}
+.lth-hint{margin:14px 0 0;font-size:11.5px;color:var(--muted)}
+.lth-nav.flash{animation:ltflash .9s ease-out}
+@keyframes ltflash{from{color:var(--amber);text-shadow:0 0 24px color-mix(in srgb,var(--amber) 55%,transparent)}to{color:var(--ink);text-shadow:none}}
+body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ltin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.ltart{position:relative;transform-style:preserve-3d;transition:transform .25s ease,border-color .25s}
+.ltart.tilt{transition:none}
+.ltart .glare{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(160px circle at var(--gx,50%) var(--gy,50%),color-mix(in srgb,var(--amber) 22%,transparent),transparent 70%)}
+.ltart:hover .glare,.ltart.tilt .glare{opacity:1}
+.ltart:hover{border-color:color-mix(in srgb,var(--amber) 50%,var(--rule))}
+.ltart svg{animation:ltdraw 1.2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ltdraw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.ltripple{position:absolute;border-radius:50%;pointer-events:none;background:color-mix(in srgb,var(--amber) 35%,transparent);transform:scale(0);animation:ltrip .55s ease-out forwards}
+@keyframes ltrip{to{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){ .lth-nav.flash,body.lite main.desk.ltenter>[data-lt],.ltart svg,.ltripple{animation:none} .ltart{transition:none} }
+</style><!--/lt:css-->
 </head>
 <body>
 <!--mo:pre--><div class="mo-pre" id="moPre" aria-hidden="true"><div class="in"><div class="pct"><span id="moPct">0</span><small>%</small></div><div class="ln"><i id="moLn"></i></div><div class="lb"><span>Patronos</span><span id="moLb">Loading desk</span></div></div></div>
@@ -6021,6 +6106,9 @@ setInterval(tick,5000); setTimeout(()=>{ render(); tick(); },300); q('#btnView')
 new MutationObserver(()=>{ if(visible()&&!root.querySelector('.adv-chart')) { render(); tick(); } }).observe(q('#pAI'),{attributes:true,attributeFilter:['class']});
 })();
 /*/adv:js*/
+/*lt:js*/
+try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48).map(c=>c.c):null; } }; }catch(e){}
+/*/lt:js*/
 })();
 
 </script>
@@ -6309,5 +6397,235 @@ new MutationObserver(()=>{ if(visible()&&!root.querySelector('.adv-chart')) { re
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
 })();
 </script><!--/ui:js-->
+<!--lt:js--><script id="ltJs">
+// Patronos Lite: a calm phone view of the same desk. It only rearranges and mirrors the desk:
+// panels (chart, checklist, Trade, rulebook, Positions) are MOVED into tabs, so every handler,
+// order path and safety check stays exactly the desk's own. Pro = the full desk as before.
+(function(){
+  'use strict';
+  var q=function(s,r){ return (r||document).querySelector(s); };
+  var T=function(id,en){ return window.__obT?window.__obT(id,en):en; };
+  var KEY='patronos.view', TKEY='patronos.ltab';
+  var get=function(k,d){ try{ return localStorage.getItem(k)||d; }catch(e){ return d; } };
+  var put=function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} };
+  var desk=q('main.desk'); if(!desk) return;
+  var logo=(q('.top .mark svg')||{}).outerHTML||'';
+  var IC={
+    home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
+    chart:'<path d="M4 20V4M4 20h16M8 16v-5M12 16V7M16 16v-3M20 16V9"/>',
+    trade:'<path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4"/>',
+    bot:'<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>'
+  };
+  var svg=function(p){ return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'; };
+  var TABS=[['home',function(){return T('Beranda','Home');}],['chart',function(){return 'Chart';}],['trade',function(){return 'Trade';}],['bot',function(){return 'Bot';}]];
+
+  /* ---------- tag the desk's panels with the tab they belong to ---------- */
+  function sec(el){ return el&&el.closest('main.desk>section'); }
+  function tagPanels(){
+    var hero=sec(q('#livePos')), ck=sec(q('#checklist'));
+    if(hero) hero.setAttribute('data-lt','chart'); if(ck) ck.setAttribute('data-lt','chart');
+    var tr=q('#pTrade'); if(tr) tr.setAttribute('data-lt','trade');
+    var ru=q('#pRules'); if(ru) ru.setAttribute('data-lt','bot');
+    var po=q('#pPos'); if(po) po.setAttribute('data-lt','bot');
+  }
+
+  /* ---------- Lite header, home, bot hero, tab bar ---------- */
+  var bar=document.createElement('div'); bar.className='ltbar';
+  var tabs=document.createElement('nav'); tabs.className='lttabs';
+  var home=document.createElement('section'); home.id='ltHome'; home.setAttribute('data-lt','home');
+  var bot=document.createElement('section'); bot.id='ltBot'; bot.setAttribute('data-lt','bot');
+  function build(){
+    bar.innerHTML='<div class="ltbrand">'+logo+'<span>Patronos</span></div><div class="ltright"><div class="ltseg" role="group" aria-label="'+T('Versi aplikasi','App version')+'"><button type="button" data-v="lite" aria-pressed="true">Lite</button><button type="button" data-v="pro" aria-pressed="false">Pro</button></div><button type="button" class="ltico" id="ltSet" aria-label="'+T('Pengaturan','Settings')+'">'+svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')+'</button></div>';
+    tabs.setAttribute('aria-label',T('Navigasi utama','Main navigation'));
+    tabs.innerHTML=TABS.map(function(t){ return '<button type="button" data-t="'+t[0]+'">'+svg(IC[t[0]])+'<span>'+t[1]()+'</span></button>'; }).join('');
+    home.innerHTML='<div class="lthero"><canvas id="ltFx" aria-hidden="true"></canvas><p class="lth-lbl">'+T('Saldo akun','Account balance')+' <span class="lth-badge" id="ltAcct">PAPER</span></p>'+
+      '<p class="lth-nav" id="ltNav">—</p><p class="lth-day" id="ltDay">— <span>'+T('hari ini','today')+'</span></p><p class="lth-hint">'+T('Sentuh dan geser untuk menggerakkan arus pasar','Touch and drag to stir the market flow')+'</p></div>'+
+      '<div class="ltcard"><div class="ltrow"><div><div class="ltbot-t"><i id="ltDot"></i><span id="ltBotT">Bot</span></div><div class="ltsub" id="ltBotS"></div></div><button type="button" class="ltsw" id="ltSw" aria-pressed="false" aria-label="Bot"></button></div>'+
+      '<div class="ltgrid3"><div><p>'+T('Strategi','Strategy')+'</p><b id="ltStrat" style="font-family:var(--sans)">Day Trade</b></div><div><p>'+T('Posisi terbuka','Open positions')+'</p><b id="ltOpen">0</b></div><div><p>'+T('Hari ini','Today')+'</p><b id="ltDay2">—</b></div></div></div>'+
+      '<div class="ltsec"><h2><span>'+T('Posisi terbuka','Open positions')+'</span><button type="button" data-go="chart">'+T('Lihat di chart','View on chart')+'</button></h2><div id="ltPos" class="livepos"></div></div>'+
+      '<div class="ltsec"><h2><span>'+T('Pasar','Markets')+'</span><button type="button" data-go="chart">'+T('Buka chart','Open chart')+'</button></h2><div class="ltgal" id="ltGal"></div></div>';
+    bot.innerHTML='<p class="ltk">'+T('Strategi aktif','Active strategy')+'</p><h1 class="lth1" id="ltSName">Patronos Day Trade</h1>'+
+      '<p class="ltlead" id="ltSLead"></p><div class="ltbtns"><button type="button" class="pri" data-click="#sbBtn">'+T('Ubah strategi','Edit strategy')+'</button><button type="button" data-click="#btnRes">'+T('Hasil','Results')+'</button></div>';
+  }
+  function session(){
+    try{
+      var now=new Date(), ny=new Date(now.toLocaleString('en-US',{timeZone:'America/New_York'})), off=now-ny;
+      var a=new Date(ny); a.setHours(9,30,0,0); var b=new Date(ny); b.setHours(11,30,0,0);
+      var loc=T('id-ID','en-GB'), f=function(d){ return new Date(d.getTime()+off).toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'}); };
+      var tz=(new Date().toLocaleTimeString(loc,{timeZoneName:'short'}).split(' ').pop())||'';
+      return f(a).replace('.',':')+'–'+f(b).replace('.',':')+' '+tz;
+    }catch(e){ return ''; }
+  }
+  /* ---------- mirror the desk's live values ---------- */
+  var txt=function(s){ var e=q(s); return e?e.textContent.trim():''; };
+  var hist={};
+  function spark(s,col){
+    var d=window.__ltData, v=d&&d.closes?d.closes(s):null;
+    if(!v||v.length<2){ v=hist[s]||[]; }
+    if(!v||v.length<2) return '';
+    var lo=Math.min.apply(null,v), hi=Math.max.apply(null,v), n=v.length;
+    var pts=v.map(function(p,i){ return (i*160/(n-1)).toFixed(1)+','+(92-(p-lo)/((hi-lo)||1)*84).toFixed(1); }).join(' ');
+    return '<svg viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="'+pts+' 160,100 0,100" fill="'+col+'" fill-opacity="0.13"/><polyline points="'+pts+'" fill="none" stroke="'+col+'" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>';
+  }
+  function markets(){
+    var out=[], seen={};
+    Array.prototype.forEach.call(document.querySelectorAll('#tk>span'),function(sp){
+      var b=sp.querySelector('b'), c=sp.querySelector('span'); if(!b||!c) return; var s=b.textContent.trim(); if(seen[s]||s==='Feed') return; seen[s]=1;
+      var price=(sp.childNodes[1]&&sp.childNodes[1].textContent||'').trim(), ch=c.textContent.trim();
+      out.push({s:s,p:price,ch:ch,up:ch.charAt(0)!=='-'&&ch.charAt(0)!=='−'});
+      var num=parseFloat(price.replace(/,/g,'')); if(!isNaN(num)){ (hist[s]=hist[s]||[]).push(num); if(hist[s].length>60) hist[s].shift(); }
+    });
+    return out;
+  }
+  var lastGal='';
+  function refresh(){
+    if(!document.body.classList.contains('lite')) return;
+    var nav=q('#ltNav'); if(!nav) return;
+    var nv=txt('#hEq')||'—'; if(nav.textContent!==nv){ var was=nav.textContent; nav.textContent=nv; if(was!=='—'&&window.__ltFx) window.__ltFx.flash(); }
+    var day=txt('#hDay')||'—', dEl=q('#ltDay'); dEl.firstChild.nodeValue=day+' ';
+    var neg=/^[-−]/.test(day); dEl.style.color=day==='—'?'var(--muted)':neg?'var(--down)':'var(--up)';
+    var d2=q('#ltDay2'); d2.textContent=day; d2.style.color=dEl.style.color;
+    var acct=txt('#acctBadge'); q('#ltAcct').textContent=acct||'PAPER';
+    var ab=q('#autoBtn'), on=!!ab&&(ab.getAttribute('aria-pressed')==='true'||/on$/i.test(ab.textContent.trim()));
+    q('#ltSw').setAttribute('aria-pressed',String(on)); q('#ltSw').setAttribute('aria-label',on?T('Matikan bot','Turn bot off'):T('Nyalakan bot','Turn bot on'));
+    q('#ltDot').className=on?'on':''; q('#ltBotT').textContent=on?T('Bot aktif','Bot on'):T('Bot mati','Bot off');
+    var ses=session(); q('#ltBotS').textContent=(on?T('Menunggu setup','Waiting for a setup'):T('Tidak membuka posisi baru','Opens no new trades'))+(ses?' · '+T('sesi NY ','NY session ')+ses:'');
+    var lp=q('#livePos'), tgt=q('#ltPos');
+    if(lp){ var c=lp.cloneNode(true); c.removeAttribute('id'); Array.prototype.forEach.call(c.querySelectorAll('[id]'),function(x){ x.removeAttribute('id'); });
+      Array.prototype.forEach.call(c.querySelectorAll('button'),function(x){ x.setAttribute('tabindex','-1'); x.setAttribute('aria-hidden','true'); });
+      tgt.innerHTML=''; while(c.firstChild) tgt.appendChild(c.firstChild);
+      var n=lp.querySelectorAll('.lp').length; q('#ltOpen').textContent=String(n);
+      if(!n&&!tgt.textContent.trim()) tgt.innerHTML='<div class="lpnone">'+T('Belum ada posisi.','No open positions.')+'</div>'; }
+    var ms=markets(), html=ms.map(function(m){ var col=m.up?getComputedStyle(document.documentElement).getPropertyValue('--up').trim()||'#7DB86A':getComputedStyle(document.documentElement).getPropertyValue('--down').trim()||'#E2665D';
+      return '<button type="button" class="ltart" data-sym="'+m.s.replace(/[^A-Z0-9]/gi,'')+'"><div class="fr">'+spark(m.s,col)+'</div><div class="cap2"><b>'+m.s.replace(/[^A-Z0-9]/gi,'')+'<span> / USDT</span></b><div class="pr"><span>'+m.p.replace(/[<>&"]/g,'')+'</span><span style="color:'+col+'">'+m.ch.replace(/[<>&"]/g,'')+'</span></div></div></button>'; }).join('');
+    if(html!==lastGal){ lastGal=html; q('#ltGal').innerHTML=html; }
+    var sb=q('#sbBtn'); q('#ltSLead').textContent=T('Masuk otomatis saat semua syarat di checklist terpenuhi. Stop loss dan target ikut terkirim bersama order.','Enters automatically when every checklist rule is met. Stop loss and target go out with the order.');
+    var bb=bot.querySelector('[data-click="#sbBtn"]'); if(bb) bb.hidden=!sb;
+  }
+  /* ---------- switching ---------- */
+  function setTab(t,scroll){
+    document.body.setAttribute('data-ltab',t); put(TKEY,t);
+    Array.prototype.forEach.call(tabs.querySelectorAll('button'),function(b){ if(b.dataset.t===t) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+    if(scroll!==false) scrollTo(0,0);
+    desk.classList.remove('ltenter'); void desk.offsetWidth; desk.classList.add('ltenter');
+    setTimeout(function(){ try{ dispatchEvent(new Event('resize')); }catch(e){} },40);
+    refresh();
+  }
+  function setView(v){
+    var lite=v==='lite'; document.body.classList.toggle('lite',lite); put(KEY,v);
+    Array.prototype.forEach.call(document.querySelectorAll('.ltseg button'),function(b){ b.setAttribute('aria-pressed',String(b.dataset.v===v)); });
+    if(lite) setTab(get(TKEY,'home'),false); else document.body.removeAttribute('data-ltab');
+    setTimeout(function(){ try{ dispatchEvent(new Event('resize')); }catch(e){} },40);
+  }
+  function proSwitch(){
+    var tools=q('.top .tools'); if(!tools||q('#ltProSeg')) return;
+    var s=document.createElement('div'); s.className='ltseg ltpro'; s.id='ltProSeg'; s.setAttribute('role','group'); s.setAttribute('aria-label',T('Versi aplikasi','App version'));
+    s.innerHTML='<button type="button" data-v="lite" aria-pressed="false">Lite</button><button type="button" data-v="pro" aria-pressed="true">Pro</button>';
+    tools.insertBefore(s,tools.firstChild);
+  }
+  function init(){
+    build(); tagPanels();
+    document.body.insertBefore(bar,document.body.firstChild===null?null:q('header.top')||document.body.firstChild);
+    desk.insertBefore(bot,q('#pRules')||null); desk.insertBefore(home,desk.firstChild);
+    document.body.appendChild(tabs); proSwitch();
+    document.addEventListener('click',function(e){
+      var v=e.target.closest('.ltseg [data-v]'); if(v){ setView(v.dataset.v); return; }
+      var t=e.target.closest('.lttabs [data-t]'); if(t){ setTab(t.dataset.t); return; }
+      var g=e.target.closest('#ltHome [data-go]'); if(g){ setTab(g.dataset.go); return; }
+      var a=e.target.closest('#ltHome .ltart'); if(a){ var st=q('#symTabs [data-s="'+a.dataset.sym+'"]')||Array.prototype.find.call(document.querySelectorAll('#symTabs button'),function(x){ return x.textContent.trim().indexOf(a.dataset.sym)===0; }); if(st) st.click(); setTab('chart'); return; }
+      if(e.target.closest('#ltSw')){ var ab=q('#autoBtn'); if(ab) ab.click(); setTimeout(refresh,60); return; }
+      if(e.target.closest('#ltSet')){ var sb=q('#setBtn'); if(sb) sb.click(); return; }
+      var c=e.target.closest('#ltBot [data-click]'); if(c){ var x=q(c.dataset.click); if(x) x.click(); }
+    });
+    setView(get(KEY,'lite'));
+    setInterval(refresh,1500);
+    new MutationObserver(function(){ tagPanels(); }).observe(desk,{childList:true});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(init,0); }); else setTimeout(init,0);
+})();
+
+// Lite generative layer: a flow field of light behind the balance that follows touch and the market,
+// 3D tilt + glare on the market cards, ripples on taps. All off under reduced motion; paused when hidden.
+(function(){
+  'use strict';
+  var RM=matchMedia('(prefers-reduced-motion: reduce)');
+  var cv,cx,W=0,H=0,dpr=1,parts=[],run=false,raf=0,t=0,px=-1,py=-1,pull=0,flashT=0;
+  var col=function(n,d){ return (getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim())||d; };
+  function hex2(c){ var m=/^#?([0-9a-f]{6})$/i.exec(c); if(!m) return [227,161,64]; var v=parseInt(m[1],16); return [v>>16&255,v>>8&255,v&255]; }
+  function mood(){ // up day = greener flow, down day = warmer/red, flat = amber; bot off = slower
+    var d=(document.getElementById('ltDay')||{}).textContent||'', ab=document.getElementById('autoBtn');
+    var on=!!ab&&(ab.getAttribute('aria-pressed')==='true'||/on$/i.test(ab.textContent.trim()));
+    var c=/^[+]\$?[1-9]/.test(d.trim())?col('up','#7DB86A'):/^[-−]/.test(d.trim())?col('down','#E2665D'):col('amber','#E3A140');
+    return {rgb:hex2(c),speed:on?1:0.45};
+  }
+  function size(){ if(!cv) return; var r=cv.getBoundingClientRect(); dpr=Math.min(devicePixelRatio||1,2); W=r.width; H=r.height; cv.width=Math.max(1,W*dpr); cv.height=Math.max(1,H*dpr); cx.setTransform(dpr,0,0,dpr,0,0); seed(); }
+  function seed(){ parts=[]; var n=Math.round(Math.min(160,Math.max(60,W*H/2200))); for(var i=0;i<n;i++) parts.push({x:Math.random()*W,y:Math.random()*H,a:Math.random()*6.28,l:Math.random()*200}); }
+  // smooth pseudo-noise from a few sines: cheap, no library
+  function field(x,y,tt){ return Math.sin(x*0.011+tt*0.6)*1.3+Math.cos(y*0.013-tt*0.45)*1.1+Math.sin((x+y)*0.006+tt*0.3); }
+  function frame(){
+    if(!run) return; raf=requestAnimationFrame(frame);
+    var m=mood(), c=m.rgb; t+=0.008*m.speed;
+    cx.globalCompositeOperation='source-over'; cx.fillStyle='rgba(0,0,0,0.075)';
+    var bg=col('paper','#000'); if(bg.toLowerCase()!=='#000000'&&bg!=='#000'){ var b=hex2(bg); cx.fillStyle='rgba('+b[0]+','+b[1]+','+b[2]+',0.09)'; }
+    cx.fillRect(0,0,W,H);
+    cx.globalCompositeOperation='lighter'; cx.lineWidth=1.1;
+    var fl=flashT>0?(flashT--,1.8):1;
+    for(var i=0;i<parts.length;i++){
+      var p=parts[i], a=field(p.x,p.y,t), vx=Math.cos(a)*1.1*m.speed*fl, vy=Math.sin(a)*0.8*m.speed*fl;
+      if(px>=0&&pull>0){ var dx=px-p.x, dy=py-p.y, d=Math.sqrt(dx*dx+dy*dy)+1; if(d<160){ var f=pull*(1-d/160)*2.2; vx+=dy/d*f+dx/d*f*0.25; vy+=-dx/d*f+dy/d*f*0.25; } }
+      var nx=p.x+vx, ny=p.y+vy, al=0.16+0.30*Math.min(1,p.l/80);
+      cx.strokeStyle='rgba('+c[0]+','+c[1]+','+c[2]+','+al.toFixed(3)+')';
+      cx.beginPath(); cx.moveTo(p.x,p.y); cx.lineTo(nx,ny); cx.stroke();
+      p.x=nx; p.y=ny; p.l-=1;
+      if(p.l<0||nx<-10||nx>W+10||ny<-10||ny>H+10){ p.x=Math.random()*W; p.y=Math.random()*H; p.l=80+Math.random()*160; }
+    }
+    pull*=0.96;
+  }
+  function still(){ // reduced motion: one calm frame, no movement
+    if(!cx) return; cx.clearRect(0,0,W,H); var c=mood().rgb; cx.lineWidth=1;
+    for(var i=0;i<parts.length;i++){ var p=parts[i], x=p.x, y=p.y; cx.strokeStyle='rgba('+c[0]+','+c[1]+','+c[2]+',0.14)'; cx.beginPath(); cx.moveTo(x,y);
+      for(var k=0;k<14;k++){ var a=field(x,y,0); x+=Math.cos(a)*3; y+=Math.sin(a)*2.2; cx.lineTo(x,y); } cx.stroke(); }
+  }
+  function visible(){ return document.body.classList.contains('lite')&&document.body.getAttribute('data-ltab')==='home'&&!document.hidden; }
+  function sync(){
+    var want=visible()&&!RM.matches;
+    if(want&&!run){ run=true; size(); raf=requestAnimationFrame(frame); }
+    else if(!want&&run){ run=false; cancelAnimationFrame(raf); }
+    if(visible()&&RM.matches){ size(); still(); }
+  }
+  function attach(){
+    cv=document.getElementById('ltFx'); if(!cv) return false; cx=cv.getContext('2d');
+    var hero=cv.parentNode;
+    var mv=function(e){ var r=cv.getBoundingClientRect(), pt=e.touches?e.touches[0]:e; px=pt.clientX-r.left; py=pt.clientY-r.top; pull=Math.min(1.6,pull+0.25); };
+    hero.addEventListener('pointermove',mv,{passive:true}); hero.addEventListener('touchmove',mv,{passive:true});
+    hero.addEventListener('pointerdown',function(e){ mv(e); pull=1.6; },{passive:true});
+    hero.addEventListener('pointerleave',function(){ px=py=-1; });
+    addEventListener('resize',function(){ if(run||RM.matches) size(); if(RM.matches&&visible()) still(); });
+    document.addEventListener('visibilitychange',sync);
+    RM.addEventListener&&RM.addEventListener('change',sync);
+    new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class','data-ltab']});
+    sync(); return true;
+  }
+  // card tilt + glare
+  document.addEventListener('pointermove',function(e){
+    var a=e.target.closest&&e.target.closest('.ltart'); if(!a||RM.matches) return;
+    var r=a.getBoundingClientRect(), x=(e.clientX-r.left)/r.width, y=(e.clientY-r.top)/r.height;
+    if(!a.querySelector('.glare')){ var g=document.createElement('span'); g.className='glare'; a.appendChild(g); }
+    a.classList.add('tilt'); a.style.transform='perspective(600px) rotateY('+((x-.5)*10).toFixed(2)+'deg) rotateX('+((.5-y)*10).toFixed(2)+'deg) translateZ(0)';
+    a.style.setProperty('--gx',(x*100).toFixed(1)+'%'); a.style.setProperty('--gy',(y*100).toFixed(1)+'%');
+  },{passive:true});
+  document.addEventListener('pointerout',function(e){ var a=e.target.closest&&e.target.closest('.ltart'); if(a&&!a.contains(e.relatedTarget)){ a.classList.remove('tilt'); a.style.transform=''; } });
+  // ripples on Lite buttons
+  document.addEventListener('pointerdown',function(e){
+    if(RM.matches||!document.body.classList.contains('lite')) return;
+    var b=e.target.closest&&e.target.closest('.lttabs button,.ltbtns button,.ltart,.ltsec h2 button'); if(!b) return;
+    var r=b.getBoundingClientRect(), s=Math.max(r.width,r.height)*2, sp=document.createElement('span');
+    sp.className='ltripple'; sp.style.width=sp.style.height=s+'px'; sp.style.left=(e.clientX-r.left-s/2)+'px'; sp.style.top=(e.clientY-r.top-s/2)+'px';
+    if(getComputedStyle(b).position==='static') b.style.position='relative'; b.style.overflow='hidden'; b.appendChild(sp); setTimeout(function(){ sp.remove(); },600);
+  },{passive:true});
+  window.__ltFx={ flash:function(){ flashT=40; var n=document.getElementById('ltNav'); if(n&&!RM.matches){ n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); } } };
+  var tries=0; (function wait(){ if(attach()) return; if(++tries<40) setTimeout(wait,250); })();
+})();
+</script><!--/lt:js-->
 </body>
 </html>

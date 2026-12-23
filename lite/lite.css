@@ -1,0 +1,83 @@
+/* Patronos Lite: phone-first view (Beranda, Chart, Trade, Bot). Pro = the full desk. Active with <body class="lite">. */
+.ltbar,.lttabs,#ltHome,#ltBot{display:none}
+body.lite{background:var(--paper);background-image:none;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+body.lite .top,body.lite .ticker,body.lite .plrail,body.lite .pljump,body.lite .disc,body.lite .uimin{display:none!important}
+body.lite .ltbar{display:flex;max-width:none;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:30;padding:calc(10px + env(safe-area-inset-top,0px)) 20px 10px;background:color-mix(in srgb,var(--paper) 94%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ltbrand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;letter-spacing:-.01em;min-width:0}
+.ltbrand svg{width:19px;height:26px;color:var(--amber);flex:none}
+.ltright{display:flex;align-items:center;gap:8px}
+.ltseg{display:flex;border:1px solid var(--rule);border-radius:999px;padding:2px}
+.ltseg button{border:0;background:none;color:var(--muted);font:600 12px var(--sans);min-height:32px;padding:0 12px;border-radius:999px;cursor:pointer}
+.ltseg button[aria-pressed=true]{background:var(--ink);color:var(--paper);font-weight:700}
+.ltico{width:44px;height:44px;border-radius:999px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+body.lite .lttabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--panel) 96%,transparent);border-top:1px solid var(--rule);padding:0 8px env(safe-area-inset-bottom,0px);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.lttabs{justify-content:center}
+.lttabs button{flex:1;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0 10px;border:0;background:none;color:var(--muted);font:500 11.5px var(--sans);cursor:pointer;min-height:56px}
+.lttabs button[aria-current=page]{color:var(--amber);font-weight:700}
+.lttabs svg{width:22px;height:22px}
+/* the desk becomes one calm column, only the open tab's panels show */
+body.lite main.desk{display:flex!important;flex-direction:column;gap:24px;max-width:560px;margin:0 auto!important;padding:4px 20px 28px!important}
+body.lite main.desk>*{display:none!important}
+body.lite[data-ltab=home] main.desk>[data-lt~=home],body.lite[data-ltab=chart] main.desk>[data-lt~=chart],body.lite[data-ltab=trade] main.desk>[data-lt~=trade],body.lite[data-ltab=bot] main.desk>[data-lt~=bot]{display:block!important}
+body.lite main.desk>section.p{border-radius:10px}
+body.lite #ltHome,body.lite #ltBot{background:none;border:0;padding:0;order:-1}
+/* home */
+.lth-lbl{margin:0;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.lth-badge{font:600 11px var(--mono);border:1px solid var(--rule);border-radius:999px;padding:2px 8px;color:var(--ink)}
+.lth-nav{margin:6px 0 0;font:600 clamp(38px,11vw,52px)/1 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.lth-day{margin:8px 0 0;font:500 14px var(--mono)}
+.lth-day span{font-family:var(--sans);color:var(--muted)}
+.ltcard{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px;margin-top:24px}
+.ltrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ltbot-t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.ltbot-t i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.ltbot-t i.on{background:var(--up);box-shadow:0 0 0 4px color-mix(in srgb,var(--up) 20%,transparent)}
+.ltsub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.ltsw{width:52px;height:30px;border-radius:999px;border:0;background:var(--rule);position:relative;cursor:pointer;flex:none}
+.ltsw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
+.ltsw[aria-pressed=true]{background:var(--amber)}.ltsw[aria-pressed=true]::after{left:25px;background:var(--on-accent)}
+.ltgrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--rule);padding-top:12px;margin-top:14px}
+.ltgrid3 p{margin:0;font-size:11.5px;color:var(--muted)}.ltgrid3 b{display:block;margin-top:2px;font:600 13px var(--mono)}
+.ltsec{margin-top:28px}
+.ltsec>h2{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--rule);font-size:13px;font-weight:600;color:var(--muted)}
+.ltsec>h2 button{border:0;background:none;color:var(--amber);font:500 12.5px var(--sans);cursor:pointer;min-height:32px}
+.ltsec .livepos{display:flex;flex-direction:column;gap:8px}
+.ltsec .livepos .lp{width:100%}
+.ltgal{display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px 4px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.ltgal::-webkit-scrollbar{display:none}
+.ltart{flex:none;width:164px;scroll-snap-align:start;border:1px solid var(--rule);border-radius:10px;overflow:hidden;background:var(--panel);color:var(--ink);text-align:left;padding:0;cursor:pointer;font:inherit}
+.ltart .fr{height:100px;border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--paper) 70%,var(--panel))}
+.ltart svg{display:block;width:100%;height:100px}
+.ltart .cap2{padding:10px 12px 12px}
+.ltart b{font-size:14px}.ltart b span{color:var(--muted);font-weight:400}
+.ltart .pr{display:flex;justify-content:space-between;margin-top:4px;font:500 13px var(--mono)}
+/* bot tab hero */
+.ltk{margin:0;font-size:13px;color:var(--amber);font-weight:600}
+.lth1{margin:8px 0 0;font-size:clamp(30px,9vw,40px);line-height:1.05;font-weight:800;letter-spacing:-.025em}
+.ltlead{margin:10px 0 0;font-size:14.5px;color:var(--muted);max-width:420px}
+.ltbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.ltbtns button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);font:700 14px var(--sans);cursor:pointer}
+.ltbtns button.pri{background:var(--amber);border-color:var(--amber);color:var(--on-accent)}
+/* Pro top bar: way back to Lite */
+.ltpro{margin-right:2px}
+@media (prefers-reduced-motion:reduce){ .ltsw::after{transition:none} }
+
+/* generative + interactive layer */
+.lthero{position:relative;margin:-4px -20px 0;padding:22px 20px 26px;overflow:hidden;border-radius:0 0 18px 18px;isolation:isolate;touch-action:pan-y}
+.lthero>canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block}
+.lthero::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,transparent 55%,var(--paper))}
+.lth-hint{margin:14px 0 0;font-size:11.5px;color:var(--muted)}
+.lth-nav.flash{animation:ltflash .9s ease-out}
+@keyframes ltflash{from{color:var(--amber);text-shadow:0 0 24px color-mix(in srgb,var(--amber) 55%,transparent)}to{color:var(--ink);text-shadow:none}}
+body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ltin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.ltart{position:relative;transform-style:preserve-3d;transition:transform .25s ease,border-color .25s}
+.ltart.tilt{transition:none}
+.ltart .glare{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(160px circle at var(--gx,50%) var(--gy,50%),color-mix(in srgb,var(--amber) 22%,transparent),transparent 70%)}
+.ltart:hover .glare,.ltart.tilt .glare{opacity:1}
+.ltart:hover{border-color:color-mix(in srgb,var(--amber) 50%,var(--rule))}
+.ltart svg{animation:ltdraw 1.2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ltdraw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.ltripple{position:absolute;border-radius:50%;pointer-events:none;background:color-mix(in srgb,var(--amber) 35%,transparent);transform:scale(0);animation:ltrip .55s ease-out forwards}
+@keyframes ltrip{to{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){ .lth-nav.flash,body.lite main.desk.ltenter>[data-lt],.ltart svg,.ltripple{animation:none} .ltart{transition:none} }

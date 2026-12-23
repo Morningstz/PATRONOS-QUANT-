@@ -35,9 +35,9 @@
 .pl .p>header{margin:0 -12px 10px;padding:7px 12px;background:var(--hd);border-bottom:1px solid var(--rule);align-items:center;min-height:38px}
 .pl .p h2{font-size:12.5px;font-weight:600;letter-spacing:.01em}
 .pl .p h2::before{width:6px;height:6px;background:var(--amber);border-radius:1px}
-.pl .p.uimin-on,.pl #pPro.min{padding-bottom:0;padding-top:0}
-.pl .p.uimin-on>header,.pl #pPro.min>header{margin-bottom:0;border-bottom:0}
-.pl .p.uimin-on>header h2::before,.pl #pPro.min>header h2::before{background:var(--muted)}
+.pl body:not(.lite) .p.uimin-on,.pl #pPro.min{padding-bottom:0;padding-top:0}
+.pl body:not(.lite) .p.uimin-on>header,.pl #pPro.min>header{margin-bottom:0;border-bottom:0}
+.pl body:not(.lite) .p.uimin-on>header h2::before,.pl #pPro.min>header h2::before{background:var(--muted)}
 .pl .desk .p::after{display:none}.pl .desk .p:hover{border-color:var(--rule)}
 .pl .p.plhit{box-shadow:0 0 0 1px var(--amber)}
 .pl .cap{font-size:11.5px}
