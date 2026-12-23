@@ -6107,7 +6107,7 @@ new MutationObserver(()=>{ if(visible()&&!root.querySelector('.adv-chart')) { re
 })();
 /*/adv:js*/
 /*lt:js*/
-try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48).map(c=>c.c):null; } }; }catch(e){}
+try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48).map(c=>c.c):null; }, hours:()=>S.nyOnly!==false?'ny':S.hoursMode==='sessions'?'sess:'+(typeof sessText==='function'?sessText():''):'any' }; }catch(e){}
 /*/lt:js*/
 })();
 
@@ -6489,7 +6489,9 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     var ab=q('#autoBtn'), on=!!ab&&(ab.getAttribute('aria-pressed')==='true'||/on$/i.test(ab.textContent.trim()));
     q('#ltSw').setAttribute('aria-pressed',String(on)); q('#ltSw').setAttribute('aria-label',on?T('Matikan bot','Turn bot off'):T('Nyalakan bot','Turn bot on'));
     q('#ltDot').className=on?'on':''; q('#ltBotT').textContent=on?T('Bot aktif','Bot on'):T('Bot mati','Bot off');
-    var ses=session(); q('#ltBotS').textContent=(on?T('Menunggu setup','Waiting for a setup'):T('Tidak membuka posisi baru','Opens no new trades'))+(ses?' · '+T('sesi NY ','NY session ')+ses:'');
+    var hm='ny'; try{ hm=window.__ltData&&window.__ltData.hours?window.__ltData.hours():'ny'; }catch(e){}
+    var ses=hm==='ny'?session():'', when=hm==='any'?T('scan 24 jam','scans 24 hours'):hm.indexOf('sess:')===0?T('jam pilihan ','your hours ')+hm.slice(5):(ses?T('sesi NY ','NY session ')+ses:'');
+    q('#ltBotS').textContent=(on?T('Menunggu setup','Waiting for a setup'):T('Tidak membuka posisi baru','Opens no new trades'))+(when?' · '+when:'');
     var lp=q('#livePos'), tgt=q('#ltPos');
     if(lp){ var c=lp.cloneNode(true); c.removeAttribute('id'); Array.prototype.forEach.call(c.querySelectorAll('[id]'),function(x){ x.removeAttribute('id'); });
       Array.prototype.forEach.call(c.querySelectorAll('button'),function(x){ x.setAttribute('tabindex','-1'); x.setAttribute('aria-hidden','true'); });
