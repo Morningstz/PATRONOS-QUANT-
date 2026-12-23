@@ -2,12 +2,12 @@
 //   node research/gold.mjs
 // Step 1, choosing: rule families run on PAXG (tokenised gold, Binance spot), Sep 2020 to 10 Dec 2025. XAUUSDT did not exist yet.
 // Step 2, checking: the same rules on XAUUSDT itself, 11 Dec 2025 to the end of the archive, with real funding.
-// Step 3: the chosen rule through the bot's own code (bot/gold.mjs) on 5m candles, as the server runs it.
+// This picked the first gold rule (4h pullback). The bot now runs the busier 2h breakout: research/gold-often.mjs.
 // Costs: 0.10% per round trip (market in and out). When stop and target fall in one candle, the stop counts.
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 import { aggregateTf, emaSeries, normSpec, backtestSpec } from '../bot/spec.mjs';
-import { stepGold, GOLD } from '../bot/gold.mjs';
+import { GOLD } from '../bot/gold.mjs';
 const dir = new URL('./data/', import.meta.url); mkdirSync(dir, { recursive: true });
 const M15 = 9e5, H = 36e5, CUT = Date.UTC(2025, 11, 11), S3 = 'https://s3-ap-northeast-1.amazonaws.com/data.binance.vision';
 const pool = async (n, jobs) => { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < jobs.length) { const k = i++; out[k] = await jobs[k](); } })); return out; };
@@ -72,18 +72,14 @@ rows.sort((p, q) => q.a.t - p.a.t);
 let okA = 0, okB = 0, N = 0; for (const [f, s] of [[10, 30], [15, 40], [20, 50], [25, 60], [30, 80]]) for (const st of [1.5, 2, 2.5]) for (const rr of [2, 3, 4]) { N++; okA += sum(train('4h', pullback(f, s, st), { rr })).R > 0; okB += sum(test('4h', pullback(f, s, st), { rr })).R > 0; }
 const ci = T => { let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, m = []; for (let i = 0; i < 5000; i++) { let a = 0; for (let j = 0; j < T.length; j++) a += T[Math.floor(rnd() * T.length)].R; m.push(a / T.length); } m.sort((a, b) => a - b); return `${m[125].toFixed(2)} to ${m[4875].toFixed(2)}`; };
 const A = train('4h', pullback(20, 50, 2), { rr: 3 }), B = test('4h', pullback(20, 50, 2), { rr: 3 });
-// the bot's own code on 5m candles
-const h4 = aggregateTf(x5, 3e5, 4 * H), start = h4[250].t, ctx = { marginUsd: 100, lev: 20, maxRiskUsd: 200 };
-const live = stepGold(x5, h4, { engine: 'gold', lastT: start - 1, pos: null }, ctx), L = live.closed.map(t => ({ ...t, R: t.R - paid(t.opened, t.t, t.dir) * t.entry / Math.abs(t.entry - t.sl0) })), stop = live.closed.map(t => Math.abs(t.entry - t.sl0) / t.entry).sort((a, b) => a - b);
-let streak = 0, worst = 0; for (const t of L) { streak = t.R < 0 ? streak + 1 : 0; worst = Math.max(worst, streak); }
 const old = Object.entries({ 'Day Trade 5m · 1h, 24 hours (the coins\' rule)': { tf: '5m', hours: 'any' }, 'Pullback 15m + trend filter': { tf: '15m', hours: 'any', entry: { type: 'pullback' }, regime: { on: true } }, 'Breakout 15m + trend + 4H filter': { tf: '15m', hours: 'any', entry: { type: 'breakout' }, regime: { on: true }, mtf: { on: true } } })
   .map(([k, s]) => `| ${k} | ${cell(sum(backtestSpec(s.tf === '5m' ? x5 : x15, D.XAU['1h'], normSpec(s), { riskUsd: 100 })))} |`);
 const d = t => new Date(t).toISOString().slice(0, 10), y = {}; for (const t of A) { const k = d(t.t).slice(0, 4); y[k] = (y[k] || 0) + t.R; }
 const line = (n, T) => `| ${n} | ${cell(sum(T))} |`, head = '| Trades | Win | Total R | Max DD |', md = [
-  '# Gold (XAUUSDT) for the 24/7 bot', '', `Chosen on PAXG ${d(paxg[0].t)} → 2025-12-10, checked on XAUUSDT futures ${d(x5[0].t)} → ${d(x5.at(-1).t)}. 0.10% cost per round trip; real funding on XAUUSDT. The first 250 candles only warm up the averages.`, '',
-  '## Chosen: 4h trend pullback, long and short, 2 ATR stop, 3R target', '', `| ${head}`, '|---|---|---|---|---|', line('PAXG, 5 years', A), line('PAXG long', A.filter(t => t.d > 0)), line('PAXG short', A.filter(t => t.d < 0)), line('XAUUSDT, 1 year', B), line('XAUUSDT long', B.filter(t => t.d > 0)), line('XAUUSDT short', B.filter(t => t.d < 0)), line("XAUUSDT, the bot's own code on 5m candles", L), '',
+  '# Gold (XAUUSDT) for the 24/7 bot', '', 'The first gold rule. The bot now runs a busier one: gold-often-results.md.', '', `Chosen on PAXG ${d(paxg[0].t)} → 2025-12-10, checked on XAUUSDT futures ${d(x5[0].t)} → ${d(x5.at(-1).t)}. 0.10% cost per round trip; real funding on XAUUSDT. The first 250 candles only warm up the averages.`, '',
+  '## Chosen: 4h trend pullback, long and short, 2 ATR stop, 3R target', '', `| ${head}`, '|---|---|---|---|---|', line('PAXG, 5 years', A), line('PAXG long', A.filter(t => t.d > 0)), line('PAXG short', A.filter(t => t.d < 0)), line('XAUUSDT, 1 year', B), line('XAUUSDT long', B.filter(t => t.d > 0)), line('XAUUSDT short', B.filter(t => t.d < 0)), '',
   `- PAXG per year: ${Object.entries(y).map(([k, v]) => `${k} ${f1(v)}R`).join(', ')}.`, `- Average per trade, 95% range: PAXG ${ci(A)}R, XAUUSDT ${ci(B)}R. The PAXG range includes zero, so five years do not prove an edge.`,
-  `- ${N} nearby settings (EMA 10/30 to 30/80, stop 1.5 to 2.5 ATR, target 2 to 4R): ${okA} made money on PAXG, ${okB} on XAUUSDT.`, `- Bot code: longest losing streak ${worst}; stop distance ${(stop[0] * 100).toFixed(1)}% to ${(stop.at(-1) * 100).toFixed(1)}%, middle ${(stop[stop.length >> 1] * 100).toFixed(1)}%.`,
+  `- ${N} nearby settings (EMA 10/30 to 30/80, stop 1.5 to 2.5 ATR, target 2 to 4R): ${okA} made money on PAXG, ${okB} on XAUUSDT.`,
   '- Ranked on PAXG alone, the long-only version came first. Both directions was preferred by judgement: gold rose through most of those five years, which flatters long only, and the bot should also work when gold falls. That preference was made with the XAUUSDT results in view, so the XAUUSDT line is not a clean out-of-sample test.', '',
   '## Every rule tried, ranked on PAXG', '', '| Rule | Chart | PAXG trades | Win | Total R | Max DD | XAUUSDT trades | Win | Total R | Max DD |', '|---|---|---|---|---|---|---|---|---|---|', ...rows.map(r => `| ${r.n} | ${r.tf} | ${cell(r.a)} | ${cell(r.b)} |`), '',
   "## The bot's crypto rules on XAUUSDT (0.07% fees, no funding)", '', `| ${head}`, '|---|---|---|---|---|', ...old, ''];

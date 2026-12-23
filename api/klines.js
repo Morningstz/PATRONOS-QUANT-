@@ -5,7 +5,7 @@
    Returns [[openTime, open, high, low, close, volume, takerBuyVolume], ...] oldest first (closed candles only). No keys involved. */
 const { send } = require('../lib/http');
 
-const MS = { '1m': 6e4, '3m': 18e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 };
+const MS = { '1m': 6e4, '3m': 18e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 72e5, '4h': 144e5, '1d': 864e5 };
 const BASE = 'https://data-api.binance.vision/api/v3/klines';
 
 const FUTURES = ['https://fapi.binance.com/fapi/v1/klines', 'https://demo-fapi.binance.com/fapi/v1/klines'];

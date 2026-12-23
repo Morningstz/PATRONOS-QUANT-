@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
   await Promise.all([...need].map(async (k) => { const [s, tf] = k.split('|');
     try { candles[k] = await klines(s, tf, tf === '1h' || tf === '15m' ? 1000 : 401); } catch (e) { candles[k] = { err: String((e as Error).message || e) }; } }));
   let gold: any = null;
-  if (cfgs.some((c) => c.strategy?.gold?.on === true)) try { const [m5, h4] = await Promise.all([goldKlines('5m', 401, 2), goldKlines('4h', 701, 116)]); gold = { m5, h4 }; } catch (e) { gold = { err: String((e as Error).message || e) }; }
+  if (cfgs.some((c) => c.strategy?.gold?.on === true)) try { const [m5, h2] = await Promise.all([goldKlines('5m', 401, 2), goldKlines('2h', 1500, 124)]); gold = { m5, h2 }; } catch (e) { gold = { err: String((e as Error).message || e) }; }
 
   const report: unknown[] = [];
   for (const cfg of cfgs) {
@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
       const mode = toEx ? 'Paper + Binance' : 'Paper';
       for (const s of [...cfg.symbols as string[], ...(spec?.gold.on ? [GOLD.sym] : [])]) {
         const isGold = s === GOLD.sym; if (isGold && !gold?.m5) { notes.push(`${s}: ${gold?.err || 'no data'}`); continue; }
-        const etf = spec ? spec.tf : '5m', cs = isGold ? gold.m5 : candles[`${s}|${etf}`], h = isGold ? gold.h4 : candles[`${s}|${ctxTf(etf)}`];
+        const etf = spec ? spec.tf : '5m', cs = isGold ? gold.m5 : candles[`${s}|${etf}`], h = isGold ? gold.h2 : candles[`${s}|${ctxTf(etf)}`];
         if (!Array.isArray(cs) || !Array.isArray(h)) { notes.push(`${s}: ${(cs as any)?.err || (h as any)?.err || 'no data'}`); continue; }
         const lev = isGold ? spec!.gold.lev : set[`${s}USDT`]?.leverage || Number(cfg.leverage) || 5, marginType = set[`${s}USDT`]?.marginType || spec?.fut.margin || 'ISOLATED';
         let prev = states?.find((x) => x.symbol === s)?.state || null;

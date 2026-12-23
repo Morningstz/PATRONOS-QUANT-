@@ -1,5 +1,7 @@
 # Gold (XAUUSDT) for the 24/7 bot
 
+The first gold rule. The bot now runs a busier one: gold-often-results.md.
+
 Chosen on PAXG 2020-09-01 → 2025-12-10, checked on XAUUSDT futures 2025-12-11 → 2026-12-21. 0.10% cost per round trip; real funding on XAUUSDT. The first 250 candles only warm up the averages.
 
 ## Chosen: 4h trend pullback, long and short, 2 ATR stop, 3R target
@@ -12,12 +14,10 @@ Chosen on PAXG 2020-09-01 → 2025-12-10, checked on XAUUSDT futures 2025-12-11 
 | XAUUSDT, 1 year | 29 | 48% | +27.7 | 3 |
 | XAUUSDT long | 11 | 36% | +5.0 | 3 |
 | XAUUSDT short | 18 | 56% | +22.7 | 2 |
-| XAUUSDT, the bot's own code on 5m candles | 29 | 48% | +27.8 | 3 |
 
 - PAXG per year: 2020 +0.5R, 2021 -13.6R, 2022 +7.9R, 2023 +1.6R, 2024 +15.4R, 2025 +5.8R.
 - Average per trade, 95% range: PAXG -0.16 to 0.50R, XAUUSDT 0.25 to 1.68R. The PAXG range includes zero, so five years do not prove an edge.
 - 45 nearby settings (EMA 10/30 to 30/80, stop 1.5 to 2.5 ATR, target 2 to 4R): 44 made money on PAXG, 44 on XAUUSDT.
-- Bot code: longest losing streak 3; stop distance 0.9% to 4.0%, middle 1.5%.
 - Ranked on PAXG alone, the long-only version came first. Both directions was preferred by judgement: gold rose through most of those five years, which flatters long only, and the bot should also work when gold falls. That preference was made with the XAUUSDT results in view, so the XAUUSDT line is not a clean out-of-sample test.
 
 ## Every rule tried, ranked on PAXG
