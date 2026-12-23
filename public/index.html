@@ -1066,6 +1066,11 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
 .ltripple{position:absolute;border-radius:50%;pointer-events:none;background:color-mix(in srgb,var(--amber) 35%,transparent);transform:scale(0);animation:ltrip .55s ease-out forwards}
 @keyframes ltrip{to{transform:scale(1);opacity:0}}
 @media (prefers-reduced-motion:reduce){ .lth-nav.flash,body.lite main.desk.ltenter>[data-lt],.ltart svg,.ltripple{animation:none} .ltart{transition:none} }
+
+.lth-split{margin:10px 0 0;font:500 12.5px/1.5 var(--mono,ui-monospace);color:var(--ink)}
+.lth-split b{font-family:var(--sans,inherit);font-weight:500;color:var(--muted)}
+.lth-split i{color:var(--rule);font-style:normal;margin:0 4px}
+.lth-split span{font-family:var(--sans,inherit);font-size:11.5px;color:var(--muted)}
 </style><!--/lt:css-->
 </head>
 <body>
@@ -6439,7 +6444,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     tabs.setAttribute('aria-label',T('Navigasi utama','Main navigation'));
     tabs.innerHTML=TABS.map(function(t){ return '<button type="button" data-t="'+t[0]+'">'+svg(IC[t[0]])+'<span>'+t[1]()+'</span></button>'; }).join('');
     home.innerHTML='<div class="lthero"><canvas id="ltFx" aria-hidden="true"></canvas><p class="lth-lbl">'+T('Saldo akun','Account balance')+' <span class="lth-badge" id="ltAcct">PAPER</span></p>'+
-      '<p class="lth-nav" id="ltNav">—</p><p class="lth-day" id="ltDay">— <span>'+T('hari ini','today')+'</span></p><p class="lth-hint">'+T('Sentuh dan geser untuk menggerakkan arus pasar','Touch and drag to stir the market flow')+'</p></div>'+
+      '<p class="lth-nav" id="ltNav">—</p><p class="lth-day" id="ltDay">— <span>'+T('hari ini','today')+'</span></p><p class="lth-split" id="ltSplit" hidden></p><p class="lth-hint">'+T('Sentuh dan geser untuk menggerakkan arus pasar','Touch and drag to stir the market flow')+'</p></div>'+
       '<div class="ltcard"><div class="ltrow"><div><div class="ltbot-t"><i id="ltDot"></i><span id="ltBotT">Bot</span></div><div class="ltsub" id="ltBotS"></div></div><button type="button" class="ltsw" id="ltSw" aria-pressed="false" aria-label="Bot"></button></div>'+
       '<div class="ltgrid3"><div><p>'+T('Strategi','Strategy')+'</p><b id="ltStrat" style="font-family:var(--sans)">Day Trade</b></div><div><p>'+T('Posisi terbuka','Open positions')+'</p><b id="ltOpen">0</b></div><div><p>'+T('Hari ini','Today')+'</p><b id="ltDay2">—</b></div></div></div>'+
       '<div class="ltsec"><h2><span>'+T('Posisi terbuka','Open positions')+'</span><button type="button" data-go="chart">'+T('Lihat di chart','View on chart')+'</button></h2><div id="ltPos" class="livepos"></div></div>'+
@@ -6482,6 +6487,10 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     if(!document.body.classList.contains('lite')) return;
     var nav=q('#ltNav'); if(!nav) return;
     var nv=txt('#hEq')||'—'; if(nav.textContent!==nv){ var was=nav.textContent; nav.textContent=nv; if(was!=='—'&&window.__ltFx) window.__ltFx.flash(); }
+    var sp=q('#ltSplit'), dn=null; try{ dn=window.__demoNav&&window.__demoNav(); }catch(e){}
+    if(sp){ if(dn&&isFinite(dn.fut)&&isFinite(dn.total)){ var f=function(v){ return '\x24'+Math.round(v).toLocaleString('en-US'); };
+      sp.innerHTML='<b>Futures USDT</b> '+f(dn.fut)+' <i>·</i> <b>Spot</b> '+f(dn.total-dn.fut)+'<br><span>'+T('USDC dan koin bawaan Binance Demo tidak dihitung, karena bot tidak memakainya.','USDC and Binance Demo starter coins are not counted, the bot does not use them.')+'</span>'; sp.hidden=false; }
+      else sp.hidden=true; }
     var day=txt('#hDay')||'—', dEl=q('#ltDay'); dEl.firstChild.nodeValue=day+' ';
     var neg=/^[-−]/.test(day); dEl.style.color=day==='—'?'var(--muted)':neg?'var(--down)':'var(--up)';
     var d2=q('#ltDay2'); d2.textContent=day; d2.style.color=dEl.style.color;
