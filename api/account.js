@@ -6,7 +6,7 @@ const { send } = require('../lib/http');
 const { allowed } = require('../lib/auth');
 const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
-const { pnlFrom, windowStarts } = require('../lib/risk');
+const { pnlFrom, windowStarts, closedFromIncome } = require('../lib/risk');
 const { positionsFrom, closedFrom } = require('../lib/botspot');
 
 async function handler(req, res, deps = {}) {
@@ -27,7 +27,7 @@ async function handler(req, res, deps = {}) {
       if (/[?&]bot=1\b/.test(req.url)) {
         const [hist, pos] = await Promise.all([Promise.all(cfg.symbols.map(s => sx.allOrders(s).catch(() => []))),
           Promise.all(positionsFrom(open).map(async p => { const mark = await sx.price(p.symbol); return { ...p, mark, pnl: +((mark - p.entry) * p.qty).toFixed(2), notional: +(mark * p.qty).toFixed(2) }; }))]);
-        bot = pos; closed = closedFrom(hist.flat(), windowStarts().week).slice(0, 20);
+        bot = pos; closed = closedFrom(hist.flat(), Date.now() - 7 * 864e5).slice(0, 50);
       }
       return send(res, 200, {
         testnet: cfg.testnet, market: 'spot', bot, closed,
@@ -42,17 +42,14 @@ async function handler(req, res, deps = {}) {
   }
   const bx = deps.client || createClient(cfg);
   try {
-    const starts = windowStarts();
+    const starts = windowStarts(), last7 = Date.now() - 7 * 864e5;
     const [bal, pos, algos, orders, mode, brk, acc, income] = await Promise.all([
       bx.balances(), bx.positions(), bx.openAlgos().catch(() => []), bx.openOrders().catch(() => []), bx.positionMode().catch(() => null),
       bx.allBrackets ? bx.allBrackets().catch(() => ({})) : {}, bx.accountInfo ? bx.accountInfo().catch(() => null) : null,
-      bx.income ? bx.income(starts.week).catch(() => null) : null,
+      bx.income ? bx.income(Math.min(starts.week, last7)).catch(() => null) : null,
     ]);
     const pnl = income ? pnlFrom(income, starts) : null;
-    // Closed this week, newest first: fills of one close (same coin, same minute) are added up. Before fees.
-    const byClose = new Map();
-    for (const r of income || []) if (r.incomeType === 'REALIZED_PNL') { const k = r.symbol + Math.floor(+r.time / 6e4), c = byClose.get(k) || { symbol: r.symbol, time: +r.time, pnl: 0 }; c.pnl = +(c.pnl + (+r.income || 0)).toFixed(4); byClose.set(k, c); }
-    const closed = [...byClose.values()].sort((a, b) => b.time - a.time).slice(0, 20);
+    const closed = closedFromIncome(income).slice(0, 50); // last 7 days, after fees
     const open = (pos || []).filter(p => +p.positionAmt);
     const accPos = sym => ((acc && acc.positions) || []).find(x => x.symbol === sym && (x.positionSide || 'BOTH') === 'BOTH') || {};
     // Margin ratio the way Binance shows it: maintenance margin / margin balance.

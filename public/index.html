@@ -803,6 +803,8 @@ label.set-r,button.set-r{cursor:pointer}
 .da-merged:not(.da-noapp):not(.uimin-on)>.da-apph{display:block}
 .da-merged>.controls,.da-merged>#posEmpty,.da-noapp>.da-app{display:none!important}
 .da-noapp>#tradeHist{border-top:0;margin-top:0}
+.th-bx{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:10px 2px}
+.th-bx .th-t{text-align:left}
 </style><!--/ob:css-->
 <!--sb:css--><style id="sbCss">
 /* Strategy builder dialog (#dlgSB), Patronos amber/black palette via the desk's variables */
@@ -5013,9 +5015,11 @@ function srvReload(){ const A=OBA.get(); if(!A||!A.sb||!A.user) return; A.sb.fro
 /* ---------- trade history: what the bot traded before, under Positions & orders ----------
    Reads the same saved record as Results (REC), so server-bot, in-app and manual trades sit in one list, newest first. */
 (function tradeHistory(){ const sec=document.querySelector('#pPos'); if(!sec) return; const T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=window.__obAcct||{get:()=>({})};
-sec.insertAdjacentHTML('beforeend','<div class="th" id="tradeHist"></div>'); const box=sec.querySelector('#tradeHist'), H={f:'all',n:10,open:null,key:''};
+sec.insertAdjacentHTML('beforeend','<div class="th" id="tradeHist"></div>'); const box=sec.querySelector('#tradeHist'), H={f:'all',bf:'bx',n:10,open:null,key:''};
+/* With a Binance account the list shows its real closes; the paper simulation sits apart under its own button, so the two are never added up. */
+const bx=()=>window.__demoClosed?window.__demoClosed():null;
 const kind=r=>r.sid?'server':r.strat==='Manual (Trade panel)'?'manual':'app';
-const flat=r=>/break-even/i.test(r.why||'')||(r.R!=null&&Math.abs(r.R)<.1);
+const flat=r=>!r.mk&&/break-even/i.test(r.why||'')||(!r.mk&&r.R!=null&&Math.abs(r.R)<.1);
 function rows(){ const a=acctNow(), l=REC[a].filter(r=>r.src==='live'&&r.strat!=='Quant sleeve'&&r.sym); return a==='real'?l.concat(REC.paper.filter(r=>r.sid)).sort((x,y)=>y.t-x.t):l; }
 function why(w){ w=String(w||''); const p=/after partial/i.test(w), b=w.replace(/ \(after partial\)/i,''); let m;
   const t=/^stop loss/i.test(b)?T('Kena stop loss','Hit the stop loss'):/^break-even/i.test(b)?T('Tutup di titik impas','Closed at break-even'):/^trailing/i.test(b)?T('Kena trailing stop','Hit the trailing stop'):(m=/^take profit\s*(.*)/i.exec(b))?T('Kena take profit','Hit the take profit')+(m[1]?' '+m[1]:''):/^time exit/i.test(b)?T('Batas waktu habis','Time limit reached'):/^manual/i.test(b)?T('Ditutup manual','Closed by hand'):b;
@@ -5024,17 +5028,20 @@ const hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
 const day=t=>dk(t)===dk(Date.now())?T('Hari ini','Today'):dk(t)===dk(Date.now()-864e5)?T('Kemarin','Yesterday'):new Date(t).toLocaleDateString(T('id-ID','en-GB'),{weekday:'long',day:'numeric',month:'short'});
 const dur=ms=>{ const m=Math.max(0,Math.round(ms/6e4)); return m<60?m+T(' menit',' min'):m<1440?Math.floor(m/60)+T(' jam ',' h ')+(m%60?m%60+T(' menit',' min'):''):Math.floor(m/1440)+T(' hari ',' d ')+Math.floor(m%1440/60)+T(' jam',' h'); };
 const idOf=r=>r.sid||recId(r);
-function paint(){ const all=rows(), A=OBA.get()||{}, cnt=k=>k==='all'?all.length:all.filter(r=>kind(r)===k).length, list=H.f==='all'?all:all.filter(r=>kind(r)===H.f);
+function paint(){ const B=bx(), all=rows(), A=OBA.get()||{}, f=B?H.bf:H.f, pick=k=>k==='all'||k==='sim'?all:k==='bx'?B:k==='futures'||k==='spot'?B.filter(r=>r.mk===k):all.filter(r=>kind(r)===k), cnt=k=>pick(k).length, list=pick(f);
   const wk=list.filter(r=>r.t>Date.now()-7*864e5), fl=wk.filter(flat).length, w=wk.filter(r=>!flat(r)&&r.pnl>0).length, net=wk.reduce((s,r)=>s+r.pnl,0);
-  const name={all:T('Semua','All'),server:T('Bot server','Server bot'),app:T('Bot aplikasi','In-app bot'),manual:'Manual'};
-  let last='', out=''; list.slice(0,H.n).forEach(r=>{ const d=day(r.t); if(d!==last){ out+=`<h4 class="th-day">${esc(d)}</h4>`; last=d; } const id=idOf(r), f=flat(r), c=f?'mut':r.pnl>=0?'up':'down';
+  const tabs=B?{bx:T('Semua','All'),futures:'Futures',spot:'Spot',sim:T('Simulasi','Simulation')}:null, name={all:T('Semua','All'),server:T('Bot server','Server bot'),app:T('Bot aplikasi','In-app bot'),manual:'Manual'};
+  let last='', out=''; list.slice(0,H.n).forEach(r=>{ const d=day(r.t); if(d!==last){ out+=`<h4 class="th-day">${esc(d)}</h4>`; last=d; }
+    if(r.mk){ out+=`<article class="th-row th-bx"><span class="th-l"><b>${esc(r.sym)}</b> <i class="th-src">${r.mk==='spot'?'Spot':'Futures'}</i></span><b class="th-pl ${r.pnl>=0?'up':'down'}">${sgn(r.pnl)}</b><span class="th-t">${hm(r.t)}</span></article>`; return; }
+    const id=idOf(r), f=flat(r), c=f?'mut':r.pnl>=0?'up':'down';
     out+=`<article class="th-row"><button type="button" class="th-main" data-th="${esc(id)}" aria-expanded="${H.open===id}">
       <span class="th-l"><b>${esc(r.sym)}</b> <i class="${r.dir>0?'up':'down'}">${r.dir>0?'Long':'Short'}</i> <i class="th-src">${name[kind(r)]}</i></span><b class="th-pl ${c}">${sgn(r.pnl)}</b>
       <span class="th-why">${esc(why(r.why))}</span><span class="th-r ${c}">${r.R!=null?(r.R>=0?'+':'')+r.R.toFixed(2)+'R':''}</span>
       <span class="th-px">${pfmt(r.entry)} → ${pfmt(r.exit)}</span><span class="th-t">${r.openT?hm(r.openT)+' – ':''}${hm(r.t)}${r.openT?' · '+dur(r.t-r.openT):''}</span></button>${H.open===id?'<div class="th-chart"><canvas></canvas><p class="cap"></p></div>':''}</article>`; });
-  const needIn=onHost()&&!A.user&&(H.f==='all'||H.f==='server');
-  box.innerHTML=`<div class="th-hd"><h3>${T('Riwayat trade','Trade history')}</h3><span class="cap">${wk.length?`${T('7 hari','7 days')}: ${wk.length} trade · ${w} ${T('untung','won')} · ${wk.length-w-fl} ${T('rugi','lost')}${fl?` · ${fl} ${T('impas','break-even')}`:''} · <b class="${net>=0?'up':'down'}">${sgn(net)}</b>`:T('Belum ada trade 7 hari ini','No trades in the last 7 days')}</span></div>
-    <div class="th-f" role="group" aria-label="${T('Pilih sumber trade','Choose the trade source')}">${Object.keys(name).map(k=>`<button type="button" class="chip-s" data-thf="${k}" aria-pressed="${H.f===k}">${name[k]} ${cnt(k)}</button>`).join('')}</div>
+  const needIn=onHost()&&!A.user&&(f==='all'||f==='server');
+  box.innerHTML=`<div class="th-hd"><h3>${T('Riwayat trade','Trade history')}</h3><span class="cap">${wk.length?`${T('7 hari','7 days')}: ${wk.length} ${T('trade',wk.length===1?'trade':'trades')} · ${w} ${T('untung','won')} · ${wk.length-w-fl} ${T('rugi','lost')}${fl?` · ${fl} ${T('impas','break-even')}`:''} · <b class="${net>=0?'up':'down'}">${sgn(net)}</b>`:T('Belum ada trade 7 hari ini','No trades in the last 7 days')}</span></div>
+    <div class="th-f" role="group" aria-label="${T('Pilih sumber trade','Choose the trade source')}">${Object.entries(tabs||name).map(([k,n])=>`<button type="button" class="chip-s" data-thf="${k}" aria-pressed="${f===k}">${n} ${cnt(k)}</button>`).join('')}</div>
+    ${B&&list.length?`<p class="cap">${f==='sim'?T('Trade latihan di dalam Patronos, bukan di Binance.','Practice trades inside Patronos, not on Binance.'):f==='spot'?T('Dari Binance, sebelum biaya.','From Binance, before fees.'):f==='futures'?T('Dari Binance, sudah termasuk biaya.','From Binance, after fees.'):T('Dari Binance. Futures sudah termasuk biaya, Spot sebelum biaya.','From Binance. Futures after fees, Spot before fees.')}</p>`:''}
     ${needIn?`<p class="th-in"><span>${T('Masuk akun untuk melihat trade bot server.','Sign in to see the server bot\'s trades.')}</span><button type="button" class="btn amber" data-thin>${T('Masuk akun','Sign in')}</button></p>`:''}
     ${out||`<p class="cap th-none">${T('Belum ada trade yang selesai. Trade muncul di sini setelah posisinya ditutup.','No finished trades yet. A trade shows up here once its position closes.')}</p>`}
     ${list.length>H.n?`<button type="button" class="btn th-more" data-thm>${T(`Lihat ${Math.min(20,list.length-H.n)} trade lagi`,`Show ${Math.min(20,list.length-H.n)} more`)}</button>`:''}`;
@@ -5046,10 +5053,10 @@ async function chart(r){ const id=idOf(r), here=()=>box.querySelector('.th-chart
       sh=shotFrom(r,tf,k.map(x=>({t:x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4]})))||sh; }catch(e){} }
   const el=here(); if(!el||H.open!==id) return; el.querySelector('p').textContent=sh?'':T('Chart tidak bisa dimuat. Cek koneksi lalu coba lagi.','The chart could not be loaded. Check your connection and try again.'); el.querySelector('canvas').hidden=!sh; if(sh) shotDraw(el.querySelector('canvas'),sh,r); }
 box.addEventListener('click',e=>{ const f=e.target.closest('[data-thf]'), t=e.target.closest('[data-th]');
-  if(f){ H.f=f.dataset.thf; H.n=10; H.open=null; paint(); } else if(t){ H.open=H.open===t.dataset.th?null:t.dataset.th; paint(); }
+  if(f){ H[bx()?'bf':'f']=f.dataset.thf; H.n=10; H.open=null; paint(); } else if(t){ H.open=H.open===t.dataset.th?null:t.dataset.th; paint(); }
   else if(e.target.closest('[data-thm]')){ H.n+=20; paint(); } else if(e.target.closest('[data-thin]')){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); } });
 // repaint only when something changed, so an open chart does not flicker
-function tick(){ const l=rows(), A=OBA.get()||{}, k=[acctNow(),l.length,l[0]&&l[0].t,!!A.user,T('id','en'),dk(Date.now())].join('|'); if(k!==H.key){ H.key=k; paint(); } }
+function tick(){ const l=rows(), B=bx(), A=OBA.get()||{}, k=[acctNow(),B&&B.map(x=>x.id+x.pnl).join(),l.length,l[0]&&l[0].t,!!A.user,T('id','en'),dk(Date.now())].join('|'); if(k!==H.key){ H.key=k; paint(); } }
 addEventListener('patronos:bot',tick); setInterval(()=>{ if(!document.hidden) tick(); },3000); tick();
 })();
 
@@ -5061,8 +5068,13 @@ const appH=document.createElement('h4'), tbl=pos.querySelector('#posTbl').parent
 const D={d:null,at:0,err:'',busy:false,html:'',mini:''}, coin=s=>String(s||'').replace(/USDT$/,''), when=t=>new Date(t).toLocaleString(T('id-ID','en-GB'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 async function load(force){ const A=OBA.get()||{}; if(!onHost()||!A.user||D.busy||(document.hidden&&!force)) return paint(); D.busy=true; paint();
   try{ const get=q=>fetch('/api/account?market='+q,{headers:{'x-exec-token':exToken||''}}), sp=get('spot&bot=1').then(async r=>({ok:r.ok,...await r.json()})).catch(()=>null), r=await get('futures'), j=await r.json().catch(()=>({})), s=await sp; if(s&&s.bot){ D.s=s; D.sPx=pxNow(); } D.sErr=s&&s.ok?'':(s&&s.error)||T('server tidak menjawab','no answer');
-    if(r.ok&&j.balance){ window.__bxLive=!j.testnet; D.d=j; D.px=pxNow(); D.at=Date.now(); D.err=''; } else D.err=r.status===401?T('Akun ini tidak punya akses ke akun Binance di server.','This account has no access to the Binance account on the server.'):r.status===503?T('Kunci Binance Demo belum ada di server.','There are no Binance Demo keys on the server yet.'):T('Binance menolak: ','Binance refused: ')+(j.error||r.status); }
+    if(r.ok&&j.balance){ window.__bxLive=!j.testnet; D.d=j; D.px=pxNow(); D.at=Date.now(); D.err=''; keepClosed(); } else D.err=r.status===401?T('Akun ini tidak punya akses ke akun Binance di server.','This account has no access to the Binance account on the server.'):r.status===503?T('Kunci Binance Demo belum ada di server.','There are no Binance Demo keys on the server yet.'):T('Binance menolak: ','Binance refused: ')+(j.error||r.status); }
   catch(e){ D.err=T('Server tidak menjawab. Dicoba lagi otomatis.','The server did not answer. Trying again automatically.'); } finally{ D.busy=false; paint(); } }
+/* Closed Binance trades for the history list. Kept on this device too, because Binance is only asked about the last 7 days. */
+function keepClosed(){ const key='bxClosed.'+(D.d.testnet?'demo':'live'), had=store.get(key,[])||[], by=new Map(had.map(x=>[x.id,x]));
+  for(const [mk,l] of [['futures',D.d.closed],['spot',D.s&&D.s.closed]]) for(const x of l||[]) by.set(mk+x.symbol+Math.floor(x.time/6e4),{id:mk+x.symbol+Math.floor(x.time/6e4),mk,sym:coin(x.symbol),t:x.time,pnl:x.pnl});
+  D.c=[...by.values()].sort((a,b)=>b.t-a.t).slice(0,300); if(JSON.stringify(D.c)!==JSON.stringify(had)) store.set(key,D.c); }
+window.__demoClosed=()=>(OBA.get()||{}).user&&D.d?D.c||[]:null;
 const act=(mk,p)=>`<div class="da-act"><button type="button" class="btn" data-pm="tpsl" data-mk="${mk}" data-sym="${esc(p.symbol)}">${T('Atur TP / SL','Set TP / SL')}</button><button type="button" class="btn warn" data-pm="close" data-mk="${mk}" data-sym="${esc(p.symbol)}">${T('Tutup posisi','Close position')}</button></div>`;
 function posRow(p,d){ const long=p.amt>0, st=(d.stops||[]).filter(s=>s.symbol===p.symbol), sl=st.find(s=>/^STOP/.test(s.type||'')), tp=st.find(s=>/^TAKE/.test(s.type||''));
   return `<article class="da-row"><span><b>${esc(coin(p.symbol))}</b> <i class="${long?'up':'down'}">${long?'Long':'Short'}</i> <i class="da-mu">${p.leverage}×${p.marginType?/^iso/i.test(p.marginType)?' Isolated':' Cross':''}</i></span><b class="${p.pnl>=0?'up':'down'}">${sgn(p.pnl)}</b>
@@ -5071,22 +5083,20 @@ function posRow(p,d){ const long=p.amt>0, st=(d.stops||[]).filter(s=>s.symbol===
 const spotNow=()=>D.s&&{...D.s,bot:D.s.bot.map(p=>livePos(p,D.sPx))};
 function spotLine(){ const s=spotNow(), n=s?s.bot.length:0, p=s?s.bot.reduce((a,x)=>a+x.pnl,0):0; return `<span class="da-ln"><em>Spot</em>${s?`<strong>${usd(s.balance.wallet+s.bot.reduce((a,x)=>a+x.notional,0))}</strong><span>${n?`${n} ${T('posisi terbuka','open')} · <i class="${p>=0?'up':'down'}">${sgn(p)}</i>`:T('Belum ada posisi','No open position')}</span>`:`<span>${D.sErr?T('Belum terbaca','Not read yet'):T('Membaca…','Reading…')}</span>`}</span>`; }
 /* Spot: the bot buys only; coins the owner holds himself are not listed. */
-function spotHtml(){ const s=spotNow(), c=(s&&s.closed)||[]; if(!s) return `<h4>Spot</h4><p class="cap ${D.sErr?'down':''}">${D.sErr?T('Spot belum terbaca: ','Spot could not be read: ')+esc(D.sErr):T('Membaca…','Reading…')}</p>`;
+function spotHtml(){ const s=spotNow(); if(!s) return `<h4>Spot</h4><p class="cap ${D.sErr?'down':''}">${D.sErr?T('Spot belum terbaca: ','Spot could not be read: ')+esc(D.sErr):T('Membaca…','Reading…')}</p>`;
   return `<h4>${T('Spot · beli saja','Spot · buy only')} · ${T('saldo','balance')} ${usd(s.balance.available)} USDT</h4>${s.bot.map(p=>`<article class="da-row"><span><b>${esc(coin(p.symbol))}</b> <i class="up">${T('Beli','Buy')}</i> <i class="da-mu">Spot</i></span><b class="${p.pnl>=0?'up':'down'}">${sgn(p.pnl)}</b>
     <span class="da-mu">${T('Masuk','Entry')} ${pfmt(p.entry)} · ${T('sekarang','now')} ${pfmt(p.mark)}</span><span class="da-mu">${usd(p.notional)}</span>
-    <span class="da-mu">SL ${p.sl?pfmt(p.sl):'—'} · TP ${p.tp?pfmt(p.tp):'—'}</span>${act('spot',p)}</article>`).join('')||`<p class="cap">${T('Belum ada. Bot ikut beli di Spot saat ada setup Long.','None yet. The bot also buys on Spot when there is a Long setup.')}</p>`}
-    ${c.length?`<h4>${T('Spot ditutup minggu ini','Spot closed this week')}</h4>${c.map(x=>`<article class="da-row"><span><b>${esc(coin(x.symbol))}</b> <i class="da-mu">${when(x.time)}</i></span><b class="${x.pnl>=0?'up':'down'}">${sgn(x.pnl)}</b></article>`).join('')}`:''}`; }
+    <span class="da-mu">SL ${p.sl?pfmt(p.sl):'—'} · TP ${p.tp?pfmt(p.tp):'—'}</span>${act('spot',p)}</article>`).join('')||`<p class="cap">${T('Belum ada. Bot ikut beli di Spot saat ada setup Long.','None yet. The bot also buys on Spot when there is a Long setup.')}</p>`}`; }
 function paint(){ const A=OBA.get()||{}, d=D.d, live=d&&!d.testnet, name=live?T('Binance · uang asli','Binance · real money'):'Binance Demo'; let h, m;
   const old=d&&Date.now()-D.at>9e4;
   if(!onHost()){ mini.hidden=box.hidden=true; return; } mini.hidden=box.hidden=false;
   if(!A.user){ m=`<b>${name}</b><span>${T('Masuk akun untuk melihat saldo','Sign in to see the balance')}</span>`;
     h=`<p class="th-in"><span>${T('Masuk akun untuk melihat saldo dan posisi Binance Demo.','Sign in to see your Binance Demo balance and positions.')}</span><button type="button" class="btn amber" data-dain>${T('Masuk akun','Sign in')}</button></p>`; }
   else if(!d){ const t=D.err||T('Membaca akun dari Binance…','Reading the account from Binance…'); m=`<b>${name}</b><span>${esc(t)}</span>`; h=`<p class="cap">${esc(t)}</p>`; }
-  else { const b=d.balance, ps=(d.positions||[]).map(p=>livePos(p,D.px)), open=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+open, today=d.pnl?d.pnl.today:null, c=d.closed||[];
+  else { const b=d.balance, ps=(d.positions||[]).map(p=>livePos(p,D.px)), open=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+open, today=d.pnl?d.pnl.today:null;
     m=`<b class="da-nm">${name}</b><span class="da-ln"><em>Futures</em><strong>${usd(eq)}</strong><span>${ps.length?`${ps.length} ${T('posisi terbuka','open')} · <i class="${open>=0?'up':'down'}">${sgn(open)}</i>`:T('Belum ada posisi','No open position')}</span></span>${spotLine()}`;
     h=`<dl class="da-kv"><div><dt>${T('Saldo','Balance')}</dt><dd>${usd(eq)}</dd></div><div><dt>${T('Bisa dipakai','Available')}</dt><dd>${usd(b.available)}</dd></div><div><dt>${T('Hari ini','Today')}</dt><dd class="${today==null?'':today>=0?'up':'down'}">${today==null?'—':sgn(today)}</dd></div><div><dt>${T('Minggu ini','This week')}</dt><dd class="${!d.pnl?'':d.pnl.week>=0?'up':'down'}">${d.pnl?sgn(d.pnl.week):'—'}</dd></div></dl>
       ${bulkHtml()}<h4>${T('Futures · posisi terbuka','Futures · open positions')}</h4>${ps.map(p=>posRow(p,d)).join('')||`<p class="cap">${T('Belum ada. Trade bot server berikutnya muncul di sini.','None yet. The server bot\'s next trade shows up here.')}</p>`}
-      ${c.length?`<h4>${T('Futures ditutup minggu ini','Futures closed this week')}</h4>${c.map(x=>`<article class="da-row"><span><b>${esc(coin(x.symbol))}</b> <i class="da-mu">${when(x.time)}</i></span><b class="${x.pnl>=0?'up':'down'}">${sgn(x.pnl)}</b></article>`).join('')}`:''}
       ${spotHtml()}
       ${old||D.err?`<p class="cap down">${esc(D.err||'')} ${T('Data terakhir','Last data')} ${when(D.at)}.</p>`:''}`; }
   h=`<div class="th-hd"><h3>${name}</h3><span class="cap">${d&&!D.err&&!old?`<i class="da-dot"></i>${T('Tersambung, dibaca langsung dari Binance','Connected, read straight from Binance')}`:''}</span></div>${h}`;
@@ -5122,7 +5132,7 @@ pd.addEventListener('submit',async e=>{ e.preventDefault(); const p=cur(); if(!p
   else { const er=pd.querySelector('#pmErr'); if(er){ er.hidden=false; er.textContent=T('Belum berhasil: ','Not done: ')+r.e; } dlgLive(); } load(true); });
 /* The buttons under the box: the same actions for every Binance position at once, and for the app's own paper positions as before. */
 function bulkHtml(){ const l=openAll(), own=positions.map(p=>pnlOf(p)), all=[...l.map(p=>p.pnl),...own], n=f=>all.filter(f).length, b=(id,c,t,k)=>`<button type="button" class="btn ${c}" data-bulk="${id}" ${k?'':'disabled'}>${t}${k?` (${k})`:''}</button>`;
-  if(!all.length&&!orders.length) return ''; return `<div class="da-bulk" role="group" aria-label="${T('Semua posisi sekaligus','All positions at once')}">${b('#btnCloseAll','warn',T('Tutup semua','Close all'),all.length)}${b('#btnTP','da-win',T('Ambil untung','Take profit'),n(x=>x>0))}${b('#btnCut','warn',T('Tutup yang rugi','Cut losses'),n(x=>x<0))}${orders.length?b('#btnCancel','',T('Batalkan order','Cancel orders'),orders.length):''}</div>`; }
+  return `<div class="da-bulk" role="group" aria-label="${T('Semua posisi sekaligus','All positions at once')}">${b('#btnCloseAll','warn',T('Tutup semua','Close all'),all.length)}${b('#btnTP','da-win',T('Ambil untung','Take profit'),n(x=>x>0))}${b('#btnCut','warn',T('Tutup yang rugi','Cut losses'),n(x=>x<0))}${orders.length?b('#btnCancel','',T('Batalkan order','Cancel orders'),orders.length):''}</div>`; }
 const bulk=(id,title,pick)=>{ const b=document.querySelector(id); if(!b) return; const old=b.onclick; b.onclick=async()=>{ if(b.disabled) return; const l=openAll().filter(p=>pick(p.pnl)); if(!l.length) return old&&old.call(b);
   const own=positions.filter(p=>pick(pnlOf(p))), n=l.length, sum=l.reduce((s,p)=>s+p.pnl,0); if(!(await confirmDlg(title(),`${live$()?'Binance · '+T('uang asli','real money'):'Binance Demo'}: ${l.map(p=>`${nm(p)} ${sgn(p.pnl)}`).join(', ')}. ${T('Ditutup di harga pasar, total sekitar','Closed at market, about')} ${sgn(sum)}${T(' sebelum biaya.',' in total before fees.')}${own.length?' '+T(`${own.length} posisi paper di aplikasi juga ditutup.`,`${own.length} paper position(s) in the app close too.`):''}`,T(`Tutup ${n} posisi`,`Close ${n}`)))) return;
   b.disabled=true; const rs=await Promise.all(l.map(p=>send({market:p.mk,action:'close',symbol:p.symbol}))), bad=rs.map((r,i)=>r.ok?'':`${nm(l[i])}: ${r.e}`).filter(Boolean); [...own].forEach(p=>closePos(p,M[p.sym].price,'Manual close')); b.disabled=false;

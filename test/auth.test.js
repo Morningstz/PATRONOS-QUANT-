@@ -51,3 +51,14 @@ test('Binance Demo: the owner can read the account by signing in, cannot order w
   const live = { BINANCE_API_KEY: 'k', BINANCE_API_SECRET: 's', EXEC_TOKEN: 't', BINANCE_TESTNET: 'false', LIVE_TRADING_CONFIRM: 'I_UNDERSTAND_REAL_MONEY' };
   assert.equal((await call(account, live, T)).statusCode, 401);
 });
+
+test('closed futures trades carry their own fees and add up to the realized P&L', () => {
+  const { closedFromIncome, pnlFrom } = require('../lib/risk');
+  const r = (incomeType, symbol, time, income) => ({ incomeType, symbol, time, income: String(income), asset: 'USDT' });
+  const rows = [r('TRANSFER', '', 1, 5000), r('COMMISSION', 'SOLUSDT', 2, -0.25), r('COMMISSION', 'BTCUSDT', 3, -0.2), r('FUNDING_FEE', 'SOLUSDT', 4, -0.05),
+    r('COMMISSION', 'SOLUSDT', 36e5, -0.25), r('REALIZED_PNL', 'SOLUSDT', 36e5, 1), r('REALIZED_PNL', 'SOLUSDT', 36e5 + 5, 0.5), r('REALIZED_PNL', 'BTCUSDT', 72e5, -1), r('COMMISSION', 'BTCUSDT', 72e5, -0.2)];
+  const c = closedFromIncome(rows);
+  assert.deepEqual(c.map(x => [x.symbol, x.pnl]), [['BTCUSDT', -1.4], ['SOLUSDT', 0.95]]);
+  assert.ok(Math.abs(c.reduce((s, x) => s + x.pnl, 0) - pnlFrom(rows, { day: 0, week: 0 }).week) < 1e-9);
+  assert.deepEqual(closedFromIncome(null), []);
+});
