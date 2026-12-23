@@ -281,7 +281,7 @@ dialog.wide{width:min(820px,calc(100vw - 24px))}
 .chartbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-2px 0 8px;flex-wrap:wrap}
 .chartbar .seg button{padding:5px 10px}
 .cbtns{display:flex;gap:6px}
-.cchart{height:420px;border-radius:3px;cursor:crosshair;touch-action:pan-y}
+.cchart{height:420px;border-radius:3px;cursor:crosshair;touch-action:none}
 body.chartbig .cchart{height:min(78vh,820px)}
 .agstages{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
 .agstats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
@@ -3027,9 +3027,8 @@ reg('cvSetup',(o,t)=>{
   if(CH.hover){ const {x,y}=CH.hover; if(x>pad.l&&x<xr&&y>pad.t&&y<h-pad.b){ ctx.strokeStyle=A(C.ink,.35); ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(X(hiI),pad.t); ctx.lineTo(X(hiI),h-pad.b); ctx.moveTo(pad.l,y); ctx.lineTo(xr,y); ctx.stroke(); ctx.setLineDash([]);
       if(y<priceB){ const v=hi-(y-pad.t)/(priceB-pad.t)*(hi-lo); ctx.fillStyle=C.ink; rr(ctx,xr+2,y-9,pad.r-4,18,3); ctx.fill(); text(ctx,pfmt(v),xr+2+(pad.r-4)/2,y+3.5,C.paper,10,'center',600); }
       const tl=new Date(hb.t).toISOString().slice(0,16).replace('T',' '); ctx.font='500 9px "Geist Mono",monospace'; const tw=ctx.measureText(tl).width+12; ctx.fillStyle=C.ink; rr(ctx,Math.max(0,X(hiI)-tw/2),h-pad.b+3,tw,15,3); ctx.fill(); text(ctx,tl,Math.max(tw/2,X(hiI)),h-pad.b+13,C.paper,9,'center'); } }
-  if(CH.off>0) text(ctx,`${CH.off} bars back · tap Live edge`,xr-6,pad.t+14,C.muted,9.5,'right');
-  if(CH.ys) text(ctx,'Manual price scale · double-click for auto',pad.l+4,pad.t+14,C.muted,9.5,'left');
-  else if(!CH.hover&&w>=520) text(ctx,'Scroll: zoom · drag: move · drag price scale: stretch · double-click: reset',pad.l+4,priceB-6,A(C.muted,.8),9,'left');
+  if(CH.off>0||CH.ys) text(ctx,CH.off>0?`${CH.off} bars back · double-tap to reset`:'Double-tap to reset',xr-6,pad.t+14,C.muted,9.5,'right');
+  else if(!CH.hover&&w>=520) text(ctx,'Scroll: zoom · drag: move freely · drag price scale: stretch · double-click: reset',pad.l+4,priceB-6,A(C.muted,.8),9,'left');
   if(!onLtf) text(ctx,`strategy overlays show on ${p.ltf}`,pad.l+2,pad.t+14,C.muted,9);
 });
 (()=>{ const cv=$('#cvSetup'), pins=new Map(); let drag=null;
@@ -3046,9 +3045,10 @@ reg('cvSetup',(o,t)=>{
     if(drag&&pins.size===2&&drag.d){ const [a,b]=[...pins.values()]; CH.zoom=clamp(Math.round(drag.z*drag.d/Math.max(10,Math.hypot(a.x-b.x,a.y-b.y))),10,maxZ()); }
     else if(drag&&drag.axis){ CH.ys=clamp(drag.ys*Math.exp((e.clientY-drag.y)/160),.05,25); }
     else if(drag&&drag.x!=null&&pins.size===1){ const cw=(p.w-82)/(CH.zoom||defZoom()); CH.off=Math.max(0,drag.off+Math.round((e.clientX-drag.x)/cw));
-      const dy=e.clientY-drag.y; if(e.pointerType!=='touch'&&(Math.abs(dy)>6||CH.ys)){ if(!CH.ys){ toManual(); drag.yc=CH.yc; } CH.yc=drag.yc+dy*drag.pp; } } });
-  // a finger moving up or down over the chart scrolls the page; only the price axis (and two fingers) belong to the chart
-  cv.addEventListener('touchstart',e=>{ const r=cv.getBoundingClientRect(), t=e.touches[0]; if(e.touches.length>1||(t&&onAxis({x:t.clientX-r.left,w:r.width}))) e.preventDefault(); },{passive:false});
+      const dy=e.clientY-drag.y; if(Math.abs(dy)>6||CH.ys){ if(!CH.ys){ toManual(); drag.yc=CH.yc; } CH.yc=drag.yc+dy*drag.pp; } } });
+  // the chart owns every touch on it: one finger moves it freely (left/right/up/down), two fingers zoom, the price axis stretches; double-tap resets
+  let lastTap=0;
+  cv.addEventListener('touchstart',e=>{ e.preventDefault(); if(e.touches.length===1){ const n=performance.now(); if(n-lastTap<300){ CH.off=0; CH.zoom=0; CH.ys=null; CH.yc=null; CH.anim=n; lastTap=0; } else lastTap=n; } },{passive:false});
   cv.addEventListener('pointerdown',()=>{ CH.drag=true; });
   const up=e=>{ pins.delete(e.pointerId); if(!pins.size){ drag=null; CH.drag=false; if(e.pointerType==='touch') CH.hover=null; } };
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up); cv.addEventListener('pointerleave',e=>{ CH.hover=null; if(!pins.size) drag=null; });
