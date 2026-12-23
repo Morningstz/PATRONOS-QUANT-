@@ -55,7 +55,8 @@ test('bot spot: a stop that filled just before a close sells nothing more', asyn
 });
 test('bot spot: results read back from order history; ids are valid for Binance', () => {
   const o = { symbol: 'SOLUSDT', side: 'SELL', clientOrderId: 'pqbot-t-57_32-abc', executedQty: '2', cummulativeQuoteQty: '118', updateTime: 5 };
-  assert.deepEqual(closedFrom([o, { ...o, executedQty: '0' }, { ...o, clientOrderId: 'web_1' }]), [{ symbol: 'SOLUSDT', time: 5, pnl: 3.36 }]);
+  const c = closedFrom([o, { ...o, executedQty: '0' }, { ...o, clientOrderId: 'web_1' }]);
+  assert.equal(c.length, 1); assert.deepEqual([c[0].symbol, c[0].time], ['SOLUSDT', 5]); assert.ok(Math.abs(c[0].pnl + c[0].fee - 3.36) < 1e-3 && c[0].fee > 0); // no fills: normal spot fee assumed
   for (const p of [97654.32109, 0.61234567, 2.5]) assert.match(require('../lib/botspot').botId('s', p), /^[a-zA-Z0-9-_]{1,36}$/);
 });
 test('spot client: OCO legs carry the ids', async () => {
@@ -67,7 +68,7 @@ test('/api/account spot&bot=1 lists the bot\'s open and closed spot trades', asy
   const x = exchange(); await bot(BUY, x); x.account = async () => ({ balances: [{ asset: 'USDT', free: '4500', locked: '0' }] }); x.allOrders = async s => (s === 'SOLUSDT' ? [{ symbol: s, side: 'SELL', clientOrderId: 'pqbot-s-57-abc', executedQty: '1', cummulativeQuoteQty: '56', updateTime: Date.now() }] : []);
   const res = { setHeader() {}, end(b) { this.body = JSON.parse(b); } };
   await account({ method: 'GET', url: '/api/account?market=spot&bot=1', headers: { 'x-exec-token': 't' } }, res, { cfg: config({ ...DEMO, EXEC_TOKEN: 't' }), spot: x });
-  assert.deepEqual([res.body.bot[0].mark, res.body.bot[0].pnl, res.body.closed[0].pnl], [57, 0, -1]);
+  assert.deepEqual([res.body.bot[0].mark, res.body.bot[0].pnl, res.body.closed[0].pnl], [57, 0, -1.113]);
 });
 test('bot spot: set changes only the bot\'s own target and stop; a refused price puts the old pair back', async () => {
   const { run } = require('../lib/botspot'), x = exchange(), c = config(DEMO), cfg = Object.create(c, { signal: { value: { ...c.signal, dryRun: false } } }); await bot(BUY, x);
@@ -75,4 +76,12 @@ test('bot spot: set changes only the bot\'s own target and stop; a refused price
   assert.equal((await run({ action: 'set', tp: 56 }, 'SOLUSDT', cfg, x))[0], 400); assert.equal((await run({ action: 'set' }, 'SOLUSDT', cfg, x))[0], 400);
   const oco = x.oco; x.oco = async (...a) => { if (a[2] === 61) throw new Error('filter'); return oco(...a); };
   assert.equal((await run({ action: 'set', tp: 61 }, 'SOLUSDT', cfg, x))[0], 502); assert.deepEqual(positionsFrom(x.open).map(p => p.tp), [60]);
+});
+
+test('bot spot: a closed trade is after the real fee of its own buy and sell', () => {
+  const o = { symbol: 'SOLUSDT', orderId: 9, side: 'SELL', clientOrderId: 'pqbot-x-50-abc', executedQty: '9.99', cummulativeQuoteQty: String(9.99 * 51), updateTime: 100 };
+  const buy = { symbol: 'SOLUSDT', orderId: 8, isBuyer: true, price: '50', qty: '10', commission: '0.01', commissionAsset: 'SOL', time: 50 }, other = { ...buy, orderId: 7, price: '49', commission: '5' };
+  const sell = { symbol: 'SOLUSDT', orderId: 9, isBuyer: false, price: '51', qty: '9.99', commission: '0.50949', commissionAsset: 'USDT', time: 100 };
+  const c = closedFrom([o], 0, [other, buy, sell])[0];
+  assert.deepEqual([c.dir, c.qty, c.entry, c.exit, c.fee, c.pnl], [1, 9.99, 50, 51, 1.0095, 8.9805]); // = cash in 508.98051 - 500 paid
 });

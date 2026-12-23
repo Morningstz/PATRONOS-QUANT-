@@ -6,8 +6,8 @@ const { send } = require('../lib/http');
 const { allowed } = require('../lib/auth');
 const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
-const { pnlFrom, windowStarts, closedFromIncome } = require('../lib/risk');
-const { positionsFrom, closedFrom } = require('../lib/botspot');
+const { pnlFrom, windowStarts, closedFromIncome, withPrices } = require('../lib/risk');
+const { positionsFrom, closedWeek } = require('../lib/botspot');
 
 async function handler(req, res, deps = {}) {
   const cfg = deps.cfg || config();
@@ -25,9 +25,9 @@ async function handler(req, res, deps = {}) {
       const usdt = bal.find(b => b.asset === 'USDT') || { free: 0, locked: 0 };
       let bot, closed; // &bot=1: only what the 24/7 bot bought (lib/botspot.js), with prices
       if (/[?&]bot=1\b/.test(req.url)) {
-        const [hist, pos] = await Promise.all([Promise.all(cfg.symbols.map(s => sx.allOrders(s).catch(() => []))),
+        const [hist, pos] = await Promise.all([closedWeek(sx, cfg.symbols),
           Promise.all(positionsFrom(open).map(async p => { const mark = await sx.price(p.symbol); return { ...p, mark, pnl: +((mark - p.entry) * p.qty).toFixed(2), notional: +(mark * p.qty).toFixed(2) }; }))]);
-        bot = pos; closed = closedFrom(hist.flat(), Date.now() - 7 * 864e5).slice(0, 50);
+        bot = pos; closed = hist;
       }
       return send(res, 200, {
         testnet: cfg.testnet, market: 'spot', bot, closed,
@@ -43,13 +43,14 @@ async function handler(req, res, deps = {}) {
   const bx = deps.client || createClient(cfg);
   try {
     const starts = windowStarts(), last7 = Date.now() - 7 * 864e5;
-    const [bal, pos, algos, orders, mode, brk, acc, income] = await Promise.all([
+    const [bal, pos, algos, orders, mode, brk, acc, income, fills] = await Promise.all([
       bx.balances(), bx.positions(), bx.openAlgos().catch(() => []), bx.openOrders().catch(() => []), bx.positionMode().catch(() => null),
       bx.allBrackets ? bx.allBrackets().catch(() => ({})) : {}, bx.accountInfo ? bx.accountInfo().catch(() => null) : null,
       bx.income ? bx.income(Math.min(starts.week, last7)).catch(() => null) : null,
+      bx.userTrades ? Promise.all(cfg.symbols.map(s => bx.userTrades(s).catch(() => []))) : [],
     ]);
     const pnl = income ? pnlFrom(income, starts) : null;
-    const closed = closedFromIncome(income).slice(0, 50); // last 7 days, after fees
+    const closed = withPrices(closedFromIncome(income), fills.flat()).slice(0, 50); // last 7 days, after fees
     const open = (pos || []).filter(p => +p.positionAmt);
     const accPos = sym => ((acc && acc.positions) || []).find(x => x.symbol === sym && (x.positionSide || 'BOTH') === 'BOTH') || {};
     // Margin ratio the way Binance shows it: maintenance margin / margin balance.

@@ -113,8 +113,8 @@ async function handler(req, res, deps = {}) {
   try {
     if (ticket && spot) {
       if (sig.action === 'check') {
-        const [acc, orders] = await Promise.all([client.account(), client.openOrders()]), u = (acc.balances || []).find(b => b.asset === 'USDT') || {};
-        return send(res, 200, { ok: true, market: 'spot', testnet: cfg.testnet, dryRun: cfg.signal.dryRun, canTrade: !!acc.canTrade, available: +u.free || 0, open: botspot.positionsFrom(orders) });
+        const [acc, orders, closed] = await Promise.all([client.account(), client.openOrders(), client.allOrders ? botspot.closedWeek(client, cfg.symbols) : []]), u = (acc.balances || []).find(b => b.asset === 'USDT') || {};
+        return send(res, 200, { ok: true, market: 'spot', testnet: cfg.testnet, dryRun: cfg.signal.dryRun, canTrade: !!acc.canTrade, available: +u.free || 0, open: botspot.positionsFrom(orders), closed });
       }
       const symbol = normSymbol(sig.symbol);
       if (!cfg.symbols.includes(symbol)) return send(res, 400, { error: `Symbol ${symbol || '(none)'} is not allowed.`, testnet: cfg.testnet });
