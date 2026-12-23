@@ -15,7 +15,7 @@ module.exports = async function handler(req, res, deps = {}) {
   if (!sub || !pushHostOk(sub.endpoint)) return send(res, 400, { error: 'Unknown push service.' });
   const en = sub.lang === 'en';
   try {
-    const r = await sendPush(sub, { title: en ? 'Patronos notifications are on' : 'Notifikasi Patronos menyala', body: en ? 'You get a message like this when the bot opens or closes a position.' : 'Kamu dapat pesan seperti ini saat bot membuka atau menutup posisi.', tag: 'test' }, deps.push);
+    const r = await sendPush(sub, { title: 'Hello User', body: en ? 'Patronos notifications are on. You get a message like this when the bot opens or closes a position.' : 'Notifikasi Patronos menyala. Kamu dapat pesan seperti ini saat bot membuka atau menutup posisi.', tag: 'test' }, deps.push);
     return send(res, r.ok ? 200 : 502, r.ok ? { ok: true } : { error: `Push service answered ${r.status}.`, gone: r.gone });
   } catch (e) { return send(res, 502, { error: 'The push service could not be reached or the subscription is not valid.' }); }
 };
