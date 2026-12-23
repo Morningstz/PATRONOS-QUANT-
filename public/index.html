@@ -5181,7 +5181,9 @@ const N={on:null,busy:false,msg:'',bad:false,html:''}, can='serviceWorker' in na
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const sw=()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(new Error(T('Aplikasi belum siap. Muat ulang lalu coba lagi.','The app is not ready yet. Reload and try again.'))),8000))]);
 const say=(t,bad)=>{ N.msg=t; N.bad=!!bad; paint(); };
-async function check(){ if(!can){ N.on=false; return paint(); } try{ const r=await sw(), s=await r.pushManager.getSubscription(), m=store.get('push.dev',null), u=(OBA.get()||{}).user; N.on=!!(s&&m&&m.endpoint===s.endpoint&&u&&m.uid===u.id&&Notification.permission==='granted'); }catch(e){ N.on=false; } paint(); }
+async function check(){ if(!can){ N.on=false; return paint(); } try{ const r=await sw(), s=await r.pushManager.getSubscription(), m=store.get('push.dev',null), u=(OBA.get()||{}).user; N.on=!!(s&&m&&m.endpoint===s.endpoint&&u&&m.uid===u.id&&Notification.permission==='granted'); if(N.on) await seen(); }catch(e){ N.on=false; } paint(); }
+/* What the push service answered to the bot's latest message (bot-tick keeps it in this phone's row). */
+async function seen(){ try{ const r=await row(); N.last=r&&r.value.last||null; if(!r) N.gone=true; else N.gone=false; }catch(e){} paint(); }
 async function test(sub){ const r=await fetch('/api/push',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({sub})}); if(!r.ok) throw new Error(((await r.json().catch(()=>({}))).error)||r.status); }
 async function on(){ const A=OBA.get()||{}; const p=await Notification.requestPermission(); if(p!=='granted') return say(p==='denied'?T('Izin notifikasi diblokir. Buka Setelan HP, Aplikasi, Patronos (atau Chrome), Notifikasi, lalu izinkan.','Notifications are blocked. Open phone Settings, Apps, Patronos (or Chrome), Notifications, and allow them.'):T('Izin belum diberikan. Tekan Nyalakan lagi lalu pilih Izinkan.','Permission was not given. Press Turn on again and choose Allow.'),1);
   const r=await sw(), was=await r.pushManager.getSubscription(); if(was) await was.unsubscribe();
@@ -5201,7 +5203,7 @@ function paint(){ dispatchEvent(new Event('patronos:push')); box.hidden=N.on!==f
 async function act(a,...v){ if(N.busy) return; if(a==='in'){ const q=document.querySelector('#obAcctBtn'); if(q) q.click(); return; }
   N.busy=true; N.msg=''; paint(); try{ await ({on,off,test:again,pref})[a](...v); }catch(err){ say(T('Belum berhasil: ','That did not work: ')+String(err&&err.message||err),1); } finally{ N.busy=false; paint(); } }
 box.addEventListener('click',e=>{ const x=e.target.closest('[data-pn]'); if(x) act(x.dataset.pn); });
-window.__push={state:N,can,act};
+window.__push={state:N,can,act,seen};
 let was=null; setInterval(()=>{ const u=((OBA.get()||{}).user||{}).id||''; if(u!==was){ was=u; check(); } },1000); paint();
 })();
 
@@ -5214,9 +5216,11 @@ const sw=(k,on,t,sub,off)=>`<label class="set-r"><span><b>${t}</b>${sub?`<small>
 const go=(k,t,sub)=>`<button type="button" class="set-r" data-go="${k}"><span><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span><i aria-hidden="true">›</i></button>`;
 const seg=(k,cur,o)=>`<div class="seg" role="group">${o.map(([v,l])=>`<button type="button" data-seg="${k}" data-v="${v}" aria-pressed="${v===cur}">${l}</button>`).join('')}</div>`;
 const note=t=>`<p class="cap">${t}</p>`;
+function lastPush(N){ const l=N.last, w=l&&new Date(l.t).toLocaleString(T('id-ID','en-GB'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  return `<p class="cap ${N.gone||l&&!l.ok?'down':''}">${N.gone?T('HP ini belum terdaftar di server. Matikan lalu nyalakan lagi notifikasinya.','This phone is not registered on the server. Switch notifications off and on again.'):!l?T('Belum ada notifikasi dari bot sejak dinyalakan.','No message from the bot yet.'):l.ok?`${T('Terakhir dikirim bot','Last sent by the bot')}: ${esc(l.title)}, ${w}.`:`${T('Gagal dikirim','Could not be sent')}: ${esc(l.title)}, ${w} (${esc(l.err||l.status)}).`}</p><p class="cap">${T('Terkirim tetapi tidak muncul? Di Setelan HP, matikan mode hemat daya, lalu buka Aplikasi, Patronos (atau Chrome): izinkan notifikasi dan pilih baterai Tidak dibatasi.','Sent but not showing? In the phone\'s Settings, switch power saving off, then open Apps, Patronos (or Chrome): allow notifications and set the battery to Unrestricted.')}</p>`; }
 function push(u){ const p=P(); if(!p) return note(T('Notifikasi hanya berjalan di alamat web Patronos.','Notifications only work on the Patronos web address.')); const N=p.state, ev=store.get('push.ev',{})||{}, on=!!N.on, e=(k,t)=>sw('ev:'+k,ev[k]!==false,t,'',!on||N.busy);
   if(!p.can) return note(T('Browser ini belum mendukung notifikasi. Buka Patronos di Chrome.','This browser does not support notifications. Open Patronos in Chrome.'));
-  return sw('push',on,T('Notifikasi di HP ini','Notifications on this phone'),N.busy?T('Sebentar…','One moment…'):T('Tetap masuk saat aplikasi ditutup.','They arrive with the app closed.'),!u||N.busy)+`<div class="set-sub">${e('fill',T('Posisi dibuka','Position opened'))}${e('close',T('Posisi ditutup, dengan untung atau rugi','Position closed, with profit or loss'))}${e('partial',T('Sebagian untung diambil','Part of the profit taken'))}${e('halt',T('Bot berhenti karena batas rugi harian','Bot stopped at the daily loss limit'))}</div>${on?`<button type="button" class="btn" data-go="test" ${N.busy?'disabled':''}>${T('Kirim notifikasi tes','Send a test notification')}</button>`:''}${N.msg?`<p class="cap ${N.bad?'down':''}" role="status">${esc(N.msg)}</p>`:''}`; }
+  return sw('push',on,T('Notifikasi di HP ini','Notifications on this phone'),N.busy?T('Sebentar…','One moment…'):T('Tetap masuk saat aplikasi ditutup.','They arrive with the app closed.'),!u||N.busy)+`<div class="set-sub">${e('fill',T('Posisi dibuka','Position opened'))}${e('close',T('Posisi ditutup, dengan untung atau rugi','Position closed, with profit or loss'))}${e('partial',T('Sebagian untung diambil','Part of the profit taken'))}${e('halt',T('Bot berhenti karena batas rugi harian','Bot stopped at the daily loss limit'))}</div>${on?`<button type="button" class="btn" data-go="test" ${N.busy?'disabled':''}>${T('Kirim notifikasi tes','Send a test notification')}</button>${lastPush(N)}`:''}${N.msg?`<p class="cap ${N.bad?'down':''}" role="status">${esc(N.msg)}</p>`:''}`; }
 function paint(){ const A=OBA.get()||{}, u=A.user, b=A.bot, st=b&&b.strategy, th=document.documentElement.dataset.theme||'auto', inst=q('#btnInstall'), signin=note(T('Masuk akun dulu untuk mengatur bagian ini.','Sign in first to change this.'));
   const h=`<form method="dialog" class="dl set"><div class="set-hd"><h3 id="setT">${T('Pengaturan','Settings')}</h3><button class="btn" value="ok">${T('Tutup','Close')}</button>${msg?`<p class="cap ${bad?'down':''}" role="status">${esc(msg)}</p>`:''}</div>
   ${u?'':`<button type="button" class="btn amber set-in" data-go="acct">${T('Masuk akun','Sign in')}</button>`}
@@ -5236,7 +5240,7 @@ d.addEventListener('click',e=>{ const s=e.target.closest('[data-seg]'), g=e.targ
   if(!g) return; const k=g.dataset.go; if(k==='test') return P().act('test'); if(k==='upd'){ g.disabled=true; const r=()=>location.reload(); if('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(x=>x&&x.update()).then(r,r); else r(); return; }
   const to=q({risk:'#btnRisk',strat:'#sbBtn',acct:'#obAcctBtn',inst:'#btnInstall',help:'#obHelpBtn'}[k]); d.close(); if(to) to.click(); });
 const label=()=>{ btn.lastElementChild.textContent=T('Pengaturan','Settings'); }; label();
-btn.onclick=()=>{ msg=''; html=''; label(); paint(); d.showModal(); };
+btn.onclick=()=>{ msg=''; html=''; label(); paint(); d.showModal(); const p=P(); if(p&&p.state.on) p.seen(); };
 ['patronos:push','patronos:bot'].forEach(n=>addEventListener(n,()=>{ if(d.open) paint(); })); setInterval(()=>{ if(d.open) paint(); },1500);
 })();
 

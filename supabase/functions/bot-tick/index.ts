@@ -40,11 +40,17 @@ async function toBinance(db: any, user: string, msg: Record<string, unknown>) {
 async function onBinance(db: any, user: string) {
   try { const r = await post(db, user, { action: 'check' }); return (r?.ok && (await r.json()).settings) || {}; } catch (_) { return {}; }
 }
-/* Phone notifications: every device the user switched on (user_state rows "push:<device>"). Never blocks the bot. */
+/* Phone notifications: every device the user switched on (user_state rows "push:<device>"). Never blocks the bot.
+   What the push service answered is logged and kept in the row as `last`, so Settings can show whether a message went out. */
 async function phones(db: any, user: string, ev: any, ex: any) {
+  const out: unknown[] = [];
   try { const { data } = await db.from('user_state').select('key,value').eq('user_id', user).like('key', 'push:%').limit(5);
-    await Promise.all((data || []).map(async (d: any) => { const m = d.value?.ev?.[ev.k] === false ? null : pushText(ev, d.value?.lang, ex); if (!m) return;
-      const r = await sendPush(d.value, m).catch(() => null); if (r?.gone) await db.from('user_state').delete().eq('user_id', user).eq('key', d.key); })); } catch (_) { /* the trade is saved either way */ }
+    await Promise.all((data || []).map(async (d: any) => { const m = ev.k === 'test' ? { title: 'Patronos', body: d.value?.lang === 'en' ? 'Test from the 24/7 bot. Position messages arrive the same way.' : 'Tes dari bot 24 jam. Pesan posisi masuk dengan cara yang sama.', tag: `test-${ev.t}` } : d.value?.ev?.[ev.k] === false ? null : pushText(ev, d.value?.lang, ex); if (!m) return;
+      const r: any = await sendPush(d.value, m).catch((e: any) => ({ ok: false, status: 0, gone: false, err: String(e?.message || e).slice(0, 120) }));
+      const last = { t: Date.now(), title: m.title, ok: r.ok, status: r.status, ...(r.err ? { err: r.err } : {}) }; out.push({ device: d.key.slice(5, 13), ...last }); console.log('push', JSON.stringify(out[out.length - 1]));
+      if (r.gone) await db.from('user_state').delete().eq('user_id', user).eq('key', d.key);
+      else await db.from('user_state').update({ value: { ...d.value, last } }).eq('user_id', user).eq('key', d.key).eq('value->>endpoint', d.value.endpoint); })); } catch (e) { console.log('push failed', String((e as Error)?.message || e)); /* the trade is saved either way */ }
+  return out;
 }
 /* One bot event -> the matching /api/signal call. */
 function signalFor(ev: any, sym: string, lev: number, marginType: string) {
@@ -62,6 +68,8 @@ Deno.serve(async (req) => {
   const given = req.headers.get('x-cron-secret') || '';
   const { data: ok } = given ? await db.rpc('bot_cron_check', { s: given }) : { data: false };
   if (ok !== true) return json({ error: 'forbidden' }, 403);
+  const ask = await req.json().catch(() => ({})); // {testPush: <user id>}: one test notification to that user's phones, nothing else
+  if (ask?.testPush) return json({ ok: true, push: await phones(db, String(ask.testPush), { k: 'test', t: Date.now() }, {}) });
   const { data: cfgs, error } = await db.from('bot_config').select('*').eq('enabled', true).limit(500);
   if (error) return json({ error: error.message }, 500);
   if (!cfgs?.length) return json({ ok: true, users: 0 });
