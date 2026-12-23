@@ -62,3 +62,9 @@ test('a fresh close counts from its fills when the income list is late, and is n
   }
   assert.equal(closedFromIncome(withFills(null, fills, t + 1))[0].pnl, 18.51);
 });
+
+test('exit price: walks the order book for the size, on the right side', () => {
+  const { exitPrice } = require('../lib/risk'), book = { bids: [['100', '1'], ['99', '3']], asks: [['101', '2'], ['103', '2']] };
+  assert.equal(exitPrice(book, 2), 99.5); assert.equal(exitPrice(book, -4), 102); assert.equal(exitPrice(book, 10), null);
+  assert.equal(exitPrice(null, 1), null); assert.equal(exitPrice(book, 0), null);
+});

@@ -6,7 +6,7 @@ const { send } = require('../lib/http');
 const { allowed } = require('../lib/auth');
 const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
-const { pnlFrom, windowStarts, closedFromIncome, withPrices, withFills } = require('../lib/risk');
+const { pnlFrom, windowStarts, closedFromIncome, withPrices, withFills, exitPrice } = require('../lib/risk');
 const { positionsFrom, closedWeek } = require('../lib/botspot');
 
 async function handler(req, res, deps = {}) {
@@ -26,7 +26,7 @@ async function handler(req, res, deps = {}) {
       let bot, closed; // &bot=1: only what the 24/7 bot bought (lib/botspot.js), with prices
       if (/[?&]bot=1\b/.test(req.url)) {
         const [hist, pos] = await Promise.all([closedWeek(sx, cfg.symbols),
-          Promise.all(positionsFrom(open).map(async p => { const mark = await sx.price(p.symbol); return { ...p, mark, pnl: +((mark - p.entry) * p.qty).toFixed(2), notional: +(mark * p.qty).toFixed(2) }; }))]);
+          Promise.all(positionsFrom(open).map(async p => { const [mark, book] = await Promise.all([sx.price(p.symbol), sx.depth ? sx.depth(p.symbol).catch(() => null) : null]); return { ...p, mark, exit: exitPrice(book, p.qty), pnl: +((mark - p.entry) * p.qty).toFixed(2), notional: +(mark * p.qty).toFixed(2) }; }))]);
         bot = pos; closed = hist;
       }
       return send(res, 200, {
@@ -53,6 +53,7 @@ async function handler(req, res, deps = {}) {
     const pnl = income ? pnlFrom(all, starts) : null;
     const closed = withPrices(closedFromIncome(all), fills.flat()).slice(0, 50); // last 7 days, after fees
     const open = (pos || []).filter(p => +p.positionAmt);
+    const exits = Object.fromEntries(await Promise.all(open.map(async p => [p.symbol, bx.depth ? exitPrice(await bx.depth(p.symbol).catch(() => null), +p.positionAmt) : null])));
     const accPos = sym => ((acc && acc.positions) || []).find(x => x.symbol === sym && (x.positionSide || 'BOTH') === 'BOTH') || {};
     // Margin ratio the way Binance shows it: maintenance margin / margin balance.
     // Isolated: per position (isolated wallet + unrealized PNL). Cross: shared by all cross positions.
@@ -92,7 +93,7 @@ async function handler(req, res, deps = {}) {
         const isoMargin = (+p.isolatedWallet || 0) + pnl;
         const margin = iso ? isoMargin : initMargin;
         const ratio = iso ? (isoMargin > 0 && maint ? maint / isoMargin * 100 : null) : crossRatio;
-        return { symbol: p.symbol, amt, entry, breakEven: +p.breakEvenPrice || null, mark: +p.markPrice, pnl, leverage: lev, liq: +p.liquidationPrice,
+        return { symbol: p.symbol, amt, entry, breakEven: +p.breakEvenPrice || null, mark: +p.markPrice, exit: exits[p.symbol], pnl, leverage: lev, liq: +p.liquidationPrice,
           marginType: p.marginType, margin: r2(margin), maintMargin: r2(maint), marginRatio: r2(ratio), notional: r2(notional),
           roe: initMargin ? r2(pnl / (iso ? (+p.isolatedWallet || initMargin) : initMargin) * 100) : 0 };
       }),

@@ -24,7 +24,7 @@ const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
 const { notify } = require('../lib/notify');
 const order = require('./order');
-const { riskGate, withFills, closedFromIncome, withPrices } = require('../lib/risk');
+const { riskGate, withFills, closedFromIncome, withPrices, exitPrice } = require('../lib/risk');
 const { redeem } = require('../lib/ticket');
 const botspot = require('../lib/botspot');
 
@@ -132,10 +132,12 @@ async function handler(req, res, deps = {}) {
         settings[p.symbol] = { leverage: +p.leverage || null, marginType: normMargin(p.marginType) };
         if (+p.positionAmt) open.push({ symbol: p.symbol, amt: +p.positionAmt, entry: +p.entryPrice, pnl: +p.unRealizedProfit || 0, stops: (Array.isArray(algos) ? algos : algos.orders || []).filter(a => a.symbol === p.symbol).map(a => [a.orderType || a.type, +a.triggerPrice]) });
       }
+      const books = {};
+      if (sig.closed && client.depth) await Promise.all(cfg.symbols.map(async s => { const r = (pos || []).find(p => p.symbol === s), mark = r && +r.markPrice, b = await client.depth(s).catch(() => null); books[s] = { mark: mark || null, sell: mark && exitPrice(b, 5000 / mark), buy: mark && exitPrice(b, -5000 / mark), bid: b && b.bids[0] && +b.bids[0][0], ask: b && b.asks[0] && +b.asks[0][0] }; }));
       const u = (bal || []).find(b => b.asset === 'USDT') || {};
       return send(res, 200, { ok: true, testnet: cfg.testnet, dryRun: cfg.signal.dryRun, wallet: +u.balance || 0, available: +u.availableBalance || 0, oneWay: !mode.dualSidePosition, settings, open,
-        // {closed: true}: the closed trades the app shows, and how many rows Binance gave for them
-        ...(sig.closed ? { closed: withPrices(closedFromIncome(withFills(income, fills.flat(), since)), fills.flat()).slice(0, 50), rows: { income: income && income.length, fills: fills.map(f => f.length) } } : {}) });
+        // {closed: true}: the closed trades the app shows, how many rows Binance gave for them, and what $5,000 would sell / buy at now next to the mark
+        ...(sig.closed ? { closed: withPrices(closedFromIncome(withFills(income, fills.flat(), since)), fills.flat()).slice(0, 50), rows: { income: income && income.length, fills: fills.map(f => f.length) }, books } : {}) });
     }
     const t = await translate(sig, cfg, client);
     if (t.error) { await say(`Rejected: ${t.error}`); return send(res, 400, { error: t.error, testnet: cfg.testnet }); }
