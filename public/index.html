@@ -5228,7 +5228,7 @@ function paint(){ const A=OBA.get()||{}, u=A.user, b=A.bot, st=b&&b.strategy, th
   const h=`<form method="dialog" class="dl set"><div class="set-hd"><h3 id="setT">${T('Pengaturan','Settings')}</h3><button class="btn" value="ok">${T('Tutup','Close')}</button>${msg?`<p class="cap ${bad?'down':''}" role="status">${esc(msg)}</p>`:''}</div>
   ${u?'':`<button type="button" class="btn amber set-in" data-go="acct">${T('Masuk akun','Sign in')}</button>`}
   <section><h4>${T('Notifikasi','Notifications')}</h4>${push(u)}</section>
-  <section><h4>${T('Bot 24 jam','24-hour bot')}</h4>${u?sw('bot',b&&b.enabled,T('Bot server','Server bot'),T('Mencari setup dan trading walau HP mati. Kalau dimatikan, posisi di Binance tetap dijaga SL dan TP.','Looks for setups and trades with the phone off. If you switch it off, positions on Binance keep their SL and TP.'))+go('risk',T('Ukuran, leverage, batas harian, dan jam','Size, leverage, daily limits and hours'),b?`$${+b.margin_usd||0} × ${((st||{}).fut||{}).follow?T('leverage Binance','Binance leverage'):`${+b.leverage||5}× ${((st||{}).fut||{}).margin==='CROSSED'?'Cross':'Isolated'}`}`:'')+(st?sw('gold',(st.gold||{}).on===true,T('Emas (XAUUSDT)','Gold (XAUUSDT)'),T('Strategi khusus emas, dicek 24 jam, hanya di Futures. Sekitar 6 sampai 7 trade per bulan. Ukurannya diatur di Strategi saya.','Its own gold strategy, checked 24 hours, Futures only. About 6 to 7 trades a month. Set its size in My strategy.')):'')+go('strat',T('Strategi saya','My strategy'),st?esc(st.name||''):''):signin}</section>
+  <section><h4>${T('Bot 24 jam','24-hour bot')}</h4>${u?sw('bot',b&&b.enabled,T('Bot server','Server bot'),T('Mencari setup dan trading walau HP mati. Kalau dimatikan, posisi di Binance tetap dijaga SL dan TP.','Looks for setups and trades with the phone off. If you switch it off, positions on Binance keep their SL and TP.'))+go('risk',T('Ukuran, leverage, batas harian, dan jam','Size, leverage, daily limits and hours'),b?`$${+b.margin_usd||0} × ${((st||{}).fut||{}).follow?T('leverage Binance','Binance leverage'):`${+b.leverage||5}× ${((st||{}).fut||{}).margin==='CROSSED'?'Cross':'Isolated'}`}`:'')+(st?sw('gold',(st.gold||{}).on===true,T('Emas (XAUUSDT)','Gold (XAUUSDT)'),T('Strategi khusus emas, dicek 24 jam, hanya di Futures. Sekitar '+((st.gold||{}).mode==='daily'?'3 trade per hari':'6 sampai 7 trade per bulan')+'. Ukuran dan seberapa seringnya diatur di Strategi saya.','Its own gold strategy, checked 24 hours, Futures only. About '+((st.gold||{}).mode==='daily'?'3 trades a day':'6 to 7 trades a month')+'. Set its size and how often in My strategy.')):'')+go('strat',T('Strategi saya','My strategy'),st?esc(st.name||''):''):signin}</section>
   <section><h4>Binance</h4>${!u?signin:!b?note(T('Nyalakan bot server dulu.','Turn on the server bot first.')):sw('bx',b.binance,T('Kirim trade bot ke Binance','Send bot trades to Binance'),(window.__bxLive?T('Memakai uang asli.','Uses real money.'):T('Sekarang memakai Binance Demo (uang latihan).','Uses Binance Demo now (practice money).'))+T(' Dimatikan: hanya paper di Patronos.',' Off: paper in Patronos only.'))+(st?sw('spot',st.spot!==false,T('Beli juga di Spot','Also buy on Spot'),T('Hanya untuk setup Long, tanpa leverage. Futures tetap Long dan Short.','Long setups only, no leverage. Futures still trades long and short.'),!b.binance):'')}</section>
   <section><h4>${T('Tampilan','Display')}</h4><div class="set-r"><b>${T('Bahasa','Language')}</b>${seg('lang',T('id','en'),[['id','Indonesia'],['en','English']])}</div><div class="set-r"><b>${T('Tema','Theme')}</b>${seg('theme',th,[['auto',T('Ikuti HP','Phone')],['dark',T('Gelap','Dark')],['light',T('Terang','Light')]])}</div></section>
   <section><h4>${T('Akun dan aplikasi','Account and app')}</h4>${u?go('acct',T('Akun dan simpan ke cloud','Account and cloud saving'),A.last?T('Tersimpan','Saved'):''):''}${inst&&!inst.hidden?go('inst',T('Pasang di layar utama HP','Install on the home screen'),''):''}${go('help',T('Bantuan dan istilah','Help and glossary'),'')}${go('upd',T('Muat versi terbaru','Load the latest version'),'')}</section></form>`;
@@ -5325,8 +5325,8 @@ const DEFAULT_SPEC = {
   mtf: { on: false, ema: 50 },                       // 4h close and 4h EMA slope agree with the trade
   exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0, runner: { on: false, pct: 50 } },
   size: { conf: { on: false, min: 0.5, max: 1.5 } },
-  limits: { losses: 2, trades: 3, dayLossR: 3 },
-  gold: { on: false, marginUsd: 100, lev: 20 },      // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
+  limits: { losses: 2, trades: 3, dayLossR: 3, beFree: false }, // beFree: a break-even exit is a trade, but not one of the losses
+  gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
@@ -5354,8 +5354,8 @@ function normSpec(s) {
       be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
       runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
     size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi } },
-    limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50) },
-    gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)) },
+    limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false) },
+    gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
 }
 function hoursText(s) {
@@ -5512,7 +5512,7 @@ function riskDollars(ctx, entry, sl, mult = 1) {
 
 /* ---------- the bot, bar by bar ----------
    cs: closed entry-timeframe candles oldest first; h: closed context candles (ctxTf: 15m for 1m entries, else 1h); st: saved state or null;
-   ctx: {riskUsd | marginUsd+lev, maxRiskUsd, tradesToday:[{t,R}], canOpen, sym}. Returns {st, closed, events}.
+   ctx: {riskUsd | marginUsd+lev, maxRiskUsd, tradesToday:[{t,R,why}], canOpen, sym}. Returns {st, closed, events}.
    events: {k:'order'|'fill'|'partial'|'stop'|'close'|'cancel'|'halt'|'skip', t, ...} for notes, Telegram and Binance. */
 const SPEC_OPT = { fee: 0.0007, expiry: 20, warm: 140 };
 /* Context (higher) timeframe for an entry timeframe: 1m entries read 15m context (like the desk's 1m · 15m preset), others 1h. */
@@ -5530,7 +5530,7 @@ function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
     const gross = p.realR + p.size * (px - p.entry) * p.dir / p.R, R = gross - feeP * p.entry / p.R;
     const t = { t: c.t, dir: p.dir, entry: p.entry, exit: px, sl0: p.sl0, tp: p.tp, R: +R.toFixed(4), pnl: +(R * (p.riskUsd || 0)).toFixed(2), why: p.part || p.run ? why + ' (after partial)' : why,
       opened: p.openT, conf: p.conf, mult: p.mult };
-    closed.push(t); history.push({ t: c.t, R }); ev('close', c, { dir: p.dir, px, R: t.R, pnl: t.pnl, why: t.why }); return t; };
+    closed.push(t); history.push({ t: c.t, R, why: t.why }); ev('close', c, { dir: p.dir, px, R: t.R, pnl: t.pnl, why: t.why }); return t; };
   let hi = 0;
   for (let e = opt.warm; e < cs.length; e++) {
     const c = cs[e]; if (c.t <= st.lastT) continue;
@@ -5595,7 +5595,7 @@ function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
         if (!why && spec.btc.on && ctx.sym !== 'BTC' && ctx.btcH) { const bt = btcTrend(ctx.btcH, c.t); if (bt === -d) why = 'against the BTC trend'; }
         if (!why && reg && !reg.ok) why = reg.why; if (!why && mt && !mt.ok) why = mt.why;
         if (!why && dayR <= -spec.limits.dayLossR) { why = 'daily loss limit'; if (halt !== dk) { halt = dk; ev('halt', c, { why: `Daily loss limit hit (${dayR.toFixed(2)}R). No new trades until tomorrow (New York day).` }); } }
-        if (!why && (td.filter(t => t.R < 0).length >= spec.limits.losses || td.length >= spec.limits.trades)) why = 'daily trade limit';
+        if (!why && (td.filter(t => t.R < 0 && !(spec.limits.beFree && /^Break-even/.test(t.why || ''))).length >= spec.limits.losses || td.length >= spec.limits.trades)) why = 'daily trade limit';
         if (!why && ctx.canOpen === false) why = 'bot paused';
         if (why) { if (events.length < 50) ev('skip', c, { dir: d, why }); }
         else {
@@ -5682,7 +5682,7 @@ let SP=load(), LAST=null;
 
 const d=document.createElement('dialog'); d.id='dlgSB'; d.className='wide'; d.setAttribute('aria-labelledby','sbTitle'); document.body.appendChild(d);
 // entry points: top bar + Day Trade rulebook header
-const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv){ const n=SB.normSpec(srv); SP.spot=n.spot; SP.spotUsd=n.spotUsd; SP.fut=n.fut; SP.gold=n.gold; } /* these are set in Settings and Bot settings */ render(); d.showModal(); };
+const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv){ const n=SB.normSpec(srv); SP.spot=n.spot; SP.spotUsd=n.spotUsd; SP.fut=n.fut; SP.gold=n.gold; SP.limits=n.limits; } /* these are set in Settings and Bot settings */ render(); d.showModal(); };
 // after the rest of the desk script (onboarding adds the Account button), whatever the injection order
 setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.top .tools'), b=`<button class="btn" id="sbBtn" title="">${T('Strategi saya','My strategy')}</button>`;
   if(acct) acct.insertAdjacentHTML('beforebegin',b); else if(tools) tools.insertAdjacentHTML('afterbegin',b);
@@ -5692,7 +5692,8 @@ setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.t
 const tog=(id,on,label)=>`<label class="ob-sw sb-sw"><input type="checkbox" id="${id}" ${on?'checked':''}><span>${label}</span></label>`;
 const nIn=(id,v,min,max,step,label,w)=>`<label class="cap sb-n">${label}<input id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${v}" style="width:${w||70}px"></label>`;
 /* What gold's size means in dollars. The stop was about 0.9% away in the middle trade of the XAUUSDT test (0.3% to 2.5%). */
-function goldTxt(g){ const pos=g.marginUsd*g.lev, f=v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:0}); return T(`Posisi ${f(pos)}. Kena stop biasanya rugi sekitar ${f(pos*.01)} termasuk biaya, kena target untung sekitar ${f(pos*.027)}. Rugi di stop dibatasi 2% modal.`,`Position ${f(pos)}. A stop usually costs about ${f(pos*.01)} with fees, a target makes about ${f(pos*.027)}. The loss at the stop is capped at 2% of capital.`); }
+const goldHow=g=>g.mode==='daily'?T('Emas memakai strateginya sendiri: tiap candle 15 menit selesai dan belum ada posisi emas, bot masuk searah gerak harga 3 jam dan 12 jam terakhir, stop 3 ATR, target 1R. Dicek 24 jam. Tes di XAUUSDT 11 bulan dengan $100 x 20: 936 trade, 54% menang, tapi rugi $710 karena biaya trading $1.872. Trade emas tidak memakai jatah batas harian coin.','Gold uses its own strategy: whenever a 15-minute candle closes and no gold position is open, the bot goes the way price moved over the last 3 and 12 hours, stop 3 ATR, target 1R. Checked 24 hours. 11-month XAUUSDT test at $100 x 20: 936 trades, 54% won, but it lost $710 because fees took $1,872. Gold trades do not use up the coins\' daily limit.'):T('Emas memakai strateginya sendiri, bukan blok di atas: searah tren di chart 4 jam, masuk begitu harga menembus titik tertinggi atau terendah 20 candle 2 jam, stop 2 ATR, target 3R. Dicek tiap 5 menit, 24 jam. Tes di XAUUSDT 11 bulan: 69 trade, +36R. Tes 5 tahun di emas PAXG: 257 trade, +48R, dengan 2020 sampai 2022 sedikit rugi. Belum terbukti untung ke depan. Trade emas tidak memakai jatah batas harian coin.','Gold uses its own strategy, not the blocks above: with the trend on the 4-hour chart, it enters as soon as price breaks the high or low of the last 20 two-hour candles, stop 2 ATR, target 3R. Checked every 5 minutes, 24 hours. 11-month XAUUSDT test: 69 trades, +36R. 5-year test on PAXG gold: 257 trades, +48R, with small losses in 2020 to 2022. Future profit is not proven. Gold trades do not use up the coins\' daily limit.');
+function goldTxt(g){ const pos=g.marginUsd*g.lev, day=g.mode==='daily', [L,W]=day?[.0075,.005]:[.01,.027], f=v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:0}); return T(`Posisi ${f(pos)}. Kena stop biasanya rugi sekitar ${f(pos*L)} termasuk biaya, kena target untung sekitar ${f(pos*W)}. Rugi di stop dibatasi 2% modal.`,`Position ${f(pos)}. A stop usually costs about ${f(pos*L)} with fees, a target makes about ${f(pos*W)}. The loss at the stop is capped at 2% of capital.`); }
 function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=A.bot||{};
   d.innerHTML=`<form method="dialog" class="dl sb">
   <div class="ob-hd"><h3 id="sbTitle">${T('Strategi bot saya','My bot strategy')}</h3><input id="sbName" value="${e2(s.name)}" maxlength="60" aria-label="Name" class="sb-name"></div>
@@ -5721,8 +5722,9 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
     <label class="cap sb-n">${T('Arah','Side')}<select id="sbSide"><option value="both" ${s.side==='both'?'selected':''}>Long + short</option><option value="long" ${s.side==='long'?'selected':''}>Long only</option><option value="short" ${s.side==='short'?'selected':''}>Short only</option></select></label></div></section>
   <section class="sb-sec"><h4>${T('Emas (XAUUSDT)','Gold (XAUUSDT)')}</h4>
    <div class="sb-row">${tog('sbGold',s.gold.on,T('Trading emas juga, 24 jam, hanya Futures','Trade gold too, 24 hours, Futures only'))}${nIn('sbGoldM',s.gold.marginUsd,5,100000,5,'Margin ($)',80)}${nIn('sbGoldL',s.gold.lev,1,125,1,'Leverage')}</div>
+   <div class="sb-row"><label>${T('Seberapa sering','How often')} <select id="sbGoldMode"><option value="swing"${s.gold.mode==='daily'?'':' selected'}>${T('Jarang: 6 sampai 7 trade per bulan','Rare: 6 to 7 trades a month')}</option><option value="daily"${s.gold.mode==='daily'?' selected':''}>${T('Sering: sekitar 3 trade per hari','Often: about 3 trades a day')}</option></select></label></div>
    <p class="cap" id="sbGoldS">${goldTxt(s.gold)}</p>
-   <p class="cap">${T('Emas memakai strateginya sendiri, bukan blok di atas: searah tren di chart 4 jam, masuk begitu harga menembus titik tertinggi atau terendah 20 candle 2 jam, stop 2 ATR, target 3R. Dicek tiap 5 menit, 24 jam. Tes di XAUUSDT 11 bulan: 69 trade, +36R. Tes 5 tahun di emas PAXG: 257 trade, +48R, dengan 2020 sampai 2022 sedikit rugi. Belum terbukti untung ke depan. Trade emas tidak memakai jatah batas harian coin.','Gold uses its own strategy, not the blocks above: with the trend on the 4-hour chart, it enters as soon as price breaks the high or low of the last 20 two-hour candles, stop 2 ATR, target 3R. Checked every 5 minutes, 24 hours. 11-month XAUUSDT test: 69 trades, +36R. 5-year test on PAXG gold: 257 trades, +48R, with small losses in 2020 to 2022. Future profit is not proven. Gold trades do not use up the coins\' daily limit.')}</p></section>
+   <p class="cap" id="sbGoldH">${goldHow(s.gold)}</p></section>
   <p class="sb-sum" id="sbSum">${e2(SB.describeSpec(s))}</p>
   <section class="sb-sec"><h4>6 · ${T('Uji','Test')}</h4>
    <div class="sb-row"><label class="cap sb-n">${T('Data','Data')}<select id="sbDays"><option value="30">30 ${T('hari','days')}</option><option value="90" selected>90 ${T('hari','days')}</option><option value="180">180 ${T('hari','days')}</option></select></label>
@@ -5745,14 +5747,14 @@ function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,
   const type=(q('input[name=sbEntry]:checked')||{}).value||s.entry.type;
   return SB.normSpec({ name:v('sbName').value.trim()||s.name,
     entry:{...s.entry,type,fast:n('sbFast',s.entry.fast),slow:n('sbSlow',s.entry.slow),look:n('sbLook',s.entry.look),rsiLo:n('sbLo',s.entry.rsiLo),rsiHi:n('sbHi',s.entry.rsiHi),stopAtr:n('sbStopA',s.entry.stopAtr)},
-    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, gold:{on:c('sbGold',s.gold.on),marginUsd:n('sbGoldM',s.gold.marginUsd),lev:n('sbGoldL',s.gold.lev)}, coins:qa('.sbCoin:checked').map(x=>x.value),
+    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, gold:{on:c('sbGold',s.gold.on),marginUsd:n('sbGoldM',s.gold.marginUsd),lev:n('sbGoldL',s.gold.lev),mode:v('sbGoldMode').value}, coins:qa('.sbCoin:checked').map(x=>x.value),
     regime:{on:c('sbReg'),adx:n('sbAdx'),ema:n('sbEma')}, mtf:{on:c('sbMtf'),ema:n('sbEma4')},
     exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB'),runner:{on:c('sbRun'),pct:n('sbRunPct')}},
-    size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')}}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR')} }); }
+    size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')}}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR'),beFree:s.limits.beFree} }); }
 const msg=(t,bad)=>{ const m=q('#sbMsg'); if(m){ m.textContent=t; m.classList.toggle('bad',!!bad); } };
 
 function wire(){
-  d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry'||el.id==='sbHours', was=SP; SP=read(); if(typeChanged){ if(Object.values(SB.ENTRY_TYPES).some(v=>v.label===was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); q('#sbGoldS').textContent=goldTxt(SP.gold); }));
+  d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry'||el.id==='sbHours', was=SP; SP=read(); if(typeChanged){ if(Object.values(SB.ENTRY_TYPES).some(v=>v.label===was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); q('#sbGoldS').textContent=goldTxt(SP.gold); q('#sbGoldH').textContent=goldHow(SP.gold); }));
   q('#sbReset').onclick=()=>{ SP=SB.normSpec(SB.DEFAULT_SPEC); LAST=null; render(); msg(T('Kembali ke bawaan. Tekan Simpan untuk menyimpan.','Back to the default. Press Save to keep it.')); };
   q('#sbSaveL').onclick=()=>{ SP=read(); save(SP); msg(T('Tersimpan di perangkat ini.','Saved on this device.')); };
   const sb=q('#sbSaveB'); if(sb) sb.onclick=async()=>{ SP=read(); save(SP); sb.disabled=true;
