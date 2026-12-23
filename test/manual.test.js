@@ -175,3 +175,29 @@ test('smart trade refuses rungs above 100% and a rung below the minimum quantity
   r = await run({ action: 'order', side: 'SELL', type: 'MARKET', riskUsd: 20, leverage: 5 }, fxSmart());
   assert.equal(r.code, 400); assert.match(r.body.error, /stop loss/);
 });
+
+/* The desk owner's signed-in account, no EXEC_OWNERS / EXEC_TOKEN: may only manage open Demo positions. */
+const JWT = 'x'.repeat(40), ME = '38831852-ee44-4874-b882-286ebe22755e', DEMO = { BINANCE_DEMO_API_KEY: 'dk', BINANCE_DEMO_API_SECRET: 'ds' };
+async function mine(body, client = fx({ pos: 0.02 }), { env = DEMO, id = ME, tok = JWT + Math.random().toString(36).slice(2), spot } = {}) {
+  const res = fakeRes();
+  await order({ method: 'POST', headers: { authorization: 'Bearer ' + tok }, body: { manual: true, symbol: 'BTCUSDT', ...body } }, res, { cfg: config(env), client, spot, fetch: async () => ({ ok: true, json: async () => ({ id }) }) });
+  return { code: res.statusCode, body: res.body, calls: client.calls };
+}
+test('manage on Demo: the owner account closes all or part and sets TP/SL, and nothing else', async () => {
+  let r = await mine({ manage: true, action: 'close' }); assert.equal(r.code, 200, JSON.stringify(r.body)); assert.deepEqual(r.calls[0], ['market', 'SELL', 0.02, true]);
+  r = await mine({ manage: true, action: 'close', percent: 50 }); assert.deepEqual(r.calls.filter(c => c[0] === 'market'), [['market', 'SELL', 0.01, true]]); assert.ok(!r.calls.some(c => c[0] === 'cancelAll'));
+  r = await mine({ manage: true, action: 'tpsl', tp: 52000 }); assert.deepEqual(r.calls, [['cond', 'SELL', 'TAKE_PROFIT_MARKET', 52000]]);
+  for (const b of [{ action: 'order', side: 'BUY', type: 'MARKET', quantity: 0.01 }, { manage: true, action: 'order', side: 'BUY', type: 'MARKET', quantity: 0.01 }, { manage: true, action: 'leverage', leverage: 125 }, { manage: true, action: 'close', symbol: 'DOGEUSDT' }, { manage: true, action: 'close', percent: 0 }]) {
+    const x = await mine(b); assert.ok(x.code >= 400, JSON.stringify(b)); assert.equal(x.calls.length, 0); }
+});
+test('manage: other accounts and real money are refused', async () => {
+  let r = await mine({ manage: true, action: 'close' }, undefined, { id: 'someone-else' }); assert.ok(r.code >= 400); assert.equal(r.calls.length, 0);
+  r = await mine({ manage: true, action: 'close' }, undefined, { env: { ...DEMO, BINANCE_API_KEY: 'k', BINANCE_API_SECRET: 's', BINANCE_TESTNET: 'false', LIVE_TRADING_CONFIRM: 'I_UNDERSTAND_REAL_MONEY' } });
+  assert.ok(r.code >= 400); assert.equal(r.calls.length, 0);
+});
+test('replacing a target when Binance allows only one close-all order: old one goes first, and comes back if the new one fails', async () => {
+  const mk = fail => { const c = fx({ pos: 0.02 }); let on = 48000; c.openAlgos = async () => [{ algoId: 9, orderType: 'STOP_MARKET', triggerPrice: '48000' }];
+    c.cancelAlgo = async () => { on = null; }; c.conditional = async (s, d, k, px) => { if (on != null) throw Object.assign(new Error('existing'), { code: -4130 }); if (px === fail) throw Object.assign(new Error('would trigger'), { code: -2021 }); on = px; return { algoId: 10 }; }; return [c, () => on]; };
+  let [c, on] = mk(); assert.equal((await mine({ manage: true, action: 'tpsl', sl: 49000 }, c)).code, 200); assert.equal(on(), 49000);
+  [c, on] = mk(49000); assert.ok((await mine({ manage: true, action: 'tpsl', sl: 49000 }, c)).code >= 400); assert.equal(on(), 48000);
+});

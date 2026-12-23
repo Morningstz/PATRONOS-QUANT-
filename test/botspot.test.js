@@ -69,3 +69,10 @@ test('/api/account spot&bot=1 lists the bot\'s open and closed spot trades', asy
   await account({ method: 'GET', url: '/api/account?market=spot&bot=1', headers: { 'x-exec-token': 't' } }, res, { cfg: config({ ...DEMO, EXEC_TOKEN: 't' }), spot: x });
   assert.deepEqual([res.body.bot[0].mark, res.body.bot[0].pnl, res.body.closed[0].pnl], [57, 0, -1]);
 });
+test('bot spot: set changes only the bot\'s own target and stop; a refused price puts the old pair back', async () => {
+  const { run } = require('../lib/botspot'), x = exchange(), c = config(DEMO), cfg = Object.create(c, { signal: { value: { ...c.signal, dryRun: false } } }); await bot(BUY, x);
+  assert.equal((await run({ action: 'set', tp: 60 }, 'SOLUSDT', cfg, x))[0], 200); assert.deepEqual(positionsFrom(x.open).map(p => [p.sl, p.tp, p.qty]), [[56.5, 60, 8.762]]);
+  assert.equal((await run({ action: 'set', tp: 56 }, 'SOLUSDT', cfg, x))[0], 400); assert.equal((await run({ action: 'set' }, 'SOLUSDT', cfg, x))[0], 400);
+  const oco = x.oco; x.oco = async (...a) => { if (a[2] === 61) throw new Error('filter'); return oco(...a); };
+  assert.equal((await run({ action: 'set', tp: 61 }, 'SOLUSDT', cfg, x))[0], 502); assert.deepEqual(positionsFrom(x.open).map(p => p.tp), [60]);
+});

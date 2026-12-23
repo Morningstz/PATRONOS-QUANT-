@@ -17,10 +17,11 @@ const { config } = require('../lib/config');
 const { send, readJson } = require('../lib/http');
 const { allowed } = require('../lib/auth');
 const { riskGate } = require('../lib/risk');
-const { createClient, floorStep, roundTick, cidFrom } = require('../lib/binance');
+const { createClient, floorStep, roundTick, cidFrom, replaceConditional } = require('../lib/binance');
 const { createSpotClient, avgFill } = require('../lib/spot');
 const { plan, followBinance } = require('../lib/margin');
 const manual = require('../lib/manual');
+const botspot = require('../lib/botspot');
 
 const SIDES = new Set(['BUY', 'SELL']);
 const opposite = s => (s === 'BUY' ? 'SELL' : 'BUY');
@@ -115,9 +116,8 @@ async function handle(body, cfg, bx) {
     const mark = await bx.markPrice(symbol), sl = roundTick(+body.sl, info.tick);
     if (!(sl > 0) || (amt > 0 ? sl >= mark : sl <= mark)) return [400, { error: `Stop ${sl} is on the wrong side of the mark price ${mark}.` }];
     const before = await bx.openAlgos(symbol).catch(() => []);
-    const stop = await bx.conditional(symbol, amt > 0 ? 'SELL' : 'BUY', 'STOP_MARKET', sl);
-    const old = (Array.isArray(before) ? before : before.orders || []).filter(a => (a.orderType || a.type) === 'STOP_MARKET' && a.algoId !== stop.algoId);
-    await Promise.all(old.map(a => bx.cancelAlgo(a.algoId).catch(() => null)));
+    const old = (Array.isArray(before) ? before : before.orders || []).filter(a => (a.orderType || a.type) === 'STOP_MARKET');
+    const stop = await replaceConditional(bx, symbol, amt > 0 ? 'SELL' : 'BUY', 'STOP_MARKET', sl, old);
     return [200, { sl, algoId: stop.algoId, replaced: old.length, testnet: cfg.testnet }];
   }
 
@@ -193,12 +193,31 @@ async function handle(body, cfg, bx) {
   return [200, out];
 }
 
+/* { manage:true, market, action:'close'|'tpsl', symbol, percent?, sl?, tp? }: one open position. Futures = the whole position on the coin;
+   spot = only what the bot bought (lib/botspot.js), never the owner's own coins. */
+async function manage(b, cfg, deps) {
+  const symbol = String(b.symbol || '').toUpperCase(), pct = b.percent == null ? 100 : +b.percent;
+  if (!['close', 'tpsl'].includes(b.action)) return [400, { error: 'Only close and tpsl are allowed here.' }];
+  if (!cfg.symbols.includes(symbol)) return [400, { error: `Symbol ${symbol || '(none)'} is not allowed.` }];
+  if (!(pct >= 1 && pct <= 100)) return [400, { error: 'percent must be between 1 and 100.' }];
+  if (b.market !== 'spot') return manual.futures({ action: b.action, symbol, percent: pct, sl: b.sl, tp: b.tp }, cfg, deps.client || createClient(cfg));
+  const c = Object.create(cfg, { signal: { value: { ...cfg.signal, dryRun: false } } });
+  return botspot.run(b.action === 'tpsl' ? { action: 'set', sl: b.sl, tp: b.tp } : pct < 100 ? { action: 'reduce', pct } : { action: 'close' }, symbol, c, deps.spot || createSpotClient(cfg));
+}
+
 async function handler(req, res, deps = {}) {
   const cfg = deps.cfg || config();
   if (req.method === 'GET') return send(res, 200, status(cfg));
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+  /* Demo only: the desk owner's signed-in account may manage what is already open there (close it, move its stop or target).
+     It can never open a position this way, and with live keys the list is empty. */
+  const owner = cfg.configured && (await allowed(req, cfg, deps.fetch)).ok, viewers = cfg.testnet ? cfg.demoViewers || [] : [];
+  if (owner || (cfg.hasKeys && viewers.length && (await allowed(req, cfg, deps.fetch, viewers)).ok)) {
+    let b; try { b = req.body = await readJson(req); } catch (e) { return send(res, 400, { error: 'Invalid JSON' }); }
+    if (b && b.manage) { try { const [code, out] = await manage(b, cfg, deps); return send(res, code, out); } catch (e) { return send(res, e.status && e.status < 500 ? 400 : 502, { error: e.message, code: e.code }); } }
+  }
   if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET, and EXEC_OWNERS (owner account) or EXEC_TOKEN.' });
-  if (!(await allowed(req, cfg, deps.fetch)).ok) return send(res, 401, { error: 'Sign in with an owner account, or add the execution token.' });
+  if (!owner) return send(res, 401, { error: 'Sign in with an owner account, or add the execution token.' });
   let body;
   try { body = await readJson(req); } catch (e) { return send(res, 400, { error: 'Invalid JSON' }); }
   const spot = body && body.market === 'spot';
