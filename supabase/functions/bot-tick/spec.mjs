@@ -46,6 +46,7 @@ export const DEFAULT_SPEC = {
   regime: { on: false, adx: 20, ema: 200 },         // 1h ADX(14) >= adx and price on the trade's side of the 1h EMA
   mtf: { on: false, ema: 50 },                       // 4h close and 4h EMA slope agree with the trade
   exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0, runner: { on: false, pct: 50 } },
+  vol: { on: false },                                // 30m breakout only: trade only while volatility is above its norm
   size: { conf: { on: false, min: 0.5, max: 1.5 } },
   limits: { losses: 2, trades: 3, dayLossR: 3, beFree: false }, // beFree: a break-even exit is a trade, but not one of the losses
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
@@ -71,6 +72,7 @@ export function normSpec(s) {
     spotUsd: num(s.spotUsd, 500, 10, 15000), // most dollars per spot buy, whatever the futures leverage
     fut: { follow: bool((s.fut || {}).follow, false), margin: (s.fut || {}).margin === 'CROSSED' ? 'CROSSED' : 'ISOLATED' }, // futures margin mode; follow = leverage and mode as set on Binance per coin
     regime: { on: bool(r.on, D.regime.on), adx: num(r.adx, 20, 5, 50), ema: Math.round(num(r.ema, 200, 20, 400)) },
+    vol: { on: bool((s.vol || {}).on, false) },
     mtf: { on: bool(m.on, D.mtf.on), ema: Math.round(num(m.ema, 50, 10, 200)) },
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
       be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
@@ -89,7 +91,7 @@ export function hoursText(s) {
 /* One line a person can read, for lists, notes and Telegram. */
 export function describeSpec(s) {
   s = normSpec(s); const x = s.exit, bits = [ENTRY_TYPES[s.entry.type].label, s.tf];
-  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, 'target 4R', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
+  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, s.vol.on ? 'only in lively markets' : '', 'target 4R', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
   if (s.regime.on) bits.push(`trend filter ADX ${s.regime.adx}+ / EMA ${s.regime.ema}`);
   if (s.mtf.on) bits.push('with the 4H trend');
   bits.push(x.rr ? `target ${x.rr}R` : 'no fixed target');
@@ -340,19 +342,21 @@ export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
 /* ---------- 30m breakout (entry.type 'breakout30') ----------
    A 30m candle closes beyond the high (low) of the 20 candles before it: market entry right after that close, long and short,
    stop 3 x ATR(14) of the 30m chart, target 4R, nothing in between. Side, hours, coins and daily limits come from the spec; filters,
-   exits and the confidence score do not apply. Steps on 5m candles, so an entry goes out within one bot run (stepSpec reports a market
+   exits and the confidence score do not apply, except spec.vol: skip a signal while ATR(14) is below its average of the 200 candles
+   before (research/breakout-filters-results.md). Steps on 5m candles, so an entry goes out within one bot run (stepSpec reports a market
    fill only after the next candle has closed, which on 30m is too late to send to Binance). Why this rule: research/more-trades-results.md. */
-export const BREAKOUT = { name: 'Patronos Breakout · 30m', look: 20, atr: 14, stopAtr: 3, rr: 4, warm: 250,
+export const BREAKOUT = { name: 'Patronos Breakout · 30m', look: 20, atr: 14, stopAtr: 3, rr: 4, warm: 250, norm: 200,
   fee: 0.001, maxCost: 0.25, late: 15 * 6e4 }; // fee: market in and out; skip when fees eat over 25% of the risk; late: never enter on an old signal
 
-/* Map(time a 30m candle closes -> {dir, stop distance}) from closed 30m candles, oldest first. */
+/* Map(time a 30m candle closes -> {dir, stop distance, lively}) from closed 30m candles, oldest first. */
 export function breakoutSignals(m30, G = BREAKOUT) {
-  const out = new Map(); let a = null;
+  const out = new Map(), atr = []; let a = null, sum = 0; // sum: the last G.norm ATRs before this candle
   for (let i = 0; i < m30.length; i++) {
     const c = m30[i], p = i ? m30[i - 1].c : c.o, tr = Math.max(c.h - c.l, Math.abs(c.h - p), Math.abs(c.l - p)); a = a == null ? tr : a + (tr - a) / G.atr;
+    const lively = i >= G.norm && a >= sum / G.norm; atr.push(a); sum += a - (i >= G.norm ? atr[i - G.norm] : 0);
     if (i < G.warm) continue;
     let hi = -Infinity, lo = Infinity; for (let k = i - G.look; k < i; k++) { hi = Math.max(hi, m30[k].h); lo = Math.min(lo, m30[k].l); }
-    const d = c.c > hi ? 1 : c.c < lo ? -1 : 0; if (d) out.set(c.t + 18e5, { dir: d, stop: G.stopAtr * a });
+    const d = c.c > hi ? 1 : c.c < lo ? -1 : 0; if (d) out.set(c.t + 18e5, { dir: d, stop: G.stopAtr * a, lively });
   }
   return out;
 }
@@ -380,6 +384,7 @@ export function stepBreakout(m5, m30, st, spec, ctx = {}, G = BREAKOUT) {
     const s = signals.get(c.t + 3e5);
     if (pos || !s || ctx.canOpen === false || (ctx.now && ctx.now - c.t - 3e5 > G.late) || G.fee * c.c / s.stop > G.maxCost) continue;
     if ((spec.side !== 'both' && (spec.side === 'long') !== (s.dir > 0)) || !inHours(spec, c.t)) continue;
+    if (spec.vol.on && !s.lively) { ev('skip', c, { dir: s.dir, why: 'market too quiet' }); continue; }
     const day = nyDay(c.t), td = history.filter(t => nyDay(t.t) === day), lost = td.filter(t => t.R < 0).length;
     if (lost >= spec.limits.losses || td.length >= spec.limits.trades || td.reduce((a, t) => a + t.R, 0) <= -spec.limits.dayLossR) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
     const d = s.dir, sl = c.c - d * s.stop;

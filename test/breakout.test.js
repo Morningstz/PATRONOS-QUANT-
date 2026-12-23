@@ -22,3 +22,10 @@ test('30m breakout: size, limits, side, and a clean start after another strategy
   assert.equal(stepSpec(m5, m30, null, spec, size).events[0].text, 'started');
   const n = normSpec({ ...spec, tf: '15m' }); assert.equal(n.tf, '5m'); assert.equal(specCtx(n), '30m'); assert.equal(specEngine(n), 'breakout'); assert.equal(specCtx(normSpec({})), '1h');
 });
+test('30m breakout: the volatility filter skips a break in a quiet market and says so', async () => {
+  const { stepSpec } = await import('../bot/spec.mjs'), end = at + M30, m5 = [bar(end - M5, 1005)], st = { engine: 'breakout', lastT: end - 2 * M5, pos: null }, last = bar(at, 1005, 1006, 999);
+  const was = range => Array.from({ length: 300 }, (_, i) => bar(i * M30, 1000, 1000 + (i < 270 ? range : 1), 1000 - (i < 270 ? range : 1))); // busy or calm days before a calm evening
+  const go = (range, on) => stepSpec(m5, [...was(range), last], st, { ...spec, vol: { on } }, ctx);
+  assert.ok(go(1, true).st.pos); assert.ok(go(40, false).st.pos);
+  const quiet = go(40, true); assert.equal(quiet.st.pos, null); assert.equal(quiet.events[0].why, 'market too quiet');
+});
