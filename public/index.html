@@ -4726,13 +4726,18 @@ topLabels();
 
 /* Real money mode: the NAV panel and header show the linked exchange account (Binance balance, realized P&L, the server's
    loss limits), never the paper simulation. Paper mode keeps the simulated numbers. */
+/* Between two account reads (every 10 s) the numbers move with the live price: Binance's own mark at the last read plus how far the
+   live price has moved since. Demo prices differ a little from the live market, so only the change is used, never the price itself. */
+const pxNow=()=>feed==='live'?Object.fromEntries(Object.keys(M).map(k=>[k,+M[k].price||0])):{};
+function liveMark(sym,mark,base){ const k=String(sym||'').replace(/USDT$/,''), a=base&&base[k], b=feed==='live'&&M[k]?+M[k].price:0; return a>0&&b>0&&Math.abs(b/a-1)<.05?mark+(b-a):mark; }
+function livePos(p,base){ const mark=liveMark(p.symbol,p.mark,base), amt=p.amt!=null?p.amt:p.qty; return mark===p.mark?p:{...p,mark,pnl:p.pnl+(mark-p.mark)*amt,notional:Math.abs(mark*amt)}; }
 (function realAccount(){ const q=s=>document.querySelector(s);
 const RA={data:null,at:0,err:'',busy:false}; window.__raData=()=>RA.data;
 async function raPoll(){ if(acctNow()!=='real'||!onHost()||RA.busy||document.hidden) return; RA.busy=true;
   try{ const mkt=S.exMarket==='spot'?'spot':'futures'; const r=await fetch('/api/account?market='+mkt,{headers:{'x-exec-token':exToken||''}}); const j=await r.json().catch(()=>({}));
-    if(r.ok&&j.balance){ RA.data=Object.assign({mkt},j); RA.at=Date.now(); RA.err=''; } else RA.err=j.error||('Server answered '+r.status); }
+    if(r.ok&&j.balance){ RA.data=Object.assign({mkt},j); RA.px=pxNow(); RA.at=Date.now(); RA.err=''; } else RA.err=j.error||('Server answered '+r.status); }
   catch(e){ RA.err='Server unreachable'; } finally{ RA.busy=false; } }
-setInterval(raPoll,15000); setTimeout(raPoll,2500);
+setInterval(raPoll,10000); setTimeout(raPoll,2500);
 /* Results (Real): add Binance's own realized P&L next to the desk's record. */
 if(typeof resRender==='function'){ const rr0=resRender; resRender=function(){ rr0.apply(this,arguments); try{ const a=(typeof RES!=='undefined'&&RES.acct)||acctNow(), d=RA.data, el=q('#resSub');
   if(a==='real'&&el&&d&&d.pnl) el.textContent+=` Binance realized P&L (fees and funding included): today ${sgn(d.pnl.today)}, this week ${sgn(d.pnl.week)}.`; }catch(e){} }; }
@@ -4743,7 +4748,7 @@ function raPaint(){ const real=acctNow()==='real', cap=q('#pNav>header .cap'), b
   ['#wPer','#wQ','#wAvg'].forEach(k=>{ const e=q(k); if(e){ e.textContent='—'; e.title='Real trade results are in Results'; } });
   if(!d){ q('#hEq').textContent='—'; q('#hDay').textContent='—'; q('#hDay').className=''; big.textContent='—'; big.className='big';
     q('#wRisk').textContent=`${S.exRisk||S.riskPct}% of the exchange balance`; q('#killTxt').textContent=RA.err||(onHost()?'Reading your exchange account…':'Only on your deployed Patronos'); q('#wOpenRisk').textContent='—'; return; }
-  const b=d.balance, eq=(+b.wallet||0)+(+b.unrealized||0), today=d.pnl?d.pnl.today:null;
+  const b=d.balance, eq=(+b.wallet||0)+(+b.unrealized||0)+(d.positions||[]).reduce((s,p)=>s+livePos(p,RA.px).pnl-p.pnl,0), today=d.pnl?d.pnl.today:null;
   q('#hEq').textContent=usd(eq,0); const hd=q('#hDay'); hd.textContent=today==null?'—':sgn(today,0); hd.className=today==null?'':cls(today);
   if(lbl) lbl.textContent=d.pnl?'This week, realized (Binance)':'Balance (Binance)';
   big.textContent=d.pnl?sgn(d.pnl.week):usd(eq); big.className='big '+(d.pnl?cls(d.pnl.week):'');
@@ -5002,16 +5007,17 @@ const mini=document.createElement('button'), box=document.createElement('div'); 
 nav.querySelector('header').after(mini); pos.querySelector('header').after(box);
 const D={d:null,at:0,err:'',busy:false,html:'',mini:''}, coin=s=>String(s||'').replace(/USDT$/,''), when=t=>new Date(t).toLocaleString(T('id-ID','en-GB'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 async function load(force){ const A=OBA.get()||{}; if(!onHost()||!A.user||D.busy||(document.hidden&&!force)) return paint(); D.busy=true; paint();
-  try{ const get=q=>fetch('/api/account?market='+q,{headers:{'x-exec-token':exToken||''}}), sp=get('spot&bot=1').then(async r=>({ok:r.ok,...await r.json()})).catch(()=>null), r=await get('futures'), j=await r.json().catch(()=>({})), s=await sp; if(s&&s.bot) D.s=s; D.sErr=s&&s.ok?'':(s&&s.error)||T('server tidak menjawab','no answer');
-    if(r.ok&&j.balance){ window.__bxLive=!j.testnet; D.d=j; D.at=Date.now(); D.err=''; } else D.err=r.status===401?T('Akun ini tidak punya akses ke akun Binance di server.','This account has no access to the Binance account on the server.'):r.status===503?T('Kunci Binance Demo belum ada di server.','There are no Binance Demo keys on the server yet.'):T('Binance menolak: ','Binance refused: ')+(j.error||r.status); }
+  try{ const get=q=>fetch('/api/account?market='+q,{headers:{'x-exec-token':exToken||''}}), sp=get('spot&bot=1').then(async r=>({ok:r.ok,...await r.json()})).catch(()=>null), r=await get('futures'), j=await r.json().catch(()=>({})), s=await sp; if(s&&s.bot){ D.s=s; D.sPx=pxNow(); } D.sErr=s&&s.ok?'':(s&&s.error)||T('server tidak menjawab','no answer');
+    if(r.ok&&j.balance){ window.__bxLive=!j.testnet; D.d=j; D.px=pxNow(); D.at=Date.now(); D.err=''; } else D.err=r.status===401?T('Akun ini tidak punya akses ke akun Binance di server.','This account has no access to the Binance account on the server.'):r.status===503?T('Kunci Binance Demo belum ada di server.','There are no Binance Demo keys on the server yet.'):T('Binance menolak: ','Binance refused: ')+(j.error||r.status); }
   catch(e){ D.err=T('Server tidak menjawab. Dicoba lagi otomatis.','The server did not answer. Trying again automatically.'); } finally{ D.busy=false; paint(); } }
 function posRow(p,d){ const long=p.amt>0, st=(d.stops||[]).filter(s=>s.symbol===p.symbol), sl=st.find(s=>/^STOP/.test(s.type||'')), tp=st.find(s=>/^TAKE/.test(s.type||''));
-  return `<article class="da-row"><span><b>${esc(coin(p.symbol))}</b> <i class="${long?'up':'down'}">${long?'Long':'Short'}</i> <i class="da-mu">${p.leverage}×</i></span><b class="${p.pnl>=0?'up':'down'}">${sgn(p.pnl)}</b>
+  return `<article class="da-row"><span><b>${esc(coin(p.symbol))}</b> <i class="${long?'up':'down'}">${long?'Long':'Short'}</i> <i class="da-mu">${p.leverage}×${p.marginType?/^iso/i.test(p.marginType)?' Isolated':' Cross':''}</i></span><b class="${p.pnl>=0?'up':'down'}">${sgn(p.pnl)}</b>
     <span class="da-mu">${T('Masuk','Entry')} ${pfmt(p.entry)} · ${T('sekarang','now')} ${pfmt(p.mark)}</span><span class="da-mu">${usd(p.notional)}</span>
     <span class="da-mu">SL ${sl&&sl.trigger?pfmt(sl.trigger):`<b class="down">${T('tidak ada','none')}</b>`} · TP ${tp&&tp.trigger?pfmt(tp.trigger):'—'}</span></article>`; }
-function spotLine(){ const s=D.s, n=s?s.bot.length:0, p=s?s.bot.reduce((a,x)=>a+x.pnl,0):0; return `<span class="da-ln"><em>Spot</em>${s?`<strong>${usd(s.balance.wallet+s.bot.reduce((a,x)=>a+x.notional,0))}</strong><span>${n?`${n} ${T('posisi terbuka','open')} · <i class="${p>=0?'up':'down'}">${sgn(p)}</i>`:T('Belum ada posisi','No open position')}</span>`:`<span>${D.sErr?T('Belum terbaca','Not read yet'):T('Membaca…','Reading…')}</span>`}</span>`; }
+const spotNow=()=>D.s&&{...D.s,bot:D.s.bot.map(p=>livePos(p,D.sPx))};
+function spotLine(){ const s=spotNow(), n=s?s.bot.length:0, p=s?s.bot.reduce((a,x)=>a+x.pnl,0):0; return `<span class="da-ln"><em>Spot</em>${s?`<strong>${usd(s.balance.wallet+s.bot.reduce((a,x)=>a+x.notional,0))}</strong><span>${n?`${n} ${T('posisi terbuka','open')} · <i class="${p>=0?'up':'down'}">${sgn(p)}</i>`:T('Belum ada posisi','No open position')}</span>`:`<span>${D.sErr?T('Belum terbaca','Not read yet'):T('Membaca…','Reading…')}</span>`}</span>`; }
 /* Spot: the bot buys only; coins the owner holds himself are not listed. */
-function spotHtml(){ const s=D.s, c=(s&&s.closed)||[]; if(!s) return `<h4>Spot</h4><p class="cap ${D.sErr?'down':''}">${D.sErr?T('Spot belum terbaca: ','Spot could not be read: ')+esc(D.sErr):T('Membaca…','Reading…')}</p>`;
+function spotHtml(){ const s=spotNow(), c=(s&&s.closed)||[]; if(!s) return `<h4>Spot</h4><p class="cap ${D.sErr?'down':''}">${D.sErr?T('Spot belum terbaca: ','Spot could not be read: ')+esc(D.sErr):T('Membaca…','Reading…')}</p>`;
   return `<h4>${T('Spot · beli saja','Spot · buy only')} · ${T('saldo','balance')} ${usd(s.balance.available)} USDT</h4>${s.bot.map(p=>`<article class="da-row"><span><b>${esc(coin(p.symbol))}</b> <i class="up">${T('Beli','Buy')}</i> <i class="da-mu">Spot</i></span><b class="${p.pnl>=0?'up':'down'}">${sgn(p.pnl)}</b>
     <span class="da-mu">${T('Masuk','Entry')} ${pfmt(p.entry)} · ${T('sekarang','now')} ${pfmt(p.mark)}</span><span class="da-mu">${usd(p.notional)}</span>
     <span class="da-mu">SL ${p.sl?pfmt(p.sl):'—'} · TP ${p.tp?pfmt(p.tp):'—'}</span></article>`).join('')||`<p class="cap">${T('Belum ada. Bot ikut beli di Spot saat ada setup Long.','None yet. The bot also buys on Spot when there is a Long setup.')}</p>`}
@@ -5022,7 +5028,7 @@ function paint(){ const A=OBA.get()||{}, d=D.d, live=d&&!d.testnet, name=live?T(
   if(!A.user){ m=`<b>${name}</b><span>${T('Masuk akun untuk melihat saldo','Sign in to see the balance')}</span>`;
     h=`<p class="th-in"><span>${T('Masuk akun untuk melihat saldo dan posisi Binance Demo.','Sign in to see your Binance Demo balance and positions.')}</span><button type="button" class="btn amber" data-dain>${T('Masuk akun','Sign in')}</button></p>`; }
   else if(!d){ const t=D.err||T('Membaca akun dari Binance…','Reading the account from Binance…'); m=`<b>${name}</b><span>${esc(t)}</span>`; h=`<p class="cap">${esc(t)}</p>`; }
-  else { const b=d.balance, ps=d.positions||[], open=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+open, today=d.pnl?d.pnl.today:null, c=d.closed||[];
+  else { const b=d.balance, ps=(d.positions||[]).map(p=>livePos(p,D.px)), open=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+open, today=d.pnl?d.pnl.today:null, c=d.closed||[];
     m=`<b class="da-nm">${name}</b><span class="da-ln"><em>Futures</em><strong>${usd(eq)}</strong><span>${ps.length?`${ps.length} ${T('posisi terbuka','open')} · <i class="${open>=0?'up':'down'}">${sgn(open)}</i>`:T('Belum ada posisi','No open position')}</span></span>${spotLine()}`;
     h=`<dl class="da-kv"><div><dt>${T('Saldo','Balance')}</dt><dd>${usd(eq)}</dd></div><div><dt>${T('Bisa dipakai','Available')}</dt><dd>${usd(b.available)}</dd></div><div><dt>${T('Hari ini','Today')}</dt><dd class="${today==null?'':today>=0?'up':'down'}">${today==null?'—':sgn(today)}</dd></div><div><dt>${T('Minggu ini','This week')}</dt><dd class="${!d.pnl?'':d.pnl.week>=0?'up':'down'}">${d.pnl?sgn(d.pnl.week):'—'}</dd></div></dl>
       <h4>${T('Futures · posisi terbuka','Futures · open positions')}</h4>${ps.map(p=>posRow(p,d)).join('')||`<p class="cap">${T('Belum ada. Trade bot server berikutnya muncul di sini.','None yet. The server bot\'s next trade shows up here.')}</p>`}
@@ -5034,7 +5040,7 @@ function paint(){ const A=OBA.get()||{}, d=D.d, live=d&&!d.testnet, name=live?T(
 mini.onclick=()=>{ const A=OBA.get()||{}; if(!A.user){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); return; } pos.classList.remove('uimin-on'); box.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}); };
 box.addEventListener('click',e=>{ if(e.target.closest('[data-dain]')){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); } });
 let had=false; setInterval(()=>{ const u=!!(OBA.get()||{}).user; if(u!==had){ had=u; if(!u){ D.d=D.s=null; D.err=''; } load(true); } },1000);
-setInterval(load,15000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); }); paint(); window.__demoAcct=()=>load(true);
+setInterval(load,10000); setInterval(()=>{ if(D.d&&!document.hidden) paint(); },1000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); }); paint(); window.__demoAcct=()=>load(true);
 })();
 
 /* ---------- Phone notifications: the 24/7 bot tells this phone when it opens or closes a position ---------- */
