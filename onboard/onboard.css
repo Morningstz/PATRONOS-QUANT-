@@ -192,6 +192,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 .da-row{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:9px 2px;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums}
 .da-row>:nth-child(even){text-align:right}
 .da-mu{font-size:12.5px;color:var(--muted)}
+.da-row>.da-net{grid-column:1/-1;text-align:left}
 .da-dot{display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--up)}
 .uimin-on>.da,.uimin-on>.da-mini{display:none}
 /* Phone notifications */
@@ -257,6 +258,8 @@ label.set-r,button.set-r{cursor:pointer}
 .da-noapp>#tradeHist{border-top:0;margin-top:0}
 .th-bx{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:10px 2px}
 .th-bx .th-t{text-align:left}
+.th-bx .th-why,.th-bx .th-why i{font-style:normal}.th-bx .th-why{color:var(--muted)}
+.da-net i{font-style:normal}
 #pNav:not(.nav-demo) .nav-bx,.nav-demo .nav-sim{display:none!important}
 .th-bx .th-px{grid-column:1}.th-bx .th-t{text-align:right}
 #dlgRes [hidden]{display:none!important}
