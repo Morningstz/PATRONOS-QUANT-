@@ -66,6 +66,8 @@ export function normSpec(s) {
     btc: { on: bool((s.btc || {}).on, false) },
     side: ['long', 'short'].includes(s.side) ? s.side : 'both',
     spot: bool(s.spot, true), // with "Send to Binance" on: buys go to spot too (never leveraged, never short)
+    spotUsd: num(s.spotUsd, 500, 10, 15000), // most dollars per spot buy, whatever the futures leverage
+    fut: { follow: bool((s.fut || {}).follow, false), margin: (s.fut || {}).margin === 'CROSSED' ? 'CROSSED' : 'ISOLATED' }, // futures margin mode; follow = leverage and mode as set on Binance per coin
     regime: { on: bool(r.on, D.regime.on), adx: num(r.adx, 20, 5, 50), ema: Math.round(num(r.ema, 200, 20, 400)) },
     mtf: { on: bool(m.on, D.mtf.on), ema: Math.round(num(m.ema, 50, 10, 200)) },
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },

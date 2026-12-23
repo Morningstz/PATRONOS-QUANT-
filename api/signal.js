@@ -16,11 +16,11 @@
    The 24/7 bot signs in with a one-time ticket (x-bot-ticket, lib/ticket.js) instead of the secret. On Binance Demo its orders
    are sent unless SIGNAL_DRY_RUN is set; with real money it needs SIGNAL_DRY_RUN=false like every other signal.
    With "market":"spot" the bot's ticketed messages go through lib/botspot.js: buy only, and it only ever sells what it bought itself.
-   "action":"check" (ticket only) reads the balance and position mode and places nothing. */
+   "action":"check" (ticket only) reads the balance, position mode, open positions and the leverage per coin, and places nothing. */
 const crypto = require('crypto');
 const { config } = require('../lib/config');
 const { send, readJson } = require('../lib/http');
-const { createClient } = require('../lib/binance');
+const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
 const { notify } = require('../lib/notify');
 const order = require('./order');
@@ -113,8 +113,8 @@ async function handler(req, res, deps = {}) {
   try {
     if (ticket && spot) {
       if (sig.action === 'check') {
-        const acc = await client.account(), u = (acc.balances || []).find(b => b.asset === 'USDT') || {};
-        return send(res, 200, { ok: true, market: 'spot', testnet: cfg.testnet, dryRun: cfg.signal.dryRun, canTrade: !!acc.canTrade, available: +u.free || 0 });
+        const [acc, orders] = await Promise.all([client.account(), client.openOrders()]), u = (acc.balances || []).find(b => b.asset === 'USDT') || {};
+        return send(res, 200, { ok: true, market: 'spot', testnet: cfg.testnet, dryRun: cfg.signal.dryRun, canTrade: !!acc.canTrade, available: +u.free || 0, open: botspot.positionsFrom(orders) });
       }
       const symbol = normSymbol(sig.symbol);
       if (!cfg.symbols.includes(symbol)) return send(res, 400, { error: `Symbol ${symbol || '(none)'} is not allowed.`, testnet: cfg.testnet });
@@ -123,9 +123,15 @@ async function handler(req, res, deps = {}) {
       return send(res, code, out);
     }
     if (ticket && sig.action === 'check') {
-      const [bal, mode] = await Promise.all([client.balances(), client.positionMode()]);
+      const [bal, mode, pos, algos] = await Promise.all([client.balances(), client.positionMode(), client.positions(), client.openAlgos ? client.openAlgos().catch(() => []) : []]);
+      const settings = {}, open = []; // per coin: the leverage and margin mode set on Binance now, and what is open
+      for (const p of pos || []) {
+        if (!cfg.symbols.includes(p.symbol) || (p.positionSide || 'BOTH') !== 'BOTH') continue;
+        settings[p.symbol] = { leverage: +p.leverage || null, marginType: normMargin(p.marginType) };
+        if (+p.positionAmt) open.push({ symbol: p.symbol, amt: +p.positionAmt, entry: +p.entryPrice, pnl: +p.unRealizedProfit || 0, stops: (Array.isArray(algos) ? algos : algos.orders || []).filter(a => a.symbol === p.symbol).map(a => [a.orderType || a.type, +a.triggerPrice]) });
+      }
       const u = (bal || []).find(b => b.asset === 'USDT') || {};
-      return send(res, 200, { ok: true, testnet: cfg.testnet, dryRun: cfg.signal.dryRun, wallet: +u.balance || 0, available: +u.availableBalance || 0, oneWay: !mode.dualSidePosition });
+      return send(res, 200, { ok: true, testnet: cfg.testnet, dryRun: cfg.signal.dryRun, wallet: +u.balance || 0, available: +u.availableBalance || 0, oneWay: !mode.dualSidePosition, settings, open });
     }
     const t = await translate(sig, cfg, client);
     if (t.error) { await say(`Rejected: ${t.error}`); return send(res, 400, { error: t.error, testnet: cfg.testnet }); }

@@ -11,7 +11,7 @@ let SP=load(), LAST=null;
 
 const d=document.createElement('dialog'); d.id='dlgSB'; d.className='wide'; d.setAttribute('aria-labelledby','sbTitle'); document.body.appendChild(d);
 // entry points: top bar + Day Trade rulebook header
-const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv&&'spot' in srv) SP.spot=srv.spot!==false; /* also switched in Settings */ render(); d.showModal(); };
+const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv){ const n=SB.normSpec(srv); SP.spot=n.spot; SP.spotUsd=n.spotUsd; SP.fut=n.fut; } /* these are set in Settings and Bot settings */ render(); d.showModal(); };
 // after the rest of the desk script (onboarding adds the Account button), whatever the injection order
 setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.top .tools'), b=`<button class="btn" id="sbBtn" title="">${T('Strategi saya','My strategy')}</button>`;
   if(acct) acct.insertAdjacentHTML('beforebegin',b); else if(tools) tools.insertAdjacentHTML('afterbegin',b);
@@ -68,7 +68,7 @@ function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,
   const type=(q('input[name=sbEntry]:checked')||{}).value||s.entry.type;
   return SB.normSpec({ name:v('sbName').value.trim()||s.name,
     entry:{...s.entry,type,fast:n('sbFast',s.entry.fast),slow:n('sbSlow',s.entry.slow),look:n('sbLook',s.entry.look),rsiLo:n('sbLo',s.entry.rsiLo),rsiHi:n('sbHi',s.entry.rsiHi),stopAtr:n('sbStopA',s.entry.stopAtr)},
-    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), coins:qa('.sbCoin:checked').map(x=>x.value),
+    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, coins:qa('.sbCoin:checked').map(x=>x.value),
     regime:{on:c('sbReg'),adx:n('sbAdx'),ema:n('sbEma')}, mtf:{on:c('sbMtf'),ema:n('sbEma4')},
     exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB'),runner:{on:c('sbRun'),pct:n('sbRunPct')}},
     size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')}}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR')} }); }

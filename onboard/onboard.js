@@ -217,6 +217,8 @@ async function syncNow(full){ if(!AC.sb||!AC.user||AC.busy) return; AC.busy=true
 async function botLoad(){ if(!AC.sb||!AC.user) return;
   const [c,t]=await Promise.all([AC.sb.from('bot_config').select('*').maybeSingle(),AC.sb.from('bot_trades').select('*').order('closed_at',{ascending:false}).limit(200)]);
   AC.bot=c.data||null; AC.trades=t.data||[]; acctLabel(); srvToResults();
+  // the server bot's leverage and margin mode too: what the app shows is what the bot uses
+  if(AC.bot&&AC.bot.enabled){ const L=+AC.bot.leverage||5, f=(AC.bot.strategy||{}).fut||{}, mt=f.margin==='CROSSED'?'CROSSED':'ISOLATED'; if(S.lev!==L||S.exMargin!==mt){ S.lev=S.exLev=L; S.exMargin=mt; saveS(); } }
   // the server bot's scan hours win over what this phone last saved, so the app always shows the server's real setting
   if(AC.bot&&AC.bot.enabled){ const sp=AC.bot.strategy||{}, ses=sp.hours==='sessions', any=sp.hours?sp.hours!=='ny':!!AC.bot.any_hour, os=q('#optSession');
     const m=ses?'sessions':'any'; if(S.hoursMode!==m||(ses&&JSON.stringify([sp.sessions||[],sp.custom||{}])!==JSON.stringify([sessList(),hCust()]))){ S.hoursMode=m; if(ses){ S.sessions=(sp.sessions||[]).slice(); S.hCustom=Object.assign({on:false,from:0,to:0},sp.custom||{}); } saveS(); }
@@ -337,6 +339,7 @@ function raPaint(){ const real=acctNow()==='real', cap=q('#pNav>header .cap'), b
 const T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=window.__obAcct||{get:()=>({}),save:async()=>{}}, AC=new Proxy({},{get:(o,k)=>(OBA.get()||{})[k]}), botSave=p=>OBA.save(p);
 const MAXR=2; // server MAX_RISK_PCT default: no trade loses more than this at its stop
 const d=document.createElement('dialog'); d.id='dlgBot'; d.className='wide'; document.body.appendChild(d);
+const onBx=()=>!!(AC.user&&AC.bot&&AC.bot.enabled&&AC.bot.binance&&AC.bot.strategy); // the server bot sends its trades to Binance
 const F={}; // form state while the dialog is open
 function capital(){ const real=acctNow()==='real', r=real&&window.__raData&&window.__raData();
   if(real&&r&&r.balance) return {v:(+r.balance.wallet||0)+(+r.balance.unrealized||0),avail:+r.balance.available||0,src:T('Saldo Binance ','Binance balance ')+(r.testnet?'(demo)':T('(uang asli)','(real money)'))};
@@ -344,9 +347,9 @@ function capital(){ const real=acctNow()==='real', r=real&&window.__raData&&wind
   const v=nav(); return {v,avail:v,src:T('Modal paper','Paper capital')}; }
 const seg=(id,opts,val)=>`<div class="seg" id="${id}" role="group">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`;
 const chips=(id,list,suf)=>`<div class="bs-chips" id="${id}">${list.map(v=>`<button type="button" class="chip-s" data-v="${v}">${v}${suf}</button>`).join('')}</div>`;
-function open(){ Object.assign(F,{size:S.bSize||'musd',musd:S.exMarginUsd>0?S.exMarginUsd:100,risk:S.riskPct,mpct:S.bMarginPct||10,usd:S.pcRiskUsd||0,lev:S.lev,follow:S.exLevMode==='binance',margin:S.exMargin||'ISOLATED',loss:S.pcMaxLoss||2,trades:S.pcMaxTrades||3,daily:S.daily,maxPos:S.maxPos,stop:1,ny:S.nyOnly!==false});
+function open(){ Object.assign(F,{size:S.bSize||'musd',musd:S.exMarginUsd>0?S.exMarginUsd:100,risk:S.riskPct,mpct:S.bMarginPct||10,usd:S.pcRiskUsd||0,lev:S.lev,follow:onBx()?!!(AC.bot.strategy.fut||{}).follow:S.exLevMode==='binance',margin:S.exMargin||'ISOLATED',loss:S.pcMaxLoss||2,trades:S.pcMaxTrades||3,daily:S.daily,maxPos:S.maxPos,stop:1,ny:S.nyOnly!==false});
   if(F.size==='usd'&&!(F.usd>0)) F.size='risk'; render(); d.showModal(); }
-function render(){ const real=acctNow()==='real';
+function render(){ const real=acctNow()==='real'||onBx();
   d.innerHTML=`<form method="dialog" class="dl bs">
   <h3>${T('Setelan bot Patronos Day Trade','Patronos Day Trade bot settings')}</h3>
   <p class="cap" id="bsCap"></p>
@@ -428,11 +431,13 @@ async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.
   else if(F.size==='risk'){ S.riskPct=F.risk; S.exRisk=F.risk; S.exSize='risk'; S.pcRiskUsd=0; }
   else if(F.size==='margin'){ S.bMarginPct=F.mpct; S.exSize='marginPct'; S.pcRiskUsd=0; }
   else { S.pcRiskUsd=F.usd; S.exSize='riskUsd'; }
-  S.lev=F.lev; S.exLev=F.lev; S.exMargin=F.margin; if(acctNow()==='real') S.exLevMode=F.follow?'binance':'fixed';
+  S.lev=F.lev; S.exLev=F.lev; S.exMargin=F.margin; if(acctNow()==='real'||onBx()) S.exLevMode=F.follow?'binance':'fixed';
   saveS(); try{ exFutRender(); }catch(e){} ['#pcRisk','#pcLoss','#pcTrades'].forEach((id,i)=>{ const e=q(id); if(e) e.value=[S.pcRiskUsd,S.pcMaxLoss,S.pcMaxTrades][i]; });
   log(`Bot settings: ${F.size==='musd'?usd(F.musd)+' margin ('+usd(F.musd*F.lev,0)+' position)':F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades · ${S.nyOnly!==false?'New York open only':'any hour'}.`);
-  toast(T('Setelan bot disimpan.','Bot settings saved.'));
-  if(AC.user&&AC.bot){ try{ await botSave(Object.assign(hoursPatch(),{leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:F.size==='musd'&&F.musd>0?F.musd:null},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); }catch(e){} } }
+  if(!(AC.user&&AC.bot)) toast(T('Setelan bot disimpan.','Bot settings saved.'));
+  else { try{ const h=hoursPatch(), st=h.strategy||AC.bot.strategy; if(st) h.strategy={...st,fut:{follow:!!F.follow&&onBx(),margin:F.margin}};
+    await botSave(Object.assign(h,{leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:F.size==='musd'&&F.musd>0?F.musd:null},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); toast(T('Setelan bot disimpan, termasuk bot server.','Bot settings saved, server bot included.')); }
+    catch(e){ toast(T('Tersimpan di HP, tapi BELUM sampai ke bot server: ','Saved on this phone, but NOT on the server bot: ')+String(e&&e.message||e)); } } }
 // entry points: the Risk button, the Day Trade rules line, and the onboarding tour's Help
 const rb=q('#btnRisk'); if(rb){ const adv=rb.cloneNode(true); adv.id='btnRiskAdv'; adv.hidden=true; adv.onclick=rb.onclick; rb.after(adv); rb.textContent=T('Setelan bot','Bot settings'); rb.onclick=open; }
 const pc=q('#pcBox'); if(pc) pc.insertAdjacentHTML('afterbegin',`<button type="button" class="chip-s" id="pcSetup" style="margin-right:8px">${T('Atur ukuran posisi & leverage','Set position size & leverage')}</button>`); if(q('#pcSetup')) q('#pcSetup').onclick=open;
@@ -654,7 +659,7 @@ function paint(){ const A=OBA.get()||{}, u=A.user, b=A.bot, st=b&&b.strategy, th
   const h=`<form method="dialog" class="dl set"><div class="set-hd"><h3 id="setT">${T('Pengaturan','Settings')}</h3><button class="btn" value="ok">${T('Tutup','Close')}</button>${msg?`<p class="cap ${bad?'down':''}" role="status">${esc(msg)}</p>`:''}</div>
   ${u?'':`<button type="button" class="btn amber set-in" data-go="acct">${T('Masuk akun','Sign in')}</button>`}
   <section><h4>${T('Notifikasi','Notifications')}</h4>${push(u)}</section>
-  <section><h4>${T('Bot 24 jam','24-hour bot')}</h4>${u?sw('bot',b&&b.enabled,T('Bot server','Server bot'),T('Mencari setup dan trading walau HP mati. Kalau dimatikan, posisi di Binance tetap dijaga SL dan TP.','Looks for setups and trades with the phone off. If you switch it off, positions on Binance keep their SL and TP.'))+go('risk',T('Ukuran, leverage, batas harian, dan jam','Size, leverage, daily limits and hours'),b?`$${+b.margin_usd||0} × ${+b.leverage||5}`:'')+go('strat',T('Strategi saya','My strategy'),st?esc(st.name||''):''):signin}</section>
+  <section><h4>${T('Bot 24 jam','24-hour bot')}</h4>${u?sw('bot',b&&b.enabled,T('Bot server','Server bot'),T('Mencari setup dan trading walau HP mati. Kalau dimatikan, posisi di Binance tetap dijaga SL dan TP.','Looks for setups and trades with the phone off. If you switch it off, positions on Binance keep their SL and TP.'))+go('risk',T('Ukuran, leverage, batas harian, dan jam','Size, leverage, daily limits and hours'),b?`$${+b.margin_usd||0} × ${((st||{}).fut||{}).follow?T('leverage Binance','Binance leverage'):`${+b.leverage||5}× ${((st||{}).fut||{}).margin==='CROSSED'?'Cross':'Isolated'}`}`:'')+go('strat',T('Strategi saya','My strategy'),st?esc(st.name||''):''):signin}</section>
   <section><h4>Binance</h4>${!u?signin:!b?note(T('Nyalakan bot server dulu.','Turn on the server bot first.')):sw('bx',b.binance,T('Kirim trade bot ke Binance','Send bot trades to Binance'),(window.__bxLive?T('Memakai uang asli.','Uses real money.'):T('Sekarang memakai Binance Demo (uang latihan).','Uses Binance Demo now (practice money).'))+T(' Dimatikan: hanya paper di Patronos.',' Off: paper in Patronos only.'))+(st?sw('spot',st.spot!==false,T('Beli juga di Spot','Also buy on Spot'),T('Hanya untuk setup Long, tanpa leverage. Futures tetap Long dan Short.','Long setups only, no leverage. Futures still trades long and short.'),!b.binance):'')}</section>
   <section><h4>${T('Tampilan','Display')}</h4><div class="set-r"><b>${T('Bahasa','Language')}</b>${seg('lang',T('id','en'),[['id','Indonesia'],['en','English']])}</div><div class="set-r"><b>${T('Tema','Theme')}</b>${seg('theme',th,[['auto',T('Ikuti HP','Phone')],['dark',T('Gelap','Dark')],['light',T('Terang','Light')]])}</div></section>
   <section><h4>${T('Akun dan aplikasi','Account and app')}</h4>${u?go('acct',T('Akun dan simpan ke cloud','Account and cloud saving'),A.last?T('Tersimpan','Saved'):''):''}${inst&&!inst.hidden?go('inst',T('Pasang di layar utama HP','Install on the home screen'),''):''}${go('help',T('Bantuan dan istilah','Help and glossary'),'')}${go('upd',T('Muat versi terbaru','Load the latest version'),'')}</section></form>`;

@@ -163,7 +163,10 @@ async function handle(body, cfg, bx) {
   const qty = p.quantity, lev = p.leverage;
 
   // Apply margin mode and leverage on the exchange; if either fails, nothing is ordered.
-  try { await bx.setMarginType(symbol, p.marginType); }
+  try {
+    // -4047 "open orders exist": a stop or target left over from a closed position. There is no position here (checked above), so clear them once.
+    await bx.setMarginType(symbol, p.marginType).catch(async e => { if (e.code !== -4047) throw e; await bx.cancelAllAlgos(symbol); await bx.setMarginType(symbol, p.marginType); });
+  }
   catch (e) { return [400, { error: `Could not set ${p.marginType === 'ISOLATED' ? 'Isolated' : 'Cross'} margin on ${symbol}: ${e.message}`, code: e.code }]; }
   let levRes;
   try { levRes = await bx.setLeverage(symbol, lev); }

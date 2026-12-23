@@ -151,6 +151,20 @@ test('bot ticket: real money still needs SIGNAL_DRY_RUN=false on top of both liv
 });
 test('bot ticket: check reads the account and places nothing; the plain secret cannot use it', async () => {
   const r = await bot({ action: 'check' }, { env: DEMO });
-  assert.deepEqual(r.body, { ok: true, testnet: true, dryRun: false, wallet: 1000, available: 1000, oneWay: true }); assert.equal(r.client.calls.length, 0);
+  assert.deepEqual(r.body, { ok: true, testnet: true, dryRun: false, wallet: 1000, available: 1000, oneWay: true, settings: { BTCUSDT: { leverage: null, marginType: null } }, open: [] }); assert.equal(r.client.calls.length, 0);
   assert.equal((await run({ secret: 'sig', action: 'check' })).code, 400);
+});
+test('bot ticket: cross margin, leverage and margin size go through; the loss at the stop stays within 2% of the wallet', async () => {
+  const m = { symbol: 'BTC', action: 'buy', sl: 49500, tp: 52000, marginUsd: 100, leverage: 20, marginType: 'CROSSED' };
+  const r = await bot(m, { env: DEMO }); assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.ok(r.client.calls.some(c => c[0] === 'margin' && c[2] === 'CROSSED')); assert.equal(r.body.leverage, 20);
+  assert.equal(r.client.calls.find(c => c[0] === 'market')[3], 0.04); // $100 x 20 = $2000
+  const big = await bot({ ...m, leverage: 125 }, { env: DEMO }); assert.equal(big.code, 200, JSON.stringify(big.body));
+  assert.equal(big.client.calls.find(c => c[0] === 'market')[3], 0.04); // $12,500 would lose $125 of a $1000 wallet: cut to $20
+});
+test('entry: a leftover stop that blocks the margin mode is cleared once', async () => {
+  const client = mockClient(), real = client.setMarginType; let n = 0, cleared = 0;
+  client.setMarginType = async (...a) => { if (!n++) throw Object.assign(new Error('open orders exist'), { code: -4047 }); return real(...a); };
+  client.cancelAllAlgos = async () => { cleared++; };
+  assert.equal((await bot({ ...BUY, marginType: 'CROSSED' }, { env: DEMO, client })).code, 200); assert.equal(cleared, 1);
 });
