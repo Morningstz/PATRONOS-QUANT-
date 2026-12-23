@@ -57,4 +57,4 @@ The live rule before any cost: +107R; at 0.07%: -276R.
 | 15m · EMA 20 reclaim with the 1h trend · stop 3 ATR · 4R | 1.94 | +61 | +1 | +41 / +20 / +10 / -10 |
 | 30m · 96-candle breakout · stop 1.5 ATR · 4R | 2.73 | +56 | -17 | +37 / +19 / +32 / -49 |
 The shortlist was picked with all four years in view, so it is not a blind test: expect less than these numbers. The average per trade of the 30m rules could still be zero (see the 95% ranges).
-`bot/breakout.mjs` (30m, 20 candles, 3 ATR, 4R) replayed on the same candles: 2334 trades, +184R, per year +42 / +31 / +81 / +30, max drawdown 69R.
+The bot engine (`breakout30` in `bot/spec.mjs`; 30m, 20 candles, 3 ATR, 4R) replayed on the same candles: 2334 trades, +184R, per year +42 / +31 / +81 / +30, max drawdown 69R.

@@ -9,7 +9,7 @@
 // one-time ticket. The Vercel server keeps its own rails: Binance Demo unless both live switches are set there.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
-import { stepSpec, normSpec, eventText, ctxTf, TF_MS } from './spec.mjs';
+import { stepSpec, normSpec, eventText, specCtx, specEngine, TF_MS } from './spec.mjs';
 import { stepGold, goldRule, GOLD } from './gold.mjs';
 import { sendPush, pushText } from './push.mjs';
 import { reached, flatOn, syncFlat } from './sync.mjs';
@@ -93,12 +93,12 @@ Deno.serve(async (req) => {
   if (error) return json({ error: error.message }, 500);
   if (!cfgs?.length) return json({ ok: true, users: 0 });
 
-  // candles once per coin and timeframe: 1m/5m/15m entries, 15m or 1h context (1000 bars: EMA 200 and 4h trend need history)
+  // candles once per coin and timeframe: 1m/5m/15m entries, 15m, 30m or 1h context (1000 bars: EMA 200 and 4h trend need history)
   const need = new Set<string>();
-  for (const c of cfgs) { const tf = c.strategy ? normSpec(c.strategy).tf : '5m'; for (const s of c.symbols as string[]) { need.add(`${s}|${tf}`); need.add(`${s}|${ctxTf(tf)}`); } }
+  for (const c of cfgs) { const p = c.strategy ? normSpec(c.strategy) : null; for (const s of c.symbols as string[]) { need.add(`${s}|${p ? p.tf : '5m'}`); need.add(`${s}|${p ? specCtx(p) : '1h'}`); } }
   const candles: Record<string, any[] | { err: string }> = {};
   await Promise.all([...need].map(async (k) => { const [s, tf] = k.split('|');
-    try { candles[k] = await klines(s, tf, tf === '1h' || tf === '15m' ? 1000 : 401); } catch (e) { candles[k] = { err: String((e as Error).message || e) }; } }));
+    try { candles[k] = await klines(s, tf, tf === '1h' || tf === '30m' || tf === '15m' ? 1000 : 401); } catch (e) { candles[k] = { err: String((e as Error).message || e) }; } }));
   let gold: any = null;
   if (cfgs.some((c) => c.strategy?.gold?.on === true)) try { const [m5, h2] = await Promise.all([goldKlines('5m', 401, 2), goldKlines('2h', 1500, 124)]); gold = { m5, h2 }; } catch (e) { gold = { err: String((e as Error).message || e) }; }
 
@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
       const mode = toEx ? 'Paper + Binance' : 'Paper';
       for (const s of [...cfg.symbols as string[], ...(spec?.gold.on ? [GOLD.sym] : [])]) {
         const isGold = s === GOLD.sym; if (isGold && !gold?.m5) { notes.push(`${s}: ${gold?.err || 'no data'}`); continue; }
-        const etf = spec ? spec.tf : '5m', cs = isGold ? gold.m5 : candles[`${s}|${etf}`], h = isGold ? gold.h2 : candles[`${s}|${ctxTf(etf)}`];
+        const etf = spec ? spec.tf : '5m', cs = isGold ? gold.m5 : candles[`${s}|${etf}`], h = isGold ? gold.h2 : candles[`${s}|${spec ? specCtx(spec) : '1h'}`];
         if (!Array.isArray(cs) || !Array.isArray(h)) { notes.push(`${s}: ${(cs as any)?.err || (h as any)?.err || 'no data'}`); continue; }
         const lev = isGold ? spec!.gold.lev : set[`${s}USDT`]?.leverage || Number(cfg.leverage) || 5, marginType = set[`${s}USDT`]?.marginType || spec?.fut.margin || 'ISOLATED';
         let prev = states?.find((x) => x.symbol === s)?.state || null;
@@ -131,12 +131,12 @@ Deno.serve(async (req) => {
           text = evs.map((e: any) => e.k === 'note' ? e.text : `${e.k}${e.why ? ' (' + e.why + ')' : ''}`);
         } else if (spec) {
           // switching engines (or strategies of a different timeframe) starts the coin fresh
-          if (prev && (prev.engine !== 'spec' || prev.tf !== spec.tf)) { if (prev.pos) notes.push(`${s}: open paper position dropped (strategy changed)`); prev = null; }
-          const r = stepSpec(cs, h, prev, spec, ctx); st = { ...r.st, engine: 'spec', tf: spec.tf }; closed = r.closed; evs = r.events;
+          const engine = specEngine(spec); if (prev && (prev.engine !== engine || prev.tf !== spec.tf)) { if (prev.pos) notes.push(`${s}: open paper position dropped (strategy changed)`); prev = null; }
+          const r = stepSpec(cs, h, prev, spec, { ...ctx, now: Date.now() }); st = { ...r.st, engine, tf: spec.tf }; closed = r.closed; evs = r.events;
           text = evs.filter((e: any) => e.k !== 'skip').map((e: any) => e.k === 'note' ? e.text : `${e.k}${e.why ? ' (' + e.why + ')' : ''}`);
           const skips = evs.filter((e: any) => e.k === 'skip'); if (skips.length) text.push(`skipped: ${skips[skips.length - 1].why}`);
         } else {
-          if (prev && prev.engine === 'spec') prev = null;
+          if (prev && (prev.engine === 'spec' || prev.engine === 'breakout')) prev = null;
           const r = stepSymbol(cs, h, prev, ctx, { ...DEFAULT_OPT, anyHour: cfg.any_hour === true }); st = r.st; closed = r.closed; text = r.events;
           evs = closed.map((t: any) => ({ k: 'close', t: t.t, sym: s, dir: t.dir, px: t.exit, R: t.R, pnl: t.pnl, why: t.why }));
         }

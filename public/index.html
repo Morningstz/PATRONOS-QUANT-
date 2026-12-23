@@ -5109,10 +5109,10 @@ function srvPaint(){ const box=q('#srvBox'); if(!box) return; const b=AC.bot, on
   if(!AC.user){ box.innerHTML=`<div class="srv-hd"><b>${T('Bot server 24/7','24/7 server bot')}</b><span class="srv-pill unk">${T('Belum masuk','Not signed in')}</span></div>
     <p class="cap">${T('Tetap scan walau HP terkunci. Masuk akun untuk melihat dan menyalakannya.','Keeps scanning with your phone locked. Sign in to see and switch it.')}</p><button type="button" class="btn amber" id="srvIn">${T('Masuk akun','Sign in')}</button>`;
     q('#srvIn').onclick=()=>{ const a=q('#obAcctBtn'); if(a) a.click(); }; return; }
-  const sp=b&&b.strategy||{}, tf=sp.tf||'5m', ctx=tf==='1m'?'15m':'1h', any=sp.hours?sp.hours!=='ny':!!(b&&b.any_hour), hrs=sp.hours==='sessions'?T('jam pilihan','chosen hours'):any?T('scan 24 jam','scans 24 hours'):T('hanya NY open','NY open only'), hrsE=sp.hours==='sessions'?'chosen hours':any?'scans 24 hours':'NY open only';
+  const sp=b&&b.strategy||{}, tf=sp.tf||'5m', b30=(sp.entry||{}).type==='breakout30', rule=b30?'breakout 30m':`${tf} · ${tf==='1m'?'15m':'1h'}`, any=sp.hours?sp.hours!=='ny':!!(b&&b.any_hour), hrs=sp.hours==='sessions'?T('jam pilihan','chosen hours'):any?T('scan 24 jam','scans 24 hours'):T('hanya NY open','NY open only'), hrsE=sp.hours==='sessions'?'chosen hours':any?'scans 24 hours':'NY open only';
   box.innerHTML=`<div class="srv-hd"><b>${T('Bot server 24/7','24/7 server bot')}</b>
     <button type="button" class="srv-sw ${on?'on':'off'}" id="srvSw" role="switch" aria-checked="${on}"><i></i><span>${on?'ON':'OFF'}</span></button></div>
-    <p class="cap">${on?T(`<b>Nyala</b> · ${tf} · ${ctx} · ${hrs}${sp.exit&&sp.exit.runner&&sp.exit.runner.on?' · runner':''} · uang kertas. Tetap jalan walau HP terkunci.`,`<b>On</b> · ${tf} · ${ctx} · ${hrsE}${sp.exit&&sp.exit.runner&&sp.exit.runner.on?' · runner':''} · paper money. Keeps running with your phone locked.`)
+    <p class="cap">${on?T(`<b>Nyala</b> · ${rule} · ${hrs}${sp.exit&&sp.exit.runner&&sp.exit.runner.on?' · runner':''} · uang kertas. Tetap jalan walau HP terkunci.`,`<b>On</b> · ${rule} · ${hrsE}${sp.exit&&sp.exit.runner&&sp.exit.runner.on?' · runner':''} · paper money. Keeps running with your phone locked.`)
       :T('<b>Mati.</b> Bot hanya jalan saat aplikasi terbuka di layar.','<b>Off.</b> The bot only runs while the app is open on screen.')}</p>
     ${on&&b.last_run?`<p class="cap srv-last">${T('Cek terakhir','Last check')} ${hh(b.last_run)} · ${e(b.last_note||'')}</p>`:''}`;
   q('#srvSw').onclick=async()=>{ const sw=q('#srvSw'); sw.disabled=true;
@@ -5381,6 +5381,7 @@ const ENTRY_TYPES = {
   pullback: { label: 'Trend pullback', note: 'Trend up (fast EMA above slow EMA), price dips to the fast EMA and closes back above it. Mirror for shorts.' },
   breakout: { label: 'Range breakout', note: 'Close beyond the highest high / lowest low of the last N candles. Stop a set number of ATRs away.' },
   reversal: { label: 'RSI reversal', note: 'RSI leaves oversold (long) or overbought (short). Best with the regime filter off.' },
+  breakout30: { label: 'Patronos Breakout 30m', note: 'A 30m candle closes beyond the high or low of the last 20 candles. Stop 3 ATR, target 4R. Its own fixed rule: filters and exits below do not apply.' },
   // Tested Dec 2026 (research/upgrade-results.md): the trend retest lost in every version (-238R in a year), so it is not offered in the app.
   retest: { hidden: true, label: 'Trend retest', note: 'With the 1h trend: a level breaks with a strong candle that leaves a gap, then a limit waits where price comes back to test the broken level from the other side.' },
   combo: { hidden: true, label: 'Day Trade + Trend retest', note: 'Both setups: the Day Trade gap reaction and the trend retest, whichever comes first.' },
@@ -5430,7 +5431,7 @@ function normSpec(s) {
     v: 1, name: String(s.name || D.name).slice(0, 60),
     entry: { type: ENTRY_TYPES[e.type] ? e.type : 'daytrade', fast: Math.round(num(e.fast, 20, 3, 100)), slow: Math.round(num(e.slow, 50, 5, 300)),
       look: Math.round(num(e.look, 48, 5, 300)), rsiLo: num(e.rsiLo, 30, 5, 45), rsiHi: num(e.rsiHi, 70, 55, 95), stopAtr: num(e.stopAtr, 1.5, 0.5, 5) },
-    tf: ['1m', '15m'].includes(s.tf) ? s.tf : '5m', hours: ['any', 'sessions'].includes(s.hours) ? s.hours : 'ny', coins: coins.length ? coins : D.coins.slice(),
+    tf: ['1m', '15m'].includes(s.tf) && e.type !== 'breakout30' ? s.tf : '5m', hours: ['any', 'sessions'].includes(s.hours) ? s.hours : 'ny', coins: coins.length ? coins : D.coins.slice(),
     sessions: Array.isArray(s.sessions) ? [...new Set(s.sessions.filter(k => SESSIONS[k]))] : [],
     custom: { on: bool((s.custom || {}).on, false), from: Math.round(num((s.custom || {}).from, 0, 0, 1439)), to: Math.round(num((s.custom || {}).to, 0, 0, 1439)) },
     btc: { on: bool((s.btc || {}).on, false) },
@@ -5443,7 +5444,7 @@ function normSpec(s) {
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
       be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
       runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
-    size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi } },
+    size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi }, full: bool((s.size || {}).full, false) }, // full (30m breakout only): always margin x leverage, without the 2% cap on the loss at the stop
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false) },
     gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
@@ -5457,6 +5458,7 @@ function hoursText(s) {
 /* One line a person can read, for lists, notes and Telegram. */
 function describeSpec(s) {
   s = normSpec(s); const x = s.exit, bits = [ENTRY_TYPES[s.entry.type].label, s.tf];
+  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, 'target 4R', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
   if (s.regime.on) bits.push(`trend filter ADX ${s.regime.adx}+ / EMA ${s.regime.ema}`);
   if (s.mtf.on) bits.push('with the 4H trend');
   bits.push(x.rr ? `target ${x.rr}R` : 'no fixed target');
@@ -5607,9 +5609,13 @@ function riskDollars(ctx, entry, sl, mult = 1) {
 const SPEC_OPT = { fee: 0.0007, expiry: 20, warm: 140 };
 /* Context (higher) timeframe for an entry timeframe: 1m entries read 15m context (like the desk's 1m · 15m preset), others 1h. */
 const ctxTf = tf => (tf === '1m' ? '15m' : '1h');
-const TF_MS = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '1h': 36e5 };
+const TF_MS = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5 };
+/* The context candles stepSpec needs for a whole strategy, and the engine name its saved state carries. */
+const specCtx = spec => (spec.entry.type === 'breakout30' ? '30m' : ctxTf(spec.tf));
+const specEngine = spec => (spec.entry.type === 'breakout30' ? 'breakout' : 'spec');
 function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
-  spec = normSpec(spec); const closed = [], events = [], ltfMs = TF_MS[spec.tf], htfMs = TF_MS[ctxTf(spec.tf)];
+  spec = normSpec(spec); if (spec.entry.type === 'breakout30') return stepBreakout(cs, h, st, spec, ctx);
+  const closed = [], events = [], ltfMs = TF_MS[spec.tf], htfMs = TF_MS[ctxTf(spec.tf)];
   if (!cs || cs.length < opt.warm + 10) return { st, closed, events: [{ k: 'note', text: 'not enough candles' }] };
   if (!st || !st.lastT) return { st: { lastT: cs[cs.length - 1].t, order: null, pos: null, used: [], halt: null }, closed, events: [{ k: 'note', text: 'started' }] };
   st = JSON.parse(JSON.stringify(st)); const used = new Set(st.used || []); let { order, pos } = st; let halt = st.halt || null;
@@ -5700,9 +5706,62 @@ function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
   return { st: { lastT: st.lastT, order, pos, used: [...used].slice(-80), halt }, closed, events };
 }
 
+/* ---------- 30m breakout (entry.type 'breakout30') ----------
+   A 30m candle closes beyond the high (low) of the 20 candles before it: market entry right after that close, long and short,
+   stop 3 x ATR(14) of the 30m chart, target 4R, nothing in between. Side, hours, coins and daily limits come from the spec; filters,
+   exits and the confidence score do not apply. Steps on 5m candles, so an entry goes out within one bot run (stepSpec reports a market
+   fill only after the next candle has closed, which on 30m is too late to send to Binance). Why this rule: research/more-trades-results.md. */
+const BREAKOUT = { name: 'Patronos Breakout · 30m', look: 20, atr: 14, stopAtr: 3, rr: 4, warm: 250,
+  fee: 0.001, maxCost: 0.25, late: 15 * 6e4 }; // fee: market in and out; skip when fees eat over 25% of the risk; late: never enter on an old signal
+
+/* Map(time a 30m candle closes -> {dir, stop distance}) from closed 30m candles, oldest first. */
+function breakoutSignals(m30, G = BREAKOUT) {
+  const out = new Map(); let a = null;
+  for (let i = 0; i < m30.length; i++) {
+    const c = m30[i], p = i ? m30[i - 1].c : c.o, tr = Math.max(c.h - c.l, Math.abs(c.h - p), Math.abs(c.l - p)); a = a == null ? tr : a + (tr - a) / G.atr;
+    if (i < G.warm) continue;
+    let hi = -Infinity, lo = Infinity; for (let k = i - G.look; k < i; k++) { hi = Math.max(hi, m30[k].h); lo = Math.min(lo, m30[k].l); }
+    const d = c.c > hi ? 1 : c.c < lo ? -1 : 0; if (d) out.set(c.t + 18e5, { dir: d, stop: G.stopAtr * a });
+  }
+  return out;
+}
+/* m5: closed 5m candles, m30: closed 30m candles; st: saved state or null; ctx as in stepSpec, plus now? (ms). */
+function stepBreakout(m5, m30, st, spec, ctx = {}, G = BREAKOUT) {
+  spec = normSpec(spec);
+  const closed = [], events = [], note = text => ({ st, closed, events: [{ k: 'note', text }] });
+  if (!m5 || !m5.length || !m30 || m30.length <= G.warm) return note('not enough candles');
+  if (!st || st.engine !== 'breakout' || !st.lastT) { st = { engine: 'breakout', lastT: m5[m5.length - 1].t, pos: null }; return note('started'); }
+  let pos = st.pos ? { ...st.pos } : null, lastT = st.lastT; const signals = breakoutSignals(m30, G), history = [...(ctx.tradesToday || [])];
+  const ev = (k, c, o) => events.push({ k, t: c.t, sym: ctx.sym, ...o });
+  for (const c of m5) {
+    if (c.t <= lastT) continue; lastT = c.t;
+    if (pos) {
+      const d = pos.dir; let px = null, why = 'Stop loss';
+      if ((c.o - pos.sl) * d <= 0) px = c.o; // opened past the stop
+      else if (d > 0 ? c.l <= pos.sl : c.h >= pos.sl) px = pos.sl;
+      else if (d > 0 ? c.h >= pos.tp : c.l <= pos.tp) { px = pos.tp; why = `Take profit ${G.rr}R`; }
+      if (px != null) {
+        const R = +(((px - pos.entry) * d - G.fee * pos.entry) / pos.R).toFixed(4), pnl = +(R * pos.riskUsd).toFixed(2);
+        closed.push({ t: c.t, dir: d, entry: pos.entry, exit: px, sl0: pos.sl0, tp: pos.tp, R, pnl, why, opened: pos.openT, conf: 0.5, mult: 1 }); history.push({ t: c.t, R, why });
+        ev('close', c, { dir: d, px, R, pnl, why }); pos = null;
+      }
+    }
+    const s = signals.get(c.t + 3e5);
+    if (pos || !s || ctx.canOpen === false || (ctx.now && ctx.now - c.t - 3e5 > G.late) || G.fee * c.c / s.stop > G.maxCost) continue;
+    if ((spec.side !== 'both' && (spec.side === 'long') !== (s.dir > 0)) || !inHours(spec, c.t)) continue;
+    const day = nyDay(c.t), td = history.filter(t => nyDay(t.t) === day), lost = td.filter(t => t.R < 0).length;
+    if (lost >= spec.limits.losses || td.length >= spec.limits.trades || td.reduce((a, t) => a + t.R, 0) <= -spec.limits.dayLossR) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
+    const d = s.dir, sl = c.c - d * s.stop;
+    pos = { dir: d, entry: c.c, sl, sl0: sl, R: s.stop, tp: c.c + d * G.rr * s.stop, openT: c.t, riskUsd: riskDollars(spec.size.full ? { ...ctx, maxRiskUsd: 0 } : ctx, c.c, sl) };
+    ev('fill', c, { dir: d, px: pos.entry, sl, tp: pos.tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1 });
+  }
+  return { st: { engine: 'breakout', lastT, pos }, closed, events };
+}
+
 /* Whole-history backtest of one coin: the same stepper, started at the warm-up bar. */
 function backtestSpec(cs, h, spec, ctx = { riskUsd: 100 }) {
   if (!cs || cs.length < SPEC_OPT.warm + 20) return [];
+  if (normSpec(spec).entry.type === 'breakout30') return stepBreakout(cs, aggregateTf(cs, 3e5, 18e5), { engine: 'breakout', lastT: cs[0].t, pos: null }, spec, ctx).closed;
   const st0 = { lastT: cs[SPEC_OPT.warm].t, order: null, pos: null, used: [], halt: null };
   return stepSpec(cs, h, st0, spec, ctx).closed;
 }
@@ -5757,7 +5816,7 @@ function walkForward(runs, start, end, train, test, minTrades = 8) {
   return { folds, oos, sum: summarize(oos) };
 }
 
-return {ENTRY_TYPES,SESSIONS,inHours,DEFAULT_SPEC,normSpec,hoursText,describeSpec,emaSeries,adxSeries,aggregateTf,prepContext,regimeAt,mtfAt,RETEST,btcTrend,confidence,sizeMult,riskDollars,SPEC_OPT,ctxTf,TF_MS,stepSpec,backtestSpec,summarize,weeklyText,eventText,walkForward};
+return {ENTRY_TYPES,SESSIONS,inHours,DEFAULT_SPEC,normSpec,hoursText,describeSpec,emaSeries,adxSeries,aggregateTf,prepContext,regimeAt,mtfAt,RETEST,btcTrend,confidence,sizeMult,riskDollars,SPEC_OPT,ctxTf,TF_MS,specCtx,specEngine,stepSpec,BREAKOUT,breakoutSignals,stepBreakout,backtestSpec,summarize,weeklyText,eventText,walkForward};
 })();
 /* Strategy builder: James's own bot strategy, built from blocks, backtested on Binance data and sent to the 24/7 server bot.
    Runs inside the desk script (after the onboarding code), so it can use $, toast, fetchK, M, SYMS and window.__obAcct.
@@ -5784,30 +5843,31 @@ const nIn=(id,v,min,max,step,label,w)=>`<label class="cap sb-n">${label}<input i
 /* What gold's size means in dollars. The stop was about 0.9% away in the middle trade of the XAUUSDT test (0.3% to 2.5%). */
 const goldHow=g=>g.mode==='daily'?T('Emas memakai strateginya sendiri: tiap candle 15 menit selesai dan belum ada posisi emas, bot masuk searah gerak harga 3 jam dan 12 jam terakhir, stop 3 ATR, target 1R. Dicek 24 jam. Tes di XAUUSDT 11 bulan dengan $100 x 20: 936 trade, 54% menang, tapi rugi $710 karena biaya trading $1.872. Trade emas tidak memakai jatah batas harian coin.','Gold uses its own strategy: whenever a 15-minute candle closes and no gold position is open, the bot goes the way price moved over the last 3 and 12 hours, stop 3 ATR, target 1R. Checked 24 hours. 11-month XAUUSDT test at $100 x 20: 936 trades, 54% won, but it lost $710 because fees took $1,872. Gold trades do not use up the coins\' daily limit.'):T('Emas memakai strateginya sendiri, bukan blok di atas: searah tren di chart 4 jam, masuk begitu harga menembus titik tertinggi atau terendah 20 candle 2 jam, stop 2 ATR, target 3R. Dicek tiap 5 menit, 24 jam. Tes di XAUUSDT 11 bulan: 69 trade, +36R. Tes 5 tahun di emas PAXG: 257 trade, +48R, dengan 2020 sampai 2022 sedikit rugi. Belum terbukti untung ke depan. Trade emas tidak memakai jatah batas harian coin.','Gold uses its own strategy, not the blocks above: with the trend on the 4-hour chart, it enters as soon as price breaks the high or low of the last 20 two-hour candles, stop 2 ATR, target 3R. Checked every 5 minutes, 24 hours. 11-month XAUUSDT test: 69 trades, +36R. 5-year test on PAXG gold: 257 trades, +48R, with small losses in 2020 to 2022. Future profit is not proven. Gold trades do not use up the coins\' daily limit.');
 function goldTxt(g){ const pos=g.marginUsd*g.lev, day=g.mode==='daily', [L,W]=day?[.0075,.005]:[.01,.027], f=v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:0}); return T(`Posisi ${f(pos)}. Kena stop biasanya rugi sekitar ${f(pos*L)} termasuk biaya, kena target untung sekitar ${f(pos*W)}. Rugi di stop dibatasi 2% modal.`,`Position ${f(pos)}. A stop usually costs about ${f(pos*L)} with fees, a target makes about ${f(pos*W)}. The loss at the stop is capped at 2% of capital.`); }
+const B30=s=>s.entry.type==='breakout30';
 function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=A.bot||{};
   d.innerHTML=`<form method="dialog" class="dl sb">
   <div class="ob-hd"><h3 id="sbTitle">${T('Strategi bot saya','My bot strategy')}</h3><input id="sbName" value="${e2(s.name)}" maxlength="60" aria-label="Name" class="sb-name"></div>
   <p class="cap">${T('Susun strategi dari blok di bawah, uji di data Binance, lalu kirim ke bot 24/7. Semua batas risiko tetap berlaku (rugi di stop maksimal 2% modal).','Build your strategy from the blocks below, test it on Binance data, then send it to the 24/7 bot. Every risk cap still applies (loss at the stop never above 2% of capital).')}</p>
   <section class="sb-sec"><h4>1 · ${T('Sinyal masuk','Entry signal')}</h4>
    <div class="sb-cards">${Object.entries(SB.ENTRY_TYPES).filter(([k,v])=>!v.hidden||E.type===k).map(([k,v])=>`<label class="sb-card ${E.type===k?'on':''}"><input type="radio" name="sbEntry" value="${k}" ${E.type===k?'checked':''}><b>${v.label}</b><span>${v.note}</span></label>`).join('')}</div>
-   <div class="sb-row" id="sbEp">${E.type==='pullback'?nIn('sbFast',E.fast,3,100,1,'Fast EMA')+nIn('sbSlow',E.slow,5,300,1,'Slow EMA'):E.type==='breakout'?nIn('sbLook',E.look,5,300,1,T('Candle ke belakang','Candles back'))+nIn('sbStopA',E.stopAtr,.5,5,.1,'Stop (ATR)'):E.type==='reversal'?nIn('sbLo',E.rsiLo,5,45,1,'RSI oversold')+nIn('sbHi',E.rsiHi,55,95,1,'RSI overbought')+nIn('sbStopA',E.stopAtr,.5,5,.1,'Stop (ATR)'):`<span class="cap">${T('Aturan Day Trade bawaan (sweep, CHoCH, gap 50–61.8%).','Built-in Day Trade rules (sweep, CHoCH, 50–61.8% gap).')}</span>`}</div></section>
-  <section class="sb-sec"><h4>2 · ${T('Filter','Filters')}</h4>
+   <div class="sb-row" id="sbEp">${E.type==='pullback'?nIn('sbFast',E.fast,3,100,1,'Fast EMA')+nIn('sbSlow',E.slow,5,300,1,'Slow EMA'):E.type==='breakout'?nIn('sbLook',E.look,5,300,1,T('Candle ke belakang','Candles back'))+nIn('sbStopA',E.stopAtr,.5,5,.1,'Stop (ATR)'):E.type==='reversal'?nIn('sbLo',E.rsiLo,5,45,1,'RSI oversold')+nIn('sbHi',E.rsiHi,55,95,1,'RSI overbought')+nIn('sbStopA',E.stopAtr,.5,5,.1,'Stop (ATR)'):B30(s)?`<span class="cap">${T('Masuk saat candle 30 menit tutup menembus titik tertinggi atau terendah 20 candle sebelumnya. Stop 3 ATR, target 4R. Filter dan pengaturan keluar tidak dipakai. Tes 4 tahun: sekitar 1,6 trade per hari, 23% menang, +169R setelah biaya, penurunan terdalam 72R.','Enters when a 30-minute candle closes beyond the high or low of the 20 candles before it. Stop 3 ATR, target 4R. Filters and exit settings are not used. 4-year test: about 1.6 trades a day, 23% won, +169R after fees, deepest drop 72R.')}</span>`:`<span class="cap">${T('Aturan Day Trade bawaan (sweep, CHoCH, gap 50–61.8%).','Built-in Day Trade rules (sweep, CHoCH, 50–61.8% gap).')}</span>`}</div></section>
+  <section class="sb-sec" ${B30(s)?'hidden':''}><h4>2 · ${T('Filter','Filters')}</h4>
    <div class="sb-row">${tog('sbReg',s.regime.on,T('Filter tren (diam saat sideways)','Trend filter (sit out sideways markets)'))}${nIn('sbAdx',s.regime.adx,5,50,1,'ADX min (1h)')}${nIn('sbEma',s.regime.ema,20,400,1,'EMA (1h)')}</div>
    <div class="sb-row">${tog('sbMtf',s.mtf.on,T('Searah tren 4H','Only with the 4H trend'))}${nIn('sbEma4',s.mtf.ema,10,200,1,'EMA (4h)')}</div></section>
-  <section class="sb-sec"><h4>3 · ${T('Keluar','Exits')}</h4>
+  <section class="sb-sec" ${B30(s)?'hidden':''}><h4>3 · ${T('Keluar','Exits')}</h4>
    <div class="sb-row">${nIn('sbRR',X.rr,0,20,.5,T('Target akhir (R, 0 = tanpa)','Final target (R, 0 = none)'),80)}</div>
    <div class="sb-row">${tog('sbPart',X.partial.on,T('TP bertahap','Partial take profit'))}${nIn('sbPartPct',X.partial.pct,10,90,5,T('% ditutup','% closed'))}${nIn('sbPartAt',X.partial.at,.3,10,.1,T('di (R)','at (R)'))}${tog('sbBe',X.be,T('lalu SL ke break-even','then stop to break-even'))}</div>
    <div class="sb-row">${tog('sbRun',X.runner.on,T('Runner: di target tutup sebagian, sisanya ikut swing (stop pindah ke break-even)','Runner: close part at the target, let the rest follow swing points (stop to break-even)'))}${nIn('sbRunPct',X.runner.pct,10,90,5,T('% ditutup di target','% closed at target'))}</div>
    <p class="cap">${T('Tes 1 tahun Day Trade 5m: runner 50% +30R vs +17R tanpa runner (London + New York: +44R vs +28R).','1-year test, Day Trade 5m: 50% runner +30R vs +17R without (London + New York: +44R vs +28R).')}</p>
    <div class="sb-row">${tog('sbTrail',X.trail.on,T('Trailing stop untuk sisanya','Trailing stop for the rest'))}${nIn('sbTrailA',X.trail.atr,.5,10,.1,T('jarak (ATR)','distance (ATR)'))}${nIn('sbMaxB',X.maxBars,0,2000,1,T('Tutup setelah N candle (0 = tidak)','Close after N candles (0 = never)'),80)}</div></section>
-  <section class="sb-sec"><h4>4 · ${T('Ukuran posisi','Position size')}</h4>
+  <section class="sb-sec" ${B30(s)?'hidden':''}><h4>4 · ${T('Ukuran posisi','Position size')}</h4>
    <div class="sb-row">${tog('sbConf',s.size.conf.on,T('Skor kepercayaan per sinyal','Confidence score per signal'))}${nIn('sbCMin',s.size.conf.min,.25,1,.05,T('sinyal lemah ×','weak signal ×'))}${nIn('sbCMax',s.size.conf.max,1,2,.05,T('sinyal kuat ×','strong signal ×'))}</div>
    <p class="cap">${T('Ukuran dasar ikut Setelan bot (margin × leverage atau risiko %). Skor dari kekuatan tren (ADX), arah 4H, kualitas sinyal dan volume. Tetap tidak bisa melewati 2% modal.','Base size follows Bot settings (margin × leverage or risk %). The score comes from trend strength (ADX), the 4H direction, signal quality and volume. It can never pass 2% of capital.')}</p></section>
   <section class="sb-sec"><h4>5 · ${T('Batas harian dan pasar','Daily limits and market')}</h4>
    <div class="sb-row">${nIn('sbLoss',s.limits.losses,1,20,1,T('Kalah maks/hari','Max losses/day'))}${nIn('sbTrades',s.limits.trades,1,50,1,T('Trade maks/hari','Max trades/day'))}${nIn('sbDayR',s.limits.dayLossR,.5,50,.5,T('Kill switch harian (−R)','Daily kill switch (−R)'))}</div>
    ${s.hours==='sessions'?`<div class="sb-row"><span class="cap">${T('Sesi','Sessions')}</span>${Object.entries(SB.SESSIONS).map(([k,v])=>`<label class="chip-s"><input type="checkbox" class="sbSess" value="${k}" ${s.sessions.includes(k)?'checked':''}> ${v.label}</label>`).join('')}</div>`:''}
    <div class="sb-row"><span class="cap">Coin</span>${['BTC','ETH','SOL','XRP'].map(k=>`<label class="chip-s"><input type="checkbox" class="sbCoin" value="${k}" ${s.coins.includes(k)?'checked':''}> ${k}</label>`).join('')}</div>
-   <div class="sb-row"><label class="cap sb-n">Timeframe<select id="sbTf"><option value="1m" ${s.tf==='1m'?'selected':''}>1m · 15m context</option><option value="5m" ${s.tf==='5m'?'selected':''}>5m · 1h context</option><option value="15m" ${s.tf==='15m'?'selected':''}>15m · 1h context</option></select></label>
+   <div class="sb-row"><label class="cap sb-n" ${B30(s)?'hidden':''}>Timeframe<select id="sbTf"><option value="1m" ${s.tf==='1m'?'selected':''}>1m · 15m context</option><option value="5m" ${s.tf==='5m'?'selected':''}>5m · 1h context</option><option value="15m" ${s.tf==='15m'?'selected':''}>15m · 1h context</option></select></label>
     <label class="cap sb-n">${T('Jam','Hours')}<select id="sbHours"><option value="ny" ${s.hours==='ny'?'selected':''}>${T('Pembukaan NY saja','NY open only')}</option><option value="any" ${s.hours==='any'?'selected':''}>24h</option><option value="sessions" ${s.hours==='sessions'?'selected':''}>${T('Jam pilihan (sesi)','Chosen hours (sessions)')}</option></select></label>
     <label class="cap sb-n">${T('Arah','Side')}<select id="sbSide"><option value="both" ${s.side==='both'?'selected':''}>Long + short</option><option value="long" ${s.side==='long'?'selected':''}>Long only</option><option value="short" ${s.side==='short'?'selected':''}>Short only</option></select></label></div></section>
   <section class="sb-sec"><h4>${T('Emas (XAUUSDT)','Gold (XAUUSDT)')}</h4>
@@ -5840,7 +5900,7 @@ function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,
     tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, gold:{on:c('sbGold',s.gold.on),marginUsd:n('sbGoldM',s.gold.marginUsd),lev:n('sbGoldL',s.gold.lev),mode:v('sbGoldMode').value}, coins:qa('.sbCoin:checked').map(x=>x.value),
     regime:{on:c('sbReg'),adx:n('sbAdx'),ema:n('sbEma')}, mtf:{on:c('sbMtf'),ema:n('sbEma4')},
     exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB'),runner:{on:c('sbRun'),pct:n('sbRunPct')}},
-    size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')}}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR'),beFree:s.limits.beFree} }); }
+    size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')},full:s.size.full}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR'),beFree:s.limits.beFree} }); }
 const msg=(t,bad)=>{ const m=q('#sbMsg'); if(m){ m.textContent=t; m.classList.toggle('bad',!!bad); } };
 
 function wire(){
@@ -5874,7 +5934,7 @@ function resHtml(r){ const row=(l,s)=>`<tr><td>${l}</td><td>${s.n}</td><td>${s.n
     :r.mine.R>r.ref.R?T('Lebih baik dari Day Trade bawaan pada periode ini.','Better than the built-in Day Trade over this period.'):T('Belum lebih baik dari Day Trade bawaan pada periode ini.','Not better than the built-in Day Trade over this period.');
   return `<div class="ob-tbl"><table><thead><tr><th>${r.days} ${T('hari','days')}</th><th>Trades</th><th>Win</th><th>Total R</th><th>Avg R</th><th>Max DD</th><th>PF</th></tr></thead><tbody>
    ${row('<b>'+e2(r.spec)+'</b>',r.mine)}${row(T('Day Trade bawaan','Built-in Day Trade'),r.ref)}${Object.entries(r.per).map(([k,s])=>row('&nbsp;&nbsp;'+k,s)).join('')}</tbody></table></div>
-   <p class="cap">${verdict} ${r.sample?T('(Sebagian coin memakai data contoh.)','(Some coins used sample data.)'):''} ${T('Biaya 0,07% sudah dihitung. Uji walk-forward 1 tahun (Des 2026): belum ada kombinasi yang untung di luar sampel, jadi tetap di paper/demo.','0.07% fees included. 1-year walk-forward test (Dec 2026): no combination made money out of sample yet, so stay on paper/demo.')}</p>`; }
+   <p class="cap">${verdict} ${r.sample?T('(Sebagian coin memakai data contoh.)','(Some coins used sample data.)'):''} ${T('Biaya sudah dihitung (0,07%, breakout 30 menit 0,10%). Uji walk-forward 1 tahun (Des 2026): belum ada kombinasi yang untung di luar sampel, jadi tetap di paper/demo.','Fees included (0.07%, 30m breakout 0.10%). 1-year walk-forward test (Dec 2026): no combination made money out of sample yet, so stay on paper/demo.')}</p>`; }
 
 /* ---------- weekly report (server bot trades) ---------- */
 function week(){ const el=q('#sbWeek'); if(!el) return; const A=ACX(); const tr=(A.trades||[]).map(x=>({t:Date.parse(x.closed_at),R:+x.r,pnl:+x.pnl,sym:x.symbol}));

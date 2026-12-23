@@ -12,6 +12,7 @@ export const ENTRY_TYPES = {
   pullback: { label: 'Trend pullback', note: 'Trend up (fast EMA above slow EMA), price dips to the fast EMA and closes back above it. Mirror for shorts.' },
   breakout: { label: 'Range breakout', note: 'Close beyond the highest high / lowest low of the last N candles. Stop a set number of ATRs away.' },
   reversal: { label: 'RSI reversal', note: 'RSI leaves oversold (long) or overbought (short). Best with the regime filter off.' },
+  breakout30: { label: 'Patronos Breakout 30m', note: 'A 30m candle closes beyond the high or low of the last 20 candles. Stop 3 ATR, target 4R. Its own fixed rule: filters and exits below do not apply.' },
   // Tested Dec 2026 (research/upgrade-results.md): the trend retest lost in every version (-238R in a year), so it is not offered in the app.
   retest: { hidden: true, label: 'Trend retest', note: 'With the 1h trend: a level breaks with a strong candle that leaves a gap, then a limit waits where price comes back to test the broken level from the other side.' },
   combo: { hidden: true, label: 'Day Trade + Trend retest', note: 'Both setups: the Day Trade gap reaction and the trend retest, whichever comes first.' },
@@ -61,7 +62,7 @@ export function normSpec(s) {
     v: 1, name: String(s.name || D.name).slice(0, 60),
     entry: { type: ENTRY_TYPES[e.type] ? e.type : 'daytrade', fast: Math.round(num(e.fast, 20, 3, 100)), slow: Math.round(num(e.slow, 50, 5, 300)),
       look: Math.round(num(e.look, 48, 5, 300)), rsiLo: num(e.rsiLo, 30, 5, 45), rsiHi: num(e.rsiHi, 70, 55, 95), stopAtr: num(e.stopAtr, 1.5, 0.5, 5) },
-    tf: ['1m', '15m'].includes(s.tf) ? s.tf : '5m', hours: ['any', 'sessions'].includes(s.hours) ? s.hours : 'ny', coins: coins.length ? coins : D.coins.slice(),
+    tf: ['1m', '15m'].includes(s.tf) && e.type !== 'breakout30' ? s.tf : '5m', hours: ['any', 'sessions'].includes(s.hours) ? s.hours : 'ny', coins: coins.length ? coins : D.coins.slice(),
     sessions: Array.isArray(s.sessions) ? [...new Set(s.sessions.filter(k => SESSIONS[k]))] : [],
     custom: { on: bool((s.custom || {}).on, false), from: Math.round(num((s.custom || {}).from, 0, 0, 1439)), to: Math.round(num((s.custom || {}).to, 0, 0, 1439)) },
     btc: { on: bool((s.btc || {}).on, false) },
@@ -74,7 +75,7 @@ export function normSpec(s) {
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
       be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
       runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
-    size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi } },
+    size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi }, full: bool((s.size || {}).full, false) }, // full (30m breakout only): always margin x leverage, without the 2% cap on the loss at the stop
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false) },
     gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
@@ -88,6 +89,7 @@ export function hoursText(s) {
 /* One line a person can read, for lists, notes and Telegram. */
 export function describeSpec(s) {
   s = normSpec(s); const x = s.exit, bits = [ENTRY_TYPES[s.entry.type].label, s.tf];
+  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, 'target 4R', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
   if (s.regime.on) bits.push(`trend filter ADX ${s.regime.adx}+ / EMA ${s.regime.ema}`);
   if (s.mtf.on) bits.push('with the 4H trend');
   bits.push(x.rr ? `target ${x.rr}R` : 'no fixed target');
@@ -238,9 +240,13 @@ export function riskDollars(ctx, entry, sl, mult = 1) {
 export const SPEC_OPT = { fee: 0.0007, expiry: 20, warm: 140 };
 /* Context (higher) timeframe for an entry timeframe: 1m entries read 15m context (like the desk's 1m · 15m preset), others 1h. */
 export const ctxTf = tf => (tf === '1m' ? '15m' : '1h');
-export const TF_MS = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '1h': 36e5 };
+export const TF_MS = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5 };
+/* The context candles stepSpec needs for a whole strategy, and the engine name its saved state carries. */
+export const specCtx = spec => (spec.entry.type === 'breakout30' ? '30m' : ctxTf(spec.tf));
+export const specEngine = spec => (spec.entry.type === 'breakout30' ? 'breakout' : 'spec');
 export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
-  spec = normSpec(spec); const closed = [], events = [], ltfMs = TF_MS[spec.tf], htfMs = TF_MS[ctxTf(spec.tf)];
+  spec = normSpec(spec); if (spec.entry.type === 'breakout30') return stepBreakout(cs, h, st, spec, ctx);
+  const closed = [], events = [], ltfMs = TF_MS[spec.tf], htfMs = TF_MS[ctxTf(spec.tf)];
   if (!cs || cs.length < opt.warm + 10) return { st, closed, events: [{ k: 'note', text: 'not enough candles' }] };
   if (!st || !st.lastT) return { st: { lastT: cs[cs.length - 1].t, order: null, pos: null, used: [], halt: null }, closed, events: [{ k: 'note', text: 'started' }] };
   st = JSON.parse(JSON.stringify(st)); const used = new Set(st.used || []); let { order, pos } = st; let halt = st.halt || null;
@@ -331,9 +337,62 @@ export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
   return { st: { lastT: st.lastT, order, pos, used: [...used].slice(-80), halt }, closed, events };
 }
 
+/* ---------- 30m breakout (entry.type 'breakout30') ----------
+   A 30m candle closes beyond the high (low) of the 20 candles before it: market entry right after that close, long and short,
+   stop 3 x ATR(14) of the 30m chart, target 4R, nothing in between. Side, hours, coins and daily limits come from the spec; filters,
+   exits and the confidence score do not apply. Steps on 5m candles, so an entry goes out within one bot run (stepSpec reports a market
+   fill only after the next candle has closed, which on 30m is too late to send to Binance). Why this rule: research/more-trades-results.md. */
+export const BREAKOUT = { name: 'Patronos Breakout · 30m', look: 20, atr: 14, stopAtr: 3, rr: 4, warm: 250,
+  fee: 0.001, maxCost: 0.25, late: 15 * 6e4 }; // fee: market in and out; skip when fees eat over 25% of the risk; late: never enter on an old signal
+
+/* Map(time a 30m candle closes -> {dir, stop distance}) from closed 30m candles, oldest first. */
+export function breakoutSignals(m30, G = BREAKOUT) {
+  const out = new Map(); let a = null;
+  for (let i = 0; i < m30.length; i++) {
+    const c = m30[i], p = i ? m30[i - 1].c : c.o, tr = Math.max(c.h - c.l, Math.abs(c.h - p), Math.abs(c.l - p)); a = a == null ? tr : a + (tr - a) / G.atr;
+    if (i < G.warm) continue;
+    let hi = -Infinity, lo = Infinity; for (let k = i - G.look; k < i; k++) { hi = Math.max(hi, m30[k].h); lo = Math.min(lo, m30[k].l); }
+    const d = c.c > hi ? 1 : c.c < lo ? -1 : 0; if (d) out.set(c.t + 18e5, { dir: d, stop: G.stopAtr * a });
+  }
+  return out;
+}
+/* m5: closed 5m candles, m30: closed 30m candles; st: saved state or null; ctx as in stepSpec, plus now? (ms). */
+export function stepBreakout(m5, m30, st, spec, ctx = {}, G = BREAKOUT) {
+  spec = normSpec(spec);
+  const closed = [], events = [], note = text => ({ st, closed, events: [{ k: 'note', text }] });
+  if (!m5 || !m5.length || !m30 || m30.length <= G.warm) return note('not enough candles');
+  if (!st || st.engine !== 'breakout' || !st.lastT) { st = { engine: 'breakout', lastT: m5[m5.length - 1].t, pos: null }; return note('started'); }
+  let pos = st.pos ? { ...st.pos } : null, lastT = st.lastT; const signals = breakoutSignals(m30, G), history = [...(ctx.tradesToday || [])];
+  const ev = (k, c, o) => events.push({ k, t: c.t, sym: ctx.sym, ...o });
+  for (const c of m5) {
+    if (c.t <= lastT) continue; lastT = c.t;
+    if (pos) {
+      const d = pos.dir; let px = null, why = 'Stop loss';
+      if ((c.o - pos.sl) * d <= 0) px = c.o; // opened past the stop
+      else if (d > 0 ? c.l <= pos.sl : c.h >= pos.sl) px = pos.sl;
+      else if (d > 0 ? c.h >= pos.tp : c.l <= pos.tp) { px = pos.tp; why = `Take profit ${G.rr}R`; }
+      if (px != null) {
+        const R = +(((px - pos.entry) * d - G.fee * pos.entry) / pos.R).toFixed(4), pnl = +(R * pos.riskUsd).toFixed(2);
+        closed.push({ t: c.t, dir: d, entry: pos.entry, exit: px, sl0: pos.sl0, tp: pos.tp, R, pnl, why, opened: pos.openT, conf: 0.5, mult: 1 }); history.push({ t: c.t, R, why });
+        ev('close', c, { dir: d, px, R, pnl, why }); pos = null;
+      }
+    }
+    const s = signals.get(c.t + 3e5);
+    if (pos || !s || ctx.canOpen === false || (ctx.now && ctx.now - c.t - 3e5 > G.late) || G.fee * c.c / s.stop > G.maxCost) continue;
+    if ((spec.side !== 'both' && (spec.side === 'long') !== (s.dir > 0)) || !inHours(spec, c.t)) continue;
+    const day = nyDay(c.t), td = history.filter(t => nyDay(t.t) === day), lost = td.filter(t => t.R < 0).length;
+    if (lost >= spec.limits.losses || td.length >= spec.limits.trades || td.reduce((a, t) => a + t.R, 0) <= -spec.limits.dayLossR) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
+    const d = s.dir, sl = c.c - d * s.stop;
+    pos = { dir: d, entry: c.c, sl, sl0: sl, R: s.stop, tp: c.c + d * G.rr * s.stop, openT: c.t, riskUsd: riskDollars(spec.size.full ? { ...ctx, maxRiskUsd: 0 } : ctx, c.c, sl) };
+    ev('fill', c, { dir: d, px: pos.entry, sl, tp: pos.tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1 });
+  }
+  return { st: { engine: 'breakout', lastT, pos }, closed, events };
+}
+
 /* Whole-history backtest of one coin: the same stepper, started at the warm-up bar. */
 export function backtestSpec(cs, h, spec, ctx = { riskUsd: 100 }) {
   if (!cs || cs.length < SPEC_OPT.warm + 20) return [];
+  if (normSpec(spec).entry.type === 'breakout30') return stepBreakout(cs, aggregateTf(cs, 3e5, 18e5), { engine: 'breakout', lastT: cs[0].t, pos: null }, spec, ctx).closed;
   const st0 = { lastT: cs[SPEC_OPT.warm].t, order: null, pos: null, used: [], halt: null };
   return stepSpec(cs, h, st0, spec, ctx).closed;
 }

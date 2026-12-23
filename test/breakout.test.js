@@ -1,15 +1,24 @@
 const test = require('node:test'), assert = require('node:assert');
-const M5 = 3e5, M30 = 18e5, ctx = { sym: 'BTC', riskUsd: 50 };
+const M5 = 3e5, M30 = 18e5, ctx = { sym: 'BTC', riskUsd: 50 }, spec = { entry: { type: 'breakout30' }, hours: 'any', limits: { losses: 20, trades: 50, dayLossR: 50 } };
 const bar = (t, c, h = c + 1, l = c - 1) => ({ t, o: c, h, l, c, v: 1, tb: 0 });
 const flat = Array.from({ length: 300 }, (_, i) => bar(i * M30, 1000)), at = 300 * M30;
 for (const d of [1, -1]) test(`30m breakout ${d > 0 ? 'long' : 'short'}: enters at the close, exits at 4R or the stop`, async () => {
-  const { stepBreakout } = await import('../bot/breakout.mjs'), go = 1000 + d * 5, m30 = [...flat, bar(at, go, Math.max(go, 1000) + 1, Math.min(go, 1000) - 1)];
-  const end = at + M30, st = stepBreakout([bar(end - 2 * M5, 1000)], flat, null, ctx).st, m5 = [bar(end - M5, go)];
-  const r = stepBreakout(m5, m30, st, ctx), f = r.events[0]; assert.equal(f.k, 'fill'); assert.equal(f.dir, d); assert.equal(f.riskUsd, 50);
-  assert.deepEqual(stepBreakout(m5, m30, r.st, ctx).events, []); // nothing twice
-  const w = stepBreakout([bar(end, f.tp)], m30, r.st, ctx); assert.equal(w.closed[0].why, 'Take profit 4R'); assert.ok(w.closed[0].R > 3.7 && w.closed[0].R < 4);
-  const both = stepBreakout([bar(end, go, go + 900, go - 900)], m30, r.st, ctx); assert.ok(both.closed[0].R < -1); // the stop counts first
-  assert.equal(stepBreakout(m5, m30, st, { ...ctx, now: end + 20 * 6e4 }).st.pos, null); // too late
-  assert.equal(stepBreakout(m5, m30, st, { ...ctx, canOpen: false }).st.pos, null);
-  assert.equal(stepBreakout(m5, flat, st, ctx).st.pos, null); // no 30m close beyond the range
+  const { stepSpec } = await import('../bot/spec.mjs'), go = 1000 + d * 5, m30 = [...flat, bar(at, go, Math.max(go, 1000) + 1, Math.min(go, 1000) - 1)];
+  const end = at + M30, st = stepSpec([bar(end - 2 * M5, 1000)], flat, null, spec, ctx).st, m5 = [bar(end - M5, go)];
+  const r = stepSpec(m5, m30, st, spec, ctx), f = r.events[0]; assert.equal(f.k, 'fill'); assert.equal(f.dir, d); assert.equal(f.riskUsd, 50);
+  assert.deepEqual(stepSpec(m5, m30, r.st, spec, ctx).events, []); // nothing twice
+  const w = stepSpec([bar(end, f.tp)], m30, r.st, spec, ctx); assert.equal(w.closed[0].why, 'Take profit 4R'); assert.ok(w.closed[0].R > 3.7 && w.closed[0].R < 4);
+  const both = stepSpec([bar(end, go, go + 900, go - 900)], m30, r.st, spec, ctx); assert.ok(both.closed[0].R < -1); // the stop counts first
+  assert.equal(stepSpec(m5, m30, st, spec, { ...ctx, now: end + 20 * 6e4 }).st.pos, null); // too late
+  assert.equal(stepSpec(m5, m30, st, spec, { ...ctx, canOpen: false }).st.pos, null);
+  assert.equal(stepSpec(m5, flat, st, spec, ctx).st.pos, null); // no 30m close beyond the range
+});
+test('30m breakout: size, limits, side, and a clean start after another strategy', async () => {
+  const { stepSpec, normSpec, specCtx, specEngine } = await import('../bot/spec.mjs'), end = at + M30, m30 = [...flat, bar(at, 1050, 1051, 999)], m5 = [bar(end - M5, 1050)];
+  const st = { engine: 'breakout', lastT: end - 2 * M5, pos: null }, size = { sym: 'BTC', marginUsd: 100, lev: 125, maxRiskUsd: 20 }, go = (x, c = size) => stepSpec(m5, m30, st, { ...spec, ...x }, c).st.pos;
+  assert.equal(go({}).riskUsd, 20); const p = go({ size: { full: true } }); assert.ok(Math.abs(p.riskUsd - 12500 * p.R / p.entry) < 0.01); // full: the whole $100 margin, no cap
+  assert.equal(go({ side: 'short' }), null); assert.ok(go({ side: 'long' }));
+  assert.equal(go({ limits: { losses: 1, trades: 50, dayLossR: 50 } }, { ...size, tradesToday: [{ t: end - M5, R: -1 }] }), null);
+  assert.equal(stepSpec(m5, m30, null, spec, size).events[0].text, 'started');
+  const n = normSpec({ ...spec, tf: '15m' }); assert.equal(n.tf, '5m'); assert.equal(specCtx(n), '30m'); assert.equal(specEngine(n), 'breakout'); assert.equal(specCtx(normSpec({})), '1h');
 });
