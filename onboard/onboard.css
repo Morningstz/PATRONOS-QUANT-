@@ -177,3 +177,20 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 .howto summary i.on{color:var(--up)}
 .howto p{margin:4px 0;max-width:68ch}
 .uimin-on>.howto{display:none}
+/* Binance Demo account */
+.da-mini{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;width:100%;min-height:44px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--amber);border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.da-mini[hidden],.da[hidden]{display:none}
+.da-mini strong{font-size:18px;font-variant-numeric:tabular-nums}
+.da-mini span{font-size:13px;color:var(--muted)}
+.da-mini i,.da i{font-style:normal}
+.da-mini:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.da{margin:0 0 16px;padding:0 0 14px;border-bottom:1px solid var(--rule)}
+.da h4{margin:12px 0 2px;font-size:12px;font-weight:600;color:var(--muted)}
+.da-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 12px;margin:10px 0 0}
+.da-kv dt{font-size:12px;color:var(--muted)}
+.da-kv dd{margin:0;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.da-row{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:9px 2px;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums}
+.da-row>:nth-child(even){text-align:right}
+.da-mu{font-size:12.5px;color:var(--muted)}
+.da-dot{display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--up)}
+.uimin-on>.da,.uimin-on>.da-mini{display:none}

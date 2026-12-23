@@ -32,3 +32,22 @@ test('auth: Supabase down → refused, not allowed', async () => {
   _cache.clear();
   assert.equal((await allowed(req({ authorization: 'Bearer ' + JWT }), cfg, async () => { throw new Error('down'); })).ok, false);
 });
+
+test('Binance Demo: the owner can read the account by signing in, cannot order with it, and gets nothing with live keys', async () => {
+  const account = require('../api/account'), order = require('../api/order');
+  const id = '38831852-ee44-4874-b882-286ebe22755e', T = JWT + 'demo'; users[T] = { id, email: 'o@x.io' };
+  const now = Date.now(), inc = (income, time) => ({ incomeType: 'REALIZED_PNL', asset: 'USDT', symbol: 'SOLUSDT', income, time });
+  const base = 6e4 * Math.floor(now / 6e4);
+  const client = { balances: async () => [{ asset: 'USDT', balance: '5838.92', availableBalance: '5800' }], positions: async () => [], openAlgos: async () => [], openOrders: async () => [], positionMode: async () => ({ dualSidePosition: false }), income: async () => [inc('1.5', base), inc('2', base + 1000), inc('-3', base - 36e5)] };
+  const call = async (h, env, tok, method = 'GET', body) => { _cache.clear(); const res = { setHeader() {}, end(b) { this.body = JSON.parse(b); } };
+    await h({ method, url: '/api/account?market=futures', headers: { authorization: 'Bearer ' + tok }, body }, res, { cfg: config(env), client, fetch }); return res; };
+  const demo = { BINANCE_DEMO_API_KEY: 'k', BINANCE_DEMO_API_SECRET: 's' };
+  const r = await call(account, demo, T);
+  assert.equal(r.statusCode, 200); assert.equal(r.body.testnet, true); assert.equal(r.body.balance.wallet, 5838.92);
+  assert.deepEqual(r.body.closed.map(c => c.pnl), [3.5, -3]);
+  assert.equal((await call(account, demo, JWT + 'y')).statusCode, 401);
+  assert.equal((await call(account, {}, T)).statusCode, 503);
+  assert.equal((await call(order, { ...demo, EXEC_TOKEN: 't' }, T, 'POST', { symbol: 'BTCUSDT', side: 'BUY' })).statusCode, 401);
+  const live = { BINANCE_API_KEY: 'k', BINANCE_API_SECRET: 's', EXEC_TOKEN: 't', BINANCE_TESTNET: 'false', LIVE_TRADING_CONFIRM: 'I_UNDERSTAND_REAL_MONEY' };
+  assert.equal((await call(account, live, T)).statusCode, 401);
+});

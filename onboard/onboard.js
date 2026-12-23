@@ -566,6 +566,39 @@ function tick(){ const l=rows(), A=OBA.get()||{}, k=[acctNow(),l.length,l[0]&&l[
 addEventListener('patronos:bot',tick); setInterval(()=>{ if(!document.hidden) tick(); },3000); tick();
 })();
 
+/* ---------- Binance Demo: the practice account the 24/7 bot trades on, read from Binance (never the paper simulation) ---------- */
+(function demoAccount(){ const nav=document.querySelector('#pNav'), pos=document.querySelector('#pPos'); if(!nav||!pos) return; const T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=window.__obAcct||{get:()=>({})};
+const mini=document.createElement('button'), box=document.createElement('div'); mini.type='button'; mini.className='da-mini'; mini.id='demoMini'; box.className='da'; box.id='demoAcct';
+nav.querySelector('header').after(mini); pos.querySelector('header').after(box);
+const D={d:null,at:0,err:'',busy:false,html:'',mini:''}, coin=s=>String(s||'').replace(/USDT$/,''), when=t=>new Date(t).toLocaleString(T('id-ID','en-GB'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+async function load(force){ const A=OBA.get()||{}; if(!onHost()||!A.user||D.busy||(document.hidden&&!force)) return paint(); D.busy=true; paint();
+  try{ const r=await fetch('/api/account?market=futures',{headers:{'x-exec-token':exToken||''}}), j=await r.json().catch(()=>({}));
+    if(r.ok&&j.balance){ D.d=j; D.at=Date.now(); D.err=''; } else D.err=r.status===401?T('Akun ini tidak punya akses ke akun Binance di server.','This account has no access to the Binance account on the server.'):r.status===503?T('Kunci Binance Demo belum ada di server.','There are no Binance Demo keys on the server yet.'):T('Binance menolak: ','Binance refused: ')+(j.error||r.status); }
+  catch(e){ D.err=T('Server tidak menjawab. Dicoba lagi otomatis.','The server did not answer. Trying again automatically.'); } finally{ D.busy=false; paint(); } }
+function posRow(p,d){ const long=p.amt>0, st=(d.stops||[]).filter(s=>s.symbol===p.symbol), sl=st.find(s=>/^STOP/.test(s.type||'')), tp=st.find(s=>/^TAKE/.test(s.type||''));
+  return `<article class="da-row"><span><b>${esc(coin(p.symbol))}</b> <i class="${long?'up':'down'}">${long?'Long':'Short'}</i> <i class="da-mu">${p.leverage}×</i></span><b class="${p.pnl>=0?'up':'down'}">${sgn(p.pnl)}</b>
+    <span class="da-mu">${T('Masuk','Entry')} ${pfmt(p.entry)} · ${T('sekarang','now')} ${pfmt(p.mark)}</span><span class="da-mu">${usd(p.notional)}</span>
+    <span class="da-mu">SL ${sl&&sl.trigger?pfmt(sl.trigger):`<b class="down">${T('tidak ada','none')}</b>`} · TP ${tp&&tp.trigger?pfmt(tp.trigger):'—'}</span></article>`; }
+function paint(){ const A=OBA.get()||{}, d=D.d, live=d&&!d.testnet, name=live?T('Binance · uang asli','Binance · real money'):'Binance Demo'; let h, m;
+  const old=d&&Date.now()-D.at>9e4;
+  if(!onHost()){ mini.hidden=box.hidden=true; return; } mini.hidden=box.hidden=false;
+  if(!A.user){ m=`<b>${name}</b><span>${T('Masuk akun untuk melihat saldo','Sign in to see the balance')}</span>`;
+    h=`<p class="th-in"><span>${T('Masuk akun untuk melihat saldo dan posisi Binance Demo.','Sign in to see your Binance Demo balance and positions.')}</span><button type="button" class="btn amber" data-dain>${T('Masuk akun','Sign in')}</button></p>`; }
+  else if(!d){ const t=D.err||T('Membaca akun dari Binance…','Reading the account from Binance…'); m=`<b>${name}</b><span>${esc(t)}</span>`; h=`<p class="cap">${esc(t)}</p>`; }
+  else { const b=d.balance, ps=d.positions||[], open=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+open, today=d.pnl?d.pnl.today:null, c=d.closed||[];
+    m=`<b>${name}</b><strong>${usd(eq)}</strong><span>${ps.length?`${ps.length} ${T('posisi terbuka','open')} · <i class="${open>=0?'up':'down'}">${sgn(open)}</i>`:T('Belum ada posisi','No open position')}</span>`;
+    h=`<dl class="da-kv"><div><dt>${T('Saldo','Balance')}</dt><dd>${usd(eq)}</dd></div><div><dt>${T('Bisa dipakai','Available')}</dt><dd>${usd(b.available)}</dd></div><div><dt>${T('Hari ini','Today')}</dt><dd class="${today==null?'':today>=0?'up':'down'}">${today==null?'—':sgn(today)}</dd></div><div><dt>${T('Minggu ini','This week')}</dt><dd class="${!d.pnl?'':d.pnl.week>=0?'up':'down'}">${d.pnl?sgn(d.pnl.week):'—'}</dd></div></dl>
+      <h4>${T('Posisi terbuka','Open positions')}</h4>${ps.map(p=>posRow(p,d)).join('')||`<p class="cap">${T('Belum ada. Trade bot server berikutnya muncul di sini.','None yet. The server bot\'s next trade shows up here.')}</p>`}
+      ${c.length?`<h4>${T('Ditutup minggu ini','Closed this week')}</h4>${c.map(x=>`<article class="da-row"><span><b>${esc(coin(x.symbol))}</b> <i class="da-mu">${when(x.time)}</i></span><b class="${x.pnl>=0?'up':'down'}">${sgn(x.pnl)}</b></article>`).join('')}`:''}
+      ${old||D.err?`<p class="cap down">${esc(D.err||'')} ${T('Data terakhir','Last data')} ${when(D.at)}.</p>`:''}`; }
+  h=`<div class="th-hd"><h3>${name}</h3><span class="cap">${d&&!D.err&&!old?`<i class="da-dot"></i>${T('Tersambung, dibaca langsung dari Binance','Connected, read straight from Binance')}`:''}</span></div>${h}`;
+  if(m!==D.mini){ D.mini=m; mini.innerHTML=m; } if(h!==D.html){ D.html=h; box.innerHTML=h; } }
+mini.onclick=()=>{ const A=OBA.get()||{}; if(!A.user){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); return; } pos.classList.remove('uimin-on'); box.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}); };
+box.addEventListener('click',e=>{ if(e.target.closest('[data-dain]')){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); } });
+let had=false; setInterval(()=>{ const u=!!(OBA.get()||{}).user; if(u!==had){ had=u; if(!u){ D.d=null; D.err=''; } load(true); } },1000);
+setInterval(load,15000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); }); paint(); window.__demoAcct=()=>load(true);
+})();
+
 /* ---------- "How to read this" on the lower panels: what it shows, and whether the bot uses it ---------- */
 (function howTo(){ const T=(id,en)=>window.__obT?window.__obT(id,en):en;
 const X={
