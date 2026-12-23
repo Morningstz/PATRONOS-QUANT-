@@ -34,10 +34,11 @@ Percoco strategy rules and the calendar/news feeds the desk already asks for.
 
 ## Setup
 
-1. Make a Binance **futures testnet** account and API key: https://testnet.binancefuture.com
+1. Make a **Binance Demo Trading** API key (same Binance login, virtual money): https://demo.binance.com/en/my/settings/api-management
 2. Import this repo in Vercel (New Project → this GitHub repo). No build step is needed.
 3. In Vercel → Settings → Environment Variables, add (see `.env.example`):
-   `BINANCE_API_KEY`, `BINANCE_API_SECRET`, `EXEC_TOKEN` (a long random string).
+   `BINANCE_DEMO_API_KEY`, `BINANCE_DEMO_API_SECRET`, `EXEC_TOKEN` (a long random string).
+   A live pair can sit next to it in `BINANCE_API_KEY` / `BINANCE_API_SECRET`; it is only read once live mode is confirmed.
 4. Download the desk HTML from the artifact and save it as `public/index.html`, then redeploy.
 5. Open your Vercel URL → **Venues** → paste the same `EXEC_TOKEN` → **Check** → turn on **Mirror to exchange**.
    The status line should say `TESTNET`. **Show exchange account** lists balance, positions and stops.
@@ -50,7 +51,7 @@ Percoco strategy rules and the calendar/news feeds the desk already asks for.
 In the desk's Venues dialog, **Trading account** picks one of: Paper trading (nothing sent), Real · Binance Futures
 (long and short), or Real · Binance Spot (long only; shorts stay on paper because spot cannot short). The badge next to
 Autopilot always shows which one is active, and whether it is TESTNET or LIVE MONEY.
-Spot testnet keys come from https://testnet.binance.vision and go in `BINANCE_SPOT_API_KEY` / `BINANCE_SPOT_API_SECRET`.
+The demo key covers spot too. A separate live spot key goes in `BINANCE_SPOT_API_KEY` / `BINANCE_SPOT_API_SECRET`.
 
 ## How the desk uses it
 

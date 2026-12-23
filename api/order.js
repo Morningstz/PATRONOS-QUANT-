@@ -199,7 +199,7 @@ async function handler(req, res, deps = {}) {
   let body;
   try { body = await readJson(req); } catch (e) { return send(res, 400, { error: 'Invalid JSON' }); }
   const spot = body && body.market === 'spot';
-  if (spot && !cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured. Set BINANCE_SPOT_API_KEY and BINANCE_SPOT_API_SECRET (testnet.binance.vision keys on testnet).' });
+  if (spot && !cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured. Set BINANCE_SPOT_API_KEY and BINANCE_SPOT_API_SECRET (practice mode uses BINANCE_DEMO_API_KEY and BINANCE_DEMO_API_SECRET).' });
   try {
     const client = spot ? deps.spot || createSpotClient(cfg) : deps.client || createClient(cfg);
     /* Same clientId again (a retry after a lost answer): report the order that already exists, send nothing. */

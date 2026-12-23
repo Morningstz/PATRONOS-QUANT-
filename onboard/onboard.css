@@ -168,3 +168,12 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 .th-in{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin:10px 0;padding:10px 12px;border:1px solid var(--rule);border-radius:10px}
 .th-none{padding:12px 0}
 .th-more{width:100%;margin-top:10px}
+/* how-to-read notes on the lower panels */
+.howto{margin:0 0 12px;font-size:13px;line-height:1.5}
+.howto summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;cursor:pointer;min-height:32px;list-style:none}
+.howto summary::-webkit-details-marker{display:none}
+.howto summary span{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.howto summary i{font-style:normal;font-size:12px;color:var(--muted)}
+.howto summary i.on{color:var(--up)}
+.howto p{margin:4px 0;max-width:68ch}
+.uimin-on>.howto{display:none}

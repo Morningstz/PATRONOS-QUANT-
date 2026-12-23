@@ -55,7 +55,7 @@ const GL=[
  ['Daily loss limit',T('Batas rugi harian. Kalau tercapai, autopilot berhenti sampai besok.','Daily loss cap. When reached, autopilot pauses until tomorrow.')],
  ['Risk per trade',T('Berapa persen modal yang dipertaruhkan per trade. 1% artinya rugi maksimal $100 dari $10.000.','Percent of capital risked per trade. 1% = at most $100 of $10,000.')],
  ['Venues',T('Pengaturan bursa: akun Binance, token server, leverage dan margin.','Exchange settings: Binance account, server token, leverage and margin.')],
- ['Testnet',T('Bursa latihan Binance dengan dana palsu. Server Patronos memakai testnet secara default.','Binance practice exchange with fake funds. The Patronos server uses it by default.')],
+ ['Binance Demo',T('Akun latihan resmi Binance dengan dana virtual. Server Patronos memakai Demo secara default.','Binance practice exchange with fake funds. The Patronos server uses it by default.')],
  ['Leverage',T('Pinjaman dari bursa yang memperbesar posisi. Untung dan rugi ikut membesar.','Exchange borrowing that makes a position bigger. Gains and losses grow with it.')],
  ['Liquidity sweep',T('Harga sempat menembus high/low sebelumnya (mengambil stop orang lain) lalu berbalik.','Price pokes through an earlier high/low (taking other traders\' stops), then turns.')],
  ['Server bot',T('Bot di server Patronos yang jalan 24/7 walau aplikasi ditutup (akun paper).','The bot on the Patronos server that keeps running when the app is closed (paper account).')]
@@ -100,11 +100,11 @@ function steps(){ const rec=(REC&&REC.paper)||[], live=rec.filter(r=>r.src==='li
    [!!AC.user,T('Buat akun gratis','Create a free account'),T('Hasil dan pengaturan tersimpan di cloud, bisa dibuka di HP dan laptop.','Results and settings are saved in the cloud and open on phone and laptop.')],
    [!!(AC.bot&&AC.bot.enabled),T('Nyalakan bot server 24/7','Turn on the 24/7 server bot'),T('Bot tetap trading (paper) walau aplikasi ditutup.','The bot keeps trading (paper) when the app is closed.')],
    [live.length>=20,T(`Kumpulkan 20 trade paper (${Math.min(live.length,20)}/20)`,`Collect 20 paper trades (${Math.min(live.length,20)}/20)`),T('Baru setelah itu hasil di "Results" cukup untuk dinilai.','Only then do the Results say enough to judge the strategy.')],
-   [false,T('Uang asli: belum. Uji dulu di testnet','Real money: not yet. Test on testnet first'),T('Tetap di paper/testnet minimal beberapa minggu. Ini bukan saran keuangan.','Stay on paper/testnet for at least a few weeks. Not financial advice.')]
+   [false,T('Uang asli: belum. Uji dulu di Binance Demo','Real money: not yet. Test on Binance Demo first'),T('Tetap di paper/demo minimal beberapa minggu. Ini bukan saran keuangan.','Stay on paper/demo for at least a few weeks. Not financial advice.')]
   ]; }
 const FAQ=()=>[
  [T('Kenapa bot belum trading?','Why is the bot not trading?'),T(`Strategi hanya masuk saat pembukaan New York, yaitu ${winRange()} waktu kamu (${winText()}). Di luar jam itu bot hanya mengamati. Setup yang lengkap juga jarang: sering 0–3 trade per hari. Alasan setup ditolak ada di log "setup found but not opened".`,`The strategy only enters during the New York open, ${winRange()} your time (${winText()}). Outside it the bot only watches. Full setups are rare too: often 0–3 a day. Why a setup was skipped is written in the log.`)],
- [T('Apakah uang saya aman?','Is my money safe?'),T('Paper tidak pernah menyentuh uang. Mode Real butuh server Patronos dengan API key Binance kamu sendiri; server memakai testnet (dana latihan) kecuali pemiliknya sengaja mengubahnya. Jangan pernah aktifkan izin withdraw di API key.','Paper never touches money. Real needs your own Binance API key on your Patronos server, which stays on testnet (practice funds) unless its owner deliberately switches it. Never allow withdrawals on the key.')],
+ [T('Apakah uang saya aman?','Is my money safe?'),T('Paper tidak pernah menyentuh uang. Mode Real butuh server Patronos dengan API key Binance kamu sendiri; server memakai Binance Demo (dana latihan) kecuali pemiliknya sengaja mengubahnya. Jangan pernah aktifkan izin withdraw di API key.','Paper never touches money. Real needs your own Binance API key on your Patronos server, which stays on Binance Demo (practice funds) unless its owner deliberately switches it. Never allow withdrawals on the key.')],
  [T('Apa yang terjadi kalau aplikasi saya tutup?','What happens when I close the app?'),T('Bot di aplikasi berhenti. Posisi paper disimpan dan dicek lagi saat dibuka. Supaya tetap jalan, masuk akun lalu nyalakan "Bot server 24/7".','The in-app bot stops. Paper positions are saved and checked again when you return. To keep trading, sign in and turn on the 24/7 server bot.')],
  [T('Bagaimana tahu strateginya bagus?','How do I know the strategy works?'),T('Belum terbukti. Uji 90 hari kami (sampai 20 Des 2026, BTC/ETH/SOL/XRP, sudah termasuk biaya) hanya menghasilkan 30 trade: menang 20%, total +5,3R. Hasilnya sedikit positif tapi terlalu sedikit untuk disebut terbukti, dan BTC serta SOL rugi. Pakai Paper dulu, lalu buka "Results" setelah minimal 20 trade milikmu sendiri. Strategi ini sering kalah kecil dan sesekali menang besar (target 4R).','Not proven yet. Our 90-day test (to Dec 20 2026, BTC/ETH/SOL/XRP, fees included) gave only 30 trades: 20% winners, +5.3R in total. Slightly positive, but far too few trades to call it proven, and BTC and SOL lost. Use Paper first and open Results after at least 20 trades of your own. The strategy loses small often and sometimes wins big (4R target).')],
  [T('Data saya disimpan di mana?','Where is my data kept?'),T('Tanpa akun: hanya di perangkat ini. Dengan akun: juga di cloud (Supabase), hanya bisa dibaca oleh akun kamu. Token server dan API key tidak pernah dikirim ke cloud.','Without an account: only on this device. With one: also in the cloud (Supabase), readable only by your account. Server tokens and API keys are never uploaded.')]
@@ -312,7 +312,7 @@ if(typeof resRender==='function'){ const rr0=resRender; resRender=function(){ rr
 function raPaint(){ const real=acctNow()==='real', cap=q('#pNav>header .cap'), big=q('#pnlBig'), lbl=big&&big.previousElementSibling;
   const pc=q('#pPos>header .cap'); if(pc) pc.textContent=real?'Desk prices of the trades it mirrors · exact Binance numbers are in Trade':'Manual override is always available';
   if(!real){ if(cap) cap.textContent='Paper account'; if(lbl) lbl.textContent='All-time P&L'; return; }
-  const d=RA.data; if(cap) cap.textContent=d?`Binance ${d.mkt==='spot'?'Spot (USDT)':'Futures'}${d.testnet?' · testnet':' · real money'}`:'Real account · connecting';
+  const d=RA.data; if(cap) cap.textContent=d?`Binance ${d.mkt==='spot'?'Spot (USDT)':'Futures'}${d.testnet?' · demo':' · real money'}`:'Real account · connecting';
   ['#wPer','#wQ','#wAvg'].forEach(k=>{ const e=q(k); if(e){ e.textContent='—'; e.title='Real trade results are in Results'; } });
   if(!d){ q('#hEq').textContent='—'; q('#hDay').textContent='—'; q('#hDay').className=''; big.textContent='—'; big.className='big';
     q('#wRisk').textContent=`${S.exRisk||S.riskPct}% of the exchange balance`; q('#killTxt').textContent=RA.err||(onHost()?'Reading your exchange account…':'Only on your deployed Patronos'); q('#wOpenRisk').textContent='—'; return; }
@@ -339,7 +339,7 @@ const MAXR=2; // server MAX_RISK_PCT default: no trade loses more than this at i
 const d=document.createElement('dialog'); d.id='dlgBot'; d.className='wide'; document.body.appendChild(d);
 const F={}; // form state while the dialog is open
 function capital(){ const real=acctNow()==='real', r=real&&window.__raData&&window.__raData();
-  if(real&&r&&r.balance) return {v:(+r.balance.wallet||0)+(+r.balance.unrealized||0),avail:+r.balance.available||0,src:T('Saldo Binance ','Binance balance ')+(r.testnet?'(testnet)':T('(uang asli)','(real money)'))};
+  if(real&&r&&r.balance) return {v:(+r.balance.wallet||0)+(+r.balance.unrealized||0),avail:+r.balance.available||0,src:T('Saldo Binance ','Binance balance ')+(r.testnet?'(demo)':T('(uang asli)','(real money)'))};
   if(real) return {v:null,avail:null,src:T('Saldo Binance (belum terbaca)','Binance balance (not read yet)')};
   const v=nav(); return {v,avail:v,src:T('Modal paper','Paper capital')}; }
 const seg=(id,opts,val)=>`<div class="seg" id="${id}" role="group">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`;
@@ -564,4 +564,33 @@ box.addEventListener('click',e=>{ const f=e.target.closest('[data-thf]'), t=e.ta
 // repaint only when something changed, so an open chart does not flicker
 function tick(){ const l=rows(), A=OBA.get()||{}, k=[acctNow(),l.length,l[0]&&l[0].t,!!A.user,T('id','en'),dk(Date.now())].join('|'); if(k!==H.key){ H.key=k; paint(); } }
 addEventListener('patronos:bot',tick); setInterval(()=>{ if(!document.hidden) tick(); },3000); tick();
+})();
+
+/* ---------- "How to read this" on the lower panels: what it shows, and whether the bot uses it ---------- */
+(function howTo(){ const T=(id,en)=>window.__obT?window.__obT(id,en):en;
+const X={
+ 'quant core':[0,['Perkiraan arah 60 menit ke depan per coin. <b>P(up)</b> di atas 50% berarti condong naik, di bawah 50% condong turun. Dekat 50% artinya tidak ada arah.','<b>ML, Mom, MeanRev, Flow</b> adalah empat sinyal dari -1 (turun) sampai +1 (naik). <b>Blend α</b> gabungannya.','<b>Allocation gate: Closed</b> berarti sinyal ini belum lebih baik dari menebak.'],
+  ['A 60-minute direction estimate per coin. <b>P(up)</b> above 50% leans up, below 50% leans down. Near 50% means no direction.','<b>ML, Mom, MeanRev, Flow</b> are four signals from -1 (down) to +1 (up). <b>Blend α</b> combines them.','<b>Allocation gate: Closed</b> means these signals have not beaten a guess.']],
+ 'learner':[0,['Rapor untuk perkiraan di Quant core. Bandingkan <b>Accuracy</b> dengan <b>Baseline</b> (hasil kalau selalu menebak arah yang paling sering).','Accuracy harus jelas di atas Baseline. Kalau sama atau di bawahnya, abaikan perkiraannya.','<b>Log loss</b>: makin kecil makin baik, 0,693 sama dengan melempar koin.'],
+  ['The report card for the Quant core estimate. Compare <b>Accuracy</b> with <b>Baseline</b> (always guessing the most common direction).','Accuracy should be clearly above Baseline. If it is equal or lower, ignore the estimate.','<b>Log loss</b>: lower is better, 0.693 equals a coin flip.']],
+ 'neural shell':[0,['Gambar dari perkiraan yang sama untuk coin yang sedang dipilih. Kotak kiri adalah data masukan, garis hijau mendorong ke naik, garis merah ke turun, makin tebal makin berpengaruh.','Titik-titik bergerak hanya hiasan. Yang perlu dibaca cuma persentase di kanan atas.'],
+  ['A picture of the same estimate for the selected coin. Boxes on the left are the inputs; green lines push up, red lines push down, thicker means more weight.','The moving dots are decoration. The only number to read is the percentage at the top right.']],
+ 'higher-timeframe context':[1,['Kondisi chart besar yang dicek bot sebelum entry. <b>Structure</b> menunjukkan arah tembusan terakhir.','<b>Gap</b> adalah area harga yang ditunggu bot untuk bereaksi. RSI di atas 70 atau di bawah 30 menutup sisa posisi (runner) bot aplikasi.'],
+  ['The bigger chart the bot checks before an entry. <b>Structure</b> shows the direction of the last break.','A <b>gap</b> is a price area where the bot waits for a reaction. RSI above 70 or below 30 closes the in-app bot\'s runner.']],
+ 'the loop':[1,['Langkah pengecekan bot untuk coin yang dipilih: setup harus lolos semua langkah sebelum order dipasang.','<b>Setup funnel</b> menghitung 24 jam terakhir. Angka mengecil ke kanan itu normal. Kalau <b>Confluence met</b> 0, memang belum ada setup yang lolos.'],
+  ['The bot\'s checks for the selected coin: a setup must pass every step before an order is placed.','The <b>setup funnel</b> counts the last 24 hours. Numbers shrinking to the right is normal. If <b>Confluence met</b> is 0, no setup has qualified.']],
+ 'volatility surface':[0,['Seberapa liar harga bergerak. Bukit tinggi berarti coin itu sedang bergerak lebar, dataran rendah berarti tenang.','<b>Short vs long</b> di atas 1× berarti pasar makin ramai dibanding biasanya, di bawah 1× makin sepi.'],
+  ['How wildly prices move. A high ridge means that coin is swinging widely, low ground means calm.','<b>Short vs long</b> above 1× means the market is busier than usual, below 1× quieter.']],
+ 'equity curve':[2,['Perkembangan saldo akun di aplikasi ini. <b>Max DD</b> adalah penurunan terdalam dari puncak. <b>Profit factor</b> di atas 1 berarti total untung lebih besar dari total rugi.'],
+  ['How the balance in this app develops. <b>Max DD</b> is the deepest fall from a peak. <b>Profit factor</b> above 1 means total wins are larger than total losses.']],
+ 'backtest':[2,['Mencoba aturan bot pada data lama. <b>R</b> adalah jumlah yang dirisikokan per trade: +10R berarti untung 10 kali risiko.','Di bawah 30 trade belum bisa dinilai. Pakai 90 hari.'],
+  ['Runs the bot\'s rules on past data. <b>R</b> is the amount risked per trade: +10R means a gain of 10 times the risk.','Fewer than 30 trades says little. Use 90 days.']],
+ 'the agent':[0,['Mencoba banyak variasi aturan lalu membuang yang kalah. Jalan hanya kalau kamu tekan Start. Hasilnya untuk riset, karena bot memakai Patronos Day Trade saja.'],
+  ['Tries many rule variations and drops the losers. It runs only when you press Start. Its results are research, because the bot trades only Patronos Day Trade.']]};
+const tag=()=>[[T('Hanya info, tidak dipakai bot','Info only, not used by the bot'),''],[T('Dipakai bot untuk entry','Used by the bot for entries'),'on'],[T('Untuk menilai hasil','For judging results'),'']];
+let lang=''; function paint(){ const l=T('id','en'); if(l===lang) return; lang=l; const tg=tag();
+  document.querySelectorAll('main.desk section.p').forEach(p=>{ const h=p.querySelector(':scope>header'), t=h&&h.querySelector('h2'), x=t&&X[t.textContent.trim().toLowerCase()]; if(!x) return;
+    let d=p.querySelector(':scope>.howto'); const open=d&&d.open; if(!d){ d=document.createElement('details'); d.className='howto'; h.after(d); }
+    d.innerHTML=`<summary><span>${T('Cara baca','How to read this')}</span><i class="${tg[x[0]][1]}">${tg[x[0]][0]}</i></summary>${(l==='id'?x[1]:x[2]).map(s=>`<p>${s}</p>`).join('')}`; if(open) d.open=true; }); }
+paint(); setInterval(paint,3000);
 })();

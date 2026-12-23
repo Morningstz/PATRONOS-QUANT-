@@ -709,6 +709,15 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 .th-in{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin:10px 0;padding:10px 12px;border:1px solid var(--rule);border-radius:10px}
 .th-none{padding:12px 0}
 .th-more{width:100%;margin-top:10px}
+/* how-to-read notes on the lower panels */
+.howto{margin:0 0 12px;font-size:13px;line-height:1.5}
+.howto summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;cursor:pointer;min-height:32px;list-style:none}
+.howto summary::-webkit-details-marker{display:none}
+.howto summary span{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.howto summary i{font-style:normal;font-size:12px;color:var(--muted)}
+.howto summary i.on{color:var(--up)}
+.howto p{margin:4px 0;max-width:68ch}
+.uimin-on>.howto{display:none}
 </style><!--/ob:css-->
 <!--sb:css--><style id="sbCss">
 /* Strategy builder dialog (#dlgSB), Patronos amber/black palette via the desk's variables */
@@ -859,6 +868,9 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 
 /* touch screens: small chips get a finger-sized hit area (about 32 px) */
 @media (pointer:coarse){.pl .chip-s{min-height:32px;min-width:32px}.pl .seg button{min-height:32px}}
+
+/* tablets and unfolded phones: a third-width panel next to a full-width one left half the row empty, so small panels take the whole row */
+@media (min-width:701px) and (max-width:1180px){ .desk>.s4,.desk>.s5{grid-column:1/-1} }
 </style><!--/ui:ops-->
 <!--ui:css--><style id="uiCss">
 /* Minimize for every panel (same look as the Pro chart's Minimize button) */
@@ -1054,7 +1066,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
         <div id="tdView" class="scroll"></div>
       </div>
     </div>
-    <p class="fine" id="tdFine">Orders go straight to your own Binance account through your Patronos server, testnet unless the server is switched to live. Futures entries are checked for margin, leverage and liquidation first, and you confirm each order before it is sent.</p>
+    <p class="fine" id="tdFine">Orders go straight to your own Binance account through your Patronos server, Binance Demo unless the server is switched to live. Futures entries are checked for margin, leverage and liquidation first, and you confirm each order before it is sent.</p>
   </section>
 
 <!--up:panel--><section class="p s12" id="pBots">
@@ -1190,13 +1202,13 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
   </section>
 
   <section class="p s8" id="pQuant" data-adv>
-    <header><h2>Quant core</h2><span class="cap" id="qHdr">Signals per asset · refreshed on every bar close</span></header>
+    <header><h2>Quant core</h2><span class="cap" id="qHdr">For reading only: the bot does not trade on this</span></header>
     <div class="scroll"><table id="qTbl"><thead><tr><th>Asset</th><th>Regime</th><th class="r">P(up)</th><th class="r">ML</th><th class="r">Mom</th><th class="r">MeanRev</th><th class="r">Flow</th><th class="r">Blend α</th><th class="r">Target</th></tr></thead><tbody></tbody></table></div>
     <div class="foot"><div><span>Allocation gate</span><b id="qGate">—</b></div><div><span>Shadow P&amp;L</span><b id="qShadow">—</b></div><div><span>Horizon</span><b id="qH">—</b></div><div><span>Rebalances</span><b id="qReb">0</b></div></div>
   </section>
 
   <section class="p s4" data-adv>
-    <header><h2>Learner</h2><span class="cap">Online logistic model, scored before it learns</span></header>
+    <header><h2>Learner</h2><span class="cap">Does the forecast beat a guess? For reading only</span></header>
     <div class="stat4">
       <div><span>Samples</span><b id="lrN">0</b></div>
       <div><span>Accuracy</span><b id="lrAcc">—</b></div>
@@ -1259,12 +1271,12 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
     <div class="loop" id="loop"></div>
     <div class="cap" style="margin-bottom:10px" id="loopNow">Waiting for the first change of character.</div>
     <div class="stat4">
-      <div><span>Bars read</span><b id="lCyc">0</b></div>
+      <div><span>Candles scanned</span><b id="lCyc">0</b></div>
       <div><span>Scan time</span><b id="lAvg">—</b></div>
       <div><span>Orders</span><b id="lOrd">0</b></div>
       <div><span>Ticks</span><b id="lTicks">0</b></div>
     </div>
-    <div class="cap" style="margin:14px 0 6px">Setup funnel: how many changes of character survive each filter</div>
+    <div class="cap" style="margin:14px 0 6px">Setup funnel, last 24 hours: how many changes of character survive each filter</div>
     <div class="funnel" id="funnel"></div>
   </section>
 
@@ -1304,11 +1316,11 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
   <h3>Venues</h3>
   <p>Disabled venues stop receiving new trades. Live execution goes through your Patronos execution server; until it is configured, every venue trades on paper.</p>
   <div id="venueList"></div>
-  <div class="note" style="margin-top:14px"><b>Connect Binance</b><br>1. Make an API key on Binance (testnet first: testnet.binancefuture.com). Turn on futures trading only, leave withdrawals off.<br>2. In Vercel, open your Patronos project → Settings → Environment Variables and add <code>BINANCE_API_KEY</code> and <code>BINANCE_API_SECRET</code>, then redeploy.<br>3. Come back here and press <b>Check server</b>. Keys never pass through this browser.</div>
+  <div class="note" style="margin-top:14px"><b>Connect Binance</b><br>1. Practice first: sign in at demo.binance.com with your normal Binance login and make a Demo Trading API key (virtual money).<br>2. In Vercel, open your Patronos project → Settings → Environment Variables and add <code>BINANCE_DEMO_API_KEY</code> and <code>BINANCE_DEMO_API_SECRET</code>, then redeploy.<br>3. Come back here and press <b>Check server</b>. Keys never pass through this browser.<br>Real money uses a separate key (<code>BINANCE_API_KEY</code>, <code>BINANCE_API_SECRET</code>), futures only, withdrawals off. It is ignored until live mode is confirmed on the server.</div>
   <h4 style="margin:16px 0 6px;font-size:14px">Execution server</h4>
   <p style="margin:0 0 8px" id="exStatus">Not checked yet.</p>
   <div class="fld"><label for="exToken">Execution token</label><input id="exToken" type="password" autocomplete="off" placeholder="EXEC_TOKEN from your Vercel settings"><span class="hint">Not needed if you sign in with the owner account listed in EXEC_OWNERS on the server. Otherwise paste EXEC_TOKEN; it stays on this device only.</span></div>
-  <label class="cap" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="exMirror" style="accent-color:var(--amber)">Mirror Patronos Day Trade Strategy fills to Binance USD-M futures (testnet by default)</label>
+  <label class="cap" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="exMirror" style="accent-color:var(--amber)">Mirror Patronos Day Trade Strategy fills to Binance USD-M futures (Binance Demo by default)</label>
   <div style="margin-top:8px"><button class="btn" type="button" id="exCheck">Check server</button></div>
   <div class="act"><button class="btn" value="cancel">Close</button><button class="btn amber" value="ok">Save</button></div>
 </form></dialog>
@@ -1536,7 +1548,7 @@ function features(cs,e,htfTrend){
 }
 
 /* ---------- Online logistic learner (pooled across assets, prequential) ---------- */
-function makeLearner(nf=8,H=5){ return {w:new Array(nf).fill(0),b:0,lr:.03,l2:1e-4,H,n:0,hist:[]}; }
+function makeLearner(nf=8,H=5){ return {w:new Array(nf).fill(0),b:0,lr:.001,l2:1e-4,H,n:0,hist:[]}; }
 function learnerPredict(L,x){ let z=L.b; for(let i=0;i<x.length;i++) z+=L.w[i]*x[i]; return sigm(z); }
 function learnerUpdate(L,x,y,p){
   const g=p-y; for(let i=0;i<x.length;i++) L.w[i]-=L.lr*(g*x[i]+L.l2*L.w[i]); L.b-=L.lr*g; L.n++;
@@ -1841,22 +1853,33 @@ function loadPreset(isReplay){
     m.ctx=htfContext(m.htf,m.htf.length-1); m.used=new Set(); m.chochs=[]; m.pend=[]; m.qw=0; m.gen=null; });
   pretrain(); boot('Learner calibrated',L.n.toLocaleString()+' samples');
   SYMS.forEach(s=>{ const m=M[s]; m.an=pxStrategy(m.ltf,m.ltf.length-1,m.ctx,activeMode(),activeOpt()); });
+  scanBack();
   $('#qH').textContent=`${p.H} bars (${p.H*p.ltfMs/6e4} min)`;
   $('#htfTf').textContent=p.htf+' structure';
   if(replay) clearInterval(replay.timer);
   if(feed==='replay'||feed==='synthetic') startReplayClock();
 }
 function popt(){ const p=PR(); return {anyHour:S.nyOnly===false,hoursOk:S.nyOnly===false&&window.__hoursOk||null,sessionOnly:S.session,minStop:S.minStop,rr:4,htfMs:p.htfMs,ltfMs:p.ltfMs}; }
+/* Calibrates the learner on the loaded candles exactly as it would have run live: all coins move forward in time together, and a
+   candle's result is learned only once its horizon has passed. (Learning it at once let the model see up to an hour ahead, which showed ~60% accuracy; the honest figure is ~50%.) */
 function pretrain(){
-  const p=PR();
-  SYMS.forEach(s=>{ const cs=M[s].ltf, h=M[s].htf; let hi=0, ctx={trend:0};
-    for(let e=260;e<cs.length;e++){
-      while(hi<h.length&&h[hi].t+p.htfMs<=cs[e].t){ hi++; if(hi>=30&&hi%2===0) ctx=htfContext(h,hi-1); }
-      const x=features(cs,e,ctx.trend); if(!x) continue;
-      if(e+p.H<cs.length){ const pr=learnerPredict(L,x), y=cs[e+p.H].c>cs[e].c?1:0; learnerUpdate(L,x,y,pr); icUpdate(IC,alphas(x,pr),Math.log(cs[e+p.H].c/cs[e].c)/((retVol(cs,e,60)||1e-4)*Math.sqrt(p.H))); }
-      else M[s].pend.push({e,x,p:learnerPredict(L,x),a:alphas(x,learnerPredict(L,x)),v:retVol(cs,e,60)||1e-4});
-    } });
+  const p=PR(), st=SYMS.map(s=>({m:M[s],cs:M[s].ltf,h:M[s].htf,hi:0,ctx:{trend:0}})), len=Math.max(...st.map(z=>z.cs.length));
+  for(let b=len-261;b>=0;b--) for(const z of st){ const {m,cs,h}=z, e=cs.length-1-b; if(e<260) continue;
+    while(z.hi<h.length&&h[z.hi].t+p.htfMs<=cs[e].t){ z.hi++; if(z.hi>=30&&z.hi%2===0) z.ctx=htfContext(h,z.hi-1); }
+    while(m.pend.length&&m.pend[0].e+p.H<=e){ const q=m.pend.shift(), r=Math.log(cs[q.e+p.H].c/cs[q.e].c); learnerUpdate(L,q.x,r>0?1:0,q.p); icUpdate(IC,q.a,r/(q.v*Math.sqrt(p.H))); }
+    const x=features(cs,e,b?z.ctx.trend:m.ctx.trend); if(x) quantRead(m,cs,e,x); }
 }
+/* One candle's reading for the Quant core table and the Neural shell. */
+function quantRead(m,cs,e,x){ m.feat=x; m.p=learnerPredict(L,x); m.al=alphas(x,m.p); m.alpha=combine(m.al,icWeights(IC)); m.pend.push({e,x,p:m.p,a:m.al,v:retVol(cs,e,60)||1e-4});
+  m.regime=Math.abs(x[6])>.45?(x[6]>0?'Trending up':'Trending down'):(x[7]>.25?'Volatile range':'Range'); }
+/* Runs the bot's own checks over the last 24 hours of loaded candles, so The loop shows real numbers right after opening. One coin per slice: no stutter. */
+let scanRun=0;
+function scanBack(){ const run=++scanRun, p=PR(), n=Math.round(864e5/p.ltfMs); funnel.clear(); stats.back=0;
+  const one=i=>{ if(run!==scanRun||i>=SYMS.length) return; const s=SYMS[i], m=M[s], cs=m.ltf, h=m.htf; let hi=0, at=-1, ctx={trend:0,fvgs:[]}; const t0=performance.now(); let k=0;
+    for(let e=Math.max(150,cs.length-n);e<cs.length;e++){ while(hi<h.length&&h[hi].t+p.htfMs<=cs[e].t) hi++; if(hi!==at&&hi>=30){ ctx=htfContext(h,hi-1); at=hi; }
+      const a=pxStrategy(cs,e,ctx,activeMode(),activeOpt()); k++; if(a&&a.brk){ const key=s+':'+cs[a.brk.k].t; if(a.stage>(funnel.get(key)||0)) funnel.set(key,a.stage); } }
+    stats.back+=k; if(k&&!stats.scanUs) stats.scanUs=(performance.now()-t0)*1000/k; setTimeout(()=>one(i+1),30); };
+  setTimeout(()=>one(0),60); }
 function startReplayClock(){
   const p=PR(); let sub=0; const SUB=6;
   const stepMs=()=>1800/speed/SUB;
@@ -1912,8 +1935,7 @@ function closeLtf(s,c){
   while(m.pend.length&&m.pend[0].e+p.H<=e){ const q=m.pend.shift(); if(q.e<0) continue; const r=Math.log(cs[e].c/cs[q.e].c); learnerUpdate(L,q.x,r>0?1:0,q.p); icUpdate(IC,q.a,r/(q.v*Math.sqrt(p.H))); }
   if(shifted) m.pend.forEach(q=>q.e--);
   const x=features(cs,e,m.ctx.trend);
-  if(x){ m.feat=x; m.p=learnerPredict(L,x); m.al=alphas(x,m.p); m.alpha=combine(m.al,icWeights(IC)); m.pend.push({e,x,p:m.p,a:m.al,v:retVol(cs,e,60)||1e-4});
-    m.regime=Math.abs(x[6])>.45?(x[6]>0?'Trending up':'Trending down'):(x[7]>.25?'Volatile range':'Range');
+  if(x){ quantRead(m,cs,e,x);
     if(m.nb%p.every===0) quantRebalance(s); }
   // ---- Patronos Day Trade Strategy ----
   positions.filter(q=>q.sym===s&&q.sleeve==='Strategy').forEach(q=>{ const d=q.dir;
@@ -2046,7 +2068,7 @@ function sizeLine(eq){ if(S.bSize==='musd'&&S.exMarginUsd>0) return `${usd(S.exM
   if(S.bSize==='margin') return `${S.bMarginPct||10}% margin · ${usd(eq*(S.bMarginPct||10)/100*S.lev,0)}`;
   if(S.bSize==='usd'&&S.pcRiskUsd>0) return `${usd(S.pcRiskUsd,0)} at risk`; return `${S.riskPct}% · ${usd(eq*S.riskPct/100,0)}`; }
 /* venues + risk + plans */
-function renderVenues(){ $('#venueList').innerHTML=VENUES.map(v=>{ const st=VS[v.id], soon=v.id!=='binance'; return `<div class="venue"><div class="vlogo" style="background:var(--${v.col})">${v.mk}</div><div><b>${v.name}</b><small>${v.kind} · ${soon?'Coming soon · paper only':st==='off'?'Disabled':exInfo&&exInfo.configured?(exInfo.testnet?'Linked · testnet':'Linked · real money'):'Paper trading · not linked yet'}</small></div>${soon?'':`<button class="chip-s" type="button" data-tog="${v.id}">${st==='off'?'Enable':'Disable'}</button>`}</div>`; }).join(''); }
+function renderVenues(){ $('#venueList').innerHTML=VENUES.map(v=>{ const st=VS[v.id], soon=v.id!=='binance'; return `<div class="venue"><div class="vlogo" style="background:var(--${v.col})">${v.mk}</div><div><b>${v.name}</b><small>${v.kind} · ${soon?'Coming soon · paper only':st==='off'?'Disabled':exInfo&&exInfo.configured?(exInfo.testnet?'Linked · demo':'Linked · real money'):'Paper trading · not linked yet'}</small></div>${soon?'':`<button class="chip-s" type="button" data-tog="${v.id}">${st==='off'?'Enable':'Disable'}</button>`}</div>`; }).join(''); }
 $('#venueList').addEventListener('click',e=>{ const t=e.target.closest('[data-tog]'); if(!t) return; VS[t.dataset.tog]=VS[t.dataset.tog]==='off'?'paper':'off'; store.set('venues',VS); renderVenues(); });
 $('#btnVenues').onclick=()=>{ renderVenues(); const d=$('#dlgVenues'); d.returnValue=''; d.showModal(); };
 $('#dlgVenues').addEventListener('close',()=>{ if($('#dlgVenues').returnValue==='ok') toast('Saved.'); });
@@ -2144,7 +2166,7 @@ function renderSlow(){
   const st=a?a.stage+(a.setup&&orders.some(o=>o.key===a.setup.key)?1:0):0;
   document.querySelectorAll('.step').forEach((el,i)=>{ el.className='step'+(i<st?' pass':i===st&&a&&a.brk&&st<6?' fail':''); });
   $('#loopNow').textContent=!a||!a.brk?'Waiting for the next change of character.':st>=5?`${sel}: every check passed.`:`${sel}: stopped at "${STEPS[st]}".`;
-  $('#lCyc').textContent=stats.bars.toLocaleString(); $('#lAvg').textContent=stats.scanUs?Math.round(stats.scanUs)+'µs':'—'; $('#lOrd').textContent=stats.orders;
+  $('#lCyc').textContent=(stats.bars+(stats.back||0)).toLocaleString(); $('#lAvg').textContent=stats.scanUs?Math.round(stats.scanUs)+'µs':'—'; $('#lOrd').textContent=stats.orders;
   // funnel
   const cnt=[0,0,0,0,0,0]; funnel.forEach(v=>{ for(let i=0;i<Math.min(v,6);i++) cnt[i]++; });
   cnt.forEach((v,i)=>{ $('#fn'+i).textContent=v; $('#fnb'+i).style.width=(cnt[0]?v/cnt[0]*100:0)+'%'; });
@@ -2163,17 +2185,19 @@ function renderSlow(){
   const pnl=nav()-START, en=$('#eNet'); en.textContent=sgn(pnl,0); en.className=cls(pnl); $('#eDD').textContent='−'+(acct.maxDD*100).toFixed(2)+'%'; $('#ePF').textContent=acct.gl?(acct.gw/acct.gl).toFixed(2):'—';
   // ticker
   const items=SYMS.map(s=>{ const cs=M[s].ltf, ref=cs[Math.max(0,cs.length-(PR().ltf==='5m'?288:1440))].c, ch=(M[s].price/ref-1)*100; return `<span><b>${s}</b>${pfmt(M[s].price)} <span style="color:${ch>=0?'var(--up)':'var(--down)'}">${ch>=0?'+':''}${ch.toFixed(2)}%</span></span>`; });
-  items.push(`<span><b>Feed</b>${$('#feedTxt').textContent}</span>`,`<span><b>Learner</b>${lst.acc!=null?(lst.acc*100).toFixed(1)+'% vs '+(lst.base*100).toFixed(1)+'%':'warming up'}</span>`,`<span><b>Gate</b>${gate?'open':'closed'}</span>`);
+  items.push(`<span><b>Feed</b>${$('#feedTxt').textContent}</span>`);
   const s2=items.join(''); $('#tk').innerHTML=s2+s2;
 }
 
 /* ---------- backtest ---------- */
 const BT={};
-async function btPages(sym,tf,bars){ let out=[], end=null; while(out.length<bars){ const r=await fetch(`${REST}?symbol=${sym}USDT&interval=${tf}&limit=1000${end?'&endTime='+end:''}`); if(!r.ok) throw new Error('http '+r.status);
-    let k=(await r.json()).map(kl); if(end==null) k=k.slice(0,-1); if(!k.length) break; out=k.concat(out); end=k[0].t-1; if(k.length<900) break; } return out.slice(-bars); }
+/* Pages are fetched side by side (the start of each page is known), so 30 days load in seconds even through the relay. */
+async function btPages(sym,tf,bars){ const ms=TFMS[tf], end=Math.floor(Date.now()/ms)*ms, at=[]; for(let t=end-bars*ms;t<end;t+=1000*ms) at.push(t);
+  const get=async t=>{ for(let i=0;;i++){ try{ return (await bxFetch(`/api/v3/klines?symbol=${sym}USDT&interval=${tf}&limit=1000&startTime=${t}&endTime=${Math.min(end,t+1000*ms)-1}`,12000)).map(kl); }catch(e){ if(i>=2) throw e; await napMs(500*(i+1)); } } };
+  const out=new Array(at.length); let n=0; const work=async()=>{ while(n<at.length){ const i=n++; out[i]=await get(at[i]); } }; await Promise.all([work(),work(),work(),work()]); return out.flat(); }
 async function btData(){ const p=PR(); if(!onHost()&&feed!=='live') return s=>({cs:M[s].data[p.ltf],h:M[s].data[p.htf],sample:true});
   const days=S.btDays||30, ltfBars=Math.min(Math.round(days*864e5/p.ltfMs),40000), htfBars=Math.round(days*864e5/p.htfMs)+300, key=`${p.ltf}:${days}:${Math.floor(Date.now()/36e5)}`;
-  if(!BT[key]){ const out={}; for(const s of SYMS){ const [cs,h]=await Promise.all([btPages(s,p.ltf,ltfBars),btPages(s,p.htf,htfBars)]); if(cs.length<200) throw new Error('no data'); out[s]={cs,h}; } BT[key]=out; }
+  if(!BT[key]){ const out={}; await Promise.all(SYMS.map(async s=>{ const [cs,h]=await Promise.all([btPages(s,p.ltf,ltfBars),btPages(s,p.htf,htfBars)]); if(cs.length<200) throw new Error('no data'); out[s]={cs,h}; })); BT[key]=out; }
   return s=>BT[key][s]; }
 $('#btDays').value=String(S.btDays||30); $('#btDays').onchange=e=>{ S.btDays=+e.target.value; saveS(); };
 $('#btnBT').onclick=async()=>{ const b=$('#btnBT'); b.disabled=true; b.textContent=onHost()||feed==='live'?'Loading latest Binance data…':'Running…'; try{ const src=await btData(); b.textContent='Running…'; await new Promise(r=>setTimeout(r,30)); runBT(src); }catch(e){ toast('Backtest failed to load history. Try again.'); } finally{ b.disabled=false; b.textContent='Run backtest'; } };
@@ -2249,7 +2273,7 @@ reg('cvVol',(o,t)=>{ const {ctx,w,h}=o, NX=12, NY=9, look=[10,20,30,45,60,90,120
   const q=[]; for(let j=0;j<NY-1;j++) for(let i=0;i<NX-1;i++){ const a=pts[j][i],b=pts[j][i+1],c=pts[j+1][i+1],d=pts[j+1][i]; q.push([a,b,c,d,(a[3]+b[3]+c[3]+d[3])/4,(a[2]+b[2]+c[2]+d[2])/4]); } q.sort((p,r)=>p[4]-r[4]);
   q.forEach(k=>{ const zz=k[5]; ctx.fillStyle=zz<.5?mix(C.flow,C.olive,zz*2):mix(C.olive,C.amber,(zz-.5)*2); ctx.beginPath(); ctx.moveTo(k[0][0],k[0][1]); for(let i=1;i<4;i++) ctx.lineTo(k[i][0],k[i][1]); ctx.closePath(); ctx.globalAlpha=.9; ctx.fill(); ctx.globalAlpha=1; ctx.strokeStyle=A(C.panel,.35); ctx.lineWidth=.6; ctx.stroke(); });
   text(ctx,'Asset',8,h-6,C.muted,10.5,'left',600); text(ctx,'Lookback',w-8,h-6,C.muted,10.5,'right',600);
-  if(Math.floor(t*2)%6===0){ $('#vBtc').textContent=(rv[0][4]*100).toFixed(0)+'%'; const ix=rv.map(r=>r[4]).reduce((b,v,i,a)=>v>a[b]?i:b,0); $('#vTop').textContent=SYMS[ix]; $('#vTerm').textContent=(rv[0][1]/rv[0][8]).toFixed(2)+'×'; } });
+  if($('#vBtc').dataset.t!==String(Math.floor(t))){ $('#vBtc').dataset.t=String(Math.floor(t)); $('#vBtc').textContent=(rv[0][4]*100).toFixed(0)+'%'; const ix=rv.map(r=>r[4]).reduce((b,v,i,a)=>v>a[b]?i:b,0); $('#vTop').textContent=SYMS[ix]; $('#vTerm').textContent=(rv[0][1]/rv[0][8]).toFixed(2)+'×'; } });
 
 /* ================= STEP 2 + 3: calendar, news, prediction markets ================= */
 const EXT={cal:[],news:[],mk:[],src:{cal:'—',news:'—',mk:'—'},at:{}};
@@ -2330,13 +2354,13 @@ exFutRender();
 document.body.insertAdjacentHTML('beforeend',`<dialog id="dlgOrder"><form method="dialog" class="dl"><h3 id="oqT">Confirm order</h3><div id="oqB"></div><p class="cap" id="oqTimer"></p>
   <div class="act"><button class="btn" value="cancel">Cancel</button><button class="btn amber" value="ok" id="oqOk">Place order</button></div></form></dialog>`);
 function confirmOrder(sym,side,pv){ return new Promise(res=>{ const d=$('#dlgOrder'), long=side==='BUY';
-  $('#oqT').textContent=`${long?'Long':'Short'} ${sym}USDT · ${pv.paper?'PAPER':pv.testnet?'TESTNET':'REAL MONEY'}`; $('#oqT').style.color=pv.testnet?'':'var(--down)';
+  $('#oqT').textContent=`${long?'Long':'Short'} ${sym}USDT · ${pv.paper?'PAPER':pv.testnet?'DEMO':'REAL MONEY'}`; $('#oqT').style.color=pv.testnet?'':'var(--down)';
   const row=(k,v)=>`<tr><td class="cap" style="padding:3px 14px 3px 0">${k}</td><td style="font-family:var(--mono);text-align:right">${v}</td></tr>`;
   $('#oqB').innerHTML=`<table style="width:100%;border-collapse:collapse">${row('Margin mode',pv.marginType==='ISOLATED'?'Isolated':'Cross')}${row('Leverage',pv.leverage+'×')}${row('Size',`${pv.quantity} ${sym} · ${usd(pv.notional)}`)}${row('Margin used',usd(pv.margin)+` of ${usd(pv.available)} available`)}${row('Entry (mark)',pfmt(pv.mark))}${row('Stop loss',pv.sl?pfmt(pv.sl):'—')}${pv.tps&&pv.tps.length?pv.tps.map((t,i)=>row('Take profit '+(i+1),`${pfmt(t.price)} · ${t.pct}%${t.qty?` (${t.qty} ${sym})`:''}`)).join(''):row('Take profit',pv.tp?pfmt(pv.tp):'—')}${pv.trail?row('Trailing stop',pv.trail.rate+'% pullback'):''}${pv.be1?row('After TP1','stop to break-even'):''}${row('Liquidation ≈',pv.liqPrice?pfmt(pv.liqPrice):'—')}${row('Loss if stopped',pv.lossAtStop!=null?`${usd(pv.lossAtStop)} (${pv.lossPctOfWallet}% of balance)`:'—')}${row('Est. fees',usd(pv.fees))}</table>`+(pv.capped&&pv.capped.length?`<p class="cap" style="margin-top:8px">Reduced by: ${pv.capped.map(esc).join(', ')}.</p>`:'');
   let n=30; $('#oqTimer').textContent=`Cancels by itself in ${n}s.`; const t=setInterval(()=>{ n--; $('#oqTimer').textContent=`Cancels by itself in ${n}s.`; if(n<=0){ d.close('cancel'); } },1000);
   d.returnValue=''; d.onclose=()=>{ clearInterval(t); res(d.returnValue==='ok'); }; d.showModal(); }); }
 $('#autoBtn').insertAdjacentHTML('beforebegin','<button type="button" id="acctBadge" class="chip-s" title="Paper or real account. Click to change." style="margin-right:6px;font-weight:700"></button>');
-function acctBadge(){ const b=$('#acctBadge'); if(!b) return; typeof exFutRender==='function'&&$('#exFut')&&exFutRender(); b.innerHTML='<i class="pdot"></i>'+esc((S.mirror?(S.exMarket==='spot'?'REAL · SPOT':'REAL · FUTURES'):'PAPER')+(S.mirror&&exInfo?(exInfo.testnet?' · TESTNET':' · LIVE MONEY'):'')); b.style.background=S.mirror?(exInfo&&!exInfo.testnet?'var(--down)':'var(--amber)'):''; b.style.color=S.mirror?'#fff':''; $('#exMarket').value=S.mirror?(S.exMarket||'futures'):'paper'; $('#exMirror').checked=!!S.mirror; }
+function acctBadge(){ const b=$('#acctBadge'); if(!b) return; typeof exFutRender==='function'&&$('#exFut')&&exFutRender(); b.innerHTML='<i class="pdot"></i>'+esc((S.mirror?(S.exMarket==='spot'?'REAL · SPOT':'REAL · FUTURES'):'PAPER')+(S.mirror&&exInfo?(exInfo.testnet?' · DEMO':' · LIVE MONEY'):'')); b.style.background=S.mirror?(exInfo&&!exInfo.testnet?'var(--down)':'var(--amber)'):''; b.style.color=S.mirror?'#fff':''; $('#exMarket').value=S.mirror?(S.exMarket||'futures'):'paper'; $('#exMirror').checked=!!S.mirror; }
 $('#acctBadge').onclick=()=>$('#btnVenues').click();
 $('#exMarket').onchange=e=>{ const v=e.target.value; if(v==='paper'){ S.mirror=false; } else { S.mirror=true; S.exMarket=v; } saveS(); acctBadge(); toast(v==='paper'?'Paper trading: nothing is sent to an exchange.':v==='spot'?'Real Binance Spot: longs only; shorts stay on paper.':'Real Binance Futures: longs and shorts with exchange-side stops.'); if(S.mirror) checkExec(); };
 $('#exMirror').addEventListener('change',()=>acctBadge());
@@ -2345,10 +2369,10 @@ $('#exStatus').insertAdjacentHTML('afterend','<div id="exAcct" class="cap" style
 $('#exAcctBtn').onclick=()=>loadAcct();
 async function loadAcct(){ const el=$('#exAcct'); if(!onHost()){ el.textContent='The account view needs your deployed Patronos (Vercel).'; return; } el.textContent='Loading…';
   try{ const r=await fetch(`/api/account?market=${S.exMarket==='spot'?'spot':'futures'}`,{headers:{'x-exec-token':exToken}}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
-    el.innerHTML=`<b>${j.testnet?'TESTNET':'LIVE MONEY'} · wallet ${usd(j.balance.wallet)} · available ${usd(j.balance.available)} · unrealized ${sgn(j.balance.unrealized)}</b><br>`+(j.holdings&&j.holdings.length?'Holdings: '+j.holdings.map(h=>`${esc(h.asset)} ${+(h.free+h.locked).toFixed(6)}`).join(' · ')+'<br>':'')+(j.positions.length?j.positions.map(p=>`${esc(p.symbol)} ${p.amt>0?'long':'short'} ${Math.abs(p.amt)} @ ${pfmt(p.entry)} · ${p.marginType?esc(p.marginType)+" ":""}${p.leverage||""}× · liq ${p.liq?pfmt(p.liq):"—"} · P&L ${sgn(p.pnl)}`).join('<br>'):'No open positions.')+(j.stops.length?'<br>'+j.stops.map(s=>`${esc(s.symbol)} ${esc(s.type)} @ ${pfmt(s.trigger)}`).join('<br>'):''); }
+    el.innerHTML=`<b>${j.testnet?'DEMO':'LIVE MONEY'} · wallet ${usd(j.balance.wallet)} · available ${usd(j.balance.available)} · unrealized ${sgn(j.balance.unrealized)}</b><br>`+(j.holdings&&j.holdings.length?'Holdings: '+j.holdings.map(h=>`${esc(h.asset)} ${+(h.free+h.locked).toFixed(6)}`).join(' · ')+'<br>':'')+(j.positions.length?j.positions.map(p=>`${esc(p.symbol)} ${p.amt>0?'long':'short'} ${Math.abs(p.amt)} @ ${pfmt(p.entry)} · ${p.marginType?esc(p.marginType)+" ":""}${p.leverage||""}× · liq ${p.liq?pfmt(p.liq):"—"} · P&L ${sgn(p.pnl)}`).join('<br>'):'No open positions.')+(j.stops.length?'<br>'+j.stops.map(s=>`${esc(s.symbol)} ${esc(s.type)} @ ${pfmt(s.trigger)}`).join('<br>'):''); }
   catch(e){ el.textContent='Could not load the account: '+e.message; } }
 async function checkExec(){ const el=$('#exStatus'); if(!onHost()){ el.textContent='The execution server runs on your deployed Patronos (Vercel). Not reachable offline.'; return false; }
-  try{ const j=await getJSON('/api/order'); exInfo=j; acctBadge(); if($('#dlgVenues').open) renderVenues(); if(S.exMarket==='spot'&&!j.spotConfigured){ el.textContent='Spot keys are not set. Add BINANCE_SPOT_API_KEY and BINANCE_SPOT_API_SECRET in Vercel.'; return false; } el.textContent=j.configured?`Connected: ${j.venue}${j.testnet?' · TESTNET':' · LIVE MONEY'} · max ${j.maxNotional} USDT per order`:'Server is up but keys are not set. Add BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN in Vercel settings.'; return j.configured; }
+  try{ const j=await getJSON('/api/order'); exInfo=j; acctBadge(); if($('#dlgVenues').open) renderVenues(); if(S.exMarket==='spot'&&!j.spotConfigured){ el.textContent='Spot keys are not set. Add BINANCE_SPOT_API_KEY and BINANCE_SPOT_API_SECRET in Vercel.'; return false; } el.textContent=j.configured?`Connected: ${j.venue}${j.testnet?' · DEMO':' · LIVE MONEY'} · max ${j.maxNotional} USDT per order`:'Server is up but keys are not set. Add BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN in Vercel settings.'; return j.configured; }
   catch(e){ el.textContent='Execution server not reachable.'; return false; } }
 /* exchange-side protection: entries go out as a bracket (market + stop on the exchange), stop moves and closes follow the desk */
 function exReady(){ if(!S.mirror) return false; if(!onHost()){ log('Mirror skipped: execution server only works on the deployed app.','mut'); return false; } return true; }
@@ -2363,7 +2387,7 @@ async function mirrorEntry(sym,side,qty,sl,tp){ if(!exReady()) return; if(S.exMa
         if(!(await confirmOrder(sym,side,pv.j))){ log(`Exchange ${side} ${sym} cancelled at confirmation; the trade stays on paper.`,'mut'); return; } } }
     const {ok,j}=await exPost(body);
     if(ok) exMark(sym,true);
-    if(ok) log(`Exchange ${side} ${sym} ${j.executedQty} @ ${pfmt(j.avgPrice)}${j.marginType?` · ${j.marginType==='ISOLATED'?'isolated':'cross'} ${j.leverage}× · margin ${usd(j.margin)}${j.liqPrice?' · liq ≈ '+pfmt(j.liqPrice):''}`:''} · stop ${pfmt(j.sl.price)} on the exchange${j.tp?` · target ${pfmt(j.tp.price)}`:''}${j.testnet?' · TESTNET':''}${j.capped?' · size capped by the server':''}`,'up'); else log(`Exchange rejected ${side} ${sym}: ${j.error}`,'down'); }
+    if(ok) log(`Exchange ${side} ${sym} ${j.executedQty} @ ${pfmt(j.avgPrice)}${j.marginType?` · ${j.marginType==='ISOLATED'?'isolated':'cross'} ${j.leverage}× · margin ${usd(j.margin)}${j.liqPrice?' · liq ≈ '+pfmt(j.liqPrice):''}`:''} · stop ${pfmt(j.sl.price)} on the exchange${j.tp?` · target ${pfmt(j.tp.price)}`:''}${j.testnet?' · DEMO':''}${j.capped?' · size capped by the server':''}`,'up'); else log(`Exchange rejected ${side} ${sym}: ${j.error}`,'down'); }
   catch(e){ log(`Exchange call failed for ${sym}.`,'down'); } }
 async function mirrorStop(sym,sl){ if(!EXPOS.has(sym)||!exReady()) return; try{ const {ok,j}=await exPost({action:'move-stop',symbol:sym+'USDT',sl}); log(ok?`Exchange stop for ${sym} moved to ${pfmt(j.sl)}.`:`Exchange stop move failed for ${sym}: ${j.error}`,ok?'up':'down'); }catch(e){ log(`Exchange call failed for ${sym}.`,'down'); } }
 async function mirrorClose(sym){ if(!EXPOS.has(sym)||!exReady()) return; exMark(sym,false); try{ const {ok,j}=await exPost({action:'close',symbol:sym+'USDT'}); log(ok?(j.closed?`Exchange closed ${sym} · ${j.executedQty} @ ${pfmt(j.avgPrice)}`:`Exchange ${sym} was already flat (its stop or target fired).`):`Exchange close failed for ${sym}: ${j.error}`,ok?'up':'down'); }catch(e){ log(`Exchange call failed for ${sym}.`,'down'); } }
@@ -2521,7 +2545,7 @@ function tdRender(){ segSet('#tdMkt','m',TD.m); segSet('#tdType','t',TD.type); s
   const bl=tdBin(); $('#tdMargin').value=bl&&bl.marginType||S.exMargin; if(document.activeElement!==$('#tdLev')) $('#tdLev').value=tdLevNow(); $('#tdLev').max=bl&&bl.max||(exInfo?exInfo.maxLeverage:125); $('#tdLevSrc').textContent=bl?(TD.paper?'paper':'on Binance'):''; $('#tdUnit').options[1].textContent=tdBase(); $('#tdUnit').value=TD.unit;
   const px=tdPrice(); $('#tdPx').textContent=px?`Last ${pfmt(px)}`:''; if(TD.type==='LIMIT'&&!$('#tdPrice').value&&px) $('#tdPrice').value=+pfmt(px).replace(/,/g,'');
   segSet('#tdAcctSw','a',TD.paper?'paper':'live'); $('#tdReset').hidden=!TD.paper; if(!$('#tdFine').dataset.live) $('#tdFine').dataset.live=$('#tdFine').innerHTML; $('#tdFine').innerHTML=TD.paper?'Paper mode: orders are simulated at live Binance prices with the same margin, leverage, fee (0.05%) and liquidation rules. Nothing is sent to Binance. Switch to Binance to trade your exchange account.':$('#tdFine').dataset.live;
-  const a=TD.acct[TD.m]; $('#tdAcct').textContent=TD.paper?'PAPER'+(a?` · ${usd(a.balance.available)} available`:''):exInfo?(exInfo.testnet?'TESTNET':'LIVE MONEY')+(a?` · ${usd(a.balance.available)} available`:''):'Not connected'; $('#tdAcct').style.background=TD.paper?'#7A5A1E':exInfo&&!exInfo.testnet?'var(--down)':exInfo?'var(--amber)':''; $('#tdAcct').style.color=TD.paper||exInfo?'#fff':'';
+  const a=TD.acct[TD.m]; $('#tdAcct').textContent=TD.paper?'PAPER'+(a?` · ${usd(a.balance.available)} available`:''):exInfo?(exInfo.testnet?'DEMO':'LIVE MONEY')+(a?` · ${usd(a.balance.available)} available`:''):'Not connected'; $('#tdAcct').style.background=TD.paper?'#7A5A1E':exInfo&&!exInfo.testnet?'var(--down)':exInfo?'var(--amber)':''; $('#tdAcct').style.color=TD.paper||exInfo?'#fff':'';
   const why=tdReady(); $('#tdBuy').disabled=$('#tdSell').disabled=!!why||TD.busy; if(why) $('#tdMsg').textContent=why; tdCost(); tdView(); }
 function tdQty(){ const v=+$('#tdSize').value||0, px=(TD.type==='LIMIT'?+$('#tdPrice').value:0)||tdPrice(); return TD.unit==='coin'?{quantity:v,usd:v*px}:{sizeUsd:v,usd:v,coin:px?v/px:0}; }
 function tdCost(){ const q=tdQty(); if(!q.usd){ $('#tdCost').textContent=''; return; } $('#tdCost').textContent=TD.m==='futures'?`Position ≈ ${usd(q.usd)} · margin ≈ ${usd(q.usd/Math.max(1,tdLevNow()))} at ${tdLevNow()}×${tdBin()?(TD.paper?' (paper)':' (Binance)'):''}`:`Total ≈ ${usd(q.usd)}`; }
@@ -2568,7 +2592,7 @@ async function tdSetBin(ch){ if(TD.busy) return; TD.busy=true; $('#tdMsg').textC
   try{ const {ok,j}=await tdPost({manual:true,market:'futures',action:'leverage',symbol:TD.sym,...ch});
     if(!ok){ $('#tdMsg').textContent=j.error||'Binance refused the change.'; }
     else { const st=exSettings(); if(st&&st[TD.sym]) Object.assign(st[TD.sym],{leverage:j.leverage||st[TD.sym].leverage,marginType:j.marginType||st[TD.sym].marginType});
-      $('#tdMsg').textContent=`${TD.sym} on Binance: ${j.leverage}× ${j.marginType==='CROSSED'?'Cross':'Isolated'}${j.paper?' · paper':j.testnet?' · testnet':''}.${j.paper?'':' Autopilot and manual orders use this.'}`; log(`Binance ${TD.sym} set to ${j.leverage}× ${j.marginType==='CROSSED'?'cross':'isolated'} from the Trade panel.`,'mut'); } }
+      $('#tdMsg').textContent=`${TD.sym} on Binance: ${j.leverage}× ${j.marginType==='CROSSED'?'Cross':'Isolated'}${j.paper?' · paper':j.testnet?' · demo':''}.${j.paper?'':' Autopilot and manual orders use this.'}`; log(`Binance ${TD.sym} set to ${j.leverage}× ${j.marginType==='CROSSED'?'cross':'isolated'} from the Trade panel.`,'mut'); } }
   catch(e){ $('#tdMsg').textContent='Could not reach the server.'; }
   TD.busy=false; tdRender(); exFutRender(); }
 /* Smart Trade: read the form, size from risk, and draw the risk / reward map. */
@@ -2592,11 +2616,11 @@ async function tdSubmit(side){ const why=tdReady(); if(why){ $('#tdMsg').textCon
     if(smart&&!body.reduceOnly){ delete body.tp; if(sv.risk>0){ body.riskUsd=sv.risk; delete body.quantity; delete body.sizeUsd; } if(sv.tps.length) body.tps=sv.tps; if(sv.trail>0) body.trail={rate:sv.trail}; body.be1=$('#tdBe1').checked&&sv.tps.length>0; } }
   TD.busy=true; tdRender(); $('#tdMsg').textContent='Checking…';
   try{ const pv=await tdPost({...body,preview:true}); if(!pv.ok||pv.j.ok===false){ $('#tdMsg').textContent=pv.j.error||'Check failed.'; return; }
-    const v=pv.j, tag=v.paper?'PAPER':v.testnet?'TESTNET':'REAL MONEY'; let go=true;
+    const v=pv.j, tag=v.paper?'PAPER':v.testnet?'DEMO':'REAL MONEY'; let go=true;
     if(S.exConfirm){ go=fut&&!v.reduceOnly?await confirmOrder(tdBase(),side,{...v,mark:v.price||v.mark}):await confirmBox(`${side==='BUY'?'Buy':'Sell'} ${TD.sym} · ${tag}`,`<table style="width:100%">${tdRow('Type',TD.type==='LIMIT'?'Limit @ '+pfmt(v.price):'Market')}${tdRow('Amount',`${v.quantity} ${tdBase()}`)}${tdRow('Total ≈',usd(v.notional))}${v.reduceOnly?tdRow('Reduce-only','yes'):''}${v.capped&&v.capped.length?tdRow('Reduced by',esc(v.capped.join(', '))):''}</table>`,!v.testnet); }
     if(!go){ $('#tdMsg').textContent='Cancelled. Nothing was sent.'; return; }
     const r=await tdPost(body); if(!r.ok){ $('#tdMsg').textContent=r.j.error||'Order rejected.'; log(`Manual ${side} ${TD.sym} rejected: ${r.j.error}`,'down'); return; }
-    const j=r.j, msg=`Manual ${TD.m} ${side} ${TD.sym} ${TD.type.toLowerCase()} ${j.quantity||j.executedQty}${j.avgPrice?' @ '+pfmt(j.avgPrice):j.price?' @ '+pfmt(j.price):''} · ${j.status||'sent'}${j.sl?' · SL '+pfmt(j.sl.price):''}${j.tp?' · TP '+pfmt(j.tp.price):''}${j.paper?' · PAPER':j.testnet?' · TESTNET':''}`;
+    const j=r.j, msg=`Manual ${TD.m} ${side} ${TD.sym} ${TD.type.toLowerCase()} ${j.quantity||j.executedQty}${j.avgPrice?' @ '+pfmt(j.avgPrice):j.price?' @ '+pfmt(j.price):''} · ${j.status||'sent'}${j.sl?' · SL '+pfmt(j.sl.price):''}${j.tp?' · TP '+pfmt(j.tp.price):''}${j.paper?' · PAPER':j.testnet?' · DEMO':''}`;
     if(j.tps&&j.tps.length) log(`Smart Trade ${TD.sym}: ${j.tps.map((t,i)=>`TP${i+1} ${pfmt(t.price)} (${t.pct}%)`).join(' · ')}${j.trail?` · trailing ${j.trail.rate}%`:''}`,'mut');
     if(!j.paper&&body.be1){ const W=store.get('beWatch',{}); W[TD.sym]={qty0:+(j.executedQty||j.quantity),t:Date.now()}; store.set('beWatch',W); }
     $('#tdMsg').textContent=msg; log(msg,'up'); toast(msg); setTimeout(()=>tdLoad(true),600); }
@@ -2694,8 +2718,8 @@ function liveStrip(){ const el=$('#livePos'); if(!el) return; const out=[], a=TD
   positions.forEach(p=>{ const m=M[p.sym]; if(!m||!m.price) return; const pl=pnlOf(p), R=Math.abs(p.entry-(p.sl0||p.sl))||p.R||1, r=(m.price-p.entry)*p.dir/R;
     out.push(`<button class="lp ${pl>=0?'up':'down'}" data-lsym="${p.sym}" aria-pressed="${p.sym===sel}"><b>${p.sym} ${p.dir>0?'Long':'Short'}</b><i>${r>=0?'+':''}${r.toFixed(2)}R</i><span>${qfmt(p.qty)} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(m.price)}</span><b class="v">${sgn(pl)}</b><em>Paper</em></button>`); });
   exLivePos().forEach(p=>{ const b=p.symbol.replace(/USDT$/,''), {px,pnl}=exLivePnl(p), roe=p.margin?pnl/p.margin*100:0;
-    out.push(`<button class="lp ${pnl>=0?'up':'down'}" data-lsym="${esc(b)}" aria-pressed="${b===sel}"><b>${esc(b)} ${p.amt>0?'Long':'Short'} ${p.leverage}×</b><i>${roe>=0?'+':''}${roe.toFixed(2)}%</i><span>${qfmt(Math.abs(p.amt))} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(px)}</span><b class="v">${sgn(pnl)}</b><span>Margin ${usd(p.margin)}</span><span>Ratio ${p.marginRatio!=null?p.marginRatio.toFixed(2)+'%':'—'}</span><em>${a.paper?'Paper manual':'Binance '+(a.testnet?'testnet':'LIVE')} · ${String(p.marginType||'').toLowerCase()==='cross'?'Cross':'Isolated'}${p.liq?' · liq '+pfmt(p.liq):''}</em></button>`); });
-  el.innerHTML=out.length?out.join(''):`<div class="lpnone">No open positions${a&&!a.paper?` · Binance ${a.testnet?'testnet':'live'} connected`:''}</div>`;
+    out.push(`<button class="lp ${pnl>=0?'up':'down'}" data-lsym="${esc(b)}" aria-pressed="${b===sel}"><b>${esc(b)} ${p.amt>0?'Long':'Short'} ${p.leverage}×</b><i>${roe>=0?'+':''}${roe.toFixed(2)}%</i><span>${qfmt(Math.abs(p.amt))} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(px)}</span><b class="v">${sgn(pnl)}</b><span>Margin ${usd(p.margin)}</span><span>Ratio ${p.marginRatio!=null?p.marginRatio.toFixed(2)+'%':'—'}</span><em>${a.paper?'Paper manual':'Binance '+(a.testnet?'demo':'LIVE')} · ${String(p.marginType||'').toLowerCase()==='cross'?'Cross':'Isolated'}${p.liq?' · liq '+pfmt(p.liq):''}</em></button>`); });
+  el.innerHTML=out.length?out.join(''):`<div class="lpnone">No open positions${a&&!a.paper?` · Binance ${a.testnet?'demo':'live'} connected`:''}</div>`;
   // When the bot opens a trade (or places its order) on another coin, both charts jump to it so its entry, cut loss and take profit lines are in view.
   const keys=[...positions.map(p=>[p.sym,'P'+p.sym+p.entry]),...orders.map(o=>[o.sym,'O'+o.sym+o.entry]),...exLivePos().map(p=>[p.symbol.replace(/USDT$/,''),'X'+p.symbol+p.entry])];
   if(lpSeen){ const fresh=keys.find(k=>!lpSeen.has(k[1])); if(fresh) followPos(fresh[0],true); }
@@ -2785,7 +2809,7 @@ reg('cvSetup',(o,t)=>{
     [[x.entry,POS_OR,`${side}${isPos?' '+sgn(pnlOf(x)):''}`,`${side} · ENTRY ${pfmt(x.entry)}${isPos?` · P&L ${sgn(pnlOf(x))}`:''}`,[]],[x.tp,C.up,`TP +${tR}R`,x.tp?`TAKE PROFIT ${pfmt(x.tp)} · +${tR}R${q?` · +${usd(Math.abs(x.tp-x.entry)*q,0)}`:''}`:'',[7,4]],[x.sl,C.down,x.be?'BE':'SL −1R',`${x.be?'STOP · BREAK-EVEN':'CUT LOSS'} ${pfmt(x.sl)}${x.be?'':` · −1R${q?` · −${usd(Math.abs(x.entry-x.sl)*q,0)}`:''}`}`,[7,4]]].forEach(([v,c2,sh,l,d])=>{ if(!v) return; if(!(v>lo&&v<hi)) return edge(v,c2,sh); lvl(v,c2,sh,l,d,x0); }); });
   if(plan){ const ye=Y(plan.entry), yt=Y(plan.tp), ys=Y(plan.sl), x0=pad.l+(xr-pad.l)*.55; ctx.fillStyle=A(C.up,.05); ctx.fillRect(x0,Math.min(ye,yt),xr-x0,Math.abs(yt-ye)); ctx.fillStyle=A(C.down,.05); ctx.fillRect(x0,Math.min(ye,ys),xr-x0,Math.abs(ys-ye));
     [[plan.entry,POS_OR,`PLAN ${plan.dir>0?'BUY':'SELL'}`,`PLAN ${plan.dir>0?'BUY':'SELL'} · ENTRY ${pfmt(plan.entry)}`],[plan.tp,C.up,`PLAN TP +${plan.rr||4}R`,`PLAN TAKE PROFIT ${pfmt(plan.tp)} · +${plan.rr||4}R`],[plan.sl,C.down,'PLAN SL',`PLAN CUT LOSS ${pfmt(plan.sl)} · −1R`]].forEach(([v,c2,sh,l])=>lvl(v,c2,sh,l,[4,4],x0,1.2)); }
-  exP.forEach(p=>{ const {pnl}=exLivePnl(p), long=p.amt>0, tag=exA.paper?'PAPER':exA.testnet?'BINANCE TESTNET':'BINANCE', roe=p.margin?pnl/p.margin*100:0;
+  exP.forEach(p=>{ const {pnl}=exLivePnl(p), long=p.amt>0, tag=exA.paper?'PAPER':exA.testnet?'BINANCE DEMO':'BINANCE', roe=p.margin?pnl/p.margin*100:0;
     const rows=[[p.entry,POS_OR,`${long?'LONG':'SHORT'} ${p.leverage}× ${sgn(pnl)}`,`${tag} ${long?'LONG':'SHORT'} ${qfmt(Math.abs(p.amt))} · ${p.leverage}× · ENTRY ${pfmt(p.entry)} · ${sgn(pnl)} (${roe>=0?'+':''}${roe.toFixed(1)}%)`,[]]];
     exStops(p.symbol).filter(s=>s.trigger>0).forEach(s=>{ const tp=/TAKE/.test(s.type), tr=/TRAIL/.test(s.type); rows.push([s.trigger,tp?C.up:C.down,tr?'TRAIL':tp?(s.n?'TP'+s.n:'TP'):'SL',`${tag} ${tr?'TRAILING STOP':tp?'TAKE PROFIT'+(s.n?' '+s.n:''):'STOP LOSS'} ${pfmt(s.trigger)} · ${sgn((s.trigger-p.entry)*p.amt)}`,[7,4]]); });
     if(p.liq) rows.push([p.liq,'#B57EDC','LIQ',`LIQUIDATION ${pfmt(p.liq)}`,[2,3]]);
@@ -3774,7 +3798,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="dlgMode"><form method=
 function acmSrv(){ const el=$('#acmSrv'); if(!onHost()){ el.textContent='Only works on your deployed Patronos address (Vercel). Here it cannot reach Binance.'; return; }
   if(!exInfo){ el.textContent='Checking your server…'; return; }
   const mk=$('#acmMkt').value, ok=mk==='spot'?exInfo.spotConfigured:exInfo.configured;
-  el.innerHTML=!ok?'<span style="color:var(--down)">Your server has no Binance API keys yet. Add them in Vercel before real orders can go through.</span>':exInfo.testnet?'Server is on Binance <b>TESTNET</b> (practice funds). Real money needs BINANCE_TESTNET=false and LIVE_TRADING_CONFIRM on the server.':'<span style="color:var(--down)">Server is on <b>LIVE MONEY</b>.</span>';
+  el.innerHTML=!ok?'<span style="color:var(--down)">Your server has no Binance API keys yet. Add them in Vercel before real orders can go through.</span>':exInfo.testnet?'Server is on Binance <b>DEMO</b> (practice funds). Real money needs BINANCE_TESTNET=false and LIVE_TRADING_CONFIRM on the server.':'<span style="color:var(--down)">Server is on <b>LIVE MONEY</b>.</span>';
   if(ok&&!exToken) el.innerHTML+='<br>Add your execution token in Venues too.'; }
 function modeOpen(mkt){ const d=$('#dlgMode'), cur=acctNow(); d.returnValue='';
   document.querySelectorAll('[name=acm]').forEach(x=>x.checked=x.value===(mkt?'real':cur)); $('#acmMkt').value=mkt&&mkt!=='real'?mkt:(S.exMarket||'futures'); $('#acmOk').checked=false; $('#acmErr').textContent='';
@@ -4143,7 +4167,7 @@ function isEntry(side){ return TD.m==='futures'?!$u('#tdRo').checked:side==='BUY
 async function scaleSubmit(side){ const why=tdReady(); if(why){ $u('#tdMsg').textContent=why; return; }
   if(isEntry(side)){ const g=rgBlock(); if(g){ $u('#tdMsg').textContent=g+'.'; return; } }
   const s=scaleOrders(); if(s.error){ $u('#tdMsg').textContent=s.error; return; }
-  const mk=tdPrice(), cross=s.orders.filter(o=>side==='BUY'?o.price>=mk:o.price<=mk).length, tag=TD.paper?'PAPER':exInfo&&!exInfo.testnet?'REAL MONEY':'TESTNET';
+  const mk=tdPrice(), cross=s.orders.filter(o=>side==='BUY'?o.price>=mk:o.price<=mk).length, tag=TD.paper?'PAPER':exInfo&&!exInfo.testnet?'REAL MONEY':'DEMO';
   const rows=s.orders.slice().sort((a,b)=>side==='BUY'?b.price-a.price:a.price-b.price).map((o,i)=>tdRow(`#${i+1} @ ${pfmt(o.price)}`,s.coin?`${r6(o.amt)} ${tdBase()}`:usd(o.amt))).join('');
   if(!(await confirmBox(`Scale ${side==='BUY'?'buy':'sell'} ${TD.sym} · ${tag}`,`<table style="width:100%">${rows}</table>${cross?`<p class="tddn">${cross} of these prices are already past the market (${pfmt(mk)}) and fill at once.</p>`:''}<p class="cap">${s.orders.length} separate limit orders. Each one is checked by the exchange on its own.</p>`,tag==='REAL MONEY'))){ $u('#tdMsg').textContent='Cancelled. Nothing was sent.'; return; }
   TD.busy=true; tdRender(); let ok=0, errs=[];
@@ -4157,7 +4181,7 @@ async function twapStart(side){ const why=tdReady(); if(why){ $u('#tdMsg').textC
   const m=num($u('#tdTwM').value), n=Math.round(num($u('#tdTwN').value)), q=tdQty();
   if(!(m>=1&&m<=240)){ $u('#tdMsg').textContent='Run for 1 to 240 minutes.'; return; } if(!(n>=2&&n<=60)){ $u('#tdMsg').textContent='Use 2 to 60 slices.'; return; }
   if(!(q.usd>0)){ $u('#tdMsg').textContent='Enter a total size.'; return; }
-  const tag=TD.paper?'PAPER':exInfo&&!exInfo.testnet?'REAL MONEY':'TESTNET', every=m*6e4/n;
+  const tag=TD.paper?'PAPER':exInfo&&!exInfo.testnet?'REAL MONEY':'DEMO', every=m*6e4/n;
   if(!(await confirmBox(`TWAP ${side==='BUY'?'buy':'sell'} ${TD.sym} · ${tag}`,`<table style="width:100%">${tdRow('Total',TD.unit==='coin'?`${q.quantity} ${tdBase()}`:usd(q.sizeUsd))}${tdRow('Slices',`${n} market orders`)}${tdRow('Every',dur(every)||'<1 min')}${tdRow('Ends ≈',hm(now()+every*(n-1)))}</table><p class="cap">Slices are sent only while Patronos is open in this browser. Closing it pauses the TWAP; it picks up again when you come back.</p>`,tag==='REAL MONEY'))){ $u('#tdMsg').textContent='Cancelled. Nothing was sent.'; return; }
   const body=algoBody(side), j={id:now(),sym:TD.sym,m:TD.m,paper:TD.paper,side,slices:n,every,done:0,next:now(),status:'run',msg:'',body,
     slice:TD.unit==='coin'?{quantity:r6(q.quantity/n)}:{sizeUsd:+(q.sizeUsd/n).toFixed(2)},entry:isEntry(side),filled:0,usd:0};
@@ -4292,7 +4316,7 @@ function sigView(){ const url=(onHost()?location.origin:'https://<your-patronos-
     <div class="bxform"><b>Set up (free)</b><ol class="bxsteps">
       <li>Vercel → Settings → Environment Variables: add <code>SIGNAL_SECRET</code> (a long random text), then redeploy.</li>
       <li>Paste the URL and message above into a TradingView alert. Use <code>action</code> buy, sell or close; <code>sl</code>/<code>tp</code> prices or <code>slPct</code>/<code>tpPct</code>; size by <code>riskPct</code>, <code>marginUsd</code>, <code>sizeUsd</code> or <code>quantity</code>.</li>
-      <li>Signals start in <b>dry run</b>: checked and logged, nothing sent. Set <code>SIGNAL_DRY_RUN=false</code> to trade, on testnet until the server is switched to live.</li>
+      <li>Signals start in <b>dry run</b>: checked and logged, nothing sent. Set <code>SIGNAL_DRY_RUN=false</code> to trade, on Binance Demo until the server is switched to live.</li>
       <li>Telegram alerts (optional): make a bot with @BotFather, add <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code>.</li></ol>
       <p class="fine">Every entry needs a stop loss (turn off with <code>SIGNAL_REQUIRE_SL=false</code>). An opposite position is closed first. Same caps as the desk: symbol list, max notional, leverage limits, stop before liquidation. The secret is separate from your execution token because TradingView stores alert text.</p></div>
   </div>`; }
@@ -4318,7 +4342,7 @@ function guardView(){ return `<div class="bxsig">
 function bxRender(){ const body=$u('#bxBody'); if(!body) return; segSet('#bxTabs','v',BX.view);
   if(BX.view==='grid'||BX.view==='dca'){ body.innerHTML=`<div class="bxgrid"><div>${BX.view==='grid'?gridForm():dcaForm()}</div><div><div id="bxRes" class="bxresbox"></div><h3 class="bxh">Running</h3><div id="bxRun"></div></div></div>`; if(BX.bt&&BX.bt.kind!==BX.view) BX.bt=null; btRender(); botsList(); formInfo(); }
   else if(BX.view==='guard') body.innerHTML=guardView();
-  else { body.innerHTML=sigView(); if(onHost()) getJSON('/api/signal').then(j=>{ const el=$u('#bsStat'); if(el) el.innerHTML=j.ready?`<b class="tdup">Ready</b> · ${j.dryRun?'dry run (nothing sent)':'<b class="tddn">sends orders</b>'} · ${j.testnet?'TESTNET':'<b class="tddn">LIVE MONEY</b>'} · Telegram ${j.telegram?'on':'off'}`:'<span class="tdwarn">Not ready: add SIGNAL_SECRET (and the Binance keys) in Vercel, then redeploy.</span>'; }).catch(()=>{ const el=$u('#bsStat'); if(el) el.textContent='This server has no /api/signal yet. Redeploy from the latest branch.'; }); }
+  else { body.innerHTML=sigView(); if(onHost()) getJSON('/api/signal').then(j=>{ const el=$u('#bsStat'); if(el) el.innerHTML=j.ready?`<b class="tdup">Ready</b> · ${j.dryRun?'dry run (nothing sent)':'<b class="tddn">sends orders</b>'} · ${j.testnet?'DEMO':'<b class="tddn">LIVE MONEY</b>'} · Telegram ${j.telegram?'on':'off'}`:'<span class="tdwarn">Not ready: add SIGNAL_SECRET (and the Binance keys) in Vercel, then redeploy.</span>'; }).catch(()=>{ const el=$u('#bsStat'); if(el) el.textContent='This server has no /api/signal yet. Redeploy from the latest branch.'; }); }
   rgPill(); }
 (function wireBots(){ const sec=$u('#pBots'); if(!sec) return;
   $u('#bxTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(!b) return; BX.view=b.dataset.v; store.set('bxView',BX.view); bxRender(); });
@@ -4400,7 +4424,7 @@ const GL=[
  ['Daily loss limit',T('Batas rugi harian. Kalau tercapai, autopilot berhenti sampai besok.','Daily loss cap. When reached, autopilot pauses until tomorrow.')],
  ['Risk per trade',T('Berapa persen modal yang dipertaruhkan per trade. 1% artinya rugi maksimal $100 dari $10.000.','Percent of capital risked per trade. 1% = at most $100 of $10,000.')],
  ['Venues',T('Pengaturan bursa: akun Binance, token server, leverage dan margin.','Exchange settings: Binance account, server token, leverage and margin.')],
- ['Testnet',T('Bursa latihan Binance dengan dana palsu. Server Patronos memakai testnet secara default.','Binance practice exchange with fake funds. The Patronos server uses it by default.')],
+ ['Binance Demo',T('Akun latihan resmi Binance dengan dana virtual. Server Patronos memakai Demo secara default.','Binance practice exchange with fake funds. The Patronos server uses it by default.')],
  ['Leverage',T('Pinjaman dari bursa yang memperbesar posisi. Untung dan rugi ikut membesar.','Exchange borrowing that makes a position bigger. Gains and losses grow with it.')],
  ['Liquidity sweep',T('Harga sempat menembus high/low sebelumnya (mengambil stop orang lain) lalu berbalik.','Price pokes through an earlier high/low (taking other traders\' stops), then turns.')],
  ['Server bot',T('Bot di server Patronos yang jalan 24/7 walau aplikasi ditutup (akun paper).','The bot on the Patronos server that keeps running when the app is closed (paper account).')]
@@ -4445,11 +4469,11 @@ function steps(){ const rec=(REC&&REC.paper)||[], live=rec.filter(r=>r.src==='li
    [!!AC.user,T('Buat akun gratis','Create a free account'),T('Hasil dan pengaturan tersimpan di cloud, bisa dibuka di HP dan laptop.','Results and settings are saved in the cloud and open on phone and laptop.')],
    [!!(AC.bot&&AC.bot.enabled),T('Nyalakan bot server 24/7','Turn on the 24/7 server bot'),T('Bot tetap trading (paper) walau aplikasi ditutup.','The bot keeps trading (paper) when the app is closed.')],
    [live.length>=20,T(`Kumpulkan 20 trade paper (${Math.min(live.length,20)}/20)`,`Collect 20 paper trades (${Math.min(live.length,20)}/20)`),T('Baru setelah itu hasil di "Results" cukup untuk dinilai.','Only then do the Results say enough to judge the strategy.')],
-   [false,T('Uang asli: belum. Uji dulu di testnet','Real money: not yet. Test on testnet first'),T('Tetap di paper/testnet minimal beberapa minggu. Ini bukan saran keuangan.','Stay on paper/testnet for at least a few weeks. Not financial advice.')]
+   [false,T('Uang asli: belum. Uji dulu di Binance Demo','Real money: not yet. Test on Binance Demo first'),T('Tetap di paper/demo minimal beberapa minggu. Ini bukan saran keuangan.','Stay on paper/demo for at least a few weeks. Not financial advice.')]
   ]; }
 const FAQ=()=>[
  [T('Kenapa bot belum trading?','Why is the bot not trading?'),T(`Strategi hanya masuk saat pembukaan New York, yaitu ${winRange()} waktu kamu (${winText()}). Di luar jam itu bot hanya mengamati. Setup yang lengkap juga jarang: sering 0–3 trade per hari. Alasan setup ditolak ada di log "setup found but not opened".`,`The strategy only enters during the New York open, ${winRange()} your time (${winText()}). Outside it the bot only watches. Full setups are rare too: often 0–3 a day. Why a setup was skipped is written in the log.`)],
- [T('Apakah uang saya aman?','Is my money safe?'),T('Paper tidak pernah menyentuh uang. Mode Real butuh server Patronos dengan API key Binance kamu sendiri; server memakai testnet (dana latihan) kecuali pemiliknya sengaja mengubahnya. Jangan pernah aktifkan izin withdraw di API key.','Paper never touches money. Real needs your own Binance API key on your Patronos server, which stays on testnet (practice funds) unless its owner deliberately switches it. Never allow withdrawals on the key.')],
+ [T('Apakah uang saya aman?','Is my money safe?'),T('Paper tidak pernah menyentuh uang. Mode Real butuh server Patronos dengan API key Binance kamu sendiri; server memakai Binance Demo (dana latihan) kecuali pemiliknya sengaja mengubahnya. Jangan pernah aktifkan izin withdraw di API key.','Paper never touches money. Real needs your own Binance API key on your Patronos server, which stays on Binance Demo (practice funds) unless its owner deliberately switches it. Never allow withdrawals on the key.')],
  [T('Apa yang terjadi kalau aplikasi saya tutup?','What happens when I close the app?'),T('Bot di aplikasi berhenti. Posisi paper disimpan dan dicek lagi saat dibuka. Supaya tetap jalan, masuk akun lalu nyalakan "Bot server 24/7".','The in-app bot stops. Paper positions are saved and checked again when you return. To keep trading, sign in and turn on the 24/7 server bot.')],
  [T('Bagaimana tahu strateginya bagus?','How do I know the strategy works?'),T('Belum terbukti. Uji 90 hari kami (sampai 20 Des 2026, BTC/ETH/SOL/XRP, sudah termasuk biaya) hanya menghasilkan 30 trade: menang 20%, total +5,3R. Hasilnya sedikit positif tapi terlalu sedikit untuk disebut terbukti, dan BTC serta SOL rugi. Pakai Paper dulu, lalu buka "Results" setelah minimal 20 trade milikmu sendiri. Strategi ini sering kalah kecil dan sesekali menang besar (target 4R).','Not proven yet. Our 90-day test (to Dec 20 2026, BTC/ETH/SOL/XRP, fees included) gave only 30 trades: 20% winners, +5.3R in total. Slightly positive, but far too few trades to call it proven, and BTC and SOL lost. Use Paper first and open Results after at least 20 trades of your own. The strategy loses small often and sometimes wins big (4R target).')],
  [T('Data saya disimpan di mana?','Where is my data kept?'),T('Tanpa akun: hanya di perangkat ini. Dengan akun: juga di cloud (Supabase), hanya bisa dibaca oleh akun kamu. Token server dan API key tidak pernah dikirim ke cloud.','Without an account: only on this device. With one: also in the cloud (Supabase), readable only by your account. Server tokens and API keys are never uploaded.')]
@@ -4657,7 +4681,7 @@ if(typeof resRender==='function'){ const rr0=resRender; resRender=function(){ rr
 function raPaint(){ const real=acctNow()==='real', cap=q('#pNav>header .cap'), big=q('#pnlBig'), lbl=big&&big.previousElementSibling;
   const pc=q('#pPos>header .cap'); if(pc) pc.textContent=real?'Desk prices of the trades it mirrors · exact Binance numbers are in Trade':'Manual override is always available';
   if(!real){ if(cap) cap.textContent='Paper account'; if(lbl) lbl.textContent='All-time P&L'; return; }
-  const d=RA.data; if(cap) cap.textContent=d?`Binance ${d.mkt==='spot'?'Spot (USDT)':'Futures'}${d.testnet?' · testnet':' · real money'}`:'Real account · connecting';
+  const d=RA.data; if(cap) cap.textContent=d?`Binance ${d.mkt==='spot'?'Spot (USDT)':'Futures'}${d.testnet?' · demo':' · real money'}`:'Real account · connecting';
   ['#wPer','#wQ','#wAvg'].forEach(k=>{ const e=q(k); if(e){ e.textContent='—'; e.title='Real trade results are in Results'; } });
   if(!d){ q('#hEq').textContent='—'; q('#hDay').textContent='—'; q('#hDay').className=''; big.textContent='—'; big.className='big';
     q('#wRisk').textContent=`${S.exRisk||S.riskPct}% of the exchange balance`; q('#killTxt').textContent=RA.err||(onHost()?'Reading your exchange account…':'Only on your deployed Patronos'); q('#wOpenRisk').textContent='—'; return; }
@@ -4684,7 +4708,7 @@ const MAXR=2; // server MAX_RISK_PCT default: no trade loses more than this at i
 const d=document.createElement('dialog'); d.id='dlgBot'; d.className='wide'; document.body.appendChild(d);
 const F={}; // form state while the dialog is open
 function capital(){ const real=acctNow()==='real', r=real&&window.__raData&&window.__raData();
-  if(real&&r&&r.balance) return {v:(+r.balance.wallet||0)+(+r.balance.unrealized||0),avail:+r.balance.available||0,src:T('Saldo Binance ','Binance balance ')+(r.testnet?'(testnet)':T('(uang asli)','(real money)'))};
+  if(real&&r&&r.balance) return {v:(+r.balance.wallet||0)+(+r.balance.unrealized||0),avail:+r.balance.available||0,src:T('Saldo Binance ','Binance balance ')+(r.testnet?'(demo)':T('(uang asli)','(real money)'))};
   if(real) return {v:null,avail:null,src:T('Saldo Binance (belum terbaca)','Binance balance (not read yet)')};
   const v=nav(); return {v,avail:v,src:T('Modal paper','Paper capital')}; }
 const seg=(id,opts,val)=>`<div class="seg" id="${id}" role="group">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`;
@@ -4909,6 +4933,35 @@ box.addEventListener('click',e=>{ const f=e.target.closest('[data-thf]'), t=e.ta
 // repaint only when something changed, so an open chart does not flicker
 function tick(){ const l=rows(), A=OBA.get()||{}, k=[acctNow(),l.length,l[0]&&l[0].t,!!A.user,T('id','en'),dk(Date.now())].join('|'); if(k!==H.key){ H.key=k; paint(); } }
 addEventListener('patronos:bot',tick); setInterval(()=>{ if(!document.hidden) tick(); },3000); tick();
+})();
+
+/* ---------- "How to read this" on the lower panels: what it shows, and whether the bot uses it ---------- */
+(function howTo(){ const T=(id,en)=>window.__obT?window.__obT(id,en):en;
+const X={
+ 'quant core':[0,['Perkiraan arah 60 menit ke depan per coin. <b>P(up)</b> di atas 50% berarti condong naik, di bawah 50% condong turun. Dekat 50% artinya tidak ada arah.','<b>ML, Mom, MeanRev, Flow</b> adalah empat sinyal dari -1 (turun) sampai +1 (naik). <b>Blend α</b> gabungannya.','<b>Allocation gate: Closed</b> berarti sinyal ini belum lebih baik dari menebak.'],
+  ['A 60-minute direction estimate per coin. <b>P(up)</b> above 50% leans up, below 50% leans down. Near 50% means no direction.','<b>ML, Mom, MeanRev, Flow</b> are four signals from -1 (down) to +1 (up). <b>Blend α</b> combines them.','<b>Allocation gate: Closed</b> means these signals have not beaten a guess.']],
+ 'learner':[0,['Rapor untuk perkiraan di Quant core. Bandingkan <b>Accuracy</b> dengan <b>Baseline</b> (hasil kalau selalu menebak arah yang paling sering).','Accuracy harus jelas di atas Baseline. Kalau sama atau di bawahnya, abaikan perkiraannya.','<b>Log loss</b>: makin kecil makin baik, 0,693 sama dengan melempar koin.'],
+  ['The report card for the Quant core estimate. Compare <b>Accuracy</b> with <b>Baseline</b> (always guessing the most common direction).','Accuracy should be clearly above Baseline. If it is equal or lower, ignore the estimate.','<b>Log loss</b>: lower is better, 0.693 equals a coin flip.']],
+ 'neural shell':[0,['Gambar dari perkiraan yang sama untuk coin yang sedang dipilih. Kotak kiri adalah data masukan, garis hijau mendorong ke naik, garis merah ke turun, makin tebal makin berpengaruh.','Titik-titik bergerak hanya hiasan. Yang perlu dibaca cuma persentase di kanan atas.'],
+  ['A picture of the same estimate for the selected coin. Boxes on the left are the inputs; green lines push up, red lines push down, thicker means more weight.','The moving dots are decoration. The only number to read is the percentage at the top right.']],
+ 'higher-timeframe context':[1,['Kondisi chart besar yang dicek bot sebelum entry. <b>Structure</b> menunjukkan arah tembusan terakhir.','<b>Gap</b> adalah area harga yang ditunggu bot untuk bereaksi. RSI di atas 70 atau di bawah 30 menutup sisa posisi (runner) bot aplikasi.'],
+  ['The bigger chart the bot checks before an entry. <b>Structure</b> shows the direction of the last break.','A <b>gap</b> is a price area where the bot waits for a reaction. RSI above 70 or below 30 closes the in-app bot\'s runner.']],
+ 'the loop':[1,['Langkah pengecekan bot untuk coin yang dipilih: setup harus lolos semua langkah sebelum order dipasang.','<b>Setup funnel</b> menghitung 24 jam terakhir. Angka mengecil ke kanan itu normal. Kalau <b>Confluence met</b> 0, memang belum ada setup yang lolos.'],
+  ['The bot\'s checks for the selected coin: a setup must pass every step before an order is placed.','The <b>setup funnel</b> counts the last 24 hours. Numbers shrinking to the right is normal. If <b>Confluence met</b> is 0, no setup has qualified.']],
+ 'volatility surface':[0,['Seberapa liar harga bergerak. Bukit tinggi berarti coin itu sedang bergerak lebar, dataran rendah berarti tenang.','<b>Short vs long</b> di atas 1× berarti pasar makin ramai dibanding biasanya, di bawah 1× makin sepi.'],
+  ['How wildly prices move. A high ridge means that coin is swinging widely, low ground means calm.','<b>Short vs long</b> above 1× means the market is busier than usual, below 1× quieter.']],
+ 'equity curve':[2,['Perkembangan saldo akun di aplikasi ini. <b>Max DD</b> adalah penurunan terdalam dari puncak. <b>Profit factor</b> di atas 1 berarti total untung lebih besar dari total rugi.'],
+  ['How the balance in this app develops. <b>Max DD</b> is the deepest fall from a peak. <b>Profit factor</b> above 1 means total wins are larger than total losses.']],
+ 'backtest':[2,['Mencoba aturan bot pada data lama. <b>R</b> adalah jumlah yang dirisikokan per trade: +10R berarti untung 10 kali risiko.','Di bawah 30 trade belum bisa dinilai. Pakai 90 hari.'],
+  ['Runs the bot\'s rules on past data. <b>R</b> is the amount risked per trade: +10R means a gain of 10 times the risk.','Fewer than 30 trades says little. Use 90 days.']],
+ 'the agent':[0,['Mencoba banyak variasi aturan lalu membuang yang kalah. Jalan hanya kalau kamu tekan Start. Hasilnya untuk riset, karena bot memakai Patronos Day Trade saja.'],
+  ['Tries many rule variations and drops the losers. It runs only when you press Start. Its results are research, because the bot trades only Patronos Day Trade.']]};
+const tag=()=>[[T('Hanya info, tidak dipakai bot','Info only, not used by the bot'),''],[T('Dipakai bot untuk entry','Used by the bot for entries'),'on'],[T('Untuk menilai hasil','For judging results'),'']];
+let lang=''; function paint(){ const l=T('id','en'); if(l===lang) return; lang=l; const tg=tag();
+  document.querySelectorAll('main.desk section.p').forEach(p=>{ const h=p.querySelector(':scope>header'), t=h&&h.querySelector('h2'), x=t&&X[t.textContent.trim().toLowerCase()]; if(!x) return;
+    let d=p.querySelector(':scope>.howto'); const open=d&&d.open; if(!d){ d=document.createElement('details'); d.className='howto'; h.after(d); }
+    d.innerHTML=`<summary><span>${T('Cara baca','How to read this')}</span><i class="${tg[x[0]][1]}">${tg[x[0]][0]}</i></summary>${(l==='id'?x[1]:x[2]).map(s=>`<p>${s}</p>`).join('')}`; if(open) d.open=true; }); }
+paint(); setInterval(paint,3000);
 })();
 /*/ob:js*/
 /*sb:js*/
@@ -5354,7 +5407,7 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
   <section class="sb-sec"><h4>7 · ${T('Jalankan','Run it')}</h4>
    ${signed?`<p class="cap">${T('Bot server 24/7','24/7 server bot')}: <b>${b.enabled?T('ON','On'):T('OFF','Off')}</b> · ${b.strategy?T('memakai','running')+' “'+e2(b.strategy.name||'')+'”':T('memakai Day Trade bawaan','running the built-in Day Trade')}</p>
    <div class="sb-row">${tog('sbBin',!!b.binance,T('Kirim trade bot ke akun Binance saya','Send the bot\'s trades to my Binance account'))}</div>
-   <p class="cap">${T('Lewat server Patronos kamu (Vercel): testnet dan dry run sampai kamu sendiri mengubahnya di Vercel. Hanya akun pemilik server yang bisa.','Goes through your Patronos server (Vercel): testnet and dry run until you change that yourself in Vercel. Only the server owner\'s account can do this.')}</p>
+   <p class="cap">${T('Lewat server Patronos kamu (Vercel): Binance Demo dan dry run sampai kamu sendiri mengubahnya di Vercel. Hanya akun pemilik server yang bisa.','Goes through your Patronos server (Vercel): Binance Demo and dry run until you change that yourself in Vercel. Only the server owner\'s account can do this.')}</p>
    <div class="sb-row" id="sbTg"><span class="cap">Telegram: <b id="sbTgSt">${b.telegram_chat?T('terhubung','connected'):T('belum terhubung','not connected')}</b></span>
     ${b.telegram_chat?`<button type="button" class="chip-s" id="sbTgTest">${T('Kirim tes','Send a test')}</button><button type="button" class="chip-s" id="sbTgRep">${T('Kirim laporan minggu ini','Send this week\'s report')}</button><button type="button" class="chip-s" id="sbTgOff">${T('Putuskan','Disconnect')}</button>`:`<button type="button" class="chip-s" id="sbTgGo">${T('Hubungkan Telegram','Connect Telegram')}</button><button type="button" class="chip-s" id="sbTgChk" hidden>${T('Sudah tekan Start','I pressed Start')}</button>`}
     ${tog('sbWeekly',b.weekly_report!==false,T('Laporan mingguan (Senin 08:00 WIB)','Weekly report (Mondays 08:00 WIB)'))}</div>`
@@ -5405,7 +5458,7 @@ function resHtml(r){ const row=(l,s)=>`<tr><td>${l}</td><td>${s.n}</td><td>${s.n
     :r.mine.R>r.ref.R?T('Lebih baik dari Day Trade bawaan pada periode ini.','Better than the built-in Day Trade over this period.'):T('Belum lebih baik dari Day Trade bawaan pada periode ini.','Not better than the built-in Day Trade over this period.');
   return `<div class="ob-tbl"><table><thead><tr><th>${r.days} ${T('hari','days')}</th><th>Trades</th><th>Win</th><th>Total R</th><th>Avg R</th><th>Max DD</th><th>PF</th></tr></thead><tbody>
    ${row('<b>'+e2(r.spec)+'</b>',r.mine)}${row(T('Day Trade bawaan','Built-in Day Trade'),r.ref)}${Object.entries(r.per).map(([k,s])=>row('&nbsp;&nbsp;'+k,s)).join('')}</tbody></table></div>
-   <p class="cap">${verdict} ${r.sample?T('(Sebagian coin memakai data contoh.)','(Some coins used sample data.)'):''} ${T('Biaya 0,07% sudah dihitung. Uji walk-forward 1 tahun (Des 2026): belum ada kombinasi yang untung di luar sampel, jadi tetap di paper/testnet.','0.07% fees included. 1-year walk-forward test (Dec 2026): no combination made money out of sample yet, so stay on paper/testnet.')}</p>`; }
+   <p class="cap">${verdict} ${r.sample?T('(Sebagian coin memakai data contoh.)','(Some coins used sample data.)'):''} ${T('Biaya 0,07% sudah dihitung. Uji walk-forward 1 tahun (Des 2026): belum ada kombinasi yang untung di luar sampel, jadi tetap di paper/demo.','0.07% fees included. 1-year walk-forward test (Dec 2026): no combination made money out of sample yet, so stay on paper/demo.')}</p>`; }
 
 /* ---------- weekly report (server bot trades) ---------- */
 function week(){ const el=q('#sbWeek'); if(!el) return; const A=ACX(); const tr=(A.trades||[]).map(x=>({t:Date.parse(x.closed_at),R:+x.r,pnl:+x.pnl,sym:x.symbol}));

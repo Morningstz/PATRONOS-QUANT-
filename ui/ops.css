@@ -71,3 +71,6 @@
 
 /* touch screens: small chips get a finger-sized hit area (about 32 px) */
 @media (pointer:coarse){.pl .chip-s{min-height:32px;min-width:32px}.pl .seg button{min-height:32px}}
+
+/* tablets and unfolded phones: a third-width panel next to a full-width one left half the row empty, so small panels take the whole row */
+@media (min-width:701px) and (max-width:1180px){ .desk>.s4,.desk>.s5{grid-column:1/-1} }

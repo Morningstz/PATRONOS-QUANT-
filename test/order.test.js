@@ -41,7 +41,7 @@ test('testnet unless both live switches are set', () => {
   assert.equal(config({ BINANCE_TESTNET: 'false' }).testnet, true);
   assert.equal(config({ BINANCE_TESTNET: 'false' }).liveBlocked, true);
   assert.equal(config({ BINANCE_TESTNET: 'false', LIVE_TRADING_CONFIRM: 'I_UNDERSTAND_REAL_MONEY' }).testnet, false);
-  assert.match(config({}).base, /testnet/);
+  assert.match(config({}).base, /demo-fapi/);
 });
 
 test('rejects a bad token and unknown symbols', async () => {
@@ -178,4 +178,15 @@ test('risk per trade is capped by MAX_RISK_PCT', async () => {
   const env = { ...ENV, MAX_NOTIONAL_USD: '100000', MAX_RISK_PCT: '1' };
   const r = await run({ action: 'preview', symbol: 'BTCUSDT', side: 'BUY', sl: 49500, leverage: 5, sizing: { mode: 'risk', pct: 5 } }, { env });
   assert.equal(r.body.riskUsd, 10);
+});
+
+test('practice mode uses the Binance Demo keys and hosts; live mode never does', () => {
+  const both = { BINANCE_DEMO_API_KEY: 'dk', BINANCE_DEMO_API_SECRET: 'ds', BINANCE_API_KEY: 'lk', BINANCE_API_SECRET: 'ls', BINANCE_SPOT_API_KEY: 'sk', BINANCE_SPOT_API_SECRET: 'ss', EXEC_TOKEN: 't' };
+  const d = config(both);
+  assert.deepEqual([d.testnet, d.key, d.secret, d.spot.key, d.spot.secret], [true, 'dk', 'ds', 'dk', 'ds']);
+  assert.equal(d.base, 'https://demo-fapi.binance.com'); assert.equal(d.spot.base, 'https://demo-api.binance.com');
+  assert.equal(config({ ...both, BINANCE_TESTNET: 'false' }).key, 'dk'); // one switch alone is not live
+  const l = config({ ...both, BINANCE_TESTNET: 'false', LIVE_TRADING_CONFIRM: 'I_UNDERSTAND_REAL_MONEY' });
+  assert.deepEqual([l.testnet, l.key, l.secret, l.spot.key], [false, 'lk', 'ls', 'sk']); assert.equal(l.base, 'https://fapi.binance.com');
+  assert.equal(config({ BINANCE_DEMO_API_KEY: 'dk', BINANCE_DEMO_API_SECRET: 'ds', EXEC_TOKEN: 't', BINANCE_TESTNET: 'false', LIVE_TRADING_CONFIRM: 'I_UNDERSTAND_REAL_MONEY' }).configured, false);
 });

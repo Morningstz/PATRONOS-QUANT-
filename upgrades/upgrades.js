@@ -97,7 +97,7 @@ function isEntry(side){ return TD.m==='futures'?!$u('#tdRo').checked:side==='BUY
 async function scaleSubmit(side){ const why=tdReady(); if(why){ $u('#tdMsg').textContent=why; return; }
   if(isEntry(side)){ const g=rgBlock(); if(g){ $u('#tdMsg').textContent=g+'.'; return; } }
   const s=scaleOrders(); if(s.error){ $u('#tdMsg').textContent=s.error; return; }
-  const mk=tdPrice(), cross=s.orders.filter(o=>side==='BUY'?o.price>=mk:o.price<=mk).length, tag=TD.paper?'PAPER':exInfo&&!exInfo.testnet?'REAL MONEY':'TESTNET';
+  const mk=tdPrice(), cross=s.orders.filter(o=>side==='BUY'?o.price>=mk:o.price<=mk).length, tag=TD.paper?'PAPER':exInfo&&!exInfo.testnet?'REAL MONEY':'DEMO';
   const rows=s.orders.slice().sort((a,b)=>side==='BUY'?b.price-a.price:a.price-b.price).map((o,i)=>tdRow(`#${i+1} @ ${pfmt(o.price)}`,s.coin?`${r6(o.amt)} ${tdBase()}`:usd(o.amt))).join('');
   if(!(await confirmBox(`Scale ${side==='BUY'?'buy':'sell'} ${TD.sym} · ${tag}`,`<table style="width:100%">${rows}</table>${cross?`<p class="tddn">${cross} of these prices are already past the market (${pfmt(mk)}) and fill at once.</p>`:''}<p class="cap">${s.orders.length} separate limit orders. Each one is checked by the exchange on its own.</p>`,tag==='REAL MONEY'))){ $u('#tdMsg').textContent='Cancelled. Nothing was sent.'; return; }
   TD.busy=true; tdRender(); let ok=0, errs=[];
@@ -111,7 +111,7 @@ async function twapStart(side){ const why=tdReady(); if(why){ $u('#tdMsg').textC
   const m=num($u('#tdTwM').value), n=Math.round(num($u('#tdTwN').value)), q=tdQty();
   if(!(m>=1&&m<=240)){ $u('#tdMsg').textContent='Run for 1 to 240 minutes.'; return; } if(!(n>=2&&n<=60)){ $u('#tdMsg').textContent='Use 2 to 60 slices.'; return; }
   if(!(q.usd>0)){ $u('#tdMsg').textContent='Enter a total size.'; return; }
-  const tag=TD.paper?'PAPER':exInfo&&!exInfo.testnet?'REAL MONEY':'TESTNET', every=m*6e4/n;
+  const tag=TD.paper?'PAPER':exInfo&&!exInfo.testnet?'REAL MONEY':'DEMO', every=m*6e4/n;
   if(!(await confirmBox(`TWAP ${side==='BUY'?'buy':'sell'} ${TD.sym} · ${tag}`,`<table style="width:100%">${tdRow('Total',TD.unit==='coin'?`${q.quantity} ${tdBase()}`:usd(q.sizeUsd))}${tdRow('Slices',`${n} market orders`)}${tdRow('Every',dur(every)||'<1 min')}${tdRow('Ends ≈',hm(now()+every*(n-1)))}</table><p class="cap">Slices are sent only while Patronos is open in this browser. Closing it pauses the TWAP; it picks up again when you come back.</p>`,tag==='REAL MONEY'))){ $u('#tdMsg').textContent='Cancelled. Nothing was sent.'; return; }
   const body=algoBody(side), j={id:now(),sym:TD.sym,m:TD.m,paper:TD.paper,side,slices:n,every,done:0,next:now(),status:'run',msg:'',body,
     slice:TD.unit==='coin'?{quantity:r6(q.quantity/n)}:{sizeUsd:+(q.sizeUsd/n).toFixed(2)},entry:isEntry(side),filled:0,usd:0};
@@ -246,7 +246,7 @@ function sigView(){ const url=(onHost()?location.origin:'https://<your-patronos-
     <div class="bxform"><b>Set up (free)</b><ol class="bxsteps">
       <li>Vercel → Settings → Environment Variables: add <code>SIGNAL_SECRET</code> (a long random text), then redeploy.</li>
       <li>Paste the URL and message above into a TradingView alert. Use <code>action</code> buy, sell or close; <code>sl</code>/<code>tp</code> prices or <code>slPct</code>/<code>tpPct</code>; size by <code>riskPct</code>, <code>marginUsd</code>, <code>sizeUsd</code> or <code>quantity</code>.</li>
-      <li>Signals start in <b>dry run</b>: checked and logged, nothing sent. Set <code>SIGNAL_DRY_RUN=false</code> to trade, on testnet until the server is switched to live.</li>
+      <li>Signals start in <b>dry run</b>: checked and logged, nothing sent. Set <code>SIGNAL_DRY_RUN=false</code> to trade, on Binance Demo until the server is switched to live.</li>
       <li>Telegram alerts (optional): make a bot with @BotFather, add <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code>.</li></ol>
       <p class="fine">Every entry needs a stop loss (turn off with <code>SIGNAL_REQUIRE_SL=false</code>). An opposite position is closed first. Same caps as the desk: symbol list, max notional, leverage limits, stop before liquidation. The secret is separate from your execution token because TradingView stores alert text.</p></div>
   </div>`; }
@@ -272,7 +272,7 @@ function guardView(){ return `<div class="bxsig">
 function bxRender(){ const body=$u('#bxBody'); if(!body) return; segSet('#bxTabs','v',BX.view);
   if(BX.view==='grid'||BX.view==='dca'){ body.innerHTML=`<div class="bxgrid"><div>${BX.view==='grid'?gridForm():dcaForm()}</div><div><div id="bxRes" class="bxresbox"></div><h3 class="bxh">Running</h3><div id="bxRun"></div></div></div>`; if(BX.bt&&BX.bt.kind!==BX.view) BX.bt=null; btRender(); botsList(); formInfo(); }
   else if(BX.view==='guard') body.innerHTML=guardView();
-  else { body.innerHTML=sigView(); if(onHost()) getJSON('/api/signal').then(j=>{ const el=$u('#bsStat'); if(el) el.innerHTML=j.ready?`<b class="tdup">Ready</b> · ${j.dryRun?'dry run (nothing sent)':'<b class="tddn">sends orders</b>'} · ${j.testnet?'TESTNET':'<b class="tddn">LIVE MONEY</b>'} · Telegram ${j.telegram?'on':'off'}`:'<span class="tdwarn">Not ready: add SIGNAL_SECRET (and the Binance keys) in Vercel, then redeploy.</span>'; }).catch(()=>{ const el=$u('#bsStat'); if(el) el.textContent='This server has no /api/signal yet. Redeploy from the latest branch.'; }); }
+  else { body.innerHTML=sigView(); if(onHost()) getJSON('/api/signal').then(j=>{ const el=$u('#bsStat'); if(el) el.innerHTML=j.ready?`<b class="tdup">Ready</b> · ${j.dryRun?'dry run (nothing sent)':'<b class="tddn">sends orders</b>'} · ${j.testnet?'DEMO':'<b class="tddn">LIVE MONEY</b>'} · Telegram ${j.telegram?'on':'off'}`:'<span class="tdwarn">Not ready: add SIGNAL_SECRET (and the Binance keys) in Vercel, then redeploy.</span>'; }).catch(()=>{ const el=$u('#bsStat'); if(el) el.textContent='This server has no /api/signal yet. Redeploy from the latest branch.'; }); }
   rgPill(); }
 (function wireBots(){ const sec=$u('#pBots'); if(!sec) return;
   $u('#bxTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(!b) return; BX.view=b.dataset.v; store.set('bxView',BX.view); bxRender(); });
