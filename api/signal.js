@@ -12,7 +12,10 @@
    leverage brackets, stop before liquidation, a stop is placed with every entry).
    Position management (sent by the Patronos 24/7 bot): "action":"reduce","pct":50 (futures, reduce-only market)
    and "action":"move_stop","sl":<price> (replace the stop: break-even / trailing).
-   SIGNAL_DRY_RUN is on by default: the signal is checked and the plan returned, nothing is sent. */
+   SIGNAL_DRY_RUN is on by default: the signal is checked and the plan returned, nothing is sent.
+   The 24/7 bot signs in with a one-time ticket (x-bot-ticket, lib/ticket.js) instead of the secret. On Binance Demo its orders
+   are sent unless SIGNAL_DRY_RUN is set; with real money it needs SIGNAL_DRY_RUN=false like every other signal.
+   "action":"check" (ticket only) reads the balance and position mode and places nothing. */
 const crypto = require('crypto');
 const { config } = require('../lib/config');
 const { send, readJson } = require('../lib/http');
@@ -21,6 +24,7 @@ const { createSpotClient } = require('../lib/spot');
 const { notify } = require('../lib/notify');
 const order = require('./order');
 const { riskGate } = require('../lib/risk');
+const { redeem } = require('../lib/ticket');
 
 const BUY = new Set(['buy', 'long', 'enter_long']), SELL = new Set(['sell', 'short', 'enter_short']), CLOSE = new Set(['close', 'exit', 'flat', 'close_all']);
 
@@ -85,21 +89,31 @@ async function positionAmt(bx, symbol) {
 }
 
 async function handler(req, res, deps = {}) {
-  const cfg = deps.cfg || config();
-  if (req.method === 'GET') return send(res, 200, { ready: !!(cfg.configured && cfg.signal.secret), dryRun: cfg.signal.dryRun, testnet: cfg.testnet, requireSl: cfg.signal.requireSl, symbols: cfg.symbols, telegram: !!(cfg.telegram.token && cfg.telegram.chat) });
+  let cfg = deps.cfg || config();
+  if (req.method === 'GET') return send(res, 200, { ready: !!(cfg.configured && cfg.signal.secret), dryRun: cfg.signal.dryRun, testnet: cfg.testnet, requireSl: cfg.signal.requireSl, symbols: cfg.symbols, telegram: !!(cfg.telegram.token && cfg.telegram.chat), botReady: cfg.hasKeys, botSends: cfg.hasKeys && (cfg.testnet && !cfg.signal.dryRunSet || !cfg.signal.dryRun) });
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  if (!cfg.signal.secret) return send(res, 503, { error: 'Signals are off. Set SIGNAL_SECRET in Vercel to turn them on.' });
+  const ticket = req.headers['x-bot-ticket'];
+  if (!ticket && !cfg.signal.secret) return send(res, 503, { error: 'Signals are off. Set SIGNAL_SECRET in Vercel to turn them on.' });
   let sig;
   try { sig = await readJson(req); } catch (e) { return send(res, 400, { error: 'Invalid JSON' }); }
   if (!sig || typeof sig !== 'object') return send(res, 400, { error: 'Invalid JSON' });
-  if (!same(sig.secret || req.headers['x-signal-secret'], cfg.signal.secret)) return send(res, 401, { error: 'Bad or missing signal secret.' });
-  if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN.' });
+  if (ticket) {
+    if (!(await redeem(ticket, sig, cfg, deps.fetch))) return send(res, 401, { error: 'Bot ticket is not valid any more.' });
+    if (!cfg.hasKeys) return send(res, 503, { error: cfg.testnet ? 'No Binance Demo keys on the server yet (BINANCE_DEMO_API_KEY, BINANCE_DEMO_API_SECRET).' : 'No live Binance keys on the server.' });
+    if (cfg.testnet && !cfg.signal.dryRunSet) cfg = Object.create(cfg, { signal: { value: { ...cfg.signal, dryRun: false } } });
+  } else if (!same(sig.secret || req.headers['x-signal-secret'], cfg.signal.secret)) return send(res, 401, { error: 'Bad or missing signal secret.' });
+  else if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN.' });
   const spot = sig.market === 'spot';
   if (spot && !cfg.spotConfigured) return send(res, 503, { error: 'Spot is not configured.' });
   const client = spot ? (deps.spot || createSpotClient(cfg)) : (deps.client || createClient(cfg));
-  const tag = `${cfg.testnet ? 'TESTNET' : 'LIVE'}${cfg.signal.dryRun ? ' · DRY RUN' : ''}`;
+  const tag = `${cfg.testnet ? 'DEMO' : 'LIVE'}${cfg.signal.dryRun ? ' · DRY RUN' : ''}`;
   const say = t => (deps.notify || notify)(cfg, `Patronos signal ${sig.id ? '#' + sig.id + ' ' : ''}· ${tag}\n${t}`);
   try {
+    if (ticket && sig.action === 'check') {
+      const [bal, mode] = await Promise.all([client.balances(), client.positionMode()]);
+      const u = (bal || []).find(b => b.asset === 'USDT') || {};
+      return send(res, 200, { ok: true, testnet: cfg.testnet, dryRun: cfg.signal.dryRun, wallet: +u.balance || 0, available: +u.availableBalance || 0, oneWay: !mode.dualSidePosition });
+    }
     const t = await translate(sig, cfg, client);
     if (t.error) { await say(`Rejected: ${t.error}`); return send(res, 400, { error: t.error, testnet: cfg.testnet }); }
     const run = b => (spot ? order.handleSpot(b, cfg, client) : order.handle(b, cfg, client));

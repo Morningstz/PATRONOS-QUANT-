@@ -117,3 +117,40 @@ test('bot position management: reduce takes a share off, move_stop replaces the 
   const none = await run({ secret: 'sig', symbol: 'BTC', action: 'reduce', pct: 50 }, { env: live, client: mockClient(0) });
   assert.equal(none.code, 409);
 });
+
+const T = '11111111-2222-4333-8444-555555555555';
+function ticketFetch(good = true) { let used = false; return async (url, o) => { assert.match(url, /signal_ticket_use$/); const ok = good && !used; used = true; ticketFetch.last = JSON.parse(o.body); return { ok: true, json: async () => ok }; }; }
+async function bot(body, { env = {}, client = mockClient(), fetch = ticketFetch(), ticket = T } = {}) {
+  const res = fakeRes();
+  await signal({ method: 'POST', headers: { 'x-bot-ticket': ticket }, body }, res, { cfg: config(env), client, fetch, notify: async () => ({}) });
+  return { code: res.statusCode, body: res.body, client };
+}
+const DEMO = { BINANCE_DEMO_API_KEY: 'k', BINANCE_DEMO_API_SECRET: 's' };
+const LIVE = { BINANCE_API_KEY: 'k', BINANCE_API_SECRET: 's', BINANCE_TESTNET: 'false', LIVE_TRADING_CONFIRM: 'I_UNDERSTAND_REAL_MONEY' };
+const BUY = { symbol: 'BTC', action: 'buy', sl: 49500, tp: 52000, sizeUsd: 500, leverage: 5 };
+const orders = r => r.client.calls.filter(c => c[0] === 'market').length;
+
+test('bot ticket: only the two demo keys are needed, order and stop are sent on demo', async () => {
+  const r = await bot(BUY, { env: DEMO });
+  assert.equal(r.code, 200, JSON.stringify(r.body)); assert.equal(orders(r), 1);
+  assert.equal(r.client.calls.find(c => c[0] === 'market')[3], 0.01); // $500, not cut to the live $200 cap
+  assert.ok(r.client.calls.some(c => c[0] === 'cond' && c[3] === 'STOP_MARKET'));
+  assert.equal(ticketFetch.last.h, require('node:crypto').createHash('sha256').update(JSON.stringify(BUY)).digest('hex'));
+});
+test('bot ticket: used, malformed or missing-key requests send nothing', async () => {
+  const f = ticketFetch(); await bot(BUY, { env: DEMO, fetch: f });
+  const again = await bot(BUY, { env: DEMO, fetch: f }); assert.equal(again.code, 401); assert.equal(orders(again), 0);
+  assert.equal((await bot(BUY, { env: DEMO, ticket: 'x' })).code, 401);
+  assert.equal((await bot(BUY, { env: {} })).code, 503);
+});
+test('bot ticket: real money still needs SIGNAL_DRY_RUN=false on top of both live switches', async () => {
+  const r = await bot({ ...BUY, sizeUsd: 100 }, { env: LIVE });
+  assert.equal(r.body.dryRun, true); assert.equal(orders(r), 0);
+  const demoDry = await bot(BUY, { env: { ...DEMO, SIGNAL_DRY_RUN: 'true' } });
+  assert.equal(demoDry.body.dryRun, true); assert.equal(orders(demoDry), 0);
+});
+test('bot ticket: check reads the account and places nothing; the plain secret cannot use it', async () => {
+  const r = await bot({ action: 'check' }, { env: DEMO });
+  assert.deepEqual(r.body, { ok: true, testnet: true, dryRun: false, wallet: 1000, available: 1000, oneWay: true }); assert.equal(r.client.calls.length, 0);
+  assert.equal((await run({ secret: 'sig', action: 'check' })).code, 400);
+});

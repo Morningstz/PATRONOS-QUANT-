@@ -3,8 +3,8 @@
 //   - bot_config.strategy set  -> that user's own strategy from the builder (spec.mjs stepSpec: filters, partial TP, trailing, confidence sizing)
 //   - bot_config.strategy null -> the original Patronos Day Trade bot (step.mjs), unchanged
 // It saves orders/positions and closed trades, sends Telegram alerts (TELEGRAM_BOT_TOKEN + the user's linked chat) and,
-// for owners listed in BOT_BINANCE_OWNERS who turned "Send to Binance" on, posts each step to /api/signal on Vercel
-// (SIGNAL_URL + SIGNAL_SECRET). The Vercel server keeps its own rails: testnet and dry run unless switched there.
+// for accounts in private.bot_binance_owner who turned "Send to Binance" on, posts each step to /api/signal on Vercel with a
+// one-time ticket. The Vercel server keeps its own rails: Binance Demo unless both live switches are set there.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
 import { stepSpec, normSpec, eventText, ctxTf } from './spec.mjs';
@@ -23,10 +23,12 @@ async function telegram(chat: number | null, text: string | null) {
   try { await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(4000),
     body: JSON.stringify({ chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true }) }); } catch (_) { /* an alert never blocks the bot */ }
 }
-const SIGNAL_URL = Deno.env.get('SIGNAL_URL') || '', SIGNAL_SECRET = Deno.env.get('SIGNAL_SECRET') || '';
-const OWNERS = (Deno.env.get('BOT_BINANCE_OWNERS') || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-async function toBinance(body: Record<string, unknown>) {
-  try { const r = await fetch(SIGNAL_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(15000), body: JSON.stringify({ secret: SIGNAL_SECRET, ...body }) });
+const SIGNAL_URL = Deno.env.get('SIGNAL_URL') || 'https://patronos-quant-bot.vercel.app/api/signal';
+const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+async function toBinance(db: any, user: string, msg: Record<string, unknown>) {
+  try { const body = JSON.stringify(msg), { data: ticket } = await db.rpc('signal_ticket_new', { u: user, h: await sha(body) });
+    if (!ticket) return 'refused: this account may not use the Binance keys';
+    const r = await fetch(SIGNAL_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-bot-ticket': ticket }, signal: AbortSignal.timeout(20000), body });
     const j = await r.json().catch(() => ({})); return r.ok ? (j.dryRun ? 'dry run' : 'sent') : `refused: ${j.error || r.status}`; }
   catch (e) { return 'unreachable: ' + String((e as Error).message || e); }
 }
@@ -69,7 +71,7 @@ Deno.serve(async (req) => {
       const { data: states } = await db.from('bot_state').select('symbol,state').eq('user_id', cfg.user_id);
       const spec = cfg.strategy ? normSpec(cfg.strategy) : null;
       const lev = Number(cfg.leverage) || 5;
-      const toEx = !!(cfg.binance && SIGNAL_URL && SIGNAL_SECRET && OWNERS.includes(String(cfg.user_id).toLowerCase()));
+      const toEx = cfg.binance === true;
       const mode = toEx ? 'Paper + Binance' : 'Paper';
       for (const s of cfg.symbols as string[]) {
         const etf = spec ? spec.tf : '5m', cs = candles[`${s}|${etf}`], h = candles[`${s}|${ctxTf(etf)}`];
@@ -98,7 +100,7 @@ Deno.serve(async (req) => {
         const fresh = evs.filter((e: any) => e.t > Date.now() - 15 * 6e4);
         for (const e of fresh) {
           await telegram(cfg.telegram_chat, eventText(e, spec, mode));
-          if (toEx) { const b = signalFor(e, s, lev); if (b) text.push(`Binance ${b.action}: ${await toBinance(b)}`); }
+          if (toEx) { const b = signalFor(e, s, lev); if (b) text.push(`Binance ${b.action}: ${await toBinance(db, cfg.user_id, b)}`); }
         }
         if (text.length) notes.push(`${s}: ${text.slice(-3).join(', ')}`);
       }

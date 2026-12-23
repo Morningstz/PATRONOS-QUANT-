@@ -27,7 +27,7 @@ const opposite = s => (s === 'BUY' ? 'SELL' : 'BUY');
 
 function status(cfg) {
   return {
-    configured: cfg.configured, spotConfigured: cfg.spotConfigured, venue: 'binance-usdm', markets: ['futures', 'spot'],
+    hasKeys: cfg.hasKeys, configured: cfg.configured, spotConfigured: cfg.spotConfigured, venue: 'binance-usdm', markets: ['futures', 'spot'],
     testnet: cfg.testnet, liveBlocked: cfg.liveBlocked, maxNotional: cfg.maxNotional, maxLeverage: cfg.maxLeverage, symbols: cfg.symbols,
     marginType: cfg.marginType, maxRiskPct: cfg.maxRiskPct, accountLogin: cfg.owners.length > 0,
     risk: cfg.risk ? { killSwitch: cfg.risk.kill, maxDailyLossPct: cfg.risk.dailyLossPct, maxWeeklyLossPct: cfg.risk.weeklyLossPct } : null,

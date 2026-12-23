@@ -103,8 +103,8 @@ Top bar → **My strategy** (also in the Day Trade rulebook). Build a bot strate
 | Limits | Max losses / trades a day, daily kill switch in R |
 
 - Engine: `bot/spec.mjs` (one file for the desk, the server bot and research; `node bot/extract.mjs` copies it into the Edge Functions, `node builder/build.mjs` into the desk; build order upgrades → onboard → builder → ui).
-- Server: `bot_config.strategy` (null = the original Day Trade bot, unchanged). `bot-tick` sends Telegram alerts (open, TP1, close, kill switch) and, for owners in `BOT_BINANCE_OWNERS` who switched "Send to Binance" on, posts each step to `/api/signal` (`buy`/`sell` with stop, `reduce`, `move_stop`, `close`). The Vercel server keeps its rails: testnet and dry run until `BINANCE_TESTNET` / `SIGNAL_DRY_RUN` are changed there.
-- Edge Function secrets: `TELEGRAM_BOT_TOKEN` (one Patronos bot from @BotFather), `SIGNAL_URL` (`https://<app>/api/signal`), `SIGNAL_SECRET` (same as Vercel), `BOT_BINANCE_OWNERS` (your Supabase user id).
+- Server: `bot_config.strategy` (null = the original Day Trade bot, unchanged). `bot-tick` sends Telegram alerts (open, TP1, close, kill switch) and, for accounts in `private.bot_binance_owner` who switched "Send to Binance" on, posts each step to `/api/signal` (`buy`/`sell` with stop, `reduce`, `move_stop`, `close`). The Vercel server keeps its rails: testnet and dry run until `BINANCE_TESTNET` / `SIGNAL_DRY_RUN` are changed there.
+- Edge Function secrets: `TELEGRAM_BOT_TOKEN` (one Patronos bot from @BotFather). The bot reaches `/api/signal` with one-time tickets, so it needs no shared secret; only the Binance keys go in Vercel.
 - `bot-report`: Telegram linking (`/start <code>`), test message, weekly report (pg_cron Mondays 01:00 UTC = 08:00 WIB).
 - `node research/walkforward.mjs 365`: 1-year walk-forward test (re-pick the best variant of the last 90 days every 30 days); results in `research/walkforward-results.md`.
 
