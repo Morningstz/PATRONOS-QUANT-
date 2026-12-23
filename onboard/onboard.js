@@ -613,6 +613,8 @@ function keepClosed(){ const key='bxClosed.'+(D.d.testnet?'demo':'live'), had=st
 const sumSince=t=>(D.c||[]).reduce((s,c)=>c.t>=t?s+c.pnl:s,0), midnight=()=>new Date().setHours(0,0,0,0);
 window.__demoNav=()=>{ const A=OBA.get()||{}, d=D.d; if(!A.user||!d||!d.testnet||!D.s) return null; const ps=(d.positions||[]).map(p=>livePos(p,D.px)), s=spotNow(), fut=d.balance.wallet+ps.reduce((a,p)=>a+p.pnl,0);
   return {closed:D.c||[],today:sumSince(midnight()),pnl:d.pnl,wallet:d.balance.wallet,fut,total:fut+s.balance.wallet+s.bot.reduce((a,p)=>a+p.notional,0),open:ps.length+s.bot.length,lim:d.risk&&d.risk.maxDailyLossPct,kill:!!(d.risk&&d.risk.killSwitch)}; };
+/* Balances without open profit or loss, for the percent in Results: spot coins the bot holds count at their cost. */
+window.__demoBase=()=>{ const d=D.d; if(!(OBA.get()||{}).user||!d||!D.s) return null; const futures=d.balance.wallet, spot=D.s.balance.wallet+D.s.bot.reduce((a,p)=>a+p.entry*p.qty,0); return {futures,spot,total:futures+spot,lev:Math.max(0,...Object.values(d.settings||{}).map(x=>+x.leverage||0))}; };
 window.__demoClosed=()=>(OBA.get()||{}).user&&D.d?D.c||[]:null;
 /* What closing now leaves: at the price the order book pays for this size (the mark price can be better than that, above all on Demo),
    after the fees of both sides at the rate the account paid on its latest closed trades. */
