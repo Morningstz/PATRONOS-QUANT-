@@ -794,6 +794,15 @@ label.set-r,button.set-r{cursor:pointer}
 .pm-pct .btn{min-height:44px;justify-content:center;padding:6px}
 .pl .pm-pct .btn[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:var(--on-accent)}
 .pm .act .btn{min-height:44px}
+/* Buttons for all positions, inside the Binance box */
+.da-bulk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0 4px}
+.da-bulk .btn{min-height:44px;justify-content:center;font-variant-numeric:tabular-nums}
+.da-bulk .btn[disabled]{cursor:default;opacity:.45}
+.da-bulk .da-win{border-color:var(--up);color:var(--up)}
+.da-apph{display:none;margin:12px 0 2px;font-size:12px;font-weight:600;color:var(--muted)}
+.da-merged:not(.da-noapp):not(.uimin-on)>.da-apph{display:block}
+.da-merged>.controls,.da-merged>#posEmpty,.da-noapp>.da-app{display:none!important}
+.da-noapp>#tradeHist{border-top:0;margin-top:0}
 </style><!--/ob:css-->
 <!--sb:css--><style id="sbCss">
 /* Strategy builder dialog (#dlgSB), Patronos amber/black palette via the desk's variables */
@@ -5048,6 +5057,7 @@ addEventListener('patronos:bot',tick); setInterval(()=>{ if(!document.hidden) ti
 (function demoAccount(){ const nav=document.querySelector('#pNav'), pos=document.querySelector('#pPos'); if(!nav||!pos) return; const T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=window.__obAcct||{get:()=>({})};
 const mini=document.createElement('button'), box=document.createElement('div'); mini.type='button'; mini.className='da-mini'; mini.id='demoMini'; box.className='da'; box.id='demoAcct';
 nav.querySelector('header').after(mini); pos.querySelector('header').after(box);
+const appH=document.createElement('h4'), tbl=pos.querySelector('#posTbl').parentElement; appH.className='da-apph'; tbl.before(appH); tbl.classList.add('da-app');
 const D={d:null,at:0,err:'',busy:false,html:'',mini:''}, coin=s=>String(s||'').replace(/USDT$/,''), when=t=>new Date(t).toLocaleString(T('id-ID','en-GB'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 async function load(force){ const A=OBA.get()||{}; if(!onHost()||!A.user||D.busy||(document.hidden&&!force)) return paint(); D.busy=true; paint();
   try{ const get=q=>fetch('/api/account?market='+q,{headers:{'x-exec-token':exToken||''}}), sp=get('spot&bot=1').then(async r=>({ok:r.ok,...await r.json()})).catch(()=>null), r=await get('futures'), j=await r.json().catch(()=>({})), s=await sp; if(s&&s.bot){ D.s=s; D.sPx=pxNow(); } D.sErr=s&&s.ok?'':(s&&s.error)||T('server tidak menjawab','no answer');
@@ -5075,13 +5085,14 @@ function paint(){ const A=OBA.get()||{}, d=D.d, live=d&&!d.testnet, name=live?T(
   else { const b=d.balance, ps=(d.positions||[]).map(p=>livePos(p,D.px)), open=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+open, today=d.pnl?d.pnl.today:null, c=d.closed||[];
     m=`<b class="da-nm">${name}</b><span class="da-ln"><em>Futures</em><strong>${usd(eq)}</strong><span>${ps.length?`${ps.length} ${T('posisi terbuka','open')} · <i class="${open>=0?'up':'down'}">${sgn(open)}</i>`:T('Belum ada posisi','No open position')}</span></span>${spotLine()}`;
     h=`<dl class="da-kv"><div><dt>${T('Saldo','Balance')}</dt><dd>${usd(eq)}</dd></div><div><dt>${T('Bisa dipakai','Available')}</dt><dd>${usd(b.available)}</dd></div><div><dt>${T('Hari ini','Today')}</dt><dd class="${today==null?'':today>=0?'up':'down'}">${today==null?'—':sgn(today)}</dd></div><div><dt>${T('Minggu ini','This week')}</dt><dd class="${!d.pnl?'':d.pnl.week>=0?'up':'down'}">${d.pnl?sgn(d.pnl.week):'—'}</dd></div></dl>
-      <h4>${T('Futures · posisi terbuka','Futures · open positions')}</h4>${ps.map(p=>posRow(p,d)).join('')||`<p class="cap">${T('Belum ada. Trade bot server berikutnya muncul di sini.','None yet. The server bot\'s next trade shows up here.')}</p>`}
+      ${bulkHtml()}<h4>${T('Futures · posisi terbuka','Futures · open positions')}</h4>${ps.map(p=>posRow(p,d)).join('')||`<p class="cap">${T('Belum ada. Trade bot server berikutnya muncul di sini.','None yet. The server bot\'s next trade shows up here.')}</p>`}
       ${c.length?`<h4>${T('Futures ditutup minggu ini','Futures closed this week')}</h4>${c.map(x=>`<article class="da-row"><span><b>${esc(coin(x.symbol))}</b> <i class="da-mu">${when(x.time)}</i></span><b class="${x.pnl>=0?'up':'down'}">${sgn(x.pnl)}</b></article>`).join('')}`:''}
       ${spotHtml()}
       ${old||D.err?`<p class="cap down">${esc(D.err||'')} ${T('Data terakhir','Last data')} ${when(D.at)}.</p>`:''}`; }
   h=`<div class="th-hd"><h3>${name}</h3><span class="cap">${d&&!D.err&&!old?`<i class="da-dot"></i>${T('Tersambung, dibaca langsung dari Binance','Connected, read straight from Binance')}`:''}</span></div>${h}`;
   if(m!==D.mini){ D.mini=m; morph(mini,m); } if(h!==D.html){ D.html=h; morph(box,h); } dlgLive();
-  const pe=document.querySelector('#posEmpty'), has=openAll().length; if(pe){ const x=has?T('Posisi bot ada di kotak Binance di atas. Tombol di atas ini juga berlaku untuk posisi itu.','The bot\'s positions are in the Binance box above. The buttons above work on those too.'):'No positions or orders yet.'; if(pe.textContent!==x) pe.textContent=x; } }
+  // One panel: with a Binance account the buttons live in this box, and the table below only shows when the app's own bot holds something.
+  const own=positions.length+orders.length; pos.classList.toggle('da-merged',!!(A.user&&d)); pos.classList.toggle('da-noapp',!!(A.user&&d)&&!own); const at=T('Posisi bot di dalam aplikasi','Positions of the bot inside the app'); if(appH.textContent!==at) appH.textContent=at; }
 mini.onclick=()=>{ const A=OBA.get()||{}; if(!A.user){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); return; } pos.classList.remove('uimin-on'); box.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}); };
 /* Close a position or set its TP / SL straight from the list. The server only lets this account manage what is already open. */
 const openAll=()=>!(OBA.get()||{}).user||!D.d?[]:[...(D.d.positions||[]).map(p=>({...livePos(p,D.px),mk:'futures',sl:((D.d.stops||[]).find(s=>s.symbol===p.symbol&&/^STOP/.test(s.type||''))||{}).trigger,tp:((D.d.stops||[]).find(s=>s.symbol===p.symbol&&/^TAKE/.test(s.type||''))||{}).trigger})),...((spotNow()||{}).bot||[]).map(p=>({...p,amt:p.qty,mk:'spot'}))];
@@ -5110,14 +5121,16 @@ pd.addEventListener('submit',async e=>{ e.preventDefault(); const p=cur(); if(!p
   const r=await send(b); P.busy=false; if(r.ok){ pd.close(); toast(P.mode!=='close'?T(`TP / SL ${label} tersimpan di Binance.`,`${label} TP / SL saved on Binance.`):r.j.closed===false?T(`${label} sudah tertutup.`,`${label} was already closed.`):P.pct===100?T(`${label} ditutup.`,`${label} closed.`):T(`${P.pct}% ${label} ditutup.`,`${P.pct}% of ${label} closed.`)); }
   else { const er=pd.querySelector('#pmErr'); if(er){ er.hidden=false; er.textContent=T('Belum berhasil: ','Not done: ')+r.e; } dlgLive(); } load(true); });
 /* The buttons under the box: the same actions for every Binance position at once, and for the app's own paper positions as before. */
-const bulk=(id,title,pick)=>{ const b=document.querySelector(id); if(!b) return; const old=b.onclick; b.onclick=async()=>{ const l=openAll().filter(p=>pick(p.pnl)); if(!l.length) return old&&old.call(b);
+function bulkHtml(){ const l=openAll(), own=positions.map(p=>pnlOf(p)), all=[...l.map(p=>p.pnl),...own], n=f=>all.filter(f).length, b=(id,c,t,k)=>`<button type="button" class="btn ${c}" data-bulk="${id}" ${k?'':'disabled'}>${t}${k?` (${k})`:''}</button>`;
+  if(!all.length&&!orders.length) return ''; return `<div class="da-bulk" role="group" aria-label="${T('Semua posisi sekaligus','All positions at once')}">${b('#btnCloseAll','warn',T('Tutup semua','Close all'),all.length)}${b('#btnTP','da-win',T('Ambil untung','Take profit'),n(x=>x>0))}${b('#btnCut','warn',T('Tutup yang rugi','Cut losses'),n(x=>x<0))}${orders.length?b('#btnCancel','',T('Batalkan order','Cancel orders'),orders.length):''}</div>`; }
+const bulk=(id,title,pick)=>{ const b=document.querySelector(id); if(!b) return; const old=b.onclick; b.onclick=async()=>{ if(b.disabled) return; const l=openAll().filter(p=>pick(p.pnl)); if(!l.length) return old&&old.call(b);
   const own=positions.filter(p=>pick(pnlOf(p))), n=l.length, sum=l.reduce((s,p)=>s+p.pnl,0); if(!(await confirmDlg(title(),`${live$()?'Binance · '+T('uang asli','real money'):'Binance Demo'}: ${l.map(p=>`${nm(p)} ${sgn(p.pnl)}`).join(', ')}. ${T('Ditutup di harga pasar, total sekitar','Closed at market, about')} ${sgn(sum)}${T(' sebelum biaya.',' in total before fees.')}${own.length?' '+T(`${own.length} posisi paper di aplikasi juga ditutup.`,`${own.length} paper position(s) in the app close too.`):''}`,T(`Tutup ${n} posisi`,`Close ${n}`)))) return;
   b.disabled=true; const rs=await Promise.all(l.map(p=>send({market:p.mk,action:'close',symbol:p.symbol}))), bad=rs.map((r,i)=>r.ok?'':`${nm(l[i])}: ${r.e}`).filter(Boolean); [...own].forEach(p=>closePos(p,M[p.sym].price,'Manual close')); b.disabled=false;
   toast(bad.length?T(`${n-bad.length} dari ${n} ditutup. Gagal: `,`${n-bad.length} of ${n} closed. Failed: `)+bad.join('; '):T(`${n} posisi ditutup.`,`${n} positions closed.`)); load(true); }; };
 bulk('#btnCloseAll',()=>T('Tutup semua posisi?','Close all positions?'),()=>true); bulk('#btnTP',()=>T('Ambil untung sekarang?','Take profit now?'),x=>x>0); bulk('#btnCut',()=>T('Tutup posisi yang rugi?','Cut the losing positions?'),x=>x<0);
 { const c=document.querySelector('#btnCancel'), o=c&&c.onclick; if(c) c.onclick=()=>{ if(orders.length||!openAll().length) return o&&o.call(c); toast(T('Tidak ada order yang menunggu. TP dan SL posisi kamu tetap terpasang.','No waiting orders. Your positions keep their TP and SL.')); };
   const a=document.querySelector('#btnPause'); if(a) a.addEventListener('click',()=>{ const u=OBA.get()||{}; if(u.bot&&u.bot.enabled) toast(T('Ini hanya untuk bot di dalam aplikasi. Bot 24 jam diatur di Pengaturan.','This is only for the bot inside the app. The 24/7 bot is switched in Settings.')); }); }
-box.addEventListener('click',e=>{ const pb=e.target.closest('[data-pm]'); if(pb) return posDlg(pb.dataset.pm,pb.dataset.mk,pb.dataset.sym); if(e.target.closest('[data-dain]')){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); } });
+box.addEventListener('click',e=>{ const bb=e.target.closest('[data-bulk]'); if(bb) return document.querySelector(bb.dataset.bulk).onclick(); const pb=e.target.closest('[data-pm]'); if(pb) return posDlg(pb.dataset.pm,pb.dataset.mk,pb.dataset.sym); if(e.target.closest('[data-dain]')){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); } });
 let had=false; setInterval(()=>{ const u=!!(OBA.get()||{}).user; if(u!==had){ had=u; if(!u){ D.d=D.s=null; D.err=''; } load(true); } },1000);
 setInterval(load,10000); setInterval(()=>{ if(D.d&&!document.hidden) paint(); },1000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) load(); }); paint(); window.__demoAcct=()=>load(true);
 /* The same positions for the charts' lines; null until the account has been read. */

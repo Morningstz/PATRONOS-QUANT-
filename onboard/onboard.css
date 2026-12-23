@@ -246,3 +246,12 @@ label.set-r,button.set-r{cursor:pointer}
 .pm-pct .btn{min-height:44px;justify-content:center;padding:6px}
 .pl .pm-pct .btn[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:var(--on-accent)}
 .pm .act .btn{min-height:44px}
+/* Buttons for all positions, inside the Binance box */
+.da-bulk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0 4px}
+.da-bulk .btn{min-height:44px;justify-content:center;font-variant-numeric:tabular-nums}
+.da-bulk .btn[disabled]{cursor:default;opacity:.45}
+.da-bulk .da-win{border-color:var(--up);color:var(--up)}
+.da-apph{display:none;margin:12px 0 2px;font-size:12px;font-weight:600;color:var(--muted)}
+.da-merged:not(.da-noapp):not(.uimin-on)>.da-apph{display:block}
+.da-merged>.controls,.da-merged>#posEmpty,.da-noapp>.da-app{display:none!important}
+.da-noapp>#tradeHist{border-top:0;margin-top:0}
