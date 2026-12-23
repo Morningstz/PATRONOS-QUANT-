@@ -67,6 +67,6 @@ test('closed futures trades get direction, entry and exit from the fills', () =>
   const { withPrices } = require('../lib/risk'), t = 6e4 * 9;
   const f = (side, qty, price, realizedPnl) => ({ symbol: 'BTCUSDT', time: t + 5, side, qty: String(qty), price: String(price), realizedPnl: String(realizedPnl) });
   const [a, b] = withPrices([{ symbol: 'BTCUSDT', time: t, pnl: 1 }, { symbol: 'ETHUSDT', time: t, pnl: 2 }], [f('SELL', 1, 110, 10), f('SELL', 1, 112, 12), f('BUY', 5, 90, 0)]);
-  assert.deepEqual([a.dir, a.qty, a.entry, a.exit, a.pnl], [1, 2, 100, 111, 1]); assert.deepEqual(b, { symbol: 'ETHUSDT', time: t, pnl: 2 });
+  assert.deepEqual([a.dir, a.qty, a.entry, a.exit, a.pnl, a.fee], [1, 2, 100, 111, 1, 21]); assert.deepEqual(b, { symbol: 'ETHUSDT', time: t, pnl: 2 });
   assert.equal(withPrices([{ symbol: 'BTCUSDT', time: t, pnl: 1 }], [f('BUY', 1, 90, 10)])[0].entry, 100);
 });

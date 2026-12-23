@@ -39,3 +39,26 @@ test('risk: cannot check → fail closed', async () => {
   const r = await riskGate(entry, cfg(), { income: async () => { throw new Error('down'); }, balances: async () => [] }, { now: NOW });
   assert.equal(r[0], 503);
 });
+
+test('income: reads past the first 1000 rows, so the newest trades are never cut off', async () => {
+  const { createClient } = require('../lib/binance');
+  const all = Array.from({ length: 2500 }, (_, i) => ({ symbol: 'BTCUSDT', incomeType: 'COMMISSION', asset: 'USDT', income: '-1', time: 1000 + Math.floor(i / 7), tranId: i, tradeId: String(i) }));
+  let calls = 0;
+  const f = async url => { const u = new URL(url), from = +u.searchParams.get('startTime'); calls++;
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => all.filter(r => r.time >= from).slice(0, 1000), text: async () => JSON.stringify(all.filter(r => r.time >= from).slice(0, 1000)) }; };
+  const rows = await createClient({ base: 'https://x.test', key: 'k', secret: 's' }, f).income(1000);
+  assert.equal(rows.length, 2500); assert.equal(rows[rows.length - 1].tranId, 2499); assert.equal(calls, 3);
+});
+
+test('a fresh close counts from its fills when the income list is late, and is never counted twice', () => {
+  const { withFills, closedFromIncome, withPrices } = require('../lib/risk'), t = 6e4 * 50;
+  const fill = (id, time, side, price, realizedPnl, commission) => ({ id, symbol: 'ETHUSDT', time, side, qty: '2', price: String(price), realizedPnl: String(realizedPnl), commission: String(commission), commissionAsset: 'USDT' });
+  const fills = [fill(1, t, 'SELL', 1500, 0, 1.5), fill(2, t + 36e4, 'BUY', 1490, 20, 1.49)];
+  const inc = (incomeType, income, f) => ({ symbol: 'ETHUSDT', incomeType, income: String(income), asset: 'USDT', time: f.time, tradeId: String(f.id) });
+  const full = [inc('COMMISSION', -1.5, fills[0]), inc('REALIZED_PNL', 20, fills[1]), inc('COMMISSION', -1.49, fills[1])];
+  for (const rows of [null, full.slice(0, 1), full, full.map(({ tradeId, ...r }) => r)]) {
+    const c = withPrices(closedFromIncome(withFills(rows, fills)), fills);
+    assert.deepEqual(c.map(x => [x.dir, x.entry, x.exit, x.pnl]), [[-1, 1500, 1490, 17.01]]);
+  }
+  assert.equal(closedFromIncome(withFills(null, fills, t + 1))[0].pnl, 18.51);
+});

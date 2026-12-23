@@ -24,7 +24,7 @@ const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
 const { notify } = require('../lib/notify');
 const order = require('./order');
-const { riskGate } = require('../lib/risk');
+const { riskGate, withFills, closedFromIncome, withPrices } = require('../lib/risk');
 const { redeem } = require('../lib/ticket');
 const botspot = require('../lib/botspot');
 
@@ -123,7 +123,9 @@ async function handler(req, res, deps = {}) {
       return send(res, code, out);
     }
     if (ticket && sig.action === 'check') {
-      const [bal, mode, pos, algos] = await Promise.all([client.balances(), client.positionMode(), client.positions(), client.openAlgos ? client.openAlgos().catch(() => []) : []]);
+      const since = Date.now() - 7 * 864e5;
+      const [bal, mode, pos, algos, income, fills] = await Promise.all([client.balances(), client.positionMode(), client.positions(), client.openAlgos ? client.openAlgos().catch(() => []) : [],
+        sig.closed && client.income ? client.income(since).catch(() => null) : null, sig.closed && client.userTrades ? Promise.all(cfg.symbols.map(s => client.userTrades(s).catch(() => []))) : []]);
       const settings = {}, open = []; // per coin: the leverage and margin mode set on Binance now, and what is open
       for (const p of pos || []) {
         if (!cfg.symbols.includes(p.symbol) || (p.positionSide || 'BOTH') !== 'BOTH') continue;
@@ -131,7 +133,9 @@ async function handler(req, res, deps = {}) {
         if (+p.positionAmt) open.push({ symbol: p.symbol, amt: +p.positionAmt, entry: +p.entryPrice, pnl: +p.unRealizedProfit || 0, stops: (Array.isArray(algos) ? algos : algos.orders || []).filter(a => a.symbol === p.symbol).map(a => [a.orderType || a.type, +a.triggerPrice]) });
       }
       const u = (bal || []).find(b => b.asset === 'USDT') || {};
-      return send(res, 200, { ok: true, testnet: cfg.testnet, dryRun: cfg.signal.dryRun, wallet: +u.balance || 0, available: +u.availableBalance || 0, oneWay: !mode.dualSidePosition, settings, open });
+      return send(res, 200, { ok: true, testnet: cfg.testnet, dryRun: cfg.signal.dryRun, wallet: +u.balance || 0, available: +u.availableBalance || 0, oneWay: !mode.dualSidePosition, settings, open,
+        // {closed: true}: the closed trades the app shows, and how many rows Binance gave for them
+        ...(sig.closed ? { closed: withPrices(closedFromIncome(withFills(income, fills.flat(), since)), fills.flat()).slice(0, 50), rows: { income: income && income.length, fills: fills.map(f => f.length) } } : {}) });
     }
     const t = await translate(sig, cfg, client);
     if (t.error) { await say(`Rejected: ${t.error}`); return send(res, 400, { error: t.error, testnet: cfg.testnet }); }

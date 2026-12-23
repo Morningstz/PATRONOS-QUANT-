@@ -6,7 +6,7 @@ const { send } = require('../lib/http');
 const { allowed } = require('../lib/auth');
 const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
-const { pnlFrom, windowStarts, closedFromIncome, withPrices } = require('../lib/risk');
+const { pnlFrom, windowStarts, closedFromIncome, withPrices, withFills } = require('../lib/risk');
 const { positionsFrom, closedWeek } = require('../lib/botspot');
 
 async function handler(req, res, deps = {}) {
@@ -49,8 +49,9 @@ async function handler(req, res, deps = {}) {
       bx.income ? bx.income(Math.min(starts.week, last7)).catch(() => null) : null,
       bx.userTrades ? Promise.all(cfg.symbols.map(s => bx.userTrades(s).catch(() => []))) : [],
     ]);
-    const pnl = income ? pnlFrom(income, starts) : null;
-    const closed = withPrices(closedFromIncome(income), fills.flat()).slice(0, 50); // last 7 days, after fees
+    const all = withFills(income, fills.flat(), Math.min(starts.week, last7));
+    const pnl = income ? pnlFrom(all, starts) : null;
+    const closed = withPrices(closedFromIncome(all), fills.flat()).slice(0, 50); // last 7 days, after fees
     const open = (pos || []).filter(p => +p.positionAmt);
     const accPos = sym => ((acc && acc.positions) || []).find(x => x.symbol === sym && (x.positionSide || 'BOTH') === 'BOTH') || {};
     // Margin ratio the way Binance shows it: maintenance margin / margin balance.
