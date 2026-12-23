@@ -806,6 +806,8 @@ label.set-r,button.set-r{cursor:pointer}
 .th-bx{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:10px 2px}
 .th-bx .th-t{text-align:left}
 #pNav:not(.nav-demo) .nav-bx,.nav-demo .nav-sim{display:none!important}
+.th-bx .th-px{grid-column:1}.th-bx .th-t{text-align:right}
+#dlgRes [hidden]{display:none!important}
 </style><!--/ob:css-->
 <!--sb:css--><style id="sbCss">
 /* Strategy builder dialog (#dlgSB), Patronos amber/black palette via the desk's variables */
@@ -3946,7 +3948,9 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="dlgRes" class="wide"><
   <div class="act" style="justify-content:space-between"><span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="resCsv">Export CSV</button><button type="button" class="btn" id="resJson">Backup (JSON)</button><button type="button" class="btn" id="resImp">Restore backup</button><button type="button" class="btn" id="resClr">Reset this record</button></span><button class="btn amber" value="ok">Close</button></div>
 </form></dialog>`);
 const RES={acct:null,src:'live',per:0};
-function resRows(){ const a=RES.acct||acctNow(), from=RES.per?Date.now()-RES.per*864e5:0; return REC[a].filter(r=>r.strat!=='Quant sleeve'&&(RES.src==='all'||r.src==='live')&&r.t>=from); }
+/* Connected Binance account: its own closed trades, the same list as Trade history. null = not connected, use the desk's record. */
+const resBx=a=>a==='real'&&window.__demoClosed?window.__demoClosed():null;
+function resRows(){ const a=RES.acct||acctNow(), from=RES.per?Date.now()-RES.per*864e5:0, B=resBx(a); if(B) return B.filter(r=>r.t>=from).map(r=>({...r,strat:r.mk==='spot'?'Binance Spot':'Binance Futures',src:'live',R:null,why:''})); return REC[a].filter(r=>r.strat!=='Quant sleeve'&&(RES.src==='all'||r.src==='live')&&r.t>=from); }
 function resStats(list){ const n=list.length, w=list.filter(r=>r.pnl>0), l=list.filter(r=>r.pnl<=0), gw=w.reduce((s,r)=>s+r.pnl,0), gl=-l.reduce((s,r)=>s+r.pnl,0), net=gw-gl;
   const rs=list.filter(r=>r.R!=null), avgR=rs.length?rs.reduce((s,r)=>s+r.R,0)/rs.length:null;
   let cum=0, pk=0, dd=0; [...list].reverse().forEach(r=>{ cum+=r.pnl; pk=Math.max(pk,cum); dd=Math.max(dd,pk-cum); });
@@ -3964,9 +3968,9 @@ function resRender(){ const a=RES.acct||acctNow(); segSet('#resAcct','a',a); $('
   $('#resEq').innerHTML=pts.length>1?`<line x1="0" x2="600" y1="${z}" y2="${z}" stroke="var(--rule)" stroke-dasharray="4 4"/><polyline points="${xy}" fill="none" stroke="${pts[pts.length-1]>=0?'var(--up)':'var(--down)'}" stroke-width="2" vector-effect="non-scaling-stroke"/>`:'<text x="300" y="64" text-anchor="middle" font-size="13" fill="var(--muted)">No closed trades yet for this filter.</text>';
   const groups={}; list.forEach(r=>(groups[r.strat]=groups[r.strat]||[]).push(r));
   $('#resTbl tbody').innerHTML=Object.entries(groups).sort((x,y)=>y[1].length-x[1].length).map(([k,v])=>{ const s=resStats(v); return `<tr style="border-top:1px solid var(--rule)"><td><b>${esc(k)}</b></td><td class="r">${s.n}</td><td class="r">${s.wr.toFixed(1)}%</td><td class="r" style="color:${s.net>=0?'var(--up)':'var(--down)'}">${sgn(s.net)}</td><td class="r">${s.avgR==null?'—':(s.avgR>=0?'+':'')+s.avgR.toFixed(2)+'R'}</td><td class="r">${s.pf==null?'—':s.pf===Infinity?'∞':s.pf.toFixed(2)}</td><td class="r">${usd(s.dd)}</td><td><b style="color:${s.verdict[2]}">${s.verdict[0]}</b> <span class="cap">${s.verdict[1]}</span></td></tr>`; }).join('')||'<tr><td colspan="8" class="cap" style="padding:10px 0">Nothing yet. Let the bot trade on paper, or place paper orders in the Trade panel; closed trades show up here.</td></tr>';
-  $('#resLast tbody').innerHTML=list.slice(0,100).map(r=>`<tr style="border-top:1px solid var(--rule)"><td>${new Date(r.t).toLocaleString()}</td><td>${esc(r.strat)}</td><td><b>${esc(r.sym)}</b> ${r.dir>0?'Long':'Short'}</td><td class="r">${pfmt(r.entry)} → ${pfmt(r.exit)}</td><td class="r" style="color:${r.pnl>=0?'var(--up)':'var(--down)'}">${sgn(r.pnl)}${r.R!=null?` · ${r.R>=0?'+':''}${r.R.toFixed(2)}R`:''}</td><td class="cap">${esc(r.why||'')}${r.src!=='live'?' · '+esc(r.src):''}</td><td>${(SHOTS[recId(r)]||(M[r.sym]&&r.entry&&r.exit))?`<button type="button" class="chip-s" data-shot="${esc(recId(r))}">Chart</button>`:''}</td></tr>`).join(''); }
-function resOpen(){ SHOTS=store.get(SHOT_KEY,{}); RES.acct=acctNow(); resRender(); $('#resShot').hidden=true; $('#dlgRes').showModal(); }
-$('#resLast').addEventListener('click',e=>{ const b=e.target.closest('[data-shot]'); if(!b) return; const a=RES.acct||acctNow(), r=REC[a].find(x=>recId(x)===b.dataset.shot), sh=SHOTS[b.dataset.shot]||(r&&shotMake(r)); if(!sh){ toast('The candles for this older trade are no longer loaded, so no chart is available.'); return; }
+  $('#resLast tbody').innerHTML=list.slice(0,100).map(r=>`<tr style="border-top:1px solid var(--rule)"><td>${new Date(r.t).toLocaleString()}</td><td>${esc(r.strat)}</td><td><b>${esc(r.sym)}</b> ${r.dir?r.dir>0?'Long':'Short':''}</td><td class="r">${r.entry&&r.exit?`${pfmt(r.entry)} → ${pfmt(r.exit)}`:'—'}</td><td class="r" style="color:${r.pnl>=0?'var(--up)':'var(--down)'}">${sgn(r.pnl)}${r.R!=null?` · ${r.R>=0?'+':''}${r.R.toFixed(2)}R`:''}</td><td class="cap">${esc(r.why||'')}${r.src!=='live'?' · '+esc(r.src):''}</td><td>${(SHOTS[recId(r)]||(M[r.sym]&&r.entry&&r.exit))?`<button type="button" class="chip-s" data-shot="${esc(recId(r))}">Chart</button>`:''}</td></tr>`).join(''); }
+function resOpen(){ SHOTS=store.get(SHOT_KEY,{}); RES.acct=resBx('real')?'real':acctNow(); resRender(); $('#resShot').hidden=true; $('#dlgRes').showModal(); }
+$('#resLast').addEventListener('click',e=>{ const b=e.target.closest('[data-shot]'); if(!b) return; const a=RES.acct||acctNow(), r=resRows().find(x=>recId(x)===b.dataset.shot)||REC[a].find(x=>recId(x)===b.dataset.shot), sh=SHOTS[b.dataset.shot]||(r&&shotMake(r)); if(!sh){ toast('The candles for this older trade are no longer loaded, so no chart is available.'); return; }
   const box=$('#resShot'); box.hidden=false; box.dataset.id=b.dataset.shot; requestAnimationFrame(()=>{ shotDraw($('#resShotCv'),sh,r); box.scrollIntoView({block:'nearest',behavior:'smooth'}); }); });
 $('#resShotX').onclick=()=>{ $('#resShot').hidden=true; };
 $('#resShotPng').onclick=()=>{ const cv=$('#resShotCv'), a=document.createElement('a'); a.href=cv.toDataURL('image/png'); a.download=`patronos-trade-${($('#resShot').dataset.id||'').replace(/[^0-9A-Za-z]+/g,'-')}.png`; a.click(); };
@@ -4794,20 +4798,23 @@ async function raPoll(){ if(acctNow()!=='real'||!onHost()||RA.busy||document.hid
   catch(e){ RA.err='Server unreachable'; } finally{ RA.busy=false; } }
 setInterval(raPoll,10000); setTimeout(raPoll,2500);
 /* Results (Real): add Binance's own realized P&L next to the desk's record. */
-if(typeof resRender==='function'){ const rr0=resRender; resRender=function(){ rr0.apply(this,arguments); try{ const a=(typeof RES!=='undefined'&&RES.acct)||acctNow(), d=RA.data, el=q('#resSub');
-  if(a==='real'&&el&&d&&d.pnl) el.textContent+=` Binance realized P&L (fees and funding included): today ${sgn(d.pnl.today)}, this week ${sgn(d.pnl.week)}.`; }catch(e){} }; }
+if(typeof resRender==='function'){ const rr0=resRender; resRender=function(){ rr0.apply(this,arguments); try{ const T=(id,en)=>window.__obT?window.__obT(id,en):en, B=window.__demoClosed?window.__demoClosed():null, a=RES.acct||acctNow(), d=RA.data, el=q('#resSub'), on=!!B&&a==='real', seg=k=>q(`#resAcct [data-a=${k}]`);
+  seg('paper').textContent=B?T('Simulasi','Simulation'):'Paper'; seg('real').textContent=B?(window.__bxLive?'Binance':'Binance Demo'):'Real'; q('#resSrc').hidden=on; q('#resClr').hidden=on;
+  if(on) el.textContent=T('Trade yang sudah ditutup di Binance, Futures dan Spot, sesudah biaya. Sama dengan Trade history.','Closed trades on Binance, Futures and Spot, after fees. The same list as Trade history.');
+  else if(B) el.textContent=T('Trade latihan di dalam Patronos, bukan di Binance.','Practice trades inside Patronos, not on Binance.');
+  else if(a==='real'&&d&&d.pnl) el.textContent+=` Binance realized P&L (fees and funding included): today ${sgn(d.pnl.today)}, this week ${sgn(d.pnl.week)}.`; }catch(e){} }; }
 /* Signed in with Binance Demo connected: NAV and the header show that account (Futures + Spot) in Paper and Real mode alike, and the
    P&L is the same 7 days as Trade history, so the two always agree. */
 const T=(id,en)=>window.__obT?window.__obT(id,en):en, demo=()=>window.__demoNav?window.__demoNav():null, kv=document.createElement('div'); kv.className='kv nav-bx'; { const k0=q('#pNav .kv'); if(k0){ k0.classList.add('nav-sim'); k0.after(kv); } }
-function navPaint(x){ const put=(e,t)=>{ e=q(e); if(e&&e.textContent!==t) e.textContent=t; }, wk=x.closed.filter(c=>c.t>Date.now()-7*864e5), sum=f=>wk.filter(f).reduce((a,c)=>a+c.pnl,0), all=sum(()=>1), won=wk.filter(c=>c.pnl>0).length, today=x.pnl?x.pnl.today:null, b=q('#pnlBig');
-  put('#pNav>header .cap','Binance Demo'); put('#hEq',usd(x.total,0)); put('#hDay',today==null?'—':sgn(today,0)); q('#hDay').className=today==null?'':cls(today);
+function navPaint(x){ const put=(e,t)=>{ e=q(e); if(e&&e.textContent!==t) e.textContent=t; }, wk=x.closed.filter(c=>c.t>Date.now()-7*864e5), sum=f=>wk.filter(f).reduce((a,c)=>a+c.pnl,0), all=sum(()=>1), won=wk.filter(c=>c.pnl>0).length, day=x.today, today=x.pnl?x.pnl.today:null, b=q('#pnlBig');
+  put('#pNav>header .cap','Binance Demo'); put('#hEq',usd(x.total,0)); put('#hDay',sgn(day)); q('#hDay').className=cls(day); put('#hWin',wk.length?(won/wk.length*100).toFixed(0)+'%':'—'); put('#pPos>header .cap',T('Angka langsung dari Binance, sesudah biaya','Numbers straight from Binance, after fees'));
   if(b.previousElementSibling.textContent!==T('Untung/rugi 7 hari','P&L, last 7 days')) b.previousElementSibling.textContent=T('Untung/rugi 7 hari','P&L, last 7 days'); put('#pnlBig',sgn(all)); b.className='big '+cls(all);
   const h=[['Futures',sgn(sum(c=>c.mk==='futures')),cls(sum(c=>c.mk==='futures'))],['Spot',sgn(sum(c=>c.mk==='spot')),cls(sum(c=>c.mk==='spot'))],[T('Untung / rugi','Won / lost'),`${won} / ${wk.length-won}`,'']].map(([k,v,c])=>`<div><span>${k}</span><b class="${c}">${v}</b></div>`).join(''); if(kv._h!==h){ kv._h=h; kv.innerHTML=h; }
   put('#wRisk',typeof sizeLine==='function'?sizeLine(x.fut):'—'); const lim=x.lim||S.daily, day0=x.wallet-(today||0), l=today<0&&day0>0?-today/day0*100:0;
-  put('#wDD',`${l.toFixed(2)}% ${T('dari','of')} ${lim}%`); q('#ddBar').style.width=Math.min(100,lim?l/lim*100:0)+'%'; put('#killTxt',x.kill?'Kill switch on (server)':`${sgn(today||0,0)} · limit −${usd(day0*lim/100,0)}`);
+  put('#wDD',`${l.toFixed(2)}% ${T('dari','of')} ${lim}%`); q('#ddBar').style.width=Math.min(100,lim?l/lim*100:0)+'%'; put('#killTxt',x.kill?'Kill switch on (server)':`Futures ${sgn(today||0,0)} · limit −${usd(day0*lim/100,0)}`);
   put('#wOpenRisk',x.open?`${x.open} ${T('posisi terbuka','open positions')}`:T('Tidak ada posisi','None open')); }
 function raPaint(){ const x=demo(); q('#pNav').classList.toggle('nav-demo',!!x); const real=acctNow()==='real', cap=q('#pNav>header .cap'), big=q('#pnlBig'), lbl=big&&big.previousElementSibling;
-  const pc=q('#pPos>header .cap'); if(pc) pc.textContent=real?'Desk prices of the trades it mirrors · exact Binance numbers are in Trade':'Manual override is always available';
+  const pc=q('#pPos>header .cap'); if(pc&&!x) pc.textContent=real?'Desk prices of the trades it mirrors · exact Binance numbers are in Trade':'Manual override is always available';
   if(x) return navPaint(x);
   if(!real){ if(cap) cap.textContent='Paper account'; if(lbl) lbl.textContent='All-time P&L'; return; }
   const d=RA.data; if(cap) cap.textContent=d?`Binance ${d.mkt==='spot'?'Spot (USDT)':'Futures'}${d.testnet?' · demo':' · real money'}`:'Real account · connecting';
@@ -4825,7 +4832,7 @@ function raPaint(){ const x=demo(); q('#pNav').classList.toggle('nav-demo',!!x);
   const n=(d.positions||[]).length; q('#wOpenRisk').textContent=n?`${n} open on Binance`:'None open'; }
 /* The desk repaints these every 300 ms from the paper simulation; repaint right after it (before the browser draws) in Real mode. */
 { let painting=false; const mo=new MutationObserver(()=>{ if(painting||(acctNow()!=='real'&&!demo())) return; painting=true; try{ raPaint(); }catch(e){} mo.takeRecords(); painting=false; });
-  ['#hEq','#hDay','#pnlBig','#wRisk','#killTxt','#wDD','#wOpenRisk','#wPer'].forEach(k=>{ const e=q(k); if(e) mo.observe(e,{childList:true,characterData:true,subtree:true}); });
+  ['#hEq','#hDay','#hWin','#pnlBig','#wRisk','#killTxt','#wDD','#wOpenRisk','#wPer'].forEach(k=>{ const e=q(k); if(e) mo.observe(e,{childList:true,characterData:true,subtree:true}); });
   setInterval(()=>{ painting=true; try{ raPaint(); }catch(e){} mo.takeRecords(); painting=false; },1000); }
 })();
 
@@ -5044,7 +5051,7 @@ function paint(){ const B=bx(), all=rows(), A=OBA.get()||{}, f=B?H.bf:H.f, pick=
   const wk=list.filter(r=>r.t>Date.now()-7*864e5), fl=wk.filter(flat).length, w=wk.filter(r=>!flat(r)&&r.pnl>0).length, net=wk.reduce((s,r)=>s+r.pnl,0);
   const tabs=B?{bx:T('Semua','All'),futures:'Futures',spot:'Spot',sim:T('Simulasi','Simulation')}:null, name={all:T('Semua','All'),server:T('Bot server','Server bot'),app:T('Bot aplikasi','In-app bot'),manual:'Manual'};
   let last='', out=''; list.slice(0,H.n).forEach(r=>{ const d=day(r.t); if(d!==last){ out+=`<h4 class="th-day">${esc(d)}</h4>`; last=d; }
-    if(r.mk){ out+=`<article class="th-row th-bx"><span class="th-l"><b>${esc(r.sym)}</b> <i class="th-src">${r.mk==='spot'?'Spot':'Futures'}</i></span><b class="th-pl ${r.pnl>=0?'up':'down'}">${sgn(r.pnl)}</b><span class="th-t">${hm(r.t)}</span></article>`; return; }
+    if(r.mk){ out+=`<article class="th-row th-bx"><span class="th-l"><b>${esc(r.sym)}</b> ${r.dir&&r.mk!=='spot'?`<i class="${r.dir>0?'up':'down'}">${r.dir>0?'Long':'Short'}</i> `:''}<i class="th-src">${r.mk==='spot'?'Spot':'Futures'}</i></span><b class="th-pl ${r.pnl>=0?'up':'down'}">${sgn(r.pnl)}</b><span class="th-px">${r.entry?`${pfmt(r.entry)} → ${pfmt(r.exit)}`:''}</span><span class="th-t">${hm(r.t)}</span></article>`; return; }
     const id=idOf(r), f=flat(r), c=f?'mut':r.pnl>=0?'up':'down';
     out+=`<article class="th-row"><button type="button" class="th-main" data-th="${esc(id)}" aria-expanded="${H.open===id}">
       <span class="th-l"><b>${esc(r.sym)}</b> <i class="${r.dir>0?'up':'down'}">${r.dir>0?'Long':'Short'}</i> <i class="th-src">${name[kind(r)]}</i></span><b class="th-pl ${c}">${sgn(r.pnl)}</b>
@@ -5053,7 +5060,7 @@ function paint(){ const B=bx(), all=rows(), A=OBA.get()||{}, f=B?H.bf:H.f, pick=
   const needIn=onHost()&&!A.user&&(f==='all'||f==='server');
   box.innerHTML=`<div class="th-hd"><h3>${T('Riwayat trade','Trade history')}</h3><span class="cap">${wk.length?`${T('7 hari','7 days')}: ${wk.length} ${T('trade',wk.length===1?'trade':'trades')} · ${w} ${T('untung','won')} · ${wk.length-w-fl} ${T('rugi','lost')}${fl?` · ${fl} ${T('impas','break-even')}`:''} · <b class="${net>=0?'up':'down'}">${sgn(net)}</b>`:T('Belum ada trade 7 hari ini','No trades in the last 7 days')}</span></div>
     <div class="th-f" role="group" aria-label="${T('Pilih sumber trade','Choose the trade source')}">${Object.entries(tabs||name).map(([k,n])=>`<button type="button" class="chip-s" data-thf="${k}" aria-pressed="${f===k}">${n} ${cnt(k)}</button>`).join('')}</div>
-    ${B&&list.length?`<p class="cap">${f==='sim'?T('Trade latihan di dalam Patronos, bukan di Binance.','Practice trades inside Patronos, not on Binance.'):f==='spot'?T('Dari Binance, sebelum biaya.','From Binance, before fees.'):f==='futures'?T('Dari Binance, sudah termasuk biaya.','From Binance, after fees.'):T('Dari Binance. Futures sudah termasuk biaya, Spot sebelum biaya.','From Binance. Futures after fees, Spot before fees.')}</p>`:''}
+    ${B&&list.length?`<p class="cap">${f==='sim'?T('Trade latihan di dalam Patronos, bukan di Binance.','Practice trades inside Patronos, not on Binance.'):T('Dari Binance, sesudah biaya.','From Binance, after fees.')}</p>`:''}
     ${needIn?`<p class="th-in"><span>${T('Masuk akun untuk melihat trade bot server.','Sign in to see the server bot\'s trades.')}</span><button type="button" class="btn amber" data-thin>${T('Masuk akun','Sign in')}</button></p>`:''}
     ${out||`<p class="cap th-none">${T('Belum ada trade yang selesai. Trade muncul di sini setelah posisinya ditutup.','No finished trades yet. A trade shows up here once its position closes.')}</p>`}
     ${list.length>H.n?`<button type="button" class="btn th-more" data-thm>${T(`Lihat ${Math.min(20,list.length-H.n)} trade lagi`,`Show ${Math.min(20,list.length-H.n)} more`)}</button>`:''}`;
@@ -5084,10 +5091,12 @@ async function load(force){ const A=OBA.get()||{}; if(!onHost()||!A.user||D.busy
   catch(e){ D.err=T('Server tidak menjawab. Dicoba lagi otomatis.','The server did not answer. Trying again automatically.'); } finally{ D.busy=false; paint(); } }
 /* Closed Binance trades for the history list. Kept on this device too, because Binance is only asked about the last 7 days. */
 function keepClosed(){ const key='bxClosed.'+(D.d.testnet?'demo':'live'), had=store.get(key,[])||[], by=new Map(had.map(x=>[x.id,x]));
-  for(const [mk,l] of [['futures',D.d.closed],['spot',D.s&&D.s.closed]]) for(const x of l||[]) by.set(mk+x.symbol+Math.floor(x.time/6e4),{id:mk+x.symbol+Math.floor(x.time/6e4),mk,sym:coin(x.symbol),t:x.time,pnl:x.pnl});
-  D.c=[...by.values()].sort((a,b)=>b.t-a.t).slice(0,300); if(JSON.stringify(D.c)!==JSON.stringify(had)) store.set(key,D.c); }
+  for(const [mk,l] of [['futures',D.d.closed],['spot',D.s&&D.s.closed]]) for(const x of l||[]) by.set(mk+x.symbol+Math.floor(x.time/6e4),{id:mk+x.symbol+Math.floor(x.time/6e4),mk,sym:coin(x.symbol),t:x.time,pnl:x.pnl,...(x.entry?{dir:x.dir,entry:x.entry,exit:x.exit,qty:x.qty}:{})});
+  D.c=[...by.values()].sort((a,b)=>b.t-a.t).slice(0,300); if(JSON.stringify(D.c)!==JSON.stringify(had)){ store.set(key,D.c); const r=document.querySelector('#dlgRes'); if(r&&r.open) resRender(); } }
+/* One definition for every screen: closed trades after fees, today = since midnight on this phone. */
+const sumSince=t=>(D.c||[]).reduce((s,c)=>c.t>=t?s+c.pnl:s,0), midnight=()=>new Date().setHours(0,0,0,0);
 window.__demoNav=()=>{ const A=OBA.get()||{}, d=D.d; if(!A.user||!d||!d.testnet||!D.s) return null; const ps=(d.positions||[]).map(p=>livePos(p,D.px)), s=spotNow(), fut=d.balance.wallet+ps.reduce((a,p)=>a+p.pnl,0);
-  return {closed:D.c||[],pnl:d.pnl,wallet:d.balance.wallet,fut,total:fut+s.balance.wallet+s.bot.reduce((a,p)=>a+p.notional,0),open:ps.length+s.bot.length,lim:d.risk&&d.risk.maxDailyLossPct,kill:!!(d.risk&&d.risk.killSwitch)}; };
+  return {closed:D.c||[],today:sumSince(midnight()),pnl:d.pnl,wallet:d.balance.wallet,fut,total:fut+s.balance.wallet+s.bot.reduce((a,p)=>a+p.notional,0),open:ps.length+s.bot.length,lim:d.risk&&d.risk.maxDailyLossPct,kill:!!(d.risk&&d.risk.killSwitch)}; };
 window.__demoClosed=()=>(OBA.get()||{}).user&&D.d?D.c||[]:null;
 const act=(mk,p)=>`<div class="da-act"><button type="button" class="btn" data-pm="tpsl" data-mk="${mk}" data-sym="${esc(p.symbol)}">${T('Atur TP / SL','Set TP / SL')}</button><button type="button" class="btn warn" data-pm="close" data-mk="${mk}" data-sym="${esc(p.symbol)}">${T('Tutup posisi','Close position')}</button></div>`;
 function posRow(p,d){ const long=p.amt>0, st=(d.stops||[]).filter(s=>s.symbol===p.symbol), sl=st.find(s=>/^STOP/.test(s.type||'')), tp=st.find(s=>/^TAKE/.test(s.type||''));
@@ -5107,10 +5116,10 @@ function paint(){ const A=OBA.get()||{}, d=D.d, live=d&&!d.testnet, name=live?T(
   if(!A.user){ m=`<b>${name}</b><span>${T('Masuk akun untuk melihat saldo','Sign in to see the balance')}</span>`;
     h=`<p class="th-in"><span>${T('Masuk akun untuk melihat saldo dan posisi Binance Demo.','Sign in to see your Binance Demo balance and positions.')}</span><button type="button" class="btn amber" data-dain>${T('Masuk akun','Sign in')}</button></p>`; }
   else if(!d){ const t=D.err||T('Membaca akun dari Binance…','Reading the account from Binance…'); m=`<b>${name}</b><span>${esc(t)}</span>`; h=`<p class="cap">${esc(t)}</p>`; }
-  else { const b=d.balance, ps=(d.positions||[]).map(p=>livePos(p,D.px)), open=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+open, today=d.pnl?d.pnl.today:null;
+  else { const b=d.balance, ps=(d.positions||[]).map(p=>livePos(p,D.px)), open=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+open, sp=spotNow(), today=sumSince(midnight()), wk=sumSince(Date.now()-7*864e5), tot=eq+(sp?sp.balance.wallet+sp.bot.reduce((a,p)=>a+p.notional,0):0);
     m=`<b class="da-nm">${name}</b><span class="da-ln"><em>Futures</em><strong>${usd(eq)}</strong><span>${ps.length?`${ps.length} ${T('posisi terbuka','open')} · <i class="${open>=0?'up':'down'}">${sgn(open)}</i>`:T('Belum ada posisi','No open position')}</span></span>${spotLine()}`;
-    h=`<dl class="da-kv"><div><dt>${T('Saldo','Balance')}</dt><dd>${usd(eq)}</dd></div><div><dt>${T('Bisa dipakai','Available')}</dt><dd>${usd(b.available)}</dd></div><div><dt>${T('Hari ini','Today')}</dt><dd class="${today==null?'':today>=0?'up':'down'}">${today==null?'—':sgn(today)}</dd></div><div><dt>${T('Minggu ini','This week')}</dt><dd class="${!d.pnl?'':d.pnl.week>=0?'up':'down'}">${d.pnl?sgn(d.pnl.week):'—'}</dd></div></dl>
-      ${bulkHtml()}<h4>${T('Futures · posisi terbuka','Futures · open positions')}</h4>${ps.map(p=>posRow(p,d)).join('')||`<p class="cap">${T('Belum ada. Trade bot server berikutnya muncul di sini.','None yet. The server bot\'s next trade shows up here.')}</p>`}
+    h=`<dl class="da-kv"><div><dt>${T('Saldo Futures + Spot','Balance, Futures + Spot')}</dt><dd>${usd(tot)}</dd></div><div><dt>${T('Bisa dipakai','Available')}</dt><dd>${usd(b.available+(sp?sp.balance.available:0))}</dd></div><div><dt>${T('Hari ini','Today')}</dt><dd class="${cls(today)}">${sgn(today)}</dd></div><div><dt>${T('7 hari','7 days')}</dt><dd class="${cls(wk)}">${sgn(wk)}</dd></div></dl>
+      ${bulkHtml()}<h4>Futures · ${T('saldo','balance')} ${usd(eq)} USDT</h4>${ps.map(p=>posRow(p,d)).join('')||`<p class="cap">${T('Belum ada. Trade bot server berikutnya muncul di sini.','None yet. The server bot\'s next trade shows up here.')}</p>`}
       ${spotHtml()}
       ${old||D.err?`<p class="cap down">${esc(D.err||'')} ${T('Data terakhir','Last data')} ${when(D.at)}.</p>`:''}`; }
   h=`<div class="th-hd"><h3>${name}</h3><span class="cap">${d&&!D.err&&!old?`<i class="da-dot"></i>${T('Tersambung, dibaca langsung dari Binance','Connected, read straight from Binance')}`:''}</span></div>${h}`;

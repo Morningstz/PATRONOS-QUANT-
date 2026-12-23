@@ -258,3 +258,5 @@ label.set-r,button.set-r{cursor:pointer}
 .th-bx{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:10px 2px}
 .th-bx .th-t{text-align:left}
 #pNav:not(.nav-demo) .nav-bx,.nav-demo .nav-sim{display:none!important}
+.th-bx .th-px{grid-column:1}.th-bx .th-t{text-align:right}
+#dlgRes [hidden]{display:none!important}
