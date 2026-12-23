@@ -46,8 +46,8 @@ export const DEFAULT_SPEC = {
   mtf: { on: false, ema: 50 },                       // 4h close and 4h EMA slope agree with the trade
   exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0, runner: { on: false, pct: 50 } },
   size: { conf: { on: false, min: 0.5, max: 1.5 } },
-  limits: { losses: 2, trades: 3, dayLossR: 3 },
-  gold: { on: false, marginUsd: 100, lev: 20 },      // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
+  limits: { losses: 2, trades: 3, dayLossR: 3, beFree: false }, // beFree: a break-even exit is a trade, but not one of the losses
+  gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
@@ -75,8 +75,8 @@ export function normSpec(s) {
       be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
       runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
     size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi } },
-    limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50) },
-    gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)) },
+    limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false) },
+    gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
 }
 export function hoursText(s) {
@@ -233,7 +233,7 @@ export function riskDollars(ctx, entry, sl, mult = 1) {
 
 /* ---------- the bot, bar by bar ----------
    cs: closed entry-timeframe candles oldest first; h: closed context candles (ctxTf: 15m for 1m entries, else 1h); st: saved state or null;
-   ctx: {riskUsd | marginUsd+lev, maxRiskUsd, tradesToday:[{t,R}], canOpen, sym}. Returns {st, closed, events}.
+   ctx: {riskUsd | marginUsd+lev, maxRiskUsd, tradesToday:[{t,R,why}], canOpen, sym}. Returns {st, closed, events}.
    events: {k:'order'|'fill'|'partial'|'stop'|'close'|'cancel'|'halt'|'skip', t, ...} for notes, Telegram and Binance. */
 export const SPEC_OPT = { fee: 0.0007, expiry: 20, warm: 140 };
 /* Context (higher) timeframe for an entry timeframe: 1m entries read 15m context (like the desk's 1m · 15m preset), others 1h. */
@@ -251,7 +251,7 @@ export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
     const gross = p.realR + p.size * (px - p.entry) * p.dir / p.R, R = gross - feeP * p.entry / p.R;
     const t = { t: c.t, dir: p.dir, entry: p.entry, exit: px, sl0: p.sl0, tp: p.tp, R: +R.toFixed(4), pnl: +(R * (p.riskUsd || 0)).toFixed(2), why: p.part || p.run ? why + ' (after partial)' : why,
       opened: p.openT, conf: p.conf, mult: p.mult };
-    closed.push(t); history.push({ t: c.t, R }); ev('close', c, { dir: p.dir, px, R: t.R, pnl: t.pnl, why: t.why }); return t; };
+    closed.push(t); history.push({ t: c.t, R, why: t.why }); ev('close', c, { dir: p.dir, px, R: t.R, pnl: t.pnl, why: t.why }); return t; };
   let hi = 0;
   for (let e = opt.warm; e < cs.length; e++) {
     const c = cs[e]; if (c.t <= st.lastT) continue;
@@ -316,7 +316,7 @@ export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
         if (!why && spec.btc.on && ctx.sym !== 'BTC' && ctx.btcH) { const bt = btcTrend(ctx.btcH, c.t); if (bt === -d) why = 'against the BTC trend'; }
         if (!why && reg && !reg.ok) why = reg.why; if (!why && mt && !mt.ok) why = mt.why;
         if (!why && dayR <= -spec.limits.dayLossR) { why = 'daily loss limit'; if (halt !== dk) { halt = dk; ev('halt', c, { why: `Daily loss limit hit (${dayR.toFixed(2)}R). No new trades until tomorrow (New York day).` }); } }
-        if (!why && (td.filter(t => t.R < 0).length >= spec.limits.losses || td.length >= spec.limits.trades)) why = 'daily trade limit';
+        if (!why && (td.filter(t => t.R < 0 && !(spec.limits.beFree && /^Break-even/.test(t.why || ''))).length >= spec.limits.losses || td.length >= spec.limits.trades)) why = 'daily trade limit';
         if (!why && ctx.canOpen === false) why = 'bot paused';
         if (why) { if (events.length < 50) ev('skip', c, { dir: d, why }); }
         else {

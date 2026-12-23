@@ -10,7 +10,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
 import { stepSpec, normSpec, eventText, ctxTf, TF_MS } from './spec.mjs';
-import { stepGold, GOLD } from './gold.mjs';
+import { stepGold, goldRule, GOLD } from './gold.mjs';
 import { sendPush, pushText } from './push.mjs';
 import { reached, flatOn, syncFlat } from './sync.mjs';
 
@@ -106,10 +106,10 @@ Deno.serve(async (req) => {
   for (const cfg of cfgs) {
     const notes: string[] = [];
     try {
-      const { data: tr } = await db.from('bot_trades').select('symbol,closed_at,r,pnl').eq('user_id', cfg.user_id).order('closed_at', { ascending: false }).limit(5000);
+      const { data: tr } = await db.from('bot_trades').select('symbol,closed_at,r,pnl,why').eq('user_id', cfg.user_id).order('closed_at', { ascending: false }).limit(5000);
       const realized = (tr || []).reduce((s, x) => s + Number(x.pnl), 0);
       const equity = Number(cfg.capital) + realized;
-      const history = (tr || []).filter((x) => x.symbol !== GOLD.sym && Date.parse(x.closed_at) > Date.now() - 2 * 864e5).map((x) => ({ t: Date.parse(x.closed_at), R: Number(x.r) }));
+      const history = (tr || []).filter((x) => x.symbol !== GOLD.sym && Date.parse(x.closed_at) > Date.now() - 2 * 864e5).map((x) => ({ t: Date.parse(x.closed_at), R: Number(x.r), why: x.why }));
       const riskUsd = Math.max(0, equity * Number(cfg.risk_pct) / 100);
       const { data: states } = await db.from('bot_state').select('symbol,state').eq('user_id', cfg.user_id);
       const spec = cfg.strategy ? normSpec(cfg.strategy) : null;
@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
         const ctx = { riskUsd, marginUsd: isGold ? spec!.gold.marginUsd : Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * 0.02, tradesToday: history, canOpen: equity > 0, sym: s };
         let closed: any[], st: any, evs: any[] = [], text: string[] = [];
         if (isGold) {
-          const r = stepGold(cs, h, prev, { ...ctx, now: Date.now() }); st = r.st; closed = r.closed; evs = r.events;
+          const r = stepGold(cs, h, prev, { ...ctx, now: Date.now() }, goldRule(spec!.gold.mode)); st = r.st; closed = r.closed; evs = r.events;
           text = evs.map((e: any) => e.k === 'note' ? e.text : `${e.k}${e.why ? ' (' + e.why + ')' : ''}`);
         } else if (spec) {
           // switching engines (or strategies of a different timeframe) starts the coin fresh
@@ -144,13 +144,13 @@ Deno.serve(async (req) => {
         if (closed.length) {
           await db.from('bot_trades').upsert(closed.map((t: any) => ({ user_id: cfg.user_id, symbol: s, dir: t.dir, entry: t.entry, exit: t.exit, r: t.R, pnl: t.pnl, why: t.why, conf: t.conf ?? null, mult: t.mult ?? null,
             opened_at: t.opened ? new Date(t.opened).toISOString() : null, closed_at: new Date(t.t).toISOString() })), { onConflict: 'user_id,symbol,closed_at', ignoreDuplicates: true });
-          if (!isGold) closed.forEach((t: any) => history.push({ t: t.t, R: t.R }));
+          if (!isGold) closed.forEach((t: any) => history.push({ t: t.t, R: t.R, why: t.why }));
         }
         // only events from the last 15 minutes go out (a long gap would otherwise replay old ones)
         let sent = false;
         const fresh = evs.filter((e: any) => e.t > Date.now() - 15 * 6e4);
         for (const e of fresh) {
-          await telegram(cfg.telegram_chat, eventText(e, isGold ? GOLD : spec, mode));
+          await telegram(cfg.telegram_chat, eventText(e, isGold ? goldRule(spec!.gold.mode) : spec, mode));
           const ex: any = {}, b = toEx ? signalFor(e, s, lev, marginType) : null;
           if (b) { // longs also go to spot (buy only); the two orders do not wait for each other
             const { marginUsd, leverage: _l, marginType: _m, ...sp } = b as any; if (marginUsd) sp.sizeUsd = +Math.min(marginUsd * lev, spec?.spotUsd ?? 500).toFixed(2);

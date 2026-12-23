@@ -37,8 +37,8 @@ test('gold: no entry on an old signal, when paused, without a trend, or with too
 });
 test('gold settings: off by default, clamped, and kept by normSpec', async () => {
   const { normSpec } = await import('../bot/spec.mjs');
-  assert.deepEqual(normSpec(null).gold, { on: false, marginUsd: 100, lev: 20 });
-  assert.deepEqual(normSpec({ gold: { on: true, marginUsd: 1, lev: 999 } }).gold, { on: true, marginUsd: 5, lev: 125 });
+  assert.deepEqual(normSpec(null).gold, { on: false, marginUsd: 100, lev: 20, mode: 'swing' });
+  assert.deepEqual(normSpec({ gold: { on: true, marginUsd: 1, lev: 999, mode: 'swing' } }).gold, { on: true, marginUsd: 5, lev: 125, mode: 'swing' });
 });
 test('gold trades on futures only: allowed on the server, refused on spot and left out of the spot history', async () => {
   assert.ok(config({}).symbols.includes('XAUUSDT'));
@@ -52,4 +52,17 @@ test('klines market=futures: live exchange first, then Demo, never spot', async 
   assert.equal(r.statusCode, 200); assert.equal(r.body.source, 'demo-fapi.binance.com'); assert.equal(r.body.candles.length, 1); assert.deepEqual(seen, ['fapi.binance.com', 'demo-fapi.binance.com']);
   const raw = await run('/api/klines?symbol=XAUUSDT&interval=5m&limit=2&endTime=x&market=futures&raw=1', async u => { assert.match(u, /limit=2$/); return { ok: true, json: async () => [row(1), row(2)] }; }); assert.equal(raw.body.length, 2);
   assert.equal((await run('/api/klines?symbol=XAUUSDT&interval=5m&market=futures', async () => ({ ok: false, status: 400 }))).statusCode, 502);
+});
+
+test('gold daily mode: 15m momentum, 1R target, one position at a time, off unless chosen', async () => {
+  const { stepGold, goldRule, GOLD, GOLD_DAILY } = await import('../bot/gold.mjs'), { normSpec } = await import('../bot/spec.mjs');
+  assert.equal(goldRule(normSpec({}).gold.mode), GOLD); assert.equal(goldRule(normSpec({ gold: { mode: 'daily' } }).gold.mode), GOLD_DAILY);
+  const t0 = Date.UTC(2026, 11, 1), m5 = [], h2 = [];
+  for (let i = 0; i < 600; i++) h2.push({ t: t0 - (600 - i) * 72e5, o: 100, h: 101, l: 99, c: 100, v: 1 });
+  let p = 100; for (let i = 0; i < 400; i++) { const o = p; p += 0.1; m5.push({ t: t0 + i * 3e5, o, h: p + 0.3, l: o - 0.3, c: p, v: 1 }); }
+  const ctx = { marginUsd: 100, lev: 20, maxRiskUsd: 200 }, st = { engine: 'gold', lastT: m5[200].t, pos: null };
+  const r = stepGold(m5, h2, st, ctx, GOLD_DAILY), f = r.events.filter(e => e.k === 'fill'); assert.ok(f.length > 1);
+  assert.ok(f.every(e => e.dir === 1 && (e.t + 3e5) % 9e5 === 0 && Math.abs((e.tp - e.px) - (e.px - e.sl)) < 1e-9));
+  assert.ok(r.closed.every(c => c.why === 'Take profit 1R')); assert.ok(Math.abs(f.length - r.closed.length) <= 1);
+  assert.equal(stepGold(m5, h2, st, ctx).closed.length, 0);
 });

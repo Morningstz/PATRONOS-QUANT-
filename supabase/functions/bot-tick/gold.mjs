@@ -9,7 +9,12 @@ import { aggregateTf, emaSeries, riskDollars } from './spec.mjs';
 
 export const GOLD = { sym: 'XAU', name: 'Patronos Gold · 2h breakout, 4h trend', fast: 20, slow: 50, trend: 200, look: 20, atr: 14, stopAtr: 2, rr: 3,
   fee: 0.001, maxCost: 0.35, late: 15 * 6e4 }; // fee: market in and out; skip when fees eat over 35% of the risk; late: never enter on an old signal
-const M5 = 3e5, H2 = 72e5, H4 = 144e5;
+/* The busy rule (strategy.gold.mode 'daily'), for about three trades a day: whenever gold is flat and a 15m candle closes, go the way price has
+   moved over both the last 12 and the last 48 of them. Stop 3 x ATR(14) of the 15m chart, target 1R.
+   It LOST money in the test after costs, like every rule tried at this pace (research/gold-daily-results.md). Only on when the owner asks for it. */
+export const GOLD_DAILY = { ...GOLD, name: 'Patronos Gold · 15m momentum', daily: true, near: 12, far: 48, stopAtr: 3, rr: 1 };
+export const goldRule = mode => (mode === 'daily' ? GOLD_DAILY : GOLD);
+const M5 = 3e5, M15 = 9e5, H2 = 72e5, H4 = 144e5;
 
 /* Wilder ATR for every bar. */
 function atrSeries(cs, n) {
@@ -29,12 +34,21 @@ export function goldSignals(h2, G = GOLD) {
     return d && d === trend ? { dir: d, stop: G.stopAtr * a[j] } : null;
   };
 }
+/* Same shape for the busy rule; m5: closed 5m candles. */
+export function goldDailySignals(m5, G = GOLD_DAILY) {
+  const cs = aggregateTf(m5, M5, M15), a = atrSeries(cs, G.atr), at = new Map(cs.map((c, i) => [c.t + M15, i]));
+  return c => {
+    const i = at.get(c.t + M5); if (i == null || i < G.far) return null;
+    const d = Math.sign(cs[i].c - cs[i - G.near].c);
+    return d && d === Math.sign(cs[i].c - cs[i - G.far].c) ? { dir: d, stop: G.stopAtr * a[i] } : null;
+  };
+}
 /* m5: closed 5m candles, h2: closed 2h candles (oldest first); st: saved state or null; ctx: {marginUsd, lev, maxRiskUsd, canOpen, now?}. */
 export function stepGold(m5, h2, st, ctx = {}, G = GOLD) {
   const closed = [], events = [], note = text => ({ st, closed, events: [{ k: 'note', text }] });
   if (!m5 || !m5.length || !h2 || h2.length < 2 * G.trend + 100) return note('not enough gold candles');
   if (!st || st.engine !== 'gold' || !st.lastT) { st = { engine: 'gold', lastT: m5[m5.length - 1].t, pos: null }; return note('started'); }
-  let pos = st.pos ? { ...st.pos } : null, lastT = st.lastT; const signal = goldSignals(h2, G);
+  let pos = st.pos ? { ...st.pos } : null, lastT = st.lastT; const signal = G.daily ? goldDailySignals(m5, G) : goldSignals(h2, G);
   const ev = (k, c, o) => events.push({ k, t: c.t, sym: G.sym, ...o });
   for (let i = 0; i < m5.length; i++) {
     const c = m5[i]; if (c.t <= lastT) continue; lastT = c.t;
