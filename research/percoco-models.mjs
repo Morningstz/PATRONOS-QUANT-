@@ -81,7 +81,7 @@ function run(S, sg, m, tr, exit, bad) { // S: base candles, sg: orders by time, 
   for (let n = 0; n < sg.length; n++) {
     const g = sg[n], d = g.d, i0 = (g.b + 1) * m + (bad && !g.limit ? 1 : 0); if (i0 < free || i0 >= N) continue;
     let i = i0, e = o[i];
-    if (g.limit) { const nx = n + 1 < sg.length ? (sg[n + 1].b + 1) * m : N, end = Math.min(N, i0 + WAIT * m, nx), want = g.px * (1 - (bad ? d * BAD.thru : 0)); // a newer setup replaces an unfilled order
+    if (g.limit) { const nx = n + 1 < sg.length ? (sg[n + 1].b + 1) * m : N, end = Math.min(N, i0 + (g.wait || WAIT) * m, nx), want = g.px * (1 - (bad ? d * BAD.thru : 0)); // a newer setup replaces an unfilled order
       for (; i < end; i++) if (d > 0 ? l[i] <= want : h[i] >= want) break; if (i >= end) continue; e = d > 0 ? Math.min(o[i], g.px) : Math.max(o[i], g.px); }
     const stop = g.st ? e - d * g.st : g.sl, R = (e - stop) * d; if (!(R > 0) || fee * e / R > MAXC) continue;
     let sl = stop, tp = exit === 'trail' ? null : e + d * 4 * R, left = 1, got = 0, k = i, done = false, be = false;
@@ -119,9 +119,9 @@ function coin(s, base) {
   return { res, T0: S.T0, T1: S.T0 + S.N * S.ms };
 }
 
-export { series, agg, flip, indicators, signals, bigGaps, run };
-if (!isMainThread) parentPort.postMessage(coin(workerData.s, workerData.base));
-else if (process.argv[1] === fileURLToPath(import.meta.url)) {
+export { COINS, FEE, SETS, CTX, MODEL, OWN, series, agg, flip, indicators, signals, bigGaps, run };
+if (!isMainThread && workerData.base) parentPort.postMessage(coin(workerData.s, workerData.base));
+else if (isMainThread && process.argv[1] === fileURLToPath(import.meta.url)) {
   const job = d => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: d }); w.on('message', ok); w.on('error', no); });
   const f = v => (v >= 0 ? '+' : '') + v.toFixed(0), all = {}, span = {};
   for (const base of ['5m', '1m']) for (const r of await Promise.all(COINS.map(s => job({ s, base })))) { span[base] = r; for (const x of r.res) ((all[base] ||= {})[x.id] ||= [[], []])[x.bad].push(...x.ts.map(t => ({ ...t, s: x.s }))); }
