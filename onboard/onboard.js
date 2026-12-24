@@ -29,7 +29,7 @@ const dur=ms=>{ const m=Math.max(0,Math.round(ms/6e4)); return m<60?m+T(' mnt','
 const winText=()=>{ const w=nyWindow(); return w.open?T(`Buka sekarang, tutup ${hm(w.end)}`,`Open now, closes ${hm(w.end)}`):T(`Buka ${hm(w.start)} (${dur(w.start-Date.now())} lagi)`,`Opens ${hm(w.start)} (in ${dur(w.start-Date.now())})`); };
 const winRange=()=>{ const w=nyWindow(); return `${hm(w.start)}–${hm(w.end)} ${tz()}`; };
 
-/* header stat: when the bot can trade (instead of engine latency in Simple view) */
+/* header stat: when the bot can trade */
 const lat=q('#hLat'); if(lat){ lat.closest('.hstat').classList.add('ob-lat');
   lat.closest('.hstat').insertAdjacentHTML('beforebegin','<div class="hstat ob-win" title=""><span id="obWinL"></span><b id="obWin">—</b></div>'); }
 function winTick(){ const w=nyWindow(), el=q('#obWin'); if(!el) return; q('#obWinL').textContent=T('Jam trading bot','Bot trading hours');
