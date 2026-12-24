@@ -47,7 +47,7 @@ export const DEFAULT_SPEC = {
   mtf: { on: false, ema: 50 },                       // 4h close and 4h EMA slope agree with the trade
   exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0, runner: { on: false, pct: 50 } },
   vol: { on: false },                                // 30m breakout only: trade only while volatility is above its norm
-  size: { conf: { on: false, min: 0.5, max: 1.5 } },
+  size: { conf: { on: false, min: 0.5, max: 1.5 }, maxPct: 2 },
   limits: { losses: 2, trades: 3, dayLossR: 3, beFree: false }, // beFree: a break-even exit is a trade, but not one of the losses
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
 };
@@ -77,10 +77,27 @@ export function normSpec(s) {
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
       be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
       runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
-    size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi }, full: bool((s.size || {}).full, false) }, // full (30m breakout only): always margin x leverage, without the 2% cap on the loss at the stop
+    size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi }, full: bool((s.size || {}).full, false), maxPct: num((s.size || {}).maxPct, 2, 0.25, 2) }, // maxPct: most % of the balance lost at the stop (paper capital here, the Futures wallet on Binance); full (30m breakout only): always margin x leverage, without the 2% cap on the loss at the stop
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false) },
     gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
+}
+/* The two ready-made bots behind the buttons in the app: the 30m breakout with the volatility filter, in two trading hours.
+   They set the rule, the hours and the loss cap; coins, margin, leverage, spot, gold and Binance settings stay the user's own. */
+export const PRESETS = {
+  ny: { name: 'Patronos Breakout · New York', hours: 'ny', maxPct: 2 },
+  any: { name: 'Patronos Breakout · 24h', hours: 'any', maxPct: 1 },
+};
+export function applyPreset(s, id) {
+  const P = PRESETS[id]; s = normSpec(s); if (!P) return s;
+  return normSpec({ ...s, name: P.name, entry: { ...s.entry, type: 'breakout30' }, hours: P.hours, side: 'both', vol: { on: true },
+    size: { ...s.size, full: false, maxPct: P.maxPct }, limits: { losses: 20, trades: 50, dayLossR: 50, beFree: true } });
+}
+/* 'ny' | 'any' when the strategy trades exactly like that button, else null. */
+export function presetOf(s) {
+  if (!s) return null; s = normSpec(s);
+  for (const id in PRESETS) { const p = applyPreset(s, id); if (JSON.stringify({ ...p, name: '' }) === JSON.stringify({ ...s, name: '' })) return id; }
+  return null;
 }
 export function hoursText(s) {
   if (s.hours === 'any') return '24h'; if (s.hours === 'ny') return 'NY open only';

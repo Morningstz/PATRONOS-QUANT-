@@ -168,3 +168,9 @@ test('entry: a leftover stop that blocks the margin mode is cleared once', async
   client.cancelAllAlgos = async () => { cleared++; };
   assert.equal((await bot({ ...BUY, marginType: 'CROSSED' }, { env: DEMO, client })).code, 200); assert.equal(cleared, 1);
 });
+test('bot ticket: maxRiskPct lowers the loss at the stop on the real order, and can never raise it', async () => {
+  const lossPct = async maxRiskPct => { const client = mockClient(), r = await bot({ symbol: 'BTC', action: 'buy', sl: 49000, tp: 54000, marginUsd: 1000, leverage: 5, maxRiskPct }, { env: { ...DEMO, MAX_NOTIONAL_USD: '1000000' }, client });
+    assert.equal(r.code, 200, JSON.stringify(r.body)); const wallet = +(await client.balances()).find(b => b.asset === 'USDT').balance; return client.calls.find(c => c[0] === 'market')[3] * 1000 / wallet * 100; };
+  const one = await lossPct(1), two = await lossPct(2), none = await lossPct(undefined), five = await lossPct(5);
+  assert.ok(one > 0.8 && one <= 1, String(one)); assert.ok(two > 1.8 && two <= 2, String(two)); assert.equal(none, two); assert.equal(five, two);
+});

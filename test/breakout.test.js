@@ -37,3 +37,12 @@ test('30m breakout: New York open only means entries 9:30 to 11:00 New York, Mon
   assert.deepEqual([[13, 0], [13, 30], [15, 0], [15, 30]].map(([h, m]) => go(2026, 7, 22, h, m)), [false, true, true, false]); // summer: 13:30 UTC
   assert.equal(go(2026, 12, 26, 15, 0), false); assert.equal(go(2026, 12, 27, 15, 0), false); // weekend
 });
+test('the two ready-made bots: rule, hours and loss cap, with the user\'s own settings kept', async () => {
+  const { applyPreset, presetOf, normSpec } = await import('../bot/spec.mjs');
+  const mine = { entry: { type: 'breakout30' }, hours: 'any', spot: false, spotUsd: 300, fut: { margin: 'CROSSED' }, coins: ['BTC', 'ETH'], size: { full: true } };
+  assert.equal(presetOf(mine), null); assert.equal(presetOf(null), null); assert.equal(normSpec(mine).size.maxPct, 2); assert.equal(normSpec({ size: { maxPct: 9 } }).size.maxPct, 2);
+  const a = applyPreset(mine, 'ny'), b = applyPreset(a, 'any');
+  assert.deepEqual([a.hours, a.size.maxPct, a.vol.on, a.size.full], ['ny', 2, true, false]); assert.deepEqual([b.hours, b.size.maxPct, b.vol.on], ['any', 1, true]);
+  for (const s of [a, b]) { assert.equal(s.spot, false); assert.equal(s.spotUsd, 300); assert.equal(s.fut.margin, 'CROSSED'); assert.deepEqual(s.coins, ['BTC', 'ETH']); }
+  assert.equal(presetOf(a), 'ny'); assert.equal(presetOf(JSON.parse(JSON.stringify(b))), 'any'); assert.equal(presetOf({ ...b, vol: { on: false } }), null);
+});

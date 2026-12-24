@@ -72,9 +72,9 @@ async function phones(db: any, user: string, ev: any, ex: any) {
   return out;
 }
 /* One bot event -> the matching /api/signal call. */
-function signalFor(ev: any, sym: string, lev: number, marginType: string) {
+function signalFor(ev: any, sym: string, lev: number, marginType: string, maxRiskPct: number) {
   if (ev.k === 'fill') { const dist = Math.abs(ev.px - ev.sl) / ev.px; if (!(dist > 0)) return null;
-    return { symbol: sym, action: ev.dir > 0 ? 'buy' : 'sell', sl: ev.sl, tp: ev.tp ?? undefined, marginUsd: +(ev.riskUsd / dist / lev).toFixed(4), leverage: lev, marginType, id: `bot-${sym}-${ev.t}` }; }
+    return { symbol: sym, action: ev.dir > 0 ? 'buy' : 'sell', sl: ev.sl, tp: ev.tp ?? undefined, marginUsd: +(ev.riskUsd / dist / lev).toFixed(4), leverage: lev, marginType, maxRiskPct, id: `bot-${sym}-${ev.t}` }; }
   if (ev.k === 'partial') return { symbol: sym, action: 'reduce', pct: ev.pct, id: `bot-${sym}-${ev.t}-tp1` };
   if (ev.k === 'stop') return { symbol: sym, action: 'move_stop', sl: ev.sl, id: `bot-${sym}-${ev.t}-sl` };
   if (ev.k === 'close') return { symbol: sym, action: 'close', id: `bot-${sym}-${ev.t}-close` };
@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
         if (!Array.isArray(cs) || !Array.isArray(h)) { notes.push(`${s}: ${(cs as any)?.err || (h as any)?.err || 'no data'}`); continue; }
         const lev = isGold ? spec!.gold.lev : set[`${s}USDT`]?.leverage || Number(cfg.leverage) || 5, marginType = set[`${s}USDT`]?.marginType || spec?.fut.margin || 'ISOLATED';
         let prev = states?.find((x) => x.symbol === s)?.state || null;
-        const ctx = { riskUsd, marginUsd: isGold ? spec!.gold.marginUsd : Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * 0.02, tradesToday: history, canOpen: equity > 0, sym: s };
+        const ctx = { riskUsd, marginUsd: isGold ? spec!.gold.marginUsd : Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * (isGold || !spec ? 2 : spec.size.maxPct) / 100, tradesToday: history, canOpen: equity > 0, sym: s };
         let closed: any[], st: any, evs: any[] = [], text: string[] = [];
         if (isGold) {
           const r = stepGold(cs, h, prev, { ...ctx, now: Date.now() }, goldRule(spec!.gold.mode)); st = r.st; closed = r.closed; evs = r.events;
@@ -151,7 +151,7 @@ Deno.serve(async (req) => {
         const fresh = evs.filter((e: any) => e.t > Date.now() - 15 * 6e4);
         for (const e of fresh) {
           await telegram(cfg.telegram_chat, eventText(e, isGold ? goldRule(spec!.gold.mode) : spec, mode));
-          const ex: any = {}, b = toEx ? signalFor(e, s, lev, marginType) : null;
+          const ex: any = {}, b = toEx ? signalFor(e, s, lev, marginType, isGold || !spec ? 2 : spec.size.maxPct) : null;
           if (b) { // longs also go to spot (buy only); the two orders do not wait for each other
             const { marginUsd, leverage: _l, marginType: _m, ...sp } = b as any; if (marginUsd) sp.sizeUsd = +Math.min(marginUsd * lev, spec?.spotUsd ?? 500).toFixed(2);
             [ex.fut, ex.spot] = await Promise.all([toBinance(db, cfg.user_id, b), toSpot && !isGold && e.dir > 0 ? toBinance(db, cfg.user_id, { ...sp, market: 'spot', id: b.id + '-spot' }) : '']);

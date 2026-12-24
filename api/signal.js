@@ -6,6 +6,7 @@
        "sl": 61000, "tp": 66000            absolute prices, or
        "slPct": 1.2, "tpPct": 3            percent from the mark price
        "riskPct": 0.5 | "marginUsd": 20 | "sizeUsd": 100 | "quantity": 0.002   (default: SIGNAL_RISK_PCT % risk)
+       "maxRiskPct": 1                    with marginUsd: most % of the wallet lost at the stop (can only lower MAX_RISK_PCT)
        "leverage": 5, "market": "futures"|"spot", "id": "optional alert id for the log" }
    The secret can also come in the x-signal-secret header. It is separate from EXEC_TOKEN because TradingView
    stores the alert text. Same safety rails as /api/order (testnet default, symbol whitelist, notional cap,
@@ -78,7 +79,7 @@ async function translate(sig, cfg, client) {
   if (numOrNull(sig.quantity) > 0) body.quantity = +sig.quantity;
   else if (numOrNull(sig.sizeUsd) > 0) body.quantity = +sig.sizeUsd / mark;
   else if (market === 'spot') return { error: 'Spot signals need quantity or sizeUsd.' };
-  else if (numOrNull(sig.marginUsd) > 0) body.sizing = { mode: 'margin', usd: +sig.marginUsd };
+  else if (numOrNull(sig.marginUsd) > 0) body.sizing = { mode: 'margin', usd: +sig.marginUsd, ...(numOrNull(sig.maxRiskPct) > 0 ? { maxRiskPct: +sig.maxRiskPct } : {}) };
   else if (sl != null) body.sizing = { mode: 'risk', pct: numOrNull(sig.riskPct) > 0 ? +sig.riskPct : cfg.signal.defaultRiskPct };
   else return { error: 'Give a size: riskPct (needs a stop), marginUsd, sizeUsd or quantity.' };
   return { kind: 'entry', body };

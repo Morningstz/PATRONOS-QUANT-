@@ -11,7 +11,7 @@ let SP=load(), LAST=null;
 
 const d=document.createElement('dialog'); d.id='dlgSB'; d.className='wide'; d.setAttribute('aria-labelledby','sbTitle'); document.body.appendChild(d);
 // entry points: top bar + Day Trade rulebook header
-const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv){ const n=SB.normSpec(srv); SP.spot=n.spot; SP.spotUsd=n.spotUsd; SP.fut=n.fut; SP.gold=n.gold; SP.limits=n.limits; } /* these are set in Settings and Bot settings */ render(); d.showModal(); };
+const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv){ const n=SB.normSpec(srv); SP.spot=n.spot; SP.spotUsd=n.spotUsd; SP.fut=n.fut; SP.gold=n.gold; SP.limits=n.limits; SP.size.maxPct=n.size.maxPct; } /* these are set in Settings and Bot settings */ render(); d.showModal(); };
 // after the rest of the desk script (onboarding adds the Account button), whatever the injection order
 setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.top .tools'), b=`<button class="btn" id="sbBtn" title="">${T('Strategi saya','My strategy')}</button>`;
   if(acct) acct.insertAdjacentHTML('beforebegin',b); else if(tools) tools.insertAdjacentHTML('afterbegin',b);
@@ -27,7 +27,7 @@ const B30=s=>s.entry.type==='breakout30';
 function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=A.bot||{};
   d.innerHTML=`<form method="dialog" class="dl sb">
   <div class="ob-hd"><h3 id="sbTitle">${T('Strategi bot saya','My bot strategy')}</h3><input id="sbName" value="${e2(s.name)}" maxlength="60" aria-label="Name" class="sb-name"></div>
-  <p class="cap">${T('Susun strategi dari blok di bawah, uji di data Binance, lalu kirim ke bot 24/7. '+(s.size.full&&B30(s)?'Ukuran selalu margin × leverage penuh: rugi di stop tidak dibatasi 2% modal.':'Semua batas risiko tetap berlaku (rugi di stop maksimal 2% modal).'),'Build your strategy from the blocks below, test it on Binance data, then send it to the 24/7 bot. '+(s.size.full&&B30(s)?'Size is always the full margin × leverage: the loss at the stop is not capped at 2% of capital.':'Every risk cap still applies (loss at the stop never above 2% of capital).'))}</p>
+  <p class="cap">${T('Susun strategi dari blok di bawah, uji di data Binance, lalu kirim ke bot 24/7. '+(s.size.full&&B30(s)?'Ukuran selalu margin × leverage penuh: rugi di stop tidak dibatasi 2% modal.':'Semua batas risiko tetap berlaku (rugi di stop maksimal '+s.size.maxPct+'% modal).'),'Build your strategy from the blocks below, test it on Binance data, then send it to the 24/7 bot. '+(s.size.full&&B30(s)?'Size is always the full margin × leverage: the loss at the stop is not capped at 2% of capital.':'Every risk cap still applies (loss at the stop never above '+s.size.maxPct+'% of capital).'))}</p>
   <section class="sb-sec"><h4>1 · ${T('Sinyal masuk','Entry signal')}</h4>
    <div class="sb-cards">${Object.entries(SB.ENTRY_TYPES).filter(([k,v])=>!v.hidden||E.type===k).map(([k,v])=>`<label class="sb-card ${E.type===k?'on':''}"><input type="radio" name="sbEntry" value="${k}" ${E.type===k?'checked':''}><b>${v.label}</b><span>${v.note}</span></label>`).join('')}</div>
    <div class="sb-row" id="sbEp">${E.type==='pullback'?nIn('sbFast',E.fast,3,100,1,'Fast EMA')+nIn('sbSlow',E.slow,5,300,1,'Slow EMA'):E.type==='breakout'?nIn('sbLook',E.look,5,300,1,T('Candle ke belakang','Candles back'))+nIn('sbStopA',E.stopAtr,.5,5,.1,'Stop (ATR)'):E.type==='reversal'?nIn('sbLo',E.rsiLo,5,45,1,'RSI oversold')+nIn('sbHi',E.rsiHi,55,95,1,'RSI overbought')+nIn('sbStopA',E.stopAtr,.5,5,.1,'Stop (ATR)'):B30(s)?`<span class="cap">${T('Masuk saat candle 30 menit tutup menembus titik tertinggi atau terendah 20 candle sebelumnya. Stop 3 ATR, target 4R. Filter dan pengaturan keluar tidak dipakai. Tes 4 tahun: sekitar 1,6 trade per hari, 23% menang, +169R setelah biaya, penurunan terdalam 72R. Dengan filter volatilitas: 1,3 trade per hari, +326R, penurunan terdalam 43R.','Enters when a 30-minute candle closes beyond the high or low of the 20 candles before it. Stop 3 ATR, target 4R. Filters and exit settings are not used. 4-year test: about 1.6 trades a day, 23% won, +169R after fees, deepest drop 72R. With the volatility filter: 1.3 trades a day, +326R, deepest drop 43R.')}</span>${tog('sbVol',s.vol.on,T('Hanya saat pasar cukup bergerak (volatilitas di atas rata-rata 4 hari)','Only when the market is lively (volatility above its 4-day average)'))}`:`<span class="cap">${T('Aturan Day Trade bawaan (sweep, CHoCH, gap 50–61.8%).','Built-in Day Trade rules (sweep, CHoCH, 50–61.8% gap).')}</span>`}</div></section>
@@ -80,7 +80,7 @@ function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,
     tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, gold:{on:c('sbGold',s.gold.on),marginUsd:n('sbGoldM',s.gold.marginUsd),lev:n('sbGoldL',s.gold.lev),mode:v('sbGoldMode').value}, coins:qa('.sbCoin:checked').map(x=>x.value),
     regime:{on:c('sbReg'),adx:n('sbAdx'),ema:n('sbEma')}, mtf:{on:c('sbMtf'),ema:n('sbEma4')}, vol:{on:c('sbVol',s.vol.on)},
     exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB'),runner:{on:c('sbRun'),pct:n('sbRunPct')}},
-    size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')},full:s.size.full}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR'),beFree:s.limits.beFree} }); }
+    size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')},full:s.size.full,maxPct:s.size.maxPct}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR'),beFree:s.limits.beFree} }); }
 const msg=(t,bad)=>{ const m=q('#sbMsg'); if(m){ m.textContent=t; m.classList.toggle('bad',!!bad); } };
 
 function wire(){
@@ -134,4 +134,22 @@ function tgWire(){ const go=q('#sbTgGo'), chk=q('#sbTgChk');
   const t=q('#sbTgTest'); if(t) t.onclick=async()=>{ try{ const r=await fn('test'); msg(r.sent?T('Pesan tes terkirim.','Test message sent.'):T('Gagal mengirim.','Could not send.'),!r.sent); }catch(e){ msg(String(e.message||e),1); } };
   const rp=q('#sbTgRep'); if(rp) rp.onclick=async()=>{ try{ const r=await fn('report'); msg(r.sent?T('Laporan terkirim ke Telegram.','Report sent to Telegram.'):T('Gagal mengirim.','Could not send.'),!r.sent); }catch(e){ msg(String(e.message||e),1); } };
   const off=q('#sbTgOff'); if(off) off.onclick=async()=>{ try{ await fn('unlink'); await OBA().save({}); render(); }catch(e){ msg(String(e.message||e),1); } }; }
+
+/* ---------- the two ready-made bots, as two buttons in the Strategy settings panel ----------
+   Shows what the server really runs. A tap saves to the server bot; open positions keep their stop and target.
+   With a server bot the panel shows only these buttons and the server switch (class sb-srv): the Day Trade text, scan hours, timeframes
+   and "take half" belong to the bot inside the app, which Autopilot in the top bar still switches. */
+let pick={busy:'',msg:'',bad:false}; const pickOf=b=>b&&b.strategy?SB.presetOf(b.strategy):null;
+function pickPaint(){ const x=q('[data-botpick]'); if(!x) return; const A=ACX(), b=A.user&&A.bot, on=pickOf(b), w=nyLocal(570)+'–'+nyLocal(690);
+  x.closest('section').classList.toggle('sb-srv',!!b); x.hidden=!b; if(!b) return;
+  const card=(id,name,when,trades,pct)=>{ const me=on===id; return `<button type="button" data-bot="${id}" aria-pressed="${me}" ${pick.busy?'disabled':''}><span class="bp-h"><b>${name}</b><i>${pick.busy===id?T('Menyimpan…','Saving…'):me?(b.enabled?T('Dipakai','In use'):T('Dipilih','Chosen')):T('Pilih','Choose')}</i></span><span>${when}</span><span>${trades}</span><span>${T(`Rugi di stop maksimal ${pct}% saldo per trade`,`Loses at most ${pct}% of the balance at the stop`)}</span></button>`; };
+  const h=`<div class="bp-g">${card('ny',T('Bot 1 · Pembukaan New York','Bot 1 · New York open'),T(`Senin sampai Jumat, ${w} waktu kamu`,`Monday to Friday, ${w} your time`),T('Sekitar 4 trade per minggu','About 4 trades a week'),SB.PRESETS.ny.maxPct)}${card('any',T('Bot 2 · 24 jam','Bot 2 · 24 hours'),T('Setiap hari, kapan saja','Every day, at any hour'),T('Sekitar 9 trade per minggu','About 9 trades a week'),SB.PRESETS.any.maxPct)}</div>
+    ${on?'':`<p class="cap">${T('Sekarang bot memakai strategi lain','The bot now runs another strategy')}${b.strategy&&b.strategy.name?': '+e2(b.strategy.name):''}.</p>`}<p class="cap${pick.bad?' bad':''}" role="status">${e2(pick.msg)}</p>`;
+  if(x._h!==h){ const f=x.contains(document.activeElement)&&document.activeElement.dataset.bot; x._h=h; x.innerHTML=h; if(f){ const n=x.querySelector(`[data-bot="${f}"]`); if(n) n.focus({preventScroll:true}); } } }
+async function pickBot(id){ const b=ACX().bot; if(!b||pick.busy||!SB.PRESETS[id]||pickOf(b)===id) return; pick={busy:id,msg:'',bad:false}; pickPaint();
+  try{ const s=SB.applyPreset(b.strategy||SP,id); await OBA().save({strategy:s,any_hour:id==='any'}); SP=s; save(s);
+    pick={busy:'',bad:false,msg:T('Tersimpan. Berlaku mulai cek bot berikutnya, paling lama 5 menit. Posisi yang terbuka tetap berjalan dengan SL dan TP-nya.','Saved. Used from the bot\'s next check, within 5 minutes. Open positions keep their SL and TP.')}; }
+  catch(e){ pick={busy:'',bad:true,msg:T('Belum tersimpan: ','Not saved: ')+String(e&&e.message||e)}; } pickPaint(); }
+document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-bot]'); if(t) pickBot(t.dataset.bot); });
+addEventListener('patronos:bot',pickPaint); setInterval(()=>{ if(!document.hidden) pickPaint(); },3000); setTimeout(pickPaint,0);
 })();

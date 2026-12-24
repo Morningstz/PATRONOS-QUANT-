@@ -105,6 +105,7 @@
     var ms=markets(), html=ms.map(function(m){ var col=m.up?getComputedStyle(document.documentElement).getPropertyValue('--up').trim()||'#7DB86A':getComputedStyle(document.documentElement).getPropertyValue('--down').trim()||'#E2665D';
       return '<button type="button" class="ltart" data-sym="'+m.s.replace(/[^A-Z0-9]/gi,'')+'"><div class="fr">'+spark(m.s,col)+'</div><div class="cap2"><b>'+m.s.replace(/[^A-Z0-9]/gi,'')+'<span> / USDT</span></b><div class="pr"><span>'+m.p.replace(/[<>&"]/g,'')+'</span><span style="color:'+col+'">'+m.ch.replace(/[<>&"]/g,'')+'</span></div></div></button>'; }).join('');
     if(html!==lastGal){ lastGal=html; q('#ltGal').innerHTML=html; }
+    var sv=((window.__obAcct?window.__obAcct.get():null)||{}).bot, sn=sv&&sv.strategy&&sv.strategy.name||'Patronos Day Trade'; if(q('#ltSName').textContent!==sn){ q('#ltSName').textContent=sn; q('#ltStrat').textContent=sn.replace(/^Patronos /,''); }
     var sb=q('#sbBtn'); q('#ltSLead').textContent=T('Masuk otomatis saat semua syarat di checklist terpenuhi. Stop loss dan target ikut terkirim bersama order.','Enters automatically when every checklist rule is met. Stop loss and target go out with the order.');
     var bb=bot.querySelector('[data-click="#sbBtn"]'); if(bb) bb.hidden=!sb;
   }

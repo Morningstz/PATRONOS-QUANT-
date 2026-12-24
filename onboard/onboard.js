@@ -482,6 +482,8 @@ function sessText(){ const b=sessList().map(k=>`${SESS[k].id} ${tzLocal(SESS[k].
 /* What the server bot should run for the chosen hours: sessions need a strategy spec (the plain Day Trade if there is none yet). */
 function hoursPatch(){ const any=S.nyOnly===false, b=AC.bot, base=b&&b.strategy?b.strategy:null;
   if(sessOn()){ let sp=base; try{ if(!sp) sp=SB.normSpec(Object.assign({},SB.DEFAULT_SPEC,{tf:'5m'})); }catch(e){} return Object.assign({any_hour:true},sp?{strategy:Object.assign({},sp,{hours:'sessions',sessions:sessList(),custom:hCust()})}:{}); }
+  // one of the two ready-made bots: changing the hours means the other one, with its own loss cap
+  if(base) try{ if(SB.presetOf(base)) return {any_hour:any,strategy:SB.applyPreset(base,any?'any':'ny')}; }catch(e){}
   return Object.assign({any_hour:any},base?{strategy:Object.assign({},base,{hours:any?'any':'ny'})}:{}); }
 function sessBox(){ const c=hCust(), loc=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
   return `<div class="ny-sess" ${sessOn()?'':'hidden'}><span class="cap">${T('Scan hanya di sesi ini (jam kamu)','Scan only in these sessions (your time)')}:</span>
@@ -519,7 +521,7 @@ function nyToggle(){ nySet(S.nyOnly===false); }
   if(lab){ lab.hidden=true; lab.style.display='none'; }
   if(card){ const sm=card.querySelector('small'); if(sm) sm.textContent=T('Reaksi dari fair value gap 15m · liquidity sweep · change of character · entry limit di tengah gap baru · stop di balik candle pembentuk gap · target 4R · stop ke break-even saat ekstrem leg tembus · maks. 2 rugi atau 3 trade sehari.','Reaction off a 15m fair value gap · liquidity sweep · change of character · limit entry at the new gap\'s midpoint · stop beyond the candles that built the gap · 4R target · stop to break-even when the leg extreme breaks · max 2 losses or 3 trades a day.');
     const sw=q('#swStrategy'); if(sw) sw.setAttribute('title',T('Bot nyala / mati','Bot on / off'));
-    card.insertAdjacentHTML('afterend',`<div class="ny-box"><span class="cap">${T('Kapan bot scan','When the bot scans')}</span><div class="ny-pick" id="nyPick"></div><p class="cap ny-status" id="nyStatus"></p><div class="srv-box" id="srvBox"></div></div>`);
+    card.insertAdjacentHTML('afterend',`<div class="ny-box"><span class="cap">${T('Kapan bot scan','When the bot scans')}</span><div class="ny-pick" id="nyPick"></div><p class="cap ny-status" id="nyStatus"></p><div class="bp" data-botpick hidden></div><div class="srv-box" id="srvBox"></div></div>`);
     q('#nyPick').addEventListener('click',e=>{ const b=e.target.closest('[data-ny]'); if(b) nyPick(b.dataset.ny); });
     if(sw) sw.addEventListener('change',nyPaint); }
   const ms=q('#modeSeg'), row=ms&&ms.closest('.subopts'); if(row) row.style.display='none';
@@ -532,11 +534,11 @@ function srvPaint(){ const box=q('#srvBox'); if(!box) return; const b=AC.bot, on
   if(!AC.user){ box.innerHTML=`<div class="srv-hd"><b>${T('Bot server 24/7','24/7 server bot')}</b><span class="srv-pill unk">${T('Belum masuk','Not signed in')}</span></div>
     <p class="cap">${T('Tetap scan walau HP terkunci. Masuk akun untuk melihat dan menyalakannya.','Keeps scanning with your phone locked. Sign in to see and switch it.')}</p><button type="button" class="btn amber" id="srvIn">${T('Masuk akun','Sign in')}</button>`;
     q('#srvIn').onclick=()=>{ const a=q('#obAcctBtn'); if(a) a.click(); }; return; }
-  const sp=b&&b.strategy||{}, tf=sp.tf||'5m', b30=(sp.entry||{}).type==='breakout30', rule=b30?'breakout 30m':`${tf} · ${tf==='1m'?'15m':'1h'}`, any=sp.hours?sp.hours!=='ny':!!(b&&b.any_hour), hrs=sp.hours==='sessions'?T('jam pilihan','chosen hours'):any?T('scan 24 jam','scans 24 hours'):T('hanya NY open','NY open only'), hrsE=sp.hours==='sessions'?'chosen hours':any?'scans 24 hours':'NY open only';
+  const money=b&&b.binance?(window.__bxLive?T('Order dikirim ke Binance, uang asli','Orders go to Binance, real money'):T('Order dikirim ke Binance Demo','Orders go to Binance Demo')):T('Uang simulasi di Patronos','Simulated money inside Patronos');
   box.innerHTML=`<div class="srv-hd"><b>${T('Bot server 24/7','24/7 server bot')}</b>
     <button type="button" class="srv-sw ${on?'on':'off'}" id="srvSw" role="switch" aria-checked="${on}"><i></i><span>${on?'ON':'OFF'}</span></button></div>
-    <p class="cap">${on?T(`<b>Nyala</b> · ${rule} · ${hrs}${sp.exit&&sp.exit.runner&&sp.exit.runner.on?' · runner':''} · uang kertas. Tetap jalan walau HP terkunci.`,`<b>On</b> · ${rule} · ${hrsE}${sp.exit&&sp.exit.runner&&sp.exit.runner.on?' · runner':''} · paper money. Keeps running with your phone locked.`)
-      :T('<b>Mati.</b> Bot hanya jalan saat aplikasi terbuka di layar.','<b>Off.</b> The bot only runs while the app is open on screen.')}</p>
+    <p class="cap">${on?T(`${money}. Tetap jalan walau HP terkunci.`,`${money}. Keeps running with your phone locked.`)
+      :T('<b>Mati.</b> Tidak ada posisi baru. Posisi di Binance tetap dijaga SL dan TP.','<b>Off.</b> No new positions. Positions on Binance keep their SL and TP.')}</p>
     ${on&&b.last_run?`<p class="cap srv-last">${T('Cek terakhir','Last check')} ${hh(b.last_run)} · ${e(b.last_note||'')}</p>`:''}`;
   q('#srvSw').onclick=async()=>{ const sw=q('#srvSw'); sw.disabled=true;
     try{ await botSave(Object.assign({enabled:!on},b?{}:{symbols:['BTC','ETH','SOL','XRP'],capital:10000,risk_pct:1,any_hour:S.nyOnly===false})); toast(!on?T('Bot server ON. Cek pertama dalam 5 menit.','Server bot on. First check within 5 minutes.'):T('Bot server OFF.','Server bot off.')); }

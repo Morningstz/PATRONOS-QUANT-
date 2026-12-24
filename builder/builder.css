@@ -23,3 +23,16 @@
 #dlgSB input,#dlgSB select{max-width:100%;box-sizing:border-box}
 #dlgSB .ob-tbl{overflow-x:auto}
 @media (max-width:600px){#dlgSB form.sb{padding:14px 14px 16px}#dlgSB .sb-name{max-width:none;width:100%}#dlgSB .sb-cards{grid-template-columns:1fr 1fr}#dlgSB .sb-card{padding:8px}}
+
+/* the two ready-made bots */
+.bp{display:grid;gap:8px}.bp[hidden]{display:none}.bp .cap{margin:0}.bp .cap:empty{display:none}.bp .bad{color:var(--down)}
+.bp-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bp-g button{display:grid;gap:4px;align-content:start;text-align:left;min-height:44px;padding:14px;border:1px solid var(--rule);border-radius:10px;background:var(--panel);color:var(--ink);font:400 14px/1.4 var(--sans);cursor:pointer}
+.bp-g button:disabled{opacity:.7;cursor:default}
+.bp-h{display:flex;justify-content:space-between;align-items:center;gap:8px}.bp-h b{font-size:16px}
+.bp-h i{font:700 13px var(--sans);padding:4px 12px;border-radius:999px;border:1px solid var(--rule);white-space:nowrap}
+.bp-g button[aria-pressed="true"]{border-color:var(--amber);background:color-mix(in srgb,var(--amber) 10%,var(--panel))}
+.bp-g button[aria-pressed="true"] .bp-h i{background:var(--amber);border-color:var(--amber);color:var(--on-accent)}
+.sb-srv>.strat,.sb-srv>.subopts,.sb-srv>.fine,.sb-srv .ny-box>.cap,.sb-srv .ny-pick,.sb-srv .ny-sess-w{display:none!important}
+.sb-srv .srv-box .cap{margin:0}
+@media (max-width:640px){.bp-g{grid-template-columns:1fr}}
