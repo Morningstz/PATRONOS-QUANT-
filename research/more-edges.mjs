@@ -76,7 +76,7 @@ function play(S, side, r, fee = FEE, late = 0) {
 async function coin({ s, src }) {
   const S = series(s, src, 3e5), out = {}, ch = {}, { readFileSync } = await import('node:fs'), raw = JSON.parse(readFileSync(new URL(`./data/adv-${s}-${src}.json`, import.meta.url))), v = new Float64Array(S.N); for (const x of raw) v[Math.round((x[0] - S.T0) / S.ms)] = x[5];
   const V = {}; S.v30 = (m, i) => { if (!V[m]) { const a = V[m] = new Float64Array(Math.floor(S.N / m)); for (let b = 0; b < a.length; b++) for (let k = b * m; k < (b + 1) * m; k++) a[b] += v[k]; } const a = V[m]; let t = 0; for (let k = i - 20; k < i; k++) t += a[k]; return a[i] / (t / 20 || 1); };
-  for (const [n, r] of Object.entries(workerData.wins === 'often' ? (COINS.includes(s) ? OFTEN : { trend: OFTEN.trend }) : workerData.wins ? WINS : workerData.size ? FIXED : { ...RULES, ...NEARBY })) { const side = ch[r.m] ||= charts(S, r.m); out[n] = [play(S, side, r), play(S, side, r, 0.0014, 1)]; }
+  for (const [n, r] of Object.entries(workerData.wins === 'often' ? (COINS.includes(s) ? OFTEN : { trend: OFTEN.trend }) : workerData.wins ? WINS : workerData.size ? FIXED : { ...RULES, ...NEARBY })) { if (workerData.only && n !== 'trend' && !workerData.only.includes(n)) continue; const side = ch[r.m] ||= charts(S, r.m); out[n] = [play(S, side, r), play(S, side, r, 0.0014, 1)]; }
   return { out, T0: S.T0 };
 }
 
