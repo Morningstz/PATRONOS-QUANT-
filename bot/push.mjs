@@ -54,6 +54,7 @@ export function pushText(ev, lang = 'id', ex = {}) {
     const why = /^stop loss/i.test(w) ? T('Kena stop loss', 'Hit the stop loss') : /^break-even/i.test(w) ? T('Tutup di titik impas', 'Closed at break-even') : /^take profit/i.test(w) ? T('Kena take profit', 'Hit the take profit') : /^trailing/i.test(w) ? T('Kena trailing stop', 'Hit the trailing stop') : /^time exit/i.test(w) ? T('Batas waktu habis', 'Time limit reached') : w;
     return { tag, title: `${s} ${side} ${T('ditutup', 'closed')}: ${flat ? T('impas', 'flat') : ev.R > 0 ? T('untung', 'profit') : T('rugi', 'loss')} ${usd(ev.pnl)}`, body: `${why} · ${p(ev.px)} · ${ev.R >= 0 ? '+' : ''}${(+ev.R || 0).toFixed(2)}R\n${bx}` };
   }
+  if (ev.k === 'gone') return { tag, title: T(`${s} ${side} sudah tertutup di Binance`, `${s} ${side} is closed on Binance`), body: T('Ditutup di Binance sebelum bot mencatat stop atau target. Hasilnya ada di riwayat Binance. Bot mencari peluang baru.', 'Closed on Binance before the bot recorded a stop or target. The result is in your Binance history. The bot looks for a new setup.') };
   if (ev.k === 'halt') return { tag, title: T('Bot berhenti untuk hari ini', 'Bot stopped for today'), body: T('Batas rugi harian tercapai. Bot mulai lagi besok (waktu New York).', 'Daily loss limit reached. The bot starts again tomorrow (New York time).') };
   return null;
 }

@@ -67,7 +67,7 @@ async function openOnBinance(db: any, user: string, market?: string) {
 async function phones(db: any, user: string, ev: any, ex: any) {
   const out: unknown[] = [];
   try { const { data } = await db.from('user_state').select('key,value').eq('user_id', user).like('key', 'push:%').limit(5);
-    await Promise.all((data || []).map(async (d: any) => { const m = ev.k === 'test' ? { title: 'Patronos', body: d.value?.lang === 'en' ? 'Test from the 24/7 bot. Position messages arrive the same way.' : 'Tes dari bot 24 jam. Pesan posisi masuk dengan cara yang sama.', tag: `test-${ev.t}` } : d.value?.ev?.[ev.k] === false ? null : pushText(ev, d.value?.lang, ex); if (!m) return;
+    await Promise.all((data || []).map(async (d: any) => { const m = ev.k === 'test' ? { title: 'Patronos', body: d.value?.lang === 'en' ? 'Test from the 24/7 bot. Position messages arrive the same way.' : 'Tes dari bot 24 jam. Pesan posisi masuk dengan cara yang sama.', tag: `test-${ev.t}` } : d.value?.ev?.[ev.k === 'gone' ? 'close' : ev.k] === false ? null : pushText(ev, d.value?.lang, ex); if (!m) return;
       const r: any = await sendPush(d.value, m).catch((e: any) => ({ ok: false, status: 0, gone: false, err: String(e?.message || e).slice(0, 120) }));
       const last = { t: Date.now(), title: m.title, ok: r.ok, status: r.status, ...(r.err ? { err: r.err } : {}) }; out.push({ device: d.key.slice(5, 13), ...last }); console.log('push', JSON.stringify(out[out.length - 1]));
       if (r.gone) await db.from('user_state').delete().eq('user_id', user).eq('key', d.key);
@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
           st = { ...st, pos: null }; await db.from('bot_state').update({ state: st }).eq('user_id', cfg.user_id).eq('symbol', key);
         } else if (st?.pos && evs.some((e: any) => e.k === 'fill') && !sent) { // never reached Binance: paper only, so there is nothing to compare
           st = { ...st, pos: { ...st.pos, noEx: true } }; await db.from('bot_state').update({ state: st }).eq('user_id', cfg.user_id).eq('symbol', key);
-        } else if (toEx && st?.pos && !st.pos.noEx) held.push({ s, key, st, tfMs: TF_MS[etf as '5m'], spot: toSpot && !isGold && !side && st.pos.dir > 0 });
+        } else if (toEx && st?.pos && !st.pos.noEx) held.push({ s, key, st, by: side ? extra : '', tfMs: TF_MS[etf as '5m'], spot: toSpot && !isGold && !side && st.pos.dir > 0 });
         now[key] = st;
         if (text.length) notes.push(`${extra ? s + ' ' + extra : s}: ${text.slice(-3).join(', ')}`);
       }
@@ -208,7 +208,8 @@ Deno.serve(async (req) => {
         for (const x of held) {
           const r = syncFlat(x.st, flatOn(`${x.s}USDT`, fut, spot, x.spot), Date.now(), x.tfMs); if (!r.changed) continue;
           await db.from('bot_state').update({ state: r.st, updated_at: new Date().toISOString() }).eq('user_id', cfg.user_id).eq('symbol', x.key);
-          if (r.dropped) { notes.push(`${x.s}: closed on Binance, looking for a new setup`); console.log('closed on Binance', x.s); }
+          if (r.dropped) { notes.push(`${x.s}: closed on Binance, looking for a new setup`); console.log('closed on Binance', x.s);
+            await phones(db, cfg.user_id, { k: 'gone', t: Date.now(), sym: x.s, dir: x.st.pos.dir, ...(x.by ? { by: x.by } : {}) }, {}); }
         }
       }
     } catch (e) { notes.push('error: ' + String((e as Error).message || e)); }

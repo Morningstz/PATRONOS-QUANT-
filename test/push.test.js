@@ -40,3 +40,10 @@ test('/api/push: signed-in only, and only to a browser push service', async () =
   assert.equal(await call(null, sub), 401); assert.equal(await call(bad, sub), 401); assert.equal(await call(good, { ...sub, endpoint: 'https://example.com/' }), 400); assert.equal(sent, 0);
   assert.equal(await call(good, sub), 200); assert.equal(sent, 1);
 });
+
+test('pushText: a position closed on Binance outside the bot gets its own message', async () => {
+  const { pushText } = await import('../bot/push.mjs');
+  const m = pushText({ k: 'gone', t: 1, sym: 'BTC', dir: 1 }, 'en');
+  assert.equal(m.title, 'BTC Long is closed on Binance'); assert.match(m.body, /Binance history/);
+  assert.match(pushText({ k: 'gone', t: 1, sym: 'TRX', dir: -1, by: 'Tren' }, 'id').title, /^TRX \(Tren\) Short sudah tertutup/);
+});
