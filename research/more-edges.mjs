@@ -14,10 +14,10 @@ const inWin = (t, tz, a, b, week = true) => { const [m, w] = clock(t, tz); retur
 const NY = t => inWin(t, 'America/New_York', 570, 690), LON = t => inWin(t, 'Europe/London', 480, 600), EVE = t => inWin(t, 'America/New_York', 840, 960);
 const ema = (x, p) => { const r = new Float64Array(x.length), k = 2 / (p + 1); r[0] = x[0]; for (let i = 1; i < x.length; i++) r[i] = x[i] * k + r[i - 1] * (1 - k); return r; };
 const hiOf = (h, i, n) => { let H = -Infinity; for (let k = Math.max(0, i - n); k < i; k++) if (h[k] > H) H = h[k]; return H; };
-const volOk = (atr, i) => { let a = 0; for (let k = i - 200; k < i; k++) a += atr[k]; return atr[i] >= a / 200; };
+const volOk = (atr, i, v = 1) => { let a = 0; for (let k = i - 200; k < i; k++) a += atr[k]; return atr[i] >= v * a / 200; };
 
 // each rule: candle length in 5m steps, a long-side test on (chart, indicators, i, time of the close), the stop in ATR, the way out
-const brk = (n, vol = 1) => (q, x, i) => q.c[i] > hiOf(q.h, i, n) && (!vol || volOk(x.atr, i));
+const brk = (n, vol = 1) => (q, x, i) => q.c[i] > hiOf(q.h, i, n) && (!vol || volOk(x.atr, i, +vol));
 const RULES = {
   'Bot now: 30m breakout, 24h, 1:4': { m: 6, sig: brk(20), st: 3, tp: 4 },
   'Bot New York: 1:4': { m: 6, sig: brk(20), at: NY, st: 3, tp: 4 },
@@ -43,6 +43,10 @@ const FIXED = { ...Object.fromEntries([['24h', undefined], ['NY', NY]].flatMap((
 
 // workerData.wins: the same entries with nearer and further targets, see win-rate.mjs.
 const WINS = Object.fromEntries([0.5, 1, 1.5, 2, 3, 4].flatMap(tp => [[`NY 1:${tp}`, { m: 6, sig: brk(20), at: NY, st: 3, tp }], [`NY 1:${tp} half runs on`, { m: 6, sig: brk(20), at: NY, st: 3, tp, run: 1 }], [`trend 1:${tp}`, { m: 48, sig: brk(120, 0), st: 3, tp }]]));
+
+// workerData.wins = 'often': the live breakout with a looser "market is lively" filter and longer hours, see trade-often.mjs.
+const HOURS = { 'NY open': NY, 'London + NY open': t => NY(t) || LON(t), 'NY session': t => inWin(t, 'America/New_York', 570, 960), 'London open to NY close': t => inWin(t, 'Europe/London', 480, 1440) && inWin(t, 'America/New_York', 0, 960), '24h weekdays': t => inWin(t, 'America/New_York', 0, 1440), '24h': undefined };
+const OFTEN = { ...Object.fromEntries(Object.entries(HOURS).flatMap(([h, at]) => [1, 0.9, 0.8, 0.7, 0].flatMap(v => [0, 1].map(run => [`${h}|${v}|${run}`, { m: 6, sig: brk(20, v), at, st: 3, tp: 4, run }])))), trend: { m: 48, sig: brk(120, 0), st: 3, tp: 3 } };
 
 function charts(S, m) {
   const q = agg(S, m), z = flip(q), mk = c => { const x = indicators(c); x.e20 = ema(c.c, 20); x.e200 = ema(c.c, 200); const n = c.M; x.r3 = new Float64Array(n).fill(50); let u = 0, d = 0; for (let i = 1; i < n; i++) { const y = c.c[i] - c.c[i - 1]; u += (Math.max(y, 0) - u) / 3; d += (Math.max(-y, 0) - d) / 3; x.r3[i] = 100 - 100 / (1 + u / (d || 1e-12)); }
@@ -72,7 +76,7 @@ function play(S, side, r, fee = FEE, late = 0) {
 async function coin({ s, src }) {
   const S = series(s, src, 3e5), out = {}, ch = {}, { readFileSync } = await import('node:fs'), raw = JSON.parse(readFileSync(new URL(`./data/adv-${s}-${src}.json`, import.meta.url))), v = new Float64Array(S.N); for (const x of raw) v[Math.round((x[0] - S.T0) / S.ms)] = x[5];
   const V = {}; S.v30 = (m, i) => { if (!V[m]) { const a = V[m] = new Float64Array(Math.floor(S.N / m)); for (let b = 0; b < a.length; b++) for (let k = b * m; k < (b + 1) * m; k++) a[b] += v[k]; } const a = V[m]; let t = 0; for (let k = i - 20; k < i; k++) t += a[k]; return a[i] / (t / 20 || 1); };
-  for (const [n, r] of Object.entries(workerData.wins ? WINS : workerData.size ? FIXED : { ...RULES, ...NEARBY })) { const side = ch[r.m] ||= charts(S, r.m); out[n] = [play(S, side, r), play(S, side, r, 0.0014, 1)]; }
+  for (const [n, r] of Object.entries(workerData.wins === 'often' ? (COINS.includes(s) ? OFTEN : { trend: OFTEN.trend }) : workerData.wins ? WINS : workerData.size ? FIXED : { ...RULES, ...NEARBY })) { const side = ch[r.m] ||= charts(S, r.m); out[n] = [play(S, side, r), play(S, side, r, 0.0014, 1)]; }
   return { out, T0: S.T0 };
 }
 
