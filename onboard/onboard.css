@@ -88,6 +88,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 #dlgBot .bs-chips{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%;margin:4px 0}
 #dlgBot .bs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px}
 #dlgBot .bs-grid label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600}
+#dlgBot [hidden]{display:none!important}
 #dlgBot .bs-tbl{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}
 #dlgBot .bs-tbl td{padding:6px 0;border-bottom:1px dashed var(--rule)}
 #dlgBot .bs-tbl td+td{text-align:right;font-family:var(--mono)}
