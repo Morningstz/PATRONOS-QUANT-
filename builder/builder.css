@@ -12,9 +12,7 @@
 #dlgSB .sb-card b{font-size:13px}
 #dlgSB .sb-card.on{border-color:var(--amber,#f0a948);box-shadow:inset 0 0 0 1px var(--amber,#f0a948)}
 #dlgSB .sb-card:has(input:focus-visible){outline:2px solid var(--amber,#f0a948);outline-offset:2px}
-#dlgSB .sb-sum{font-weight:600;font-size:13px;margin:10px 0 0;padding:8px 10px;border-left:3px solid var(--amber,#f0a948)}
-#dlgSB .sb-week pre{white-space:pre-wrap;font-size:12px;margin:4px 0 0}
-#dlgSB .sb-week h4{margin:10px 0 0;font-size:12px}
+#dlgSB .sb-week p{margin:10px 0 0;color:var(--ink)}
 @media (max-width:600px){#dlgSB .sb-row{gap:8px}#dlgSB .sb-n input{width:64px!important}}
 /* breathing room on every screen: the dialog itself has padding 0 */
 #dlgSB form.sb{padding:18px 20px;box-sizing:border-box}
@@ -23,6 +21,27 @@
 #dlgSB input,#dlgSB select{max-width:100%;box-sizing:border-box}
 #dlgSB .ob-tbl{overflow-x:auto}
 @media (max-width:600px){#dlgSB form.sb{padding:14px 14px 16px}#dlgSB .sb-name{max-width:none;width:100%}#dlgSB .sb-cards{grid-template-columns:1fr 1fr}#dlgSB .sb-card{padding:8px}}
+
+/* what the strategy does, then what can be changed; the rest is folded */
+#dlgSB [hidden]{display:none!important}#dlgSB h3:focus{outline:none}
+#dlgSB select,#dlgSB input[type=number],#dlgSB .sb-name{border:1px solid var(--rule);border-radius:8px;background:var(--panel);padding:6px 10px;font-size:14px}
+#dlgSB .chip-s{display:inline-flex;align-items:center;gap:6px;font-size:13px}#dlgSB .chip-s input{margin:0}
+#dlgSB .sb-more{padding:4px 0;margin-top:4px}#dlgSB .ob-tbl th,#dlgSB .ob-tbl td{padding:7px 8px;white-space:nowrap}
+#dlgSB input,#dlgSB select{color:var(--ink);accent-color:var(--amber)}
+#dlgSB #sbHead p{margin:2px 0 0}#dlgSB .sb-st{font-size:16px!important;font-weight:700;color:var(--ink)!important;margin-top:8px!important}
+#dlgSB .sb-st i{font:700 13px var(--sans);padding:3px 10px;margin-right:6px;border-radius:999px;border:1px solid var(--rule);color:var(--down);white-space:nowrap}#dlgSB .sb-st i.on{color:var(--up)}
+#dlgSB .sb-dl{display:grid;gap:8px;margin:14px 0 0;font-size:14px;line-height:1.45}#dlgSB .sb-dl div{display:grid;grid-template-columns:92px 1fr;gap:10px}#dlgSB .sb-dl dt{color:var(--muted)}#dlgSB .sb-dl dd{margin:0}
+#dlgSB .up{color:var(--up)}#dlgSB .dn,#dlgSB .bad{color:var(--down)}
+#dlgSB .sb-warn{margin:12px 0 0;padding:9px 12px;border:1px solid var(--amber);border-radius:8px;color:var(--ink);max-width:none}
+#dlgSB .sb-sw{align-items:flex-start;min-height:32px}#dlgSB .sb-sw input{margin-top:4px;flex:none}#dlgSB .sb-sw small{display:block;font-weight:400;font-size:12.5px;color:var(--muted);max-width:56ch}
+#dlgSB select,#dlgSB input[type=number],#dlgSB .sb-name{min-height:38px}#dlgSB .chip-s{min-height:38px}
+#dlgSB .sb-more>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:40px;cursor:pointer;list-style:none;font-size:14px}
+#dlgSB .sb-more>summary::-webkit-details-marker{display:none}#dlgSB .sb-more>summary span{color:var(--muted);font-size:13px;text-align:right}
+#dlgSB .sb-more>summary span::after{content:'+';display:inline-block;width:14px;margin-left:8px;color:var(--amber);font-weight:700}#dlgSB .sb-more[open]>summary span::after{content:'\2212'}
+#dlgSB .sb-more>summary:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+#dlgSB .sb-in{padding:2px 0 10px}#dlgSB .sb-in p{margin:4px 0 8px}#dlgSB .sb-card em{font-style:normal;color:var(--down)}
+#dlgSB .sb-foot{position:sticky;bottom:0;margin:14px -20px -18px;padding:10px 20px 14px;background:var(--panel);border-top:1px solid var(--rule)}#dlgSB .sb-foot .act{margin-top:0}#dlgSB .sb-foot #sbMsg{margin:0 0 8px}#dlgSB .sb-foot #sbMsg:empty{display:none}#dlgSB .act .btn:disabled{opacity:.45}
+@media (max-width:600px){#dlgSB .sb-foot{margin:12px -14px -16px;padding:10px 14px 12px}#dlgSB .sb-dl div{grid-template-columns:1fr;gap:0}#dlgSB .sb-row .sb-name{max-width:none}}
 
 /* the two ready-made bots */
 .bp{display:grid;gap:8px}.bp[hidden]{display:none}.bp .cap{margin:0}.bp .cap:empty{display:none}.bp .bad{color:var(--down)}
