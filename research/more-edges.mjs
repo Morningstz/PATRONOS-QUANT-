@@ -45,7 +45,7 @@ const FIXED = { ...Object.fromEntries([['24h', undefined], ['NY', NY]].flatMap((
 const WINS = Object.fromEntries([0.5, 1, 1.5, 2, 3, 4].flatMap(tp => [[`NY 1:${tp}`, { m: 6, sig: brk(20), at: NY, st: 3, tp }], [`NY 1:${tp} half runs on`, { m: 6, sig: brk(20), at: NY, st: 3, tp, run: 1 }], [`trend 1:${tp}`, { m: 48, sig: brk(120, 0), st: 3, tp }]]));
 
 // workerData.wins = 'often': the live breakout with a looser "market is lively" filter and longer hours, see trade-often.mjs.
-const HOURS = { 'NY open': NY, 'London + NY open': t => NY(t) || LON(t), 'NY session': t => inWin(t, 'America/New_York', 570, 960), 'London open to NY close': t => inWin(t, 'Europe/London', 480, 1440) && inWin(t, 'America/New_York', 0, 960), '24h weekdays': t => inWin(t, 'America/New_York', 0, 1440), '24h': undefined };
+const HOURS = { 'NY open': NY, 'London + NY open': t => NY(t) || LON(t), 'NY session': t => inWin(t, 'America/New_York', 570, 960), 'London open to NY close': t => inWin(t, 'Europe/London', 480, 1440) && inWin(t, 'America/New_York', 0, 960), 'London open to NY close all 7 days': t => inWin(t, 'Europe/London', 480, 1440, false) && inWin(t, 'America/New_York', 0, 960, false), 'London open to NY close + weekends 24h': t => HOURS['London open to NY close'](t) || !clock(t, 'America/New_York')[1], '24h weekdays': t => inWin(t, 'America/New_York', 0, 1440), '24h': undefined };
 const OFTEN = { ...Object.fromEntries(Object.entries(HOURS).flatMap(([h, at]) => [1, 0.9, 0.8, 0.7, 0].flatMap(v => [0, 1].map(run => [`${h}|${v}|${run}`, { m: 6, sig: brk(20, v), at, st: 3, tp: 4, run }])))), trend: { m: 48, sig: brk(120, 0), st: 3, tp: 3 } };
 
 function charts(S, m) {
