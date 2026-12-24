@@ -42,7 +42,7 @@ export async function sendPush(sub, msg, fetchImpl = globalThis.fetch) {
 
 /* The notification for one bot event, or null when it is not worth a buzz. ex = what /api/signal answered: {fut, spot}, empty when not linked. */
 export function pushText(ev, lang = 'id', ex = {}) {
-  const T = (id, en) => (lang === 'en' ? en : id), side = ev.dir > 0 ? 'Long' : 'Short', s = ev.sym || '';
+  const T = (id, en) => (lang === 'en' ? en : id), side = ev.dir > 0 ? 'Long' : 'Short', s = (ev.sym || '') + (ev.by ? ` (${ev.by})` : '');
   const p = v => (v == null ? '-' : String(+(+v).toPrecision(6))), usd = v => (v >= 0 ? '+' : '-') + '$' + Math.abs(+v || 0).toFixed(2);
   const say = (n, r) => `${n}: ` + (r === 'sent' ? T('order terkirim', 'order sent') : /no open|nothing to close/i.test(r) ? T('sudah tertutup', 'already closed') : r.replace(/^refused: /, T('ditolak, ', 'refused, ')).slice(0, 120));
   const bx = [ex.fut && say('Futures', ex.fut), ex.spot && say('Spot', ex.spot)].filter(Boolean).join('\n') || 'Paper';

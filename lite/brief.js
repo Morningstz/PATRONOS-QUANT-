@@ -57,7 +57,7 @@ function onBinance() {
 /* What changed since the last look: a new position or a newly closed trade. The first look only remembers. */
 function news() {
   var open = {}, done = {}; if (ST.open) ST.open.forEach(function (p) { open[p.s + (p.spot ? ':spot:' : ':') + p.dir] = { s: p.s, p: p }; });
-  else ST.states.forEach(function (x) { var p = x.state && x.state.pos; if (p) open[x.symbol + ':' + p.openT] = { s: x.symbol, p: p }; }); ST.trades.forEach(function (t) { done[t.id] = t; });
+  else ST.states.forEach(function (x) { var p = x.state && x.state.pos; if (p) open[x.symbol + ':' + p.openT] = { s: x.symbol.split(':')[0], p: p }; }); ST.trades.forEach(function (t) { done[t.id] = t; });
   var was = seen; seen = { open: open, done: done }; if (!was) return; var en = [], id = [];
   Object.keys(done).forEach(function (k) { if (was.done[k]) return; var t = done[k], v = Math.abs(+t.pnl).toFixed(2), sd = t.spot ? 'spot' : +t.dir > 0 ? 'long' : 'short', w = +t.pnl >= 0;
     en.push(t.symbol + ' ' + sd + ' closed, ' + (w ? 'profit ' : 'loss ') + v + ' dollars'); id.push(t.symbol + ' ' + sd + ' ditutup, ' + (w ? 'untung ' : 'rugi ') + v.replace('.', ',') + ' dolar'); });

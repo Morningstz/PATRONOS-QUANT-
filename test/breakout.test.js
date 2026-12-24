@@ -54,6 +54,11 @@ test('limit on open positions: a signal is skipped while the places are taken, a
   assert.equal(slotFree(n(1), coins, two, 'SOL', true), false); assert.equal(slotFree(n(2), coins, two, 'SOL', true), true); // ETH never reached Binance, gold is not counted
   assert.equal(slotFree(n(2), coins, two, 'SOL', false), false); assert.equal(slotFree(n(1), coins, { BTC: pos }, 'BTC', true), true); assert.equal(slotFree(n(1), coins, { BTC: { order: {} } }, 'ETH', true), false);
   assert.equal(slotFree(n(1), ['ETH', 'SOL'], { BTC: pos }, 'ETH', true), true); // a coin the user switched off takes no place
+  // the Day Trade next to the breakout: one position per coin over both, and both count towards the limit
+  assert.equal(slotFree(n(4), coins, { BTC: pos }, 'BTC:DT', true), false); assert.equal(slotFree(n(4), coins, { 'BTC:DT': pos }, 'BTC', true), false); assert.equal(slotFree(n(4), coins, { 'BTC:DT': pos }, 'BTC:DT', true), true);
+  assert.equal(slotFree(n(4), coins, { 'BTC:DT': { order: {} } }, 'BTC', true), true); assert.equal(slotFree(n(4), coins, { 'BTC:DT': { pos: { noEx: true } } }, 'BTC', true), true);
+  assert.equal(slotFree(n(1), coins, { 'BTC:DT': pos }, 'ETH', true), false); assert.equal(slotFree(n(2), coins, { 'BTC:DT': pos, BTC: { pos: null } }, 'ETH:DT', true), true); assert.equal(slotFree(n(2), ['ETH'], { 'BTC:DT': pos, 'SOL:DT': pos }, 'ETH', true), false);
+  const x = normSpec({ ...applyPreset({}, 'any'), px: { on: true, pct: 9 } }); assert.deepEqual(x.px, { on: true, pct: 5, usd: 0 }); assert.equal(presetOf(x), 'any'); assert.equal(normSpec({ px: { on: true } }).px.on, false); assert.equal(n(4).px.on, false);
   const p = applyPreset({ limits: { maxOpen: 2 } }, 'any'); assert.equal(p.limits.maxOpen, 2); assert.equal(presetOf(p), 'any');
 });
 test('own range, stop and target: the bot uses them, Bot 2 stays as it was, and an open position keeps its own target', async () => {

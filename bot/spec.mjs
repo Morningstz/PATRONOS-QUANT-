@@ -51,6 +51,7 @@ export const DEFAULT_SPEC = {
   size: { conf: { on: false, min: 0.5, max: 1.5 }, maxPct: 2, usd: 0 }, // usd (30m breakout only): lose these dollars at the stop on every trade, 0 = use maxPct
   limits: { losses: 2, trades: 3, dayLossR: 3, beFree: false, maxOpen: 4, dayPct: 3, weekPct: 6 }, // beFree: a break-even exit is a trade, but not one of the losses; maxOpen: coins with a position at the same time (always one per coin); dayPct, weekPct: the server's loss stops in % of the Futures balance, 0 = none (30m breakout on Binance Demo; real money keeps 3 and 6)
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
+  px: { on: false, pct: 0.5, usd: 0 },               // the Patronos Day Trade at the New York open next to the 30m breakout (pxSpec below), futures only; loses pct % of the balance, or usd dollars, at the stop
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
@@ -85,6 +86,7 @@ export function normSpec(s) {
       runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
     size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi }, full: bool((s.size || {}).full, false), maxPct: num((s.size || {}).maxPct, 2, 0.25, free ? 20 : 2), usd: fixed ? num(s.size.usd, 0, 10, 2000) : 0 }, // maxPct: most % of the balance lost at the stop (paper capital here, the Futures wallet on Binance); full (30m breakout only): always margin x leverage, without the 2% cap on the loss at the stop
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false), maxOpen: Math.round(num(l.maxOpen, 4, 1, 4)), dayPct: free ? num(l.dayPct, 3, 0, 90) : 3, weekPct: free ? num(l.weekPct, 6, 0, 90) : 6 },
+    px: { on: free && bool((s.px || {}).on, false), pct: num((s.px || {}).pct, D.px.pct, 0.1, 5), usd: +((s.px || {}).usd) > 0 ? num(s.px.usd, 0, 10, 2000) : 0 },
     gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
 }
@@ -99,6 +101,10 @@ export function applyPreset(s, id) {
   return normSpec({ ...s, name: P.name, entry: { ...s.entry, type: 'breakout30' }, hours: P.hours, side: 'both', vol: { on: true }, brk: { ...DEFAULT_SPEC.brk }, mng: {}, days: 'all',
     size: { ...s.size, full: false, maxPct: P.maxPct, usd: 0 }, limits: { losses: 20, trades: 50, dayLossR: 50, beFree: true, maxOpen: s.limits.maxOpen, dayPct: 3, weekPct: 6 } });
 }
+/* The Day Trade that runs next to the 30m breakout: the original rule, New York open, at most 2 losses or 3 trades a day of its own. Its saved
+   state is kept under "<coin>:DT". Four years, 0.10% cost: 319 trades, -40R (research/px-beside-results.md). On only because the owner asked for it. */
+export const PX = { suffix: ':DT', tag: ' \u00b7 Day Trade' };
+export const pxSpec = () => normSpec({ name: 'Patronos Day Trade', entry: { type: 'daytrade' }, hours: 'ny' });
 /* 'ny' | 'any' when the strategy trades exactly like that button, else null. */
 export function presetOf(s) {
   if (!s) return null; s = normSpec(s);
@@ -114,7 +120,7 @@ export function hoursText(s) {
 /* One line a person can read, for lists, notes and Telegram. */
 export function describeSpec(s) {
   s = normSpec(s); const x = s.exit, bits = [ENTRY_TYPES[s.entry.type].label, s.tf];
-  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, s.vol.on ? 'only in lively markets' : '', s.brk.look === 20 ? '' : `range ${s.brk.look} candles`, s.brk.stopAtr === 3 ? '' : `stop ${s.brk.stopAtr} ATR`, `target ${s.brk.rr}R`, s.mng.part ? `${s.mng.pct}% off at ${s.mng.part}R` : '', s.mng.be ? `break-even at ${s.mng.be}R` : '', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.days === 'week' ? 'Mon-Fri' : '', s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
+  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, s.vol.on ? 'only in lively markets' : '', s.brk.look === 20 ? '' : `range ${s.brk.look} candles`, s.brk.stopAtr === 3 ? '' : `stop ${s.brk.stopAtr} ATR`, `target ${s.brk.rr}R`, s.mng.part ? `${s.mng.pct}% off at ${s.mng.part}R` : '', s.mng.be ? `break-even at ${s.mng.be}R` : '', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.days === 'week' ? 'Mon-Fri' : '', s.px.on ? '+ Day Trade' : '', s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
   if (s.regime.on) bits.push(`trend filter ADX ${s.regime.adx}+ / EMA ${s.regime.ema}`);
   if (s.mtf.on) bits.push('with the 4H trend');
   bits.push(x.rr ? `target ${x.rr}R` : 'no fixed target');
@@ -271,8 +277,14 @@ export const TF_MS = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5
 /* The context candles stepSpec needs for a whole strategy, and the engine name its saved state carries. */
 export const specCtx = spec => (spec.entry.type === 'breakout30' ? '30m' : ctxTf(spec.tf));
 /* Is there room for a new position on coin sym? states: {coin: saved state}. A waiting order holds its place; a paper trade that never
-   reached Binance does not when the bot trades on Binance. Gold has its own size and is not counted. */
-export const slotFree = (spec, coins, states, sym, onBinance) => coins.filter(k => { const s = states[k]; return k !== sym && s && (s.order || (s.pos && !(onBinance && s.pos.noEx))); }).length < spec.limits.maxOpen;
+   reached Binance does not when the bot trades on Binance. Gold has its own size and is not counted.
+   sym "<coin>:DT" asks for the Day Trade next to it: Binance keeps one position per coin, so a coin held by one strategy is closed to the other. */
+export function slotFree(spec, coins, states, sym, onBinance) {
+  const pos = s => !!(s && s.pos && !(onBinance && s.pos.noEx)), main = k => !!(states[k] && states[k].order) || pos(states[k]), px = k => pos(states[k + PX.suffix]);
+  const mine = sym.endsWith(PX.suffix), coin = mine ? sym.slice(0, -PX.suffix.length) : sym;
+  if (mine ? main(coin) : px(coin)) return false;
+  return [...new Set([...coins, ...Object.keys(states).filter(k => k.endsWith(PX.suffix)).map(k => k.slice(0, -PX.suffix.length))])].filter(k => k !== coin && ((coins.includes(k) && main(k)) || px(k))).length < spec.limits.maxOpen;
+}
 export const specEngine = spec => (spec.entry.type === 'breakout30' ? 'breakout' : 'spec');
 export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
   spec = normSpec(spec); if (spec.entry.type === 'breakout30') return stepBreakout(cs, h, st, spec, ctx);
