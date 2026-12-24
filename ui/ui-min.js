@@ -33,18 +33,18 @@
   }
   function init(){
     document.querySelectorAll('section.p').forEach(wire);
-    var view=document.getElementById('btnView');
-    if(view&&!document.getElementById('btnMinAll')){
+    var th=document.getElementById('btnTheme');
+    if(th&&!document.getElementById('btnMinAll')){
       allBtn=document.createElement('button'); allBtn.type='button'; allBtn.className='btn uiall'; allBtn.id='btnMinAll';
       allBtn.title='Fold every panel to its title bar, or open them all again';
-      view.insertAdjacentElement('afterend',allBtn);
+      th.insertAdjacentElement('beforebegin',allBtn);
       allBtn.addEventListener('click',function(){ setAll(allBtn.getAttribute('aria-pressed')!=='true'); });
-      view.addEventListener('click',function(){ setTimeout(syncAll,50); });
+      addEventListener('patronos:view',function(){ setTimeout(syncAll,50); });
       var pm=document.getElementById('pcMin'), pr=document.getElementById('pcRestore');
       [pm,pr].forEach(function(x){ if(x) x.addEventListener('click',function(){ setTimeout(syncAll,0); }); });
     }
     syncAll();
-    // panels added later by the desk (Full desk, upgrades) get the button too
+    // panels added later by the desk (upgrades) get the button too
     new MutationObserver(function(){ var n=0; document.querySelectorAll('section.p:not([data-uimin])').forEach(function(p){ if(p.id!=='pPro'){ wire(p); n++; } }); if(n) syncAll(); })
       .observe(document.body,{childList:true,subtree:true});
   }

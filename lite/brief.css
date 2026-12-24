@@ -1,0 +1,35 @@
+
+/* Patronos the assistant: greeting, briefing, voice */
+#ltBrief{margin-top:20px;scroll-margin-top:76px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:18px 16px 16px}
+.bf-top{display:flex;align-items:center;gap:14px}
+.bf-top h2{margin:0;font:800 clamp(21px,6.2vw,26px)/1.1 var(--sans);letter-spacing:-.02em;text-transform:none;color:var(--ink)}
+.bf-top p{margin:6px 0 0;font-size:14px;line-height:1.4;color:var(--muted)}
+.bf-orb{flex:none;width:72px;height:72px;padding:0;border:0;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--amber) 24%,transparent),transparent 68%);color:var(--amber);cursor:pointer}
+.bf-orb svg{display:block;width:72px;height:72px;overflow:visible;fill:none;stroke:currentColor;stroke-linecap:round}
+.bf-orb circle{transform-origin:36px 36px}
+.bf-orb .o1{stroke-width:1.5;stroke-dasharray:46 12 20 23;opacity:.55;animation:bfspin 18s linear infinite}
+.bf-orb .o2{stroke-width:3;stroke-dasharray:30 22.4;animation:bfspin 11s linear infinite reverse}
+.bf-orb .o3{stroke-width:1;opacity:.5}
+.bf-orb .o4 path{stroke-width:2.6;transform-origin:36px 36px;transform:scaleY(.55)}
+#ltBrief.talk .o1{animation-duration:5s}#ltBrief.talk .o2{animation-duration:3s}
+#ltBrief.talk .o4 path{animation:bfbar .5s ease-in-out infinite alternate}
+#ltBrief.talk .o4 path:nth-child(2){animation-delay:-.2s}
+@keyframes bfspin{to{transform:rotate(360deg)}}
+@keyframes bfbar{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
+.bf-act{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:16px}
+.bf-act p{margin:0;font-size:12.5px;color:var(--muted)}
+.bf-act button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--amber);background:var(--amber);color:var(--on-accent);font:700 14px var(--sans);cursor:pointer}
+.bf-act label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px;color:var(--ink);cursor:pointer}
+.bf-act input{width:18px;height:18px;margin:0;accent-color:var(--amber)}
+#ltBrief h3{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--rule);font:600 13px var(--sans);letter-spacing:0;text-transform:none;color:var(--muted)}
+.bf-news,.bf-ev{list-style:none;margin:0;padding:0}
+.bf-news li{margin-top:10px}
+.bf-news a{display:block;padding:2px 0;font-size:15px;line-height:1.35;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.bf-news a:hover{color:var(--amber)}
+.bf-news small,.bf-ev small{font-size:12px;color:var(--muted)}
+.bf-more{min-height:44px;padding:0;border:0;background:none;color:var(--amber);font:600 13px var(--sans);cursor:pointer}
+.bf-ev li{display:flex;gap:12px;margin-top:10px;font-size:14px;line-height:1.35}
+.bf-ev b{flex:none;min-width:48px;font:600 13px/1.45 var(--mono);color:var(--amber)}
+.bf-none,.bf-bot{margin:10px 0 0;font-size:14px;line-height:1.45;color:var(--ink)}
+.bf-none{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.bf-orb .o1,.bf-orb .o2,#ltBrief.talk .o4 path{animation:none}}

@@ -8,8 +8,9 @@ let h = readFileSync(file, 'utf8').replace(/<!--ui:(\w+)-->[\s\S]*?<!--\/ui:\1--
 const one = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('marker not unique: ' + a); return s.replace(a, b); };
 h = one(h, '</head>', `<!--ui:css--><style id="uiCss">\n${rd('ui-min.css')}</style><!--/ui:css-->\n</head>`);
 h = one(h, '</body>', `<!--ui:js--><script id="uiJs">\n${rd('ui-min.js')}</script><!--/ui:js-->\n</body>`);
-// Ops layout (James chose it Dec 20, Patronos colors): first visit keeps essentials open, folds reference panels
-const head = `<!--ui:ops--><script>document.documentElement.classList.add('pl');try{if(!localStorage.getItem('patronos.min.v1'))localStorage.setItem('patronos.min.v1',JSON.stringify({"h:strategy settings":1,pCal:1,"h:news":1,"h:backtest":1,"h:trade journal":1,"h:equity curve":1,"h:execution log":1}))}catch(e){}</script>
+// Ops layout (James chose it Dec 20, Patronos colors). Dec 24: Pro always shows every panel, so nothing starts folded;
+// panels folded by the old first-visit default are opened once, later folds by the user are kept
+const head = `<!--ui:ops--><script>document.documentElement.classList.add('pl');try{if(!localStorage.getItem('patronos.proAll')){localStorage.removeItem('patronos.min.v1');localStorage.setItem('patronos.proAll','1')}}catch(e){}</script>
 <style id="plCss">\n${rd('ops.css')}</style><!--/ui:ops-->\n`;
 h = one(h, '<!--ui:css-->', head + '<!--ui:css-->');
 h = one(h, '<!--/ui:js-->', `<script id="plJs">\n${rd('ops.js')}</script><!--/ui:js-->`);

@@ -18,9 +18,10 @@ self.addEventListener('fetch', e => {
 /* Phone notifications from the 24/7 bot (bot/push.mjs). */
 self.addEventListener('push', e => {
   let m = {}; try { m = e.data.json(); } catch (_) { /* show something: browsers require it */ }
-  e.waitUntil(self.registration.showNotification(m.title || 'Patronos', { body: m.body || '', tag: m.tag || undefined, icon: '/icons/icon-192.png', vibrate: [120, 60, 120], data: { url: '/' } }));
+  e.waitUntil(self.registration.showNotification(m.title || 'Patronos', { body: m.body || '', tag: m.tag || undefined, icon: '/icons/icon-192.png', vibrate: [120, 60, 120], data: { url: /^\/[\w?=&-]*$/.test(m.url || '') ? m.url : '/' } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => (cs[0] ? cs[0].focus() : self.clients.openWindow('/'))));
+  const url = (e.notification.data || {}).url || '/';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => { if (!cs[0]) return self.clients.openWindow(url); if (url !== '/') cs[0].postMessage({ patronosOpen: url }); return cs[0].focus(); }));
 });
