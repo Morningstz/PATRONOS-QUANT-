@@ -95,7 +95,7 @@ test('stop to the entry price and part of the profit: the bot sends both, and a 
   assert.deepEqual(r.events.map(e => e.k), ['fill', 'partial', 'stop']); assert.equal(r.events[1].pct, 50); assert.ok(r.st.pos.sl > o.entry);
   const back = stepSpec([first, up, bar(end + M5, o.entry, o.entry + 1, o.entry - 1)], m30, st, s, size).closed[0]; assert.equal(back.why, 'Break-even'); assert.ok(back.R > 0.3 && back.R < 0.5, String(back.R)); // half at 1R, the rest at entry, fees paid
   const only = stepSpec([first, up, { ...bar(end + M5, o.entry, o.entry + o.R, o.entry - 1), o: o.entry + o.R }], m30, st, { ...s, mng: { be: 1 } }, size).closed[0]; assert.ok(only.R === 0, String(only.R));
-  assert.deepEqual(normSpec({ entry: { type: 'daytrade' }, mng: { be: 1, part: 2 } }).mng, { be: 0, part: 0, pct: 50 }); assert.equal(normSpec({ entry: { type: 'breakout30' }, mng: { be: 7 } }).mng.be, 0);
+  assert.deepEqual(normSpec({ entry: { type: 'daytrade' }, mng: { be: 1, part: 2, run: 1 } }).mng, { run: 0, be: 0, part: 0, pct: 50 }); assert.equal(normSpec({ entry: { type: 'breakout30' }, mng: { be: 7 } }).mng.be, 0);
 });
 test('the one-month try: its own money, sized to the floor and the target, one position, and it ends for good', async () => {
   const { normSpec, applyPreset, presetOf, goalSpec, goalState, goalRisk, slotFree, GOAL, stepSpec } = await import('../bot/spec.mjs');
@@ -112,4 +112,29 @@ test('the one-month try: its own money, sized to the floor and the target, one p
   assert.equal(slotFree(s, coins, { 'BTC:GO': p }, 'ETH:GO', true), false); assert.equal(slotFree(s, coins, { BTC: p }, 'BTC:GO', true), false); assert.equal(slotFree(s, coins, { BTC: p, ETH: p }, 'SOL:GO', true), true);
   assert.equal(slotFree(s, coins, { 'BTC:GO': p }, 'BTC', true), false); assert.equal(slotFree(s, coins, { 'BTC:GO': p }, 'BTC:DT', true), false); assert.equal(slotFree(s, coins, { 'BTC:GO': p, ETH: p }, 'SOL', true), true);
   assert.equal(typeof stepSpec, 'function');
+});
+test('margin with a dollar cap: the full position with a near stop, never more than the cap with a far one', async () => {
+  const { stepSpec, normSpec, applyPreset, presetOf, exactRisk } = await import('../bot/spec.mjs'), end = at + M30, m30 = [...flat, bar(at, 1005, 1006, 999)], m5 = [bar(end - M5, 1005)], st = { engine: 'breakout', lastT: end - 2 * M5, pos: null };
+  const mk = size => normSpec({ ...applyPreset({}, 'any'), vol: { on: false }, size }), go = (cap, x = {}) => stepSpec(m5, m30, st, mk({ cap, ...x }), { ...ctx, marginUsd: 100, lev: 125, maxRiskUsd: 5 }).st.pos, full = go(2000);
+  assert.ok(Math.abs(full.riskUsd - 12500 * full.R / full.entry) < 0.01); assert.equal(go(50).riskUsd, 50); // 1% of the paper balance ($5 here) no longer counts
+  assert.equal(exactRisk(mk({ cap: 100, maxPct: 10 })), false); assert.deepEqual([mk({ usd: 200, cap: 100 }).size.cap, mk({ cap: 9e9 }).size.cap], [0, 2000]); assert.equal(presetOf(mk({ cap: 100 })), null); assert.equal(applyPreset(mk({ cap: 100 }), 'ny').size.cap, 0);
+});
+test('half runs on: half out at the target, stop to entry, then behind the swing points, never backwards', async () => {
+  const { stepSpec, normSpec, applyPreset, swingStops } = await import('../bot/spec.mjs'), end = at + M30, base = [...flat, bar(at, 1005, 1006, 999)], first = bar(end - M5, 1005), st = { engine: 'breakout', lastT: end - 2 * M5, pos: null };
+  const s = normSpec({ ...applyPreset({}, 'any'), vol: { on: false }, mng: { run: 1 } }), o = stepSpec([first], base, st, s, ctx), p = o.st.pos; assert.equal(o.events[0].tpPart, 50);
+  const hit = bar(end, p.tp + 1), r = stepSpec([hit], base, o.st, s, ctx); assert.deepEqual(r.events.map(e => [e.k, e.pct, e.run]), [['partial', 50, true]]); assert.equal(r.st.pos.sl, p.entry); assert.equal(r.closed.length, 0);
+  assert.deepEqual(stepSpec([bar(end + M5, p.tp + 5)], base, r.st, s, ctx).events, []); // the target counts once
+  const flatOut = stepSpec([{ ...bar(end + M5, p.entry), o: p.tp, l: p.entry - 1 }], base, r.st, s, ctx).closed[0]; assert.equal(flatOut.why, 'Trailing stop'); assert.ok(flatOut.R > 1.5 && flatOut.R < 2);
+  const px = [60, 55, 50, 35, 45, 50, 60].map(x => p.tp + x), after = px.map((v, i) => bar(end + i * M30, v, v + 1, v - 1)), m30 = [...base, ...after], done = end + 7 * M30; // a low at the fourth candle, confirmed by the seventh
+  const sw = swingStops(m30).get(done), t = stepSpec([bar(done - M5, p.tp + 60)], m30, { ...r.st, lastT: done - 2 * M5 }, s, ctx); assert.ok(sw[1] < p.tp + 34 && sw[1] > p.entry); assert.equal(sw[-1], undefined);
+  assert.deepEqual(t.events.map(e => [e.k, e.sl]), [['stop', sw[1]]]); assert.deepEqual(stepSpec([bar(done - M5, p.tp + 60)], m30, { ...t.st, lastT: done - 2 * M5, pos: { ...t.st.pos, sl: sw[1] + 1 } }, s, ctx).events, []);
+  const out = stepSpec([{ ...bar(done, sw[1] - 1), o: p.tp + 60 }], m30, t.st, s, ctx).closed[0]; assert.ok(out.R > 3.5, String(out.R)); assert.equal(out.exit, sw[1]);
+});
+test('slow 4h trend: 120 candles, stop 3 ATR, target 3 times the stop, on its own coins and size', async () => {
+  const { stepTrend, normSpec, applyPreset, TREND, trendSpec, presetOf } = await import('../bot/spec.mjs'), H4 = 144e5, cs = Array.from({ length: 300 }, (_, i) => bar(i * H4, i === 185 ? 1003 : 1000)), t = 300 * H4, end = t + H4;
+  const s = normSpec({ ...applyPreset({}, 'ny'), size: { cap: 40 }, trend: { on: true } }), c = { ...ctx, marginUsd: 100, lev: 125, maxRiskUsd: 1 }, go = v => stepTrend([bar(end - M5, v)], [...cs, bar(t, v, Math.max(v, 1000) + 1, Math.min(v, 1000) - 1)], { engine: 'breakout', lastT: end - 2 * M5, pos: null }, s, c).st.pos;
+  assert.equal(go(1003.5), null); // candle 185 is one of the last 120 and was higher
+  const p = go(1010); assert.equal(p.dir, 1); assert.equal(p.riskUsd, 40); assert.ok(Math.abs((p.tp - p.entry) / p.R - 3) < 1e-9); assert.equal(go(990).dir, -1); assert.equal(p.mng, undefined);
+  assert.equal(s.trend.rr, 3); assert.equal(normSpec({ trend: { on: true } }).trend.on, false); assert.equal(trendSpec(s).hours, 'any'); assert.equal(TREND.coins.length, 10); assert.ok(!TREND.coins.some(k => ['BTC', 'ETH', 'SOL', 'XRP'].includes(k))); assert.equal(presetOf(normSpec({ ...applyPreset({}, 'ny'), trend: { on: true } })), 'ny');
+  const allowed = require('../lib/config').config({}).symbols; assert.ok(TREND.coins.every(k => allowed.includes(k + 'USDT')));
 });

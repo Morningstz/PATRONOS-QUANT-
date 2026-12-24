@@ -187,7 +187,7 @@ test('manage on Demo: the owner account closes all or part and sets TP/SL, and n
   let r = await mine({ manage: true, action: 'close' }); assert.equal(r.code, 200, JSON.stringify(r.body)); assert.deepEqual(r.calls[0], ['market', 'SELL', 0.02, true]);
   r = await mine({ manage: true, action: 'close', percent: 50 }); assert.deepEqual(r.calls.filter(c => c[0] === 'market'), [['market', 'SELL', 0.01, true]]); assert.ok(!r.calls.some(c => c[0] === 'cancelAll'));
   r = await mine({ manage: true, action: 'tpsl', tp: 52000 }); assert.deepEqual(r.calls, [['cond', 'SELL', 'TAKE_PROFIT_MARKET', 52000]]);
-  for (const b of [{ action: 'order', side: 'BUY', type: 'MARKET', quantity: 0.01 }, { manage: true, action: 'order', side: 'BUY', type: 'MARKET', quantity: 0.01 }, { manage: true, action: 'leverage', leverage: 125 }, { manage: true, action: 'close', symbol: 'DOGEUSDT' }, { manage: true, action: 'close', percent: 0 }]) {
+  for (const b of [{ action: 'order', side: 'BUY', type: 'MARKET', quantity: 0.01 }, { manage: true, action: 'order', side: 'BUY', type: 'MARKET', quantity: 0.01 }, { manage: true, action: 'leverage', leverage: 125 }, { manage: true, action: 'close', symbol: 'PEPEUSDT' }, { manage: true, action: 'close', percent: 0 }]) {
     const x = await mine(b); assert.ok(x.code >= 400, JSON.stringify(b)); assert.equal(x.calls.length, 0); }
 });
 test('manage: other accounts and real money are refused', async () => {

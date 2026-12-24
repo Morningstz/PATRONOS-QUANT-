@@ -46,7 +46,7 @@ test('testnet unless both live switches are set', () => {
 
 test('rejects a bad token and unknown symbols', async () => {
   assert.equal((await run({ symbol: 'BTCUSDT', side: 'BUY', quantity: 0.001 }, { token: 'nope' })).code, 401);
-  assert.equal((await run({ symbol: 'DOGEUSDT', side: 'BUY', quantity: 1 })).code, 400);
+  assert.equal((await run({ symbol: 'PEPEUSDT', side: 'BUY', quantity: 1 })).code, 400);
 });
 
 test('legacy market order still works and is capped at MAX_NOTIONAL_USD', async () => {

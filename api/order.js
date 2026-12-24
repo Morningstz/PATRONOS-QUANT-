@@ -162,6 +162,12 @@ async function handle(body, cfg, bx) {
   if (p.error) return [400, { error: p.error, plan: p.plan, testnet: cfg.testnet }];
   const qty = p.quantity, lev = p.leverage;
 
+  // A target for part of an earlier position (tpPart) can outlive it. There is no position here (checked above), so it must not cut the new one.
+  if (isBracket && bx.openAlgos) {
+    const left = await bx.openAlgos(symbol).catch(() => []), old = (Array.isArray(left) ? left : left.orders || []).filter(a => (a.orderType || a.type) === 'TAKE_PROFIT_MARKET' && String(a.reduceOnly) === 'true' && String(a.closePosition) !== 'true');
+    await Promise.all(old.map(a => bx.cancelAlgo(a.algoId).catch(() => null)));
+  }
+
   // Apply margin mode and leverage on the exchange; if either fails, nothing is ordered.
   try {
     // -4047 "open orders exist": a stop or target left over from a closed position. There is no position here (checked above), so clear them once.
@@ -187,7 +193,8 @@ async function handle(body, cfg, bx) {
     return [502, { error: `Stop loss was rejected (${e.message}); the entry was closed again.`, ...out, flattened: true }];
   }
   if (tp != null) {
-    try { const t = await bx.conditional(symbol, opposite(side), 'TAKE_PROFIT_MARKET', tp); out.tp = { price: tp, algoId: t.algoId }; }
+    const part = +body.tpPart > 0 && +body.tpPart < 100 ? floorStep((+o.executedQty || qty) * body.tpPart / 100, info.step) : 0; // too small to split: the whole position closes at the target
+    try { const t = part >= info.minQty && part * tp >= info.minNotional ? await bx.conditionalQty(symbol, opposite(side), 'TAKE_PROFIT_MARKET', tp, part) : await bx.conditional(symbol, opposite(side), 'TAKE_PROFIT_MARKET', tp); out.tp = { price: tp, algoId: t.algoId, ...(part ? { part } : {}) }; }
     catch (e) { out.tpError = e.message; }
   }
   return [200, out];

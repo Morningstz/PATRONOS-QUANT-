@@ -6,7 +6,7 @@ const { send } = require('../lib/http');
 const { allowed } = require('../lib/auth');
 const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
-const { pnlFrom, windowStarts, closedFromIncome, withPrices, withFills, exitPrice } = require('../lib/risk');
+const { pnlFrom, windowStarts, closedFromIncome, withPrices, withFills, exitPrice, firstFills, moreFills } = require('../lib/risk');
 const { positionsFrom, closedWeek } = require('../lib/botspot');
 
 async function handler(req, res, deps = {}) {
@@ -43,15 +43,16 @@ async function handler(req, res, deps = {}) {
   const bx = deps.client || createClient(cfg);
   try {
     const starts = windowStarts(), last7 = Date.now() - 7 * 864e5;
-    const [bal, pos, algos, orders, mode, brk, acc, income, fills] = await Promise.all([
+    const [bal, pos, algos, orders, mode, brk, acc, income, fast] = await Promise.all([
       bx.balances(), bx.positions(), bx.openAlgos().catch(() => []), bx.openOrders().catch(() => []), bx.positionMode().catch(() => null),
       bx.allBrackets ? bx.allBrackets().catch(() => ({})) : {}, bx.accountInfo ? bx.accountInfo().catch(() => null) : null,
       bx.income ? bx.income(Math.min(starts.week, last7)).catch(() => null) : null,
-      bx.userTrades ? Promise.all(cfg.symbols.map(s => bx.userTrades(s).catch(() => []))) : [],
+      firstFills(bx, cfg.symbols),
     ]);
-    const all = withFills(income, fills.flat(), Math.min(starts.week, last7));
+    const fills = [...fast, ...await moreFills(bx, cfg.symbols, income, pos)];
+    const all = withFills(income, fills, Math.min(starts.week, last7));
     const pnl = income ? pnlFrom(all, starts) : null;
-    const closed = withPrices(closedFromIncome(all), fills.flat()).slice(0, 50); // last 7 days, after fees
+    const closed = withPrices(closedFromIncome(all), fills).slice(0, 50); // last 7 days, after fees
     const open = (pos || []).filter(p => +p.positionAmt);
     const exits = Object.fromEntries(await Promise.all(open.map(async p => [p.symbol, bx.depth ? exitPrice(await bx.depth(p.symbol).catch(() => null), +p.positionAmt) : null])));
     const accPos = sym => ((acc && acc.positions) || []).find(x => x.symbol === sym && (x.positionSide || 'BOTH') === 'BOTH') || {};

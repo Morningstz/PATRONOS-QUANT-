@@ -87,7 +87,7 @@ test('opposite position is closed first (reverse); same side is skipped', async 
 test('close signal flattens; disallowed symbols are refused', async () => {
   const r = await run({ secret: 'sig', symbol: 'BTCUSDT', action: 'close' }, { env: { SIGNAL_DRY_RUN: 'false' }, client: mockClient(0.004) });
   assert.equal(r.code, 200); assert.equal(r.body.closed, true);
-  assert.equal((await run({ secret: 'sig', symbol: 'DOGEUSDT', action: 'buy', sl: 1 })).code, 400);
+  assert.equal((await run({ secret: 'sig', symbol: 'PEPEUSDT', action: 'buy', sl: 1 })).code, 400);
 });
 
 test('telegram notify is skipped when not configured and never throws', async () => {
@@ -195,4 +195,15 @@ test('the one-month try is refused with real money and sized in dollars on Demo,
   client.income = async () => [{ symbol: 'ETHUSDT', incomeType: 'REALIZED_PNL', asset: 'USDT', income: '-150', time: Date.now(), tradeId: '1' }];
   const demo = await bot(sig, { env: { ...DEMO }, client }); assert.equal(demo.code, 200, JSON.stringify(demo.body)); assert.equal(demo.client.calls.find(c => c[0] === 'market')[3], 0.1);
   const live = await bot(sig, { env: { ...LIVE, SIGNAL_DRY_RUN: 'false' } }); assert.equal(live.code, 403); assert.equal(orders(live), 0);
+});
+test('tpPart: the target closes only half, the stop holds the whole coin, and an old part target is cleared first', async () => {
+  const client = mockClient(); client.conditionalQty = async (s, side, type, px, q) => { client.calls.push(['part', s, side, type, px, q]); return { algoId: 9 }; }; client.cancelAlgo = async id => { client.calls.push(['cancel', id]); };
+  client.openAlgos = async () => [{ algoId: 5, orderType: 'TAKE_PROFIT_MARKET', reduceOnly: true, closePosition: false }, { algoId: 6, orderType: 'TAKE_PROFIT_MARKET', reduceOnly: true, closePosition: true }];
+  const r = await bot({ symbol: 'BTC', action: 'buy', sl: 49000, tp: 54000, tpPart: 50, marginUsd: 40, leverage: 125, marginType: 'CROSSED', rules: { lossUsd: 100 } }, { env: DEMO, client }); assert.equal(r.code, 200, JSON.stringify(r.body));
+  const k = r.client.calls; assert.deepEqual(k.filter(c => c[0] === 'cancel'), [['cancel', 5]]); assert.deepEqual(k.find(c => c[0] === 'part'), ['part', 'BTCUSDT', 'SELL', 'TAKE_PROFIT_MARKET', 54000, 0.05]); assert.deepEqual(k.filter(c => c[0] === 'cond').map(c => c[3]), ['STOP_MARKET']);
+});
+test('fills of the slow trend coins are read only when they traded or are open', async () => {
+  const { firstFills, moreFills } = require('../lib/risk'), asked = [], c = { userTrades: async s => { asked.push(s); return [{ symbol: s }]; } }, all = require('../lib/config').config({}).symbols;
+  await firstFills(c, all); assert.equal(asked.length, 5); asked.length = 0;
+  const got = await moreFills(c, all, [{ symbol: 'BNBUSDT' }, { symbol: 'BTCUSDT' }], [{ symbol: 'ADAUSDT', positionAmt: '5' }, { symbol: 'LTCUSDT', positionAmt: '0' }]); assert.deepEqual(asked, ['BNBUSDT', 'ADAUSDT']); assert.equal(got.length, 2);
 });

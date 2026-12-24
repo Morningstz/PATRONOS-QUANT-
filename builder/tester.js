@@ -17,7 +17,7 @@ function decodeExtra(pack, u8) {
 /* opt: {start, size: the largest position without exact sizing ($ margin x leverage), hoursOk(t), maxCost, fee} */
 function runTest(pack, spec, opt) {
   const { stopAtr, rr } = spec.brk, a = pack.stops.indexOf(stopAtr), b = pack.rrs.indexOf(rr); if (a < 0 || b < 0 || pack.look !== spec.brk.look) return null; if (spec.mng && (spec.mng.be || spec.mng.part) && !pack.hit) return null;
-  const DAY = 864e5, M5 = 3e5, START = opt.start || 5000, col = a * pack.rrs.length + b, list = [], L = spec.limits, M = spec.mng || {}, own = M.be || M.part, S2 = pack.stops.length * 2, exact = spec.size.usd > 0 || spec.size.maxPct > 2, coin = pack.coins.map(c => spec.coins.includes(c));
+  const DAY = 864e5, M5 = 3e5, START = opt.start || 5000, col = a * pack.rrs.length + b, list = [], L = spec.limits, M = spec.mng || {}, own = M.be || M.part, S2 = pack.stops.length * 2, exact = spec.size.usd > 0 || (!spec.size.cap && spec.size.maxPct > 2), coin = pack.coins.map(c => spec.coins.includes(c));
   for (let i = 0; i < pack.n; i++) {
     const f = pack.flags[i], k = f >> 2, up = (f & 2) > 0; let end = pack.ends[i * pack.combos + col]; if (!end || !coin[k] || (spec.vol.on && !(f & 1)) || (spec.side !== 'both' && (spec.side === 'long') !== up)) continue;
     const stop = pack.atr[i] * stopAtr; if (opt.fee / stop > opt.maxCost || !opt.hoursOk(pack.t[i])) continue; 
@@ -34,8 +34,8 @@ function runTest(pack, spec, opt) {
     for (const g of list) { if (g.o < from) continue; if (g.o >= to) break; settle(g.o); if (w <= START * 0.1) break; roll(g.o); if (open.length >= L.maxOpen || open.some(p => p.k === g.k)) continue;
       const stopped = (day > 0 && dl <= -day * wd) || (week > 0 && wl <= -week * ww) || (L.losses < 20 && lost >= L.losses) || (L.trades < 50 && today >= L.trades);
       // exact sizing: these dollars or this percent at the stop, at most 20% of the balance and a $100,000 position; else the margin x leverage, made smaller to stay within maxPct
-      const risk = spec.size.usd > 0 ? Math.min(spec.size.usd, w * 0.2) : w * spec.size.maxPct / 100;
-      open.push({ k: g.k, x: g.x, move: g.move, loss: g.loss, q: stopped ? 0 : Math.max(0, Math.min(exact ? 100000 : Math.min(15000, opt.size), risk / g.stop)) }); }
+      const risk = spec.size.usd > 0 ? Math.min(spec.size.usd, w * 0.2) : spec.size.cap > 0 ? Math.min(spec.size.cap, w * 0.2) : w * spec.size.maxPct / 100;
+      open.push({ k: g.k, x: g.x, move: g.move, loss: g.loss, q: stopped ? 0 : Math.max(0, Math.min(exact ? 100000 : spec.size.cap > 0 ? Math.min(100000, opt.size) : Math.min(15000, opt.size), risk / g.stop)) }); }
     settle(Infinity); y.push(w); return { w, dd, n, worst, bust: w <= START * 0.1, years: y.filter((v, i) => v > (i ? y[i - 1] : START)).length };
   };
   const mid = l => [...l].sort((p, q) => p - q)[l.length >> 1], D = L.dayPct / 100, W = L.weekPct / 100, runs = [], bad = [];

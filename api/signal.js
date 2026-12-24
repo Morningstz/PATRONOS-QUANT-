@@ -8,6 +8,7 @@
        "riskPct": 0.5 | "marginUsd": 20 | "sizeUsd": 100 | "quantity": 0.002   (default: SIGNAL_RISK_PCT % risk)
        "maxRiskPct": 1                    with marginUsd: most % of the wallet lost at the stop (can only lower MAX_RISK_PCT)
        "rules": { "lossUsd" | "lossPct", "dayLosses", "dayPct", "weekPct" }   the 24/7 bot on Binance Demo only: the owner's own risk settings (FREE below)
+       "tpPart": 50                      with tp on futures: only this % of the position closes there, the stop keeps the rest
        "leverage": 5, "market": "futures"|"spot", "id": "optional alert id for the log" }
    The secret can also come in the x-signal-secret header. It is separate from EXEC_TOKEN because TradingView
    stores the alert text. Same safety rails as /api/order (testnet default, symbol whitelist, notional cap,
@@ -26,7 +27,7 @@ const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
 const { notify } = require('../lib/notify');
 const order = require('./order');
-const { riskGate, withFills, closedFromIncome, withPrices, exitPrice } = require('../lib/risk');
+const { riskGate, withFills, closedFromIncome, withPrices, exitPrice, firstFills, moreFills } = require('../lib/risk');
 const { redeem } = require('../lib/ticket');
 const botspot = require('../lib/botspot');
 
@@ -84,6 +85,7 @@ async function translate(sig, cfg, client) {
   if (cfg.signal.requireSl && sl == null) return { error: 'This signal has no stop loss (sl or slPct). Patronos does not open positions without one (SIGNAL_REQUIRE_SL).' };
 
   const body = { market, symbol, side, action: sl != null ? 'bracket' : 'market', sl: sl != null ? sl : undefined, tp: tp != null ? tp : undefined };
+  if (market === 'futures' && tp != null && +sig.tpPart > 0 && +sig.tpPart < 100) body.tpPart = +sig.tpPart;
   if (sig.leverage != null) body.leverage = +sig.leverage;
   if (sig.marginType) body.marginType = String(sig.marginType).toUpperCase();
   if (numOrNull(sig.quantity) > 0) body.quantity = +sig.quantity;
@@ -138,8 +140,9 @@ async function handler(req, res, deps = {}) {
     }
     if (ticket && sig.action === 'check') {
       const since = Date.now() - 7 * 864e5;
-      const [bal, mode, pos, algos, income, fills] = await Promise.all([client.balances(), client.positionMode(), client.positions(), client.openAlgos ? client.openAlgos().catch(() => []) : [],
-        sig.closed && client.income ? client.income(since).catch(() => null) : null, sig.closed && client.userTrades ? Promise.all(cfg.symbols.map(s => client.userTrades(s).catch(() => []))) : []]);
+      const [bal, mode, pos, algos, income, fast] = await Promise.all([client.balances(), client.positionMode(), client.positions(), client.openAlgos ? client.openAlgos().catch(() => []) : [],
+        sig.closed && client.income ? client.income(since).catch(() => null) : null, sig.closed ? firstFills(client, cfg.symbols) : []]);
+      const fills = sig.closed ? [...fast, ...await moreFills(client, cfg.symbols, income, pos)] : [];
       const settings = {}, open = []; // per coin: the leverage and margin mode set on Binance now, and what is open
       for (const p of pos || []) {
         if (!cfg.symbols.includes(p.symbol) || (p.positionSide || 'BOTH') !== 'BOTH') continue;
@@ -151,7 +154,7 @@ async function handler(req, res, deps = {}) {
       const u = (bal || []).find(b => b.asset === 'USDT') || {};
       return send(res, 200, { ok: true, testnet: cfg.testnet, dryRun: cfg.signal.dryRun, wallet: +u.balance || 0, available: +u.availableBalance || 0, oneWay: !mode.dualSidePosition, settings, open,
         // {closed: true}: the closed trades the app shows, how many rows Binance gave for them, and what $5,000 would sell / buy at now next to the mark
-        ...(sig.closed ? { closed: withPrices(closedFromIncome(withFills(income, fills.flat(), since)), fills.flat()).slice(0, 50), rows: { income: income && income.length, fills: fills.map(f => f.length) }, books } : {}) });
+        ...(sig.closed ? { closed: withPrices(closedFromIncome(withFills(income, fills, since)), fills).slice(0, 50), rows: { income: income && income.length, fills: fills.length }, books } : {}) });
     }
     const t = await translate(sig, cfg, client);
     if (t.error) { await say(`Rejected: ${t.error}`); return send(res, 400, { error: t.error, testnet: cfg.testnet }); }
