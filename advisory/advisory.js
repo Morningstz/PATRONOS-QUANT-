@@ -138,6 +138,6 @@ q('#symTabs').addEventListener('click',()=>setTimeout(render,0)); let rz=0; addE
 /* What the server AI (when set up) gets to see of the forecast. */
 ADV={render,forecast(s){ const f=D.f[s]; if(!f||D.sample) return null; const r=f.range[4], g=f.range[24]; return {range80Next4h:[+r.lo80.toPrecision(6),+r.hi80.toPrecision(6)],range80Next24h:[+g.lo80.toPrecision(6),+g.hi80.toPrecision(6)],direction4h:f.lean>0?'up':f.lean<0?'down':'unclear'}; }};
 const tick=async()=>{ if(!visible()||document.hidden) return; await load(); if(await settle(false)) render(); else if(!hover&&D.f[sel]) render(); };
-setInterval(tick,5000); setTimeout(()=>{ render(); tick(); },300); q('#btnView')&&q('#btnView').addEventListener('click',()=>setTimeout(()=>{ render(); tick(); },60));
+setInterval(tick,5000); setTimeout(()=>{ render(); tick(); },300); addEventListener('patronos:view',()=>setTimeout(()=>{ render(); tick(); },60));
 new MutationObserver(()=>{ if(visible()&&!root.querySelector('.adv-chart')) { render(); tick(); } }).observe(q('#pAI'),{attributes:true,attributeFilter:['class']});
 })();

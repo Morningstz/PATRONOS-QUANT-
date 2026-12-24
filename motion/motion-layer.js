@@ -99,7 +99,7 @@
     el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); set((e.clientX - r.left - r.width / 2) * k, (e.clientY - r.top - r.height / 2) * k); });
     el.addEventListener('pointerleave', () => set(0, 0));
   };
-  $$('.ibtn, .btn.solid, .btn.amber, #btnView, .controls .btn').forEach(magnet);
+  $$('.ibtn, .btn.solid, .btn.amber, .controls .btn').forEach(magnet);
 
   // ripple on every desk button
   document.addEventListener('pointerdown', e => {
@@ -151,7 +151,6 @@
     addEventListener('px:entered', start);
     if (intro) new MutationObserver(() => { if (intro.classList.contains('gone')) setTimeout(start, 350); }).observe(intro, { attributes: true, attributeFilter: ['class', 'style'] });
   }
-  // panels that appear later (Full desk) also get the entrance
-  const vb = document.getElementById('btnView');
-  if (vb) vb.addEventListener('click', () => setTimeout(() => $$('.desk .p').forEach(p => { if (!seen.has(p)) io.observe(p); }), 60));
+  // panels that appear later (Lite to Pro) also get the entrance
+  addEventListener('patronos:view', () => setTimeout(() => $$('.desk .p').forEach(p => { if (!seen.has(p)) io.observe(p); }), 60));
 }

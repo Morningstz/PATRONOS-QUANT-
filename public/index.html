@@ -403,9 +403,7 @@ body.chartbig .cchart{height:min(78vh,820px)}
 .exrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0}.exrow label{font-size:13px}.exrow select{max-width:62%}
 .pcom{min-height:260px;display:flex;align-items:center;justify-content:center;padding:24px}.pcomin{max-width:560px;text-align:center}.pcomh{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);margin-bottom:10px}.pcomin p{margin:0 0 10px}.pcomact{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
 #pPro.min>:not(header):not(#pcMinBar){display:none!important}.pcminbar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:12px;color:var(--mute,inherit);padding:6px 2px}.pcminbar[hidden]{display:none}
-body.simple [data-adv]{display:none!important}
 #pcProTools[hidden]{display:none}
-body.simple [data-wide]{grid-column:1/-1}
 @media (max-width:720px){ .pcmain{height:380px} .pcsub{height:120px} .pctv{height:520px} }
 @media (max-width:1180px){ .s3,.s4,.s5{grid-column:span 6}.s6,.s7,.s8{grid-column:span 12} .hstats{order:3;width:100%;justify-content:space-between} }
 @media (max-width:720px){
@@ -625,8 +623,6 @@ html.mo-loading .intro,html.mo-loading .intro *{animation-play-state:paused!impo
 .ob-av{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--amber);color:var(--on-accent,#fff);font-size:11px;font-weight:800}
 .ob-av[hidden]{display:none}
 #obAcctBtn.ob-in{border-color:color-mix(in srgb,var(--amber) 55%,var(--rule))}
-body.simple .hstat.ob-lat{display:none}
-body:not(.simple) .hstat.ob-win{display:none}
 #obWin.ob-open{color:var(--up)}
 .ob-term{text-decoration:underline dotted color-mix(in srgb,var(--muted) 70%,transparent);text-underline-offset:3px;cursor:help}
 body.ob-notips .ob-term{text-decoration:none;cursor:auto}
@@ -902,7 +898,7 @@ label.set-r,button.set-r{cursor:pointer}
 #resPct p span{white-space:nowrap}
 #resLast td{padding:8px 0 8px 8px;vertical-align:top}#resLast td:first-child{padding-left:0}
 </style><!--/ob:css-->
-<!--ui:ops--><script>document.documentElement.classList.add('pl');try{if(!localStorage.getItem('patronos.min.v1'))localStorage.setItem('patronos.min.v1',JSON.stringify({"h:strategy settings":1,pCal:1,"h:news":1,"h:backtest":1,"h:trade journal":1,"h:equity curve":1,"h:execution log":1}))}catch(e){}</script>
+<!--ui:ops--><script>document.documentElement.classList.add('pl');try{if(!localStorage.getItem('patronos.proAll')){localStorage.removeItem('patronos.min.v1');localStorage.setItem('patronos.proAll','1')}}catch(e){}</script>
 <style id="plCss">
 /* Ops layout: flat panels with header strips, workspace rail / jump strip, top-bar Menu. Patronos colors. Active with <html class="pl">. */
 :root.pl{--hd:color-mix(in srgb,var(--panel) 94%,var(--ink));--rail:var(--panel);--gold:var(--amber);--warn:var(--amber)}
@@ -1161,14 +1157,13 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     <button class="btn" id="feedPill" title="Market data source"><span class="dot sim" id="feedDot"></span><span id="feedTxt">Connecting…</span></button>
     <div class="seg" id="speedSeg" role="group" aria-label="Replay speed"><button data-sp="1" aria-pressed="false">1×</button><button data-sp="4" aria-pressed="true">4×</button><button data-sp="12" aria-pressed="false">12×</button></div>
     <button class="btn solid" id="autoBtn" aria-pressed="true">Autopilot on</button>
-    <button class="btn" id="btnComms" data-adv>Comms</button>
-    <button class="btn" id="btnHQ" data-adv>HQ</button>
-    <button class="btn" id="btnLive" data-adv>Go live</button>
+    <button class="btn" id="btnComms">Comms</button>
+    <button class="btn" id="btnHQ">HQ</button>
+    <button class="btn" id="btnLive">Go live</button>
     <button class="btn" id="btnVenues">Venues</button>
     <button class="btn" id="btnRisk">Risk</button>
     <button class="btn" id="btnPlans">Plans</button>
     <button class="btn amber" id="btnInstall" hidden>Install app</button>
-    <button class="btn" id="btnView" title="Switch between the simple desk and the full research desk">Full desk</button>
     <button class="btn" id="btnTheme" aria-label="Toggle theme">◐</button>
     <span class="clock" id="clock">--:--:--</span>
   </div>
@@ -1318,7 +1313,7 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     <p class="fine">Shadow mode tracks quant P&amp;L without putting capital behind it.</p>
   </section>
 
-  <section class="p s12 hero" id="pAI" data-adv>
+  <section class="p s12 hero" id="pAI">
     <header><h2>Advisory</h2><span class="cap" id="aiSrc"></span></header>
     <div class="adv-top">
       <div class="seg" id="aiSeg" role="group" aria-label="Advisory mode"><button data-ai="off">Off</button><button data-ai="advisory">Advisory</button><button data-ai="gate">Gate</button></div>
@@ -1328,7 +1323,7 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     <div id="advBody"></div>
   </section>
 
-  <section class="p s12 hero" id="pPM" data-adv>
+  <section class="p s12 hero" id="pPM">
     <header><h2>Prediction terminal</h2><span class="cap" id="pmSrc">Polymarket · Kalshi · Manifold</span></header>
     <div class="controls" style="align-items:center;margin-bottom:10px">
       <input id="pmQ" class="pmq" placeholder="Search every venue: fed rate, bitcoin 100k, election…" aria-label="Search prediction markets">
@@ -1349,7 +1344,7 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
   </section>
 
 
-    <section class="p s12 hero" id="pMR" data-adv>
+    <section class="p s12 hero" id="pMR">
     <header><h2>Meme radar</h2><span class="cap" id="mrSrc">Scanning…</span></header>
     <div class="controls" style="align-items:center;margin-bottom:8px">
       <div class="seg" id="mrTabs" role="tablist"><button data-tab="wallets">Smart wallets</button><button data-tab="feed">Copy feed</button><button data-tab="copies">My copies</button><button data-tab="pools">Trending</button></div>
@@ -1374,7 +1369,7 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     <p class="fine">How wallets are ranked: we read every trade above $20 in the eight busiest trending Solana meme pools (GeckoTerminal), rebuild each wallet's buys and sells, and score profit in that window, win rate on closed positions and breadth across tokens. Wallets trading in the same block both ways are flagged as bots. The window is short (about an hour), so a "smart" wallet here can be lucky, an insider or a bundler. Real copies use Jupiter and are signed by you in Phantom; Patronos never holds your keys. Meme coins can go to zero in minutes.</p>
   </section>
 
-<section class="p s8" id="pLab" data-adv>
+<section class="p s8" id="pLab">
     <header><h2>Strategy Lab</h2><div class="controls" style="margin:0;align-items:center"><select id="labTpl" class="pmsel" aria-label="Templates"></select><div class="seg" id="labMode" role="group" aria-label="Editor"><button data-mode="rules">Rules</button><button data-mode="code">Code</button></div></div></header>
     <div class="fld" style="max-width:360px"><label for="labName">Strategy name</label><input id="labName" maxlength="40"></div>
     <div id="labRules">
@@ -1388,7 +1383,7 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     <div id="labRes" style="margin-top:8px"></div>
   </section>
 
-  <section class="p s4" id="pCal" data-wide>
+  <section class="p s4" id="pCal">
     <header><h2>Economic calendar</h2><span class="cap" id="calSrc">This week</span></header>
     <div class="kill" id="guardBox" style="margin:0 0 10px"><span>Event guard</span><span id="guardTxt" style="font-family:var(--mono)">—</span></div>
     <ul class="check" id="calList" style="max-height:360px;overflow:auto"></ul>
@@ -1401,13 +1396,13 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     <div id="newsList" class="news"></div>
   </section>
 
-  <section class="p s8" id="pQuant" data-adv>
+  <section class="p s8" id="pQuant">
     <header><h2>Quant core</h2><span class="cap" id="qHdr">For reading only: the bot does not trade on this</span></header>
     <div class="scroll"><table id="qTbl"><thead><tr><th>Asset</th><th>Regime</th><th class="r">P(up)</th><th class="r">ML</th><th class="r">Mom</th><th class="r">MeanRev</th><th class="r">Flow</th><th class="r">Blend α</th><th class="r">Target</th></tr></thead><tbody></tbody></table></div>
     <div class="foot"><div><span>Allocation gate</span><b id="qGate">—</b></div><div><span>Shadow P&amp;L</span><b id="qShadow">—</b></div><div><span>Horizon</span><b id="qH">—</b></div><div><span>Rebalances</span><b id="qReb">0</b></div></div>
   </section>
 
-  <section class="p s4" data-adv>
+  <section class="p s4">
     <header><h2>Learner</h2><span class="cap">Does the forecast beat a guess? For reading only</span></header>
     <div class="stat4">
       <div><span>Samples</span><b id="lrN">0</b></div>
@@ -1419,12 +1414,12 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     <div class="cap" style="margin-top:6px">Bars: live information coefficient per alpha. Only positive-IC alphas get weight.</div>
   </section>
 
-  <section class="p s8" data-adv>
+  <section class="p s8">
     <header><h2>Neural shell</h2><span class="cap">Live features → learned weights → probability the price is higher next horizon</span></header>
     <canvas id="cvNeural" style="height:330px"></canvas>
   </section>
 
-  <section class="p s4" data-adv>
+  <section class="p s4">
     <header><h2>Higher-timeframe context</h2><span class="cap" id="htfTf">1h</span></header>
     <ul class="check" id="htfList"></ul>
   </section>
@@ -1449,7 +1444,7 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     <div class="empty" id="jEmpty">Closed trades land here with their R multiple, so you can measure the strategy.</div>
   </section>
 
-  <section class="p s12 hero" id="pAgent" data-adv>
+  <section class="p s12 hero" id="pAgent">
     <header><h2>The Agent</h2><div class="controls" style="margin:0"><button class="btn amber" id="agRun">Start the agent</button><label class="cap" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="agAuto" style="accent-color:var(--amber)">Auto-deploy champion</label></div></header>
     <div class="cap" style="margin:-4px 0 8px">Self-improving loop: it breeds strategy configurations, backtests each on real candles, judges them on validation data, confirms on an untouched holdout, kills the losers and deploys the champion to paper.</div>
     <div class="agstages" id="agStages"></div>
@@ -1466,7 +1461,7 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     <div class="scroll"><table id="agTbl"><thead><tr><th>#</th><th>Family</th><th>Retracement</th><th class="r">Target</th><th class="r">Min stop</th><th class="r">Expiry</th><th>Runner</th><th class="r">In-sample</th><th class="r">Validation</th><th class="r">Holdout</th><th>Status</th></tr></thead><tbody></tbody></table></div>
   </section>
 
-  <section class="p s4" data-adv>
+  <section class="p s4">
     <header><h2>The loop</h2><span class="cap">Last setup scanned, step by step</span></header>
     <div class="loop" id="loop"></div>
     <div class="cap" style="margin-bottom:10px" id="loopNow">Waiting for the first change of character.</div>
@@ -1480,13 +1475,13 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     <div class="funnel" id="funnel"></div>
   </section>
 
-  <section class="p s4" data-wide>
+  <section class="p s4">
     <header><h2>Equity curve</h2><span class="cap">Net of fees · drawdown below</span></header>
     <canvas id="cvEq" style="height:180px"></canvas>
     <div class="foot"><div><span>Net</span><b id="eNet">—</b></div><div><span>Max DD</span><b id="eDD">—</b></div><div><span>Profit factor</span><b id="ePF">—</b></div></div>
   </section>
 
-  <section class="p s4" data-adv>
+  <section class="p s4">
     <header><h2>Volatility surface</h2><span class="cap">Realized vol by asset and lookback</span></header>
     <canvas id="cvVol" style="height:180px"></canvas>
     <div class="foot"><div><span>BTC vol</span><b id="vBtc">—</b></div><div><span>Most volatile</span><b id="vTop">—</b></div><div><span>Short vs long</span><b id="vTerm">—</b></div></div>
@@ -1580,9 +1575,6 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     if(!RM) requestAnimationFrame(draw); };
   requestAnimationFrame(draw);
   const enter=()=>{ if(el.classList.contains('gone')) return; el.classList.add('gone'); run=false; clearInterval(ci); setTimeout(()=>{ el.style.display='none'; window.dispatchEvent(new Event('px:entered')); },700); };
-  (function view(){ const b=document.getElementById('btnView'); let adv=false; try{ adv=localStorage.getItem('patronos.view')==='full'; }catch(e){}
-    const set=()=>{ document.body.classList.toggle('simple',!adv); b.textContent=adv?'Simple view':'Full desk'; b.setAttribute('aria-pressed',adv); };
-    b.onclick=()=>{ adv=!adv; try{ localStorage.setItem('patronos.view',adv?'full':'simple'); }catch(e){} set(); dispatchEvent(new Event('resize')); }; set(); })();
   document.getElementById('iEnter').onclick=enter;
   document.getElementById('iDoss').onclick=()=>document.getElementById('iDossier').scrollIntoView({behavior:RM?'auto':'smooth'});
   addEventListener('keydown',e=>{ if(e.key==='Enter'&&!el.classList.contains('gone')&&document.activeElement.id!=='iDoss') enter(); });
@@ -5394,7 +5386,7 @@ q('#symTabs').addEventListener('click',()=>setTimeout(render,0)); let rz=0; addE
 /* What the server AI (when set up) gets to see of the forecast. */
 ADV={render,forecast(s){ const f=D.f[s]; if(!f||D.sample) return null; const r=f.range[4], g=f.range[24]; return {range80Next4h:[+r.lo80.toPrecision(6),+r.hi80.toPrecision(6)],range80Next24h:[+g.lo80.toPrecision(6),+g.hi80.toPrecision(6)],direction4h:f.lean>0?'up':f.lean<0?'down':'unclear'}; }};
 const tick=async()=>{ if(!visible()||document.hidden) return; await load(); if(await settle(false)) render(); else if(!hover&&D.f[sel]) render(); };
-setInterval(tick,5000); setTimeout(()=>{ render(); tick(); },300); q('#btnView')&&q('#btnView').addEventListener('click',()=>setTimeout(()=>{ render(); tick(); },60));
+setInterval(tick,5000); setTimeout(()=>{ render(); tick(); },300); addEventListener('patronos:view',()=>setTimeout(()=>{ render(); tick(); },60));
 new MutationObserver(()=>{ if(visible()&&!root.querySelector('.adv-chart')) { render(); tick(); } }).observe(q('#pAI'),{attributes:true,attributeFilter:['class']});
 })();
 /*/adv:js*/
@@ -5430,7 +5422,7 @@ const dur=ms=>{ const m=Math.max(0,Math.round(ms/6e4)); return m<60?m+T(' mnt','
 const winText=()=>{ const w=nyWindow(); return w.open?T(`Buka sekarang, tutup ${hm(w.end)}`,`Open now, closes ${hm(w.end)}`):T(`Buka ${hm(w.start)} (${dur(w.start-Date.now())} lagi)`,`Opens ${hm(w.start)} (in ${dur(w.start-Date.now())})`); };
 const winRange=()=>{ const w=nyWindow(); return `${hm(w.start)}–${hm(w.end)} ${tz()}`; };
 
-/* header stat: when the bot can trade (instead of engine latency in Simple view) */
+/* header stat: when the bot can trade */
 const lat=q('#hLat'); if(lat){ lat.closest('.hstat').classList.add('ob-lat');
   lat.closest('.hstat').insertAdjacentHTML('beforebegin','<div class="hstat ob-win" title=""><span id="obWinL"></span><b id="obWin">—</b></div>'); }
 function winTick(){ const w=nyWindow(), el=q('#obWin'); if(!el) return; q('#obWinL').textContent=T('Jam trading bot','Bot trading hours');
@@ -6366,7 +6358,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); set((e.clientX - r.left - r.width / 2) * k, (e.clientY - r.top - r.height / 2) * k); });
     el.addEventListener('pointerleave', () => set(0, 0));
   };
-  $('.ibtn, .btn.solid, .btn.amber, #btnView, .controls .btn').forEach(magnet);
+  $('.ibtn, .btn.solid, .btn.amber, .controls .btn').forEach(magnet);
 
   // ripple on every desk button
   document.addEventListener('pointerdown', e => {
@@ -6418,9 +6410,8 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     addEventListener('px:entered', start);
     if (intro) new MutationObserver(() => { if (intro.classList.contains('gone')) setTimeout(start, 350); }).observe(intro, { attributes: true, attributeFilter: ['class', 'style'] });
   }
-  // panels that appear later (Full desk) also get the entrance
-  const vb = document.getElementById('btnView');
-  if (vb) vb.addEventListener('click', () => setTimeout(() => $('.desk .p').forEach(p => { if (!seen.has(p)) io.observe(p); }), 60));
+  // panels that appear later (Lite to Pro) also get the entrance
+  addEventListener('patronos:view', () => setTimeout(() => $('.desk .p').forEach(p => { if (!seen.has(p)) io.observe(p); }), 60));
 }
 </script><!--/mo:js-->
 <!--ui:js--><script id="uiJs">
@@ -6459,18 +6450,18 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
   }
   function init(){
     document.querySelectorAll('section.p').forEach(wire);
-    var view=document.getElementById('btnView');
-    if(view&&!document.getElementById('btnMinAll')){
+    var th=document.getElementById('btnTheme');
+    if(th&&!document.getElementById('btnMinAll')){
       allBtn=document.createElement('button'); allBtn.type='button'; allBtn.className='btn uiall'; allBtn.id='btnMinAll';
       allBtn.title='Fold every panel to its title bar, or open them all again';
-      view.insertAdjacentElement('afterend',allBtn);
+      th.insertAdjacentElement('beforebegin',allBtn);
       allBtn.addEventListener('click',function(){ setAll(allBtn.getAttribute('aria-pressed')!=='true'); });
-      view.addEventListener('click',function(){ setTimeout(syncAll,50); });
+      addEventListener('patronos:view',function(){ setTimeout(syncAll,50); });
       var pm=document.getElementById('pcMin'), pr=document.getElementById('pcRestore');
       [pm,pr].forEach(function(x){ if(x) x.addEventListener('click',function(){ setTimeout(syncAll,0); }); });
     }
     syncAll();
-    // panels added later by the desk (Full desk, upgrades) get the button too
+    // panels added later by the desk (upgrades) get the button too
     new MutationObserver(function(){ var n=0; document.querySelectorAll('section.p:not([data-uimin])').forEach(function(p){ if(p.id!=='pPro'){ wire(p); n++; } }); if(n) syncAll(); })
       .observe(document.body,{childList:true,subtree:true});
   }
@@ -6489,8 +6480,8 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     wrap.innerHTML='<button class="btn" id="plMenuBtn" aria-haspopup="true" aria-expanded="false">Menu ▾</button><div class="pop" id="plPop" hidden></div>';
     var clock=$('#clock'); tools.insertBefore(wrap,clock||null);
     var pop=$('#plPop'), btn=$('#plMenuBtn');
-    var groups=[['View',['btnView','btnMinAll','btnTheme','btnInstall']],['Account',['btnVenues','btnRisk','btnPlans']],['Advanced',['btnLive','btnComms','btnHQ']]];
-    groups.forEach(function(g){ var l=document.createElement('div'); l.className='lbl'; l.textContent=g[0]; if(g[0]==='Advanced') l.setAttribute('data-adv',''); pop.appendChild(l);
+    var groups=[['View',['btnMinAll','btnTheme','btnInstall']],['Account',['btnVenues','btnRisk','btnPlans']],['Advanced',['btnLive','btnComms','btnHQ']]];
+    groups.forEach(function(g){ var l=document.createElement('div'); l.className='lbl'; l.textContent=g[0]; pop.appendChild(l);
       g[1].forEach(function(id){ var b=document.getElementById(id); if(b) pop.appendChild(b); }); });
     var th=$('#btnTheme'); if(th&&!th.dataset.pl){ th.dataset.pl='1'; th.textContent='◐ Light / dark'; }
     var place=function(){ var r=btn.getBoundingClientRect(), w=pop.offsetWidth||230, h=pop.offsetHeight||300;
@@ -6551,7 +6542,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
 <!--lt:js--><script id="ltJs">
 // Patronos Lite: a calm phone view of the same desk. It only rearranges and mirrors the desk:
 // panels (chart, checklist, Trade, rulebook, Positions) are MOVED into tabs, so every handler,
-// order path and safety check stays exactly the desk's own. Pro = the full desk as before.
+// order path and safety check stays exactly the desk's own. Pro = the desk with every panel.
 (function(){
   'use strict';
   var q=function(s,r){ return (r||document).querySelector(s); };
@@ -6672,7 +6663,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     var lite=v==='lite'; document.body.classList.toggle('lite',lite); put(KEY,v);
     Array.prototype.forEach.call(document.querySelectorAll('.ltseg button'),function(b){ b.setAttribute('aria-pressed',String(b.dataset.v===v)); });
     if(lite) setTab(get(TKEY,'home'),false); else document.body.removeAttribute('data-ltab');
-    setTimeout(function(){ try{ dispatchEvent(new Event('resize')); }catch(e){} },40);
+    setTimeout(function(){ try{ dispatchEvent(new Event('resize')); dispatchEvent(new Event('patronos:view')); }catch(e){} },40);
   }
   function proSwitch(){
     var tools=q('.top .tools'); if(!tools||q('#ltProSeg')) return;
@@ -6694,7 +6685,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
       if(e.target.closest('#ltSet')){ var sb=q('#setBtn'); if(sb) sb.click(); return; }
       var c=e.target.closest('#ltBot [data-click]'); if(c){ var x=q(c.dataset.click); if(x) x.click(); }
     });
-    setView(get(KEY,'lite'));
+    setView(get(KEY,'lite')==='lite'?'lite':'pro');   // older versions also stored 'full' or 'simple' here
     setInterval(refresh,1500);
     new MutationObserver(function(){ tagPanels(); }).observe(desk,{childList:true});
   }

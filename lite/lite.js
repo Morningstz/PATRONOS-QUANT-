@@ -1,6 +1,6 @@
 // Patronos Lite: a calm phone view of the same desk. It only rearranges and mirrors the desk:
 // panels (chart, checklist, Trade, rulebook, Positions) are MOVED into tabs, so every handler,
-// order path and safety check stays exactly the desk's own. Pro = the full desk as before.
+// order path and safety check stays exactly the desk's own. Pro = the desk with every panel.
 (function(){
   'use strict';
   var q=function(s,r){ return (r||document).querySelector(s); };
@@ -121,7 +121,7 @@
     var lite=v==='lite'; document.body.classList.toggle('lite',lite); put(KEY,v);
     Array.prototype.forEach.call(document.querySelectorAll('.ltseg button'),function(b){ b.setAttribute('aria-pressed',String(b.dataset.v===v)); });
     if(lite) setTab(get(TKEY,'home'),false); else document.body.removeAttribute('data-ltab');
-    setTimeout(function(){ try{ dispatchEvent(new Event('resize')); }catch(e){} },40);
+    setTimeout(function(){ try{ dispatchEvent(new Event('resize')); dispatchEvent(new Event('patronos:view')); }catch(e){} },40);
   }
   function proSwitch(){
     var tools=q('.top .tools'); if(!tools||q('#ltProSeg')) return;
@@ -143,7 +143,7 @@
       if(e.target.closest('#ltSet')){ var sb=q('#setBtn'); if(sb) sb.click(); return; }
       var c=e.target.closest('#ltBot [data-click]'); if(c){ var x=q(c.dataset.click); if(x) x.click(); }
     });
-    setView(get(KEY,'lite'));
+    setView(get(KEY,'lite')==='lite'?'lite':'pro');   // older versions also stored 'full' or 'simple' here
     setInterval(refresh,1500);
     new MutationObserver(function(){ tagPanels(); }).observe(desk,{childList:true});
   }
