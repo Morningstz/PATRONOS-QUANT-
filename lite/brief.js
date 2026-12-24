@@ -4,7 +4,7 @@ var q = function (s, r) { return (r || document).querySelector(s); }, T = functi
 var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
 var TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta', LS = 'patronos.brief.voice';
 var lang = function () { return T('id', 'en'); }, acc = function () { return (window.__obAcct && window.__obAcct.get()) || {}; };
-var ST = { tickers: null, trades: null, states: null, uid: '', tried: false, all: false, talking: false, html: '' }, seen = null, card = null;
+var ST = { tickers: null, trades: null, states: null, open: null, sim: false, uid: '', tried: false, all: false, talking: false, html: '' }, seen = null, card = null;
 var synth = window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
 var voiceOn = function () { try { return localStorage.getItem(LS) !== '0'; } catch (e) { return true; } };
 
@@ -30,29 +30,39 @@ async function prices() {
   try { ST.tickers = await getJ('https://data-api.binance.vision' + p); } catch (e) { try { ST.tickers = await getJ('/bx' + p); } catch (e2) { ST.tickers = null; } }
 }
 async function botData() {
-  var A = acc(), uid = A.user && A.user.id || ''; if (uid !== ST.uid) { ST.uid = uid; ST.trades = ST.states = null; seen = null; }
-  if (!A.sb || !uid) return;
+  var A = acc(), uid = A.user && A.user.id || ''; if (uid !== ST.uid) { ST.uid = uid; ST.trades = ST.states = ST.open = null; seen = null; }
+  if (!A.sb || !uid || !A.bot) return;
+  if (ST.sim !== !A.bot.binance) { ST.sim = !A.bot.binance; ST.trades = ST.states = ST.open = null; seen = null; }
+  if (!ST.sim) return onBinance();
   var r = await Promise.all([A.sb.from('bot_state').select('symbol,state'), A.sb.from('bot_trades').select('id,symbol,dir,pnl,why,closed_at').order('closed_at', { ascending: false }).limit(50)]);
   if (uid !== ST.uid || r[0].error || r[1].error) return; ST.states = r[0].data; ST.trades = r[1].data; news();
 }
+/* The bot trades on Binance: only Binance's own numbers count (closed trades after fees, the same list as Trade history).
+   Nothing is shown until that account has been read; the paper record would be a different result. */
+function onBinance() {
+  if (ST.sim || !ST.uid) return; var c = window.__demoClosed && window.__demoClosed(), o = window.__demoOpen && window.__demoOpen(); if (!c || !o) return;
+  ST.trades = c.map(function (x) { return { id: x.id, symbol: x.sym, dir: x.mk === 'spot' ? 1 : x.dir, spot: x.mk === 'spot', pnl: x.pnl, closed_at: new Date(x.t).toISOString() }; }); ST.open = o; news();
+}
 /* What changed since the last look: a new position or a newly closed trade. The first look only remembers. */
 function news() {
-  var open = {}, done = {}; ST.states.forEach(function (x) { var p = x.state && x.state.pos; if (p) open[x.symbol + ':' + p.openT] = { s: x.symbol, p: p }; }); ST.trades.forEach(function (t) { done[t.id] = t; });
+  var open = {}, done = {}; if (ST.open) ST.open.forEach(function (p) { open[p.s + (p.spot ? ':spot:' : ':') + p.dir] = { s: p.s, p: p }; });
+  else ST.states.forEach(function (x) { var p = x.state && x.state.pos; if (p) open[x.symbol + ':' + p.openT] = { s: x.symbol, p: p }; }); ST.trades.forEach(function (t) { done[t.id] = t; });
   var was = seen; seen = { open: open, done: done }; if (!was) return; var en = [], id = [];
-  Object.keys(done).forEach(function (k) { if (was.done[k]) return; var t = done[k], v = Math.abs(+t.pnl).toFixed(2), sd = +t.dir > 0 ? 'long' : 'short', w = +t.pnl >= 0;
+  Object.keys(done).forEach(function (k) { if (was.done[k]) return; var t = done[k], v = Math.abs(+t.pnl).toFixed(2), sd = t.spot ? 'spot' : +t.dir > 0 ? 'long' : 'short', w = +t.pnl >= 0;
     en.push(t.symbol + ' ' + sd + ' closed, ' + (w ? 'profit ' : 'loss ') + v + ' dollars'); id.push(t.symbol + ' ' + sd + ' ditutup, ' + (w ? 'untung ' : 'rugi ') + v.replace('.', ',') + ' dolar'); });
-  Object.keys(open).forEach(function (k) { if (was.open[k]) return; var o = open[k], sd = o.p.dir > 0 ? 'long' : 'short', at = +(+o.p.entry).toPrecision(6);
+  Object.keys(open).forEach(function (k) { if (was.open[k]) return; var o = open[k], sd = o.p.spot ? 'spot' : o.p.dir > 0 ? 'long' : 'short', at = +(+o.p.entry).toPrecision(6);
     en.push(o.s + ' ' + sd + ' opened at ' + at); id.push(o.s + ' ' + sd + ' dibuka di ' + String(at).replace('.', ',')); });
   if (!en.length) return; var l = lang(), text = 'Sir, ' + (l === 'id' ? id : en).join('. ') + '.';
   if (window.__ltData && window.__ltData.toast) window.__ltData.toast(text); if (voiceOn() && document.visibilityState === 'visible' && !ST.talking) speak([{ lang: l, text: text }]);
 }
-function brief() { var x = window.__ltData && window.__ltData.ext ? window.__ltData.ext() : {}; return makeBrief({ news: x.news, cal: x.cal, tickers: ST.tickers, trades: ST.trades, states: ST.states, now: Date.now(), tz: TZ }); }
+function brief() { var x = window.__ltData && window.__ltData.ext ? window.__ltData.ext() : {}; return makeBrief({ news: x.news, cal: x.cal, tickers: ST.tickers, trades: ST.trades, states: ST.states, open: ST.open, sim: ST.sim, now: Date.now(), tz: TZ }); }
 
 /* ---------- card ---------- */
 var ago = function (t) { var m = Math.max(1, Math.round((Date.now() - t) / 6e4)); return m < 60 ? m + T(' mnt', 'm') : Math.round(m / 60) + T(' jam', 'h'); };
 function lead(b) {
   var c = b.coins[0]; if (!c) return T('Ini ringkasan hari ini.', "Here is today's summary.");
   var n = Math.abs(c.ch).toFixed(1) + '%', p = '$' + Math.round(c.px).toLocaleString('en-US');
+  if (Math.abs(c.ch) < 0.05) return T('Bitcoin hampir tidak berubah dalam 24 jam, sekarang ' + p + '.', 'Bitcoin is almost unchanged over 24 hours, now ' + p + '.');
   return T('Bitcoin ' + (c.ch >= 0 ? 'naik ' : 'turun ') + n + ' dalam 24 jam, sekarang ' + p + '.', 'Bitcoin is ' + (c.ch >= 0 ? 'up ' : 'down ') + n + ' in 24 hours, now ' + p + '.');
 }
 function paint() {
@@ -75,7 +85,7 @@ function start() {
   card.addEventListener('change', function (e) { if (e.target.dataset.bf !== 'voice') return; try { localStorage.setItem(LS, e.target.checked ? '1' : '0'); } catch (x) { /* private mode */ } });
   if (synth) { synth.getVoices(); addEventListener('pagehide', function () { synth.cancel(); }); }
   var poll = function () { if (document.visibilityState !== 'visible') return; Promise.all([prices(), botData().catch(function () {})]).then(paint); };
-  paint(); poll(); setInterval(poll, 60000); setInterval(paint, 5000); setTimeout(function () { ST.tried = true; paint(); }, 12000);
+  paint(); poll(); setInterval(poll, 60000); setInterval(function () { if (document.visibilityState === 'visible') onBinance(); paint(); }, 5000); setTimeout(function () { ST.tried = true; paint(); }, 12000);
   addEventListener('patronos:bot', function () { botData().then(paint).catch(function () {}); });
   document.addEventListener('visibilitychange', poll);
   if (/[?&]brief=1/.test(location.search)) { show(); try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* stays in the address */ } }

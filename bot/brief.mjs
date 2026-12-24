@@ -20,13 +20,22 @@ export function pickEvents(rows, now, n = 4) {
     .filter(x => x.at >= now - 6e5 && x.at < now + 24 * 36e5 && (x.i === 'High' || x.c === 'USD' && (x.i === 'Medium' || x.i === 'Holiday')))
     .sort((a, b) => (a.i !== 'High') - (b.i !== 'High') || a.at - b.at).slice(0, n).sort((a, b) => a.at - b.at);
 }
-/* tickers: Binance /api/v3/ticker/24hr rows. trades: bot_trades rows. states: bot_state rows. tz: IANA name.
-   Money is the bot's own record; Binance fills can differ a little. A part that could not be read is null, never a zero. */
-export function makeBrief({ news, cal, tickers, trades, states, now = Date.now(), tz }) {
-  return { now, tz, news: pickNews(news, now), events: pickEvents(cal, now),
+/* What the bot did on Binance, from the two read-only "check" answers of /api/signal: closed trades after fees, and what is open.
+   null when either market could not be read (or it was a dry run), so a wrong total is never shown. */
+export function fromBinance(fut, spot) {
+  const ok = c => c && c.ok === true && c.dryRun !== true && Array.isArray(c.open) && Array.isArray(c.closed), coin = s => String(s).replace(/USDT$/, '');
+  if (!ok(fut) || !ok(spot)) return null;
+  return { trades: [...fut.closed, ...spot.closed].map(x => ({ pnl: x.pnl, closed_at: new Date(x.time).toISOString() })),
+    open: [...fut.open.map(p => ({ s: coin(p.symbol), dir: p.amt > 0 ? 1 : -1, entry: p.entry })), ...spot.open.map(p => ({ s: coin(p.symbol), dir: 1, spot: true, entry: p.entry, sl: p.sl }))] };
+}
+/* tickers: Binance /api/v3/ticker/24hr rows. trades: {pnl, closed_at}, from Binance, or bot_trades rows. open: positions on Binance
+   ({s, dir, spot, entry}); without it, states: bot_state rows. sim: the bot trades on paper only, and the text says so. tz: IANA name.
+   A part that could not be read is null, never a zero. */
+export function makeBrief({ news, cal, tickers, trades, states, open, sim, now = Date.now(), tz }) {
+  return { now, tz, sim: !!sim, news: pickNews(news, now), events: pickEvents(cal, now),
     coins: (Array.isArray(tickers) ? tickers : []).map(x => ({ s: String(x.symbol || '').replace(/USDT$/, ''), px: +x.lastPrice, ch: +x.priceChangePercent })).filter(x => x.px > 0 && isFinite(x.ch)),
     closed: Array.isArray(trades) ? (l => ({ n: l.length, win: l.filter(t => +t.pnl > 0).length, pnl: l.reduce((s, t) => s + +t.pnl, 0) }))(trades.filter(t => Date.parse(t.closed_at) > now - 24 * 36e5)) : null,
-    open: Array.isArray(states) ? states.filter(x => x.state && x.state.pos).map(x => ({ s: x.symbol, dir: x.state.pos.dir, entry: +x.state.pos.entry, sl: +x.state.pos.sl })) : null };
+    open: Array.isArray(open) ? open : Array.isArray(states) ? states.filter(x => x.state && x.state.pos).map(x => ({ s: x.symbol, dir: x.state.pos.dir, entry: +x.state.pos.entry, sl: +x.state.pos.sl })) : null };
 }
 const hourIn = (t, tz) => +new Date(t).toLocaleString('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz });
 export function greeting(t, tz) { const h = hourIn(t, tz); return `Good ${h >= 4 && h < 12 ? 'Morning' : h >= 12 && h < 18 ? 'Afternoon' : 'Evening'}, Sir`; }
@@ -37,8 +46,8 @@ const pct = v => (v >= 0 ? '+' : '-') + Math.abs(v).toFixed(1) + '%', usd = v =>
 export function botLine(b, lang) {
   const id = lang === 'id', o = [];
   if (b.closed) o.push(b.closed.n ? id ? `${b.closed.n} trade ditutup dalam 24 jam, ${b.closed.win} untung, hasil ${usd(b.closed.pnl)}` : `${b.closed.n} trade${b.closed.n > 1 ? 's' : ''} closed in 24 hours, ${b.closed.win} won, result ${usd(b.closed.pnl)}` : id ? 'Tidak ada trade yang ditutup dalam 24 jam' : 'No trades closed in 24 hours');
-  if (b.open) o.push(b.open.length ? (id ? 'Terbuka: ' : 'Open: ') + b.open.map(p => `${p.s} ${p.dir > 0 ? 'Long' : 'Short'}`).join(', ') : id ? 'Tidak ada posisi terbuka' : 'No open positions');
-  return o.join('. ');
+  if (b.open) o.push(b.open.length ? (id ? 'Terbuka: ' : 'Open: ') + b.open.map(p => `${p.s} ${p.spot ? 'Spot' : p.dir > 0 ? 'Long' : 'Short'}`).join(', ') : id ? 'Tidak ada posisi terbuka' : 'No open positions');
+  return o.length && b.sim ? o.join('. ') + (id ? ' (simulasi)' : ' (simulated)') : o.join('. ');
 }
 /* The phone notification. */
 export function briefPush(b, lang) {
@@ -53,7 +62,7 @@ export function briefPush(b, lang) {
 export function briefSpeech(b, lang) {
   const id = lang === 'id', S = [], en = t => S.push({ lang: 'en', text: t }), loc = t => S.push({ lang: id ? 'id' : 'en', text: t });
   en(greeting(b.now, b.tz) + '.');
-  const say = c => `${COIN[c.s] || c.s} ${id ? (c.ch >= 0 ? 'naik' : 'turun') : c.ch >= 0 ? 'is up' : 'is down'} ${id ? Math.abs(c.ch).toFixed(1).replace('.', ',') + ' persen' : Math.abs(c.ch).toFixed(1) + ' percent'}${id ? ', di ' + px(c.px).replace(/[.,]/g, x => (x === ',' ? '.' : ',')) + ' dolar' : ', at ' + px(c.px) + ' dollars'}.`;
+  const say = c => Math.abs(c.ch) < 0.05 ? `${COIN[c.s] || c.s} ${id ? 'hampir tidak berubah, di ' + px(c.px).replace(/[.,]/g, x => (x === ',' ? '.' : ',')) + ' dolar' : 'is almost unchanged, at ' + px(c.px) + ' dollars'}.` : `${COIN[c.s] || c.s} ${id ? (c.ch >= 0 ? 'naik' : 'turun') : c.ch >= 0 ? 'is up' : 'is down'} ${id ? Math.abs(c.ch).toFixed(1).replace('.', ',') + ' persen' : Math.abs(c.ch).toFixed(1) + ' percent'}${id ? ', di ' + px(c.px).replace(/[.,]/g, x => (x === ',' ? '.' : ',')) + ' dolar' : ', at ' + px(c.px) + ' dollars'}.`;
   if (b.coins.length) loc((id ? 'Dalam 24 jam terakhir. ' : 'Over the last 24 hours. ') + b.coins.slice(0, 3).map(say).join(' '));
   if (b.news.length) { loc(id ? 'Berita utama hari ini.' : "Today's headlines."); b.news.slice(0, 4).forEach(n => en(n.t.replace(/\s*[|–—]\s*/g, ', ') + '.')); }
   const ev = b.events.filter(e => e.i !== 'Holiday'); if (ev.length) { loc(id ? 'Agenda ekonomi hari ini.' : 'On the calendar.'); ev.slice(0, 3).forEach(e => en(`${e.c} ${e.t}, ${clock(e.at, b.tz)}.`)); }

@@ -2209,10 +2209,11 @@ function rStats(){ const tr=journal.filter(j=>j.sleeve==='Strategy'&&j.R!=null).
   tr.forEach(j=>{ cum+=j.R; if(j.R>0.05){ w++; ls=0; cur=cur>0?cur+1:1; } else { ls++; mls=Math.max(mls,ls); cur=cur<0?cur-1:-1; } if(cum>=step+10){ mult=Math.min(4,mult*1.25); step=cum; } peak=Math.max(peak,cum); dd=Math.max(dd,peak-cum); });
   return {n:tr.length,win:tr.length?w/tr.length:0,total:cum,avg:tr.length?cum/tr.length:0,maxDD:dd,mls,cur,mult,cut:peak-cum>=8}; }
 function rMult(){ if(!S.ladder) return 1; const r=rStats(); return r.mult*(r.cut?.5:1); }
-function rbRender(){ const L=$('#rbList'); if(!L) return; const md=MODES.percoco, mm=nyMinutes(Date.now()), open=mm>=md.window[0]&&mm<md.window[1], wd=new Date().getUTCDay(), day=nyDay(Date.now()),
+function rbRender(){ const L=$('#rbList'); if(!L) return; const md=MODES.percoco, mm=nyMinutes(Date.now()), open=mm>=md.window[0]&&mm<md.window[1], wd=new Date().getUTCDay(), day=nyDay(Date.now()), srv=window.__srvBook?window.__srvBook():null,
     td=journal.filter(j=>j.sleeve==='Strategy'&&nyDay(j.t)===day), lost=td.filter(j=>j.pnl<0).length, mxL=S.pcMaxLoss||md.dayCap[0], mxT=S.pcMaxTrades||md.dayCap[1], eq=nav(), k=rMult(),
     oneR=S.bSize==='usd'&&S.pcRiskUsd>0?S.pcRiskUsd*k:eq*S.riskPct/100*k, loc=m=>{ const d=new Date(); const off=(nyMinutes(d.getTime())-(d.getUTCHours()*60+d.getUTCMinutes())+1440)%1440; const u=(m-off+1440)%1440, l=(u-d.getTimezoneOffset()+1440)%1440; return String(Math.floor(l/60)).padStart(2,'0')+':'+String(l%60).padStart(2,'0'); };
   const it=(st,t,d,v)=>`<li><span class="${st===true?'ok':st===false?'no':'nt'}">${st===true?'✓':st===false?'✕':'•'}</span><span><b>${t}</b><br><span class="cap">${d}</span></span><span class="v">${v||''}</span></li>`;
+  if(srv){ L.innerHTML=srv.rows.map(x=>it(...x)).join(''); $('#rbStats').innerHTML=srv.stats.map(([a,b,c])=>`<div class="k"><span>${a}</span><b class="${c}">${b}</b></div>`).join(''); return; } // the 24/7 server bot (onboard/server-bot.js)
   L.innerHTML=(S.nyOnly===false?it(true,'Trades at any hour (New York open filter off)',`The strategy only trades 09:30–11:30 New York (${loc(570)}–${loc(690)} your time). You switched that off in Bot settings, so the bot looks for setups around the clock. The daily stop still applies.`,'24h'):it(open,'Only the New York open, 09:30–11:30',`That is ${loc(570)}–${loc(690)} your time. Outside it the bot does not open trades. You can switch this off in Bot settings.`,open?'open now':'closed'))+
     it(null,`Fixed risk: every loss is −1R = ${usd(oneR,2)}`,(S.pcRiskUsd>0?'Fixed dollar risk':`${S.riskPct}% of the balance`)+(S.ladder?` · ladder ×${k.toFixed(2)}`:'')+'. Size = 1R ÷ distance to the stop, never by feel.',usd(oneR,0))+
     it(null,'Stop and target placed with the entry','Stop beyond the candle that made the gap; target 4R. On Binance both sit on the exchange, so they work with the app closed.','4R')+
@@ -2306,7 +2307,7 @@ $('#presetSeg').addEventListener('click',async e=>{ const b=e.target.closest('[d
   S.preset=b.dataset.preset; saveS(); segSet('#presetSeg','preset',S.preset); loadPreset(); if(feed==='live') openWS(); toast(`Now ${PR().label}.`); });
 
 /* What one bot trade puts in, in the units Bot settings uses (margin $ x leverage, or risk). */
-function sizeLine(eq){ if(S.bSize==='musd'&&S.exMarginUsd>0) return `${usd(S.exMarginUsd,0)} × ${S.lev}× = ${usd(S.exMarginUsd*S.lev,0)}`;
+function sizeLine(eq){ const srv=window.__srvSize?window.__srvSize():null; if(srv) return srv; if(S.bSize==='musd'&&S.exMarginUsd>0) return `${usd(S.exMarginUsd,0)} × ${S.lev}× = ${usd(S.exMarginUsd*S.lev,0)}`;
   if(S.bSize==='margin') return `${S.bMarginPct||10}% margin · ${usd(eq*(S.bMarginPct||10)/100*S.lev,0)}`;
   if(S.bSize==='usd'&&S.pcRiskUsd>0) return `${usd(S.pcRiskUsd,0)} at risk`; return `${S.riskPct}% · ${usd(eq*S.riskPct/100,0)}`; }
 /* venues + risk + plans */
@@ -2382,8 +2383,9 @@ function renderSlow(){
   if(SYMS.some(x=>!M[x].ltf.length)) return;
   const m=M[sel], a=m.an, p=PR(); $('#ckSym').textContent=`${sel} · ${p.ltf}`; $('#chartTitle').textContent=`${sel} · ${tfLab(CH.tf)}${CH.tf===p.ltf?' · strategy view':''}`;
   const it=(ok,t,sub)=>`<li class="${ok===true?'ok':ok===false?'no':'wait'}"><span class="ic">${ok===true?'✓':ok===false?'✕':'·'}</span><div><b>${t}</b><small>${sub}</small></div></li>`;
-  let h='';
-  if(!a||!a.brk){ h=it(null,'Change of character','Waiting for a close through the last swing')+it(null,'Fair value gap','—')+it(null,'61.8% retracement','—')+it(null,'Higher timeframe','Trend '+['down','flat','up'][m.ctx.trend+1])+it(null,'Confluence','—'); }
+  let h=''; const srv=window.__srvCheck?window.__srvCheck(sel):null; // the server bot's own conditions, unless it runs the Day Trade rule below
+  if(srv){ $('#ckSym').textContent=`${sel} · ${srv.tf}`; h=srv.rows.map(x=>it(...x)).join(''); }
+  else if(!a||!a.brk){ h=it(null,'Change of character','Waiting for a close through the last swing')+it(null,'Fair value gap','—')+it(null,'61.8% retracement','—')+it(null,'Higher timeframe','Trend '+['down','flat','up'][m.ctx.trend+1])+it(null,'Confluence','—'); }
   else { const d=a.brk.dir, side=d>0?'Bullish':'Bearish';
     h+=it(true,'Change of character',`${side} close through ${pfmt(a.brk.level)}`);
     if(activeMode().sweep){ h+=it(a.sweep!=null?true:a.reject==='no sweep'?false:null,'Liquidity sweep',a.sweep!=null?`Took out the swing at ${pfmt(a.sweep)} first`:'The move did not take out an earlier swing');
@@ -2397,10 +2399,10 @@ function renderSlow(){
     h+=it(a.stage>=5?true:a.stage===4?false:null,'Confluence',a.conf?`${a.confCount} of 4: ${Object.entries(a.conf).filter(x=>x[1]).map(x=>({fib618:'golden ratio',htfReact:'HTF gap reaction',htfTrend:'HTF trend',session:'NY session'})[x[0]]).join(', ')||'none'}`:'—'); }
   $('#checklist').innerHTML=h;
   const ob=$('#orderBox'), o=orders.find(x=>x.sym===sel), ps=positions.find(x=>x.sym===sel&&x.sleeve==='Strategy');
-  ob.className='orderbox'+(ps?' open':o?' armed':'');
+  ob.className='orderbox'+((srv?srv.open:ps)?' open':!srv&&o?' armed':'');
   const eqN=nav(), bR=(S.bSize==='usd'&&S.pcRiskUsd>0?S.pcRiskUsd:eqN*S.riskPct/100)*rMult(), qOf=x=>{ let q=S.bSize==='margin'||S.bSize==='musd'?Math.min((S.bSize==='musd'?S.exMarginUsd:eqN*S.bMarginPct/100)*S.lev/x.entry,eqN*.02/x.R):bR/x.R; return Math.min(q,eqN*S.lev/x.entry); },
     szTxt=(q,x)=>` · size ${+q.toPrecision(4)} ${sel} (${usd(q*x.entry,0)}) · margin ${usd(q*x.entry/S.lev,0)} at ${S.lev}× · risk ${usd(q*x.R,0)} (${(q*x.R/eqN*100).toFixed(2)}%)`;
-  ob.textContent= ps?`${ps.dir>0?'Long':'Short'} open at ${pfmt(ps.entry)} · stop ${pfmt(ps.sl)}${ps.be?' (break-even)':''} · target ${pfmt(ps.tp)} · size ${+ps.qty.toPrecision(4)} ${sel} (${usd(ps.qty*ps.entry,0)}) · risk ${usd(ps.riskUsd||0,0)}`
+  ob.textContent= srv?srv.box:ps?`${ps.dir>0?'Long':'Short'} open at ${pfmt(ps.entry)} · stop ${pfmt(ps.sl)}${ps.be?' (break-even)':''} · target ${pfmt(ps.tp)} · size ${+ps.qty.toPrecision(4)} ${sel} (${usd(ps.qty*ps.entry,0)}) · risk ${usd(ps.riskUsd||0,0)}`
     : o?`${o.dir>0?'Buy':'Sell'} limit at ${pfmt(o.entry)} · stop ${pfmt(o.sl)} · target ${pfmt(o.tp)}${szTxt(qOf(o),o)}`
     : a&&a.setup&&lastBlock[sel]?`Setup ready but not opened: ${lastBlock[sel]}.`
     : a&&a.reject==='risk'?'Setup found, but the stop would be too tight or too wide. Skipped.' : a&&a.reject?`Watching. Last setup skipped: ${a.reject}. ${S.bSize==='musd'?`Next trade: margin ${usd(S.exMarginUsd)} × ${S.lev}× = position ${usd(S.exMarginUsd*S.lev,0)}`:`Next trade risks ${usd(bR,0)} (${(bR/eqN*100).toFixed(2)}%) at ${S.lev}×`} · ${S.nyOnly===false?'any hour':'NY open only'}.` : `Watching for a setup. ${S.bSize==='musd'?`Next trade: margin ${usd(S.exMarginUsd)} × ${S.lev}× = position ${usd(S.exMarginUsd*S.lev,0)}`:`Next trade risks ${usd(bR,0)} (${(bR/eqN*100).toFixed(2)}% of capital) at ${S.lev}×`} · ${S.nyOnly===false?'any hour':'NY open only'}.`;
@@ -2527,7 +2529,9 @@ reg('cvVol',(o,t)=>{ const {ctx,w,h}=o, NX=12, NY=9, look=[10,20,30,45,60,90,120
 const EXT={cal:[],news:[],mk:[],src:{cal:'—',news:'—',mk:'—'},at:{}};
 const onHost=()=>/^https?:$/.test(location.protocol)&&!/claude|anthropic/.test(location.hostname);
 async function getJSON(u,ms=8000){ const c=new AbortController(); const t=setTimeout(()=>c.abort(),ms); try{ const r=await fetch(u,{signal:c.signal}); if(!r.ok) throw new Error(r.status); return await r.json(); } finally{ clearTimeout(t); } }
-async function loadCal(){ try{ if(!onHost()) throw 0; const j=await getJSON('/api/calendar'); if(!Array.isArray(j)) throw 0; EXT.cal=j; EXT.src.cal='live'; }catch(e){ if(!EXT.cal.length&&typeof EXT_SNAP!=='undefined'&&EXT_SNAP){ EXT.cal=EXT_SNAP.cal; EXT.src.cal='snapshot '+EXT_SNAP.at; } } }
+/* The calendar source is busy at times. The last good copy on this device (same week) stands in and is dated, before the old built-in one. */
+async function loadCal(){ try{ if(!onHost()) throw 0; const j=await getJSON('/api/calendar'); if(!Array.isArray(j)||!j.length) throw 0; EXT.cal=j; EXT.src.cal='live'; store.set('cal.v1',{at:Date.now(),rows:j}); }catch(e){ const k=store.get('cal.v1',null); if(!EXT.cal.length&&k&&Array.isArray(k.rows)&&k.rows.some(x=>Date.parse(x.d)>Date.now())){ EXT.cal=k.rows; EXT.src.cal='saved '+new Date(k.at).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'}); }
+  if(!EXT.cal.length&&typeof EXT_SNAP!=='undefined'&&EXT_SNAP){ EXT.cal=EXT_SNAP.cal; EXT.src.cal='snapshot '+EXT_SNAP.at; } } }
 async function loadNews(){ try{ if(!onHost()) throw 0; const j=await getJSON('/api/news'); if(!Array.isArray(j)||!j.length) throw 0; EXT.news=j; EXT.src.news='live'; }catch(e){ if(!EXT.news.length&&typeof EXT_SNAP!=='undefined'&&EXT_SNAP){ EXT.news=EXT_SNAP.news; EXT.src.news='snapshot '+EXT_SNAP.at; } } }
 const GAMMA='https://gamma-api.polymarket.com';
 async function loadMk(){
@@ -3219,7 +3223,7 @@ function pricePM(){
   pmRows=unifiedCrypto().map(m=>{ if(!M[m.asset]||!spot(m.asset)) return null; const T=(Date.parse(m.end)-now)/31536e6; if(!(T>0)) return null;
     const fair=fairProb(m.type,spot(m.asset),m.K,sigmaAnn(m.asset),T), fee=PFEE[m.platform]||0, bid=m.bid??0, ask=m.ask??1, hrs=T*8760;
     const inWin=hrs>=3&&hrs<=336&&ask>=.05&&bid<=.95&&ask-bid<=.08;
-    let sig=null; if(inWin&&fair-ask-fee>=S.pmEdge) sig='YES'; else if(inWin&&bid-fair-fee>=S.pmEdge) sig='NO';
+    let sig=null; const old=m.platform==='Polymarket'&&EXT.src.mk!=='live'||m.platform==='Kalshi'&&EXT.src.kal!=='live'; /* no advice on saved prices */ if(old) sig=null; else if(inWin&&fair-ask-fee>=S.pmEdge) sig='YES'; else if(inWin&&bid-fair-fee>=S.pmEdge) sig='NO';
     return {...m,T,hrs,fair,edge:fair-(bid+ask)/2,net:sig==='YES'?fair-ask-fee:sig==='NO'?bid-fair-fee:0,sig}; }).filter(Boolean);
   // cross-platform arbitrage: same asset, same kind, strikes within 0.25%, expiries within 3h
   PMX.arbs=[]; const R=pmRows;
@@ -4662,26 +4666,28 @@ function nyWindow(now=Date.now()){
   const start=base+((m<570?570-m:1440-m+570))*6e4; return {open:false,start,end:start+120*6e4};
 }
 const dur=ms=>{ const m=Math.max(0,Math.round(ms/6e4)); return m<60?m+T(' mnt',' min'):Math.floor(m/60)+T(' j ','h ')+(m%60)+T(' mnt','m'); };
-const winText=()=>{ const w=nyWindow(); return w.open?T(`Buka sekarang, tutup ${hm(w.end)}`,`Open now, closes ${hm(w.end)}`):T(`Buka ${hm(w.start)} (${dur(w.start-Date.now())} lagi)`,`Opens ${hm(w.start)} (in ${dur(w.start-Date.now())})`); };
-const winRange=()=>{ const w=nyWindow(); return `${hm(w.start)}–${hm(w.end)} ${tz()}`; };
+const srvB=()=>window.__srvBot?window.__srvBot():null, srvW=()=>window.__srvWords?window.__srvWords():null; // what the 24/7 server bot runs (server-bot.js); null = the bot inside the app
+const winText=()=>{ const B=srvB(); if(B) return !B.on?T('Bot server mati','The server bot is off'):B.open?T('Buka sekarang','Open now'):T('Sedang tutup','Closed now'); const w=nyWindow(); return w.open?T(`Buka sekarang, tutup ${hm(w.end)}`,`Open now, closes ${hm(w.end)}`):T(`Buka ${hm(w.start)} (${dur(w.start-Date.now())} lagi)`,`Opens ${hm(w.start)} (in ${dur(w.start-Date.now())})`); };
+const winRange=()=>{ const s=srvW(); if(s) return s.when; const w=nyWindow(); return `${hm(w.start)}–${hm(w.end)} ${tz()}`; };
 
 /* header stat: when the bot can trade */
 const lat=q('#hLat'); if(lat){ lat.closest('.hstat').classList.add('ob-lat');
   lat.closest('.hstat').insertAdjacentHTML('beforebegin','<div class="hstat ob-win" title=""><span id="obWinL"></span><b id="obWin">—</b></div>'); }
-function winTick(){ const w=nyWindow(), el=q('#obWin'); if(!el) return; q('#obWinL').textContent=T('Jam trading bot','Bot trading hours');
+function winTick(){ const w=nyWindow(), el=q('#obWin'), B=srvB(); if(!el) return; q('#obWinL').textContent=T('Jam trading bot','Bot trading hours');
+  if(B){ el.textContent=!B.on?T('Bot mati','Bot off'):B.hours; el.classList.toggle('ob-open',B.on&&B.open); el.parentElement.title=`${winRange()}. ${winText()}.`; return; }
   el.textContent=w.open?T('Buka · s/d '+hm(w.end),'Open · until '+hm(w.end)):hm(w.start)+'–'+hm(w.end);
   el.classList.toggle('ob-open',w.open); el.parentElement.title=T(`Strategi hanya entry saat pembukaan New York (9:30–11:30 NY) = ${winRange()} waktu kamu. ${winText()}.`,`The strategy only enters during the New York open (9:30–11:30 NY) = ${winRange()} your time. ${winText()}.`); }
-setInterval(winTick,15000); winTick();
+setInterval(winTick,15000); winTick(); addEventListener('patronos:bot',()=>winTick());
 
 /* ---------- glossary ---------- */
 const GL=[
  ['NAV',T('Nilai akun sekarang: modal + untung/rugi yang sudah ditutup + yang masih berjalan.','Account value now: starting capital + closed and open profit/loss.')],
  ['Paper',T('Uang simulasi. Order tidak dikirim ke bursa. Cocok untuk belajar dan menguji strategi.','Simulated money. No order reaches an exchange. For learning and testing the strategy.')],
- ['Autopilot',T('Kalau ON, bot membuka posisi sendiri saat semua syarat strategi terpenuhi. Kalau OFF, bot hanya mengamati.','When on, the bot opens trades by itself once every rule of the strategy is met. Off = it only watches.')],
+ ['Autopilot',T('Bot latihan di dalam aplikasi, hanya dengan uang simulasi dan hanya saat aplikasi terbuka. Ini bukan bot server 24 jam.','The practice bot inside the app: simulated money, and only while the app is open. It is not the 24-hour server bot.')],
  ['Change of character',T('Harga menutup candle menembus swing terakhir: tanda arah mulai berbalik.','Price closes through the last swing: the first sign the direction is turning.')],
- ['Fair value gap',T('Celah harga yang ditinggalkan gerakan cepat (3 candle). Harga sering kembali ke celah ini; bot pasang order di tengahnya.','A price gap left by a fast 3-candle move. Price often comes back to it; the bot places its order in the middle of it.')],
- ['61.8% retracement',T('Seberapa jauh harga mundur dari gerakan terakhir. Area 50–61.8% adalah zona entry favorit strategi ini.','How far price pulls back from the last move. 50–61.8% is the entry zone this strategy wants.')],
- ['Higher timeframe',T('Grafik lebih besar (1 jam) untuk melihat arah utama. Bot tidak melawan arah ini.','A bigger chart (1 hour) for the main direction. The bot does not trade against it.')],
+ ['Fair value gap',T('Celah harga yang ditinggalkan gerakan cepat (3 candle). Harga sering kembali ke celah ini; dipakai strategi Day Trade.','A price gap left by a fast 3-candle move. Price often comes back to it; the Day Trade strategy uses it.')],
+ ['61.8% retracement',T('Seberapa jauh harga mundur dari gerakan terakhir. Area 50–61.8% adalah zona entry strategi Day Trade.','How far price pulls back from the last move. 50–61.8% is the entry zone of the Day Trade strategy.')],
+ ['Higher timeframe',T('Grafik lebih besar (1 jam) untuk melihat arah utama. Strategi Day Trade tidak melawan arah ini.','A bigger chart (1 hour) for the main direction. The Day Trade strategy does not trade against it.')],
  ['Confluence',T('Jumlah alasan tambahan yang mendukung setup. Makin banyak, makin kuat.','How many extra reasons back the setup. More is stronger.')],
  ['Quant sleeve',T('Model statistik kedua yang berjalan "shadow" (hanya dicatat, tidak trading) sampai terbukti.','A second, statistical model that runs in shadow (logged, no trades) until it proves itself.')],
  ['Expectancy',T('Rata-rata untung/rugi per trade dalam R. Di atas 0 = strategi menghasilkan dalam jangka panjang.','Average result per trade in R. Above 0 means the strategy makes money over time.')],
@@ -4691,10 +4697,10 @@ const GL=[
  ['Daily loss limit',T('Batas rugi harian. Kalau tercapai, autopilot berhenti sampai besok.','Daily loss cap. When reached, autopilot pauses until tomorrow.')],
  ['Risk per trade',T('Berapa persen modal yang dipertaruhkan per trade. 1% artinya rugi maksimal $100 dari $10.000.','Percent of capital risked per trade. 1% = at most $100 of $10,000.')],
  ['Venues',T('Pengaturan bursa: akun Binance, token server, leverage dan margin.','Exchange settings: Binance account, server token, leverage and margin.')],
- ['Binance Demo',T('Akun latihan resmi Binance dengan dana virtual. Server Patronos memakai Demo secara default.','Binance practice exchange with fake funds. The Patronos server uses it by default.')],
+ ['Binance Demo',T('Akun latihan resmi Binance dengan dana virtual. Bot server mengirim order ke sini, bukan ke akun uang asli.','Binance practice exchange with fake funds. The server bot sends its orders here, not to a real-money account.')],
  ['Leverage',T('Pinjaman dari bursa yang memperbesar posisi. Untung dan rugi ikut membesar.','Exchange borrowing that makes a position bigger. Gains and losses grow with it.')],
  ['Liquidity sweep',T('Harga sempat menembus high/low sebelumnya (mengambil stop orang lain) lalu berbalik.','Price pokes through an earlier high/low (taking other traders\' stops), then turns.')],
- ['Server bot',T('Bot di server Patronos yang jalan 24/7 walau aplikasi ditutup (akun paper).','The bot on the Patronos server that keeps running when the app is closed (paper account).')]
+ ['Server bot',T('Bot di server Patronos yang jalan 24/7 walau aplikasi ditutup atau HP mati. Ordernya masuk ke Binance Demo kalau "Kirim trade bot ke Binance" menyala di Pengaturan.','The bot on the Patronos server that keeps running with the app closed or the phone off. Its orders go to Binance Demo when "Send bot trades to Binance" is on in Settings.')]
 ];
 const GLMAP=new Map(GL.map(([k,v])=>[k.toLowerCase(),v]));
 
@@ -4729,20 +4735,20 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="dlgHelp" class="wide o
 q('#obLang').addEventListener('click',e=>{ const b=e.target.closest('[data-l]'); if(!b) return; LANG=b.dataset.l; store.set('ob.lang',LANG); qa('.ob-term').forEach(x=>{ x.classList.remove('ob-term'); delete x.dataset.obTerm; }); GL.length=0; location.reload(); });
 
 /* ---------- getting started checklist ---------- */
-function steps(){ const rec=(REC&&REC.paper)||[], live=rec.filter(r=>r.src==='live');
+function steps(){ const rec=(REC&&REC.paper)||[], live=rec.filter(r=>r.src==='live'), bx=window.__demoClosed?window.__demoClosed():null, n=(bx||live).length;
   return [
    [!!store.get('acctMode',null),T('Pilih akun (Paper dulu)','Choose an account (start with Paper)'),T('Tombol Paper | Real di atas.','The Paper | Real switch at the top.')],
    [!!store.get('ob.tourDone',false),T('Ikuti tur 1 menit','Take the 1-minute tour'),T('Tombol "Mulai tur" di bawah.','The "Start tour" button below.')],
    [!!AC.user,T('Buat akun gratis','Create a free account'),T('Hasil dan pengaturan tersimpan di cloud, bisa dibuka di HP dan laptop.','Results and settings are saved in the cloud and open on phone and laptop.')],
-   [!!(AC.bot&&AC.bot.enabled),T('Nyalakan bot server 24/7','Turn on the 24/7 server bot'),T('Bot tetap trading (paper) walau aplikasi ditutup.','The bot keeps trading (paper) when the app is closed.')],
-   [live.length>=20,T(`Kumpulkan 20 trade paper (${Math.min(live.length,20)}/20)`,`Collect 20 paper trades (${Math.min(live.length,20)}/20)`),T('Baru setelah itu hasil di "Results" cukup untuk dinilai.','Only then do the Results say enough to judge the strategy.')],
+   [!!(AC.bot&&AC.bot.enabled),T('Nyalakan bot server 24/7','Turn on the 24/7 server bot'),T('Bot tetap trading walau aplikasi ditutup.','The bot keeps trading when the app is closed.')],
+   [n>=20,T(`Kumpulkan 20 trade ${bx?'di Binance Demo':'paper'} (${Math.min(n,20)}/20)`,`Collect 20 ${bx?'Binance Demo':'paper'} trades (${Math.min(n,20)}/20)`),T('Baru setelah itu hasil di "Results" cukup untuk dinilai.','Only then do the Results say enough to judge the strategy.')],
    [false,T('Uang asli: belum. Uji dulu di Binance Demo','Real money: not yet. Test on Binance Demo first'),T('Tetap di paper/demo minimal beberapa minggu. Ini bukan saran keuangan.','Stay on paper/demo for at least a few weeks. Not financial advice.')]
   ]; }
 const FAQ=()=>[
- [T('Kenapa bot belum trading?','Why is the bot not trading?'),T(`Strategi hanya masuk saat pembukaan New York, yaitu ${winRange()} waktu kamu (${winText()}). Di luar jam itu bot hanya mengamati. Setup yang lengkap juga jarang: sering 0–3 trade per hari. Alasan setup ditolak ada di log "setup found but not opened".`,`The strategy only enters during the New York open, ${winRange()} your time (${winText()}). Outside it the bot only watches. Full setups are rare too: often 0–3 a day. Why a setup was skipped is written in the log.`)],
+ [T('Kenapa bot belum trading?','Why is the bot not trading?'),srvW()?T(`${srvW().rule} Jam trading: ${srvW().when}. Bot juga tidak menambah posisi di coin yang masih punya posisi. Hari tanpa trade itu wajar. Syarat tiap coin bisa dilihat di Strategy checklist.`,`${srvW().rule} Trading hours: ${srvW().when}. The bot also adds nothing to a coin that still has a position. Days without a trade are normal. The Strategy checklist shows each coin's conditions.`):T(`Strategi hanya masuk saat pembukaan New York, yaitu ${winRange()} waktu kamu (${winText()}). Di luar jam itu bot hanya mengamati. Setup yang lengkap juga jarang: sering 0–3 trade per hari. Alasan setup ditolak ada di log "setup found but not opened".`,`The strategy only enters during the New York open, ${winRange()} your time (${winText()}). Outside it the bot only watches. Full setups are rare too: often 0–3 a day. Why a setup was skipped is written in the log.`)],
  [T('Apakah uang saya aman?','Is my money safe?'),T('Paper tidak pernah menyentuh uang. Mode Real butuh server Patronos dengan API key Binance kamu sendiri; server memakai Binance Demo (dana latihan) kecuali pemiliknya sengaja mengubahnya. Jangan pernah aktifkan izin withdraw di API key.','Paper never touches money. Real needs your own Binance API key on your Patronos server, which stays on Binance Demo (practice funds) unless its owner deliberately switches it. Never allow withdrawals on the key.')],
- [T('Apa yang terjadi kalau aplikasi saya tutup?','What happens when I close the app?'),T('Bot di aplikasi berhenti. Posisi paper disimpan dan dicek lagi saat dibuka. Supaya tetap jalan, masuk akun lalu nyalakan "Bot server 24/7".','The in-app bot stops. Paper positions are saved and checked again when you return. To keep trading, sign in and turn on the 24/7 server bot.')],
- [T('Bagaimana tahu strateginya bagus?','How do I know the strategy works?'),T('Belum terbukti. Uji 90 hari kami (sampai 20 Des 2026, BTC/ETH/SOL/XRP, sudah termasuk biaya) hanya menghasilkan 30 trade: menang 20%, total +5,3R. Hasilnya sedikit positif tapi terlalu sedikit untuk disebut terbukti, dan BTC serta SOL rugi. Pakai Paper dulu, lalu buka "Results" setelah minimal 20 trade milikmu sendiri. Strategi ini sering kalah kecil dan sesekali menang besar (target 4R).','Not proven yet. Our 90-day test (to Dec 20 2026, BTC/ETH/SOL/XRP, fees included) gave only 30 trades: 20% winners, +5.3R in total. Slightly positive, but far too few trades to call it proven, and BTC and SOL lost. Use Paper first and open Results after at least 20 trades of your own. The strategy loses small often and sometimes wins big (4R target).')],
+ [T('Apa yang terjadi kalau aplikasi saya tutup?','What happens when I close the app?'),srvB()&&srvB().on?T('Bot server tetap jalan. Posisi di Binance dijaga stop loss dan take profit yang tersimpan di Binance.','The server bot keeps running. Positions on Binance are guarded by the stop loss and take profit kept there.'):T('Bot di aplikasi berhenti. Posisi paper disimpan dan dicek lagi saat dibuka. Supaya tetap jalan, masuk akun lalu nyalakan "Bot server 24/7".','The in-app bot stops. Paper positions are saved and checked again when you return. To keep trading, sign in and turn on the 24/7 server bot.')],
+ [T('Bagaimana tahu strateginya bagus?','How do I know the strategy works?'),srvB()&&!srvB().daytrade?T('Belum terbukti untuk ke depan. ','Not proven for the future. ')+window.__srvBook().note:T('Belum terbukti. Uji 90 hari kami (sampai 20 Des 2026, BTC/ETH/SOL/XRP, sudah termasuk biaya) hanya menghasilkan 30 trade: menang 20%, total +5,3R. Hasilnya sedikit positif tapi terlalu sedikit untuk disebut terbukti, dan BTC serta SOL rugi. Pakai Paper dulu, lalu buka "Results" setelah minimal 20 trade milikmu sendiri. Strategi ini sering kalah kecil dan sesekali menang besar (target 4R).','Not proven yet. Our 90-day test (to Dec 20 2026, BTC/ETH/SOL/XRP, fees included) gave only 30 trades: 20% winners, +5.3R in total. Slightly positive, but far too few trades to call it proven, and BTC and SOL lost. Use Paper first and open Results after at least 20 trades of your own. The strategy loses small often and sometimes wins big (4R target).')],
  [T('Data saya disimpan di mana?','Where is my data kept?'),T('Tanpa akun: hanya di perangkat ini. Dengan akun: juga di cloud (Supabase), hanya bisa dibaca oleh akun kamu. Token server dan API key tidak pernah dikirim ke cloud.','Without an account: only on this device. With one: also in the cloud (Supabase), readable only by your account. Server tokens and API keys are never uploaded.')]
 ];
 let hlpTab='start';
@@ -4767,11 +4773,11 @@ q('#hlpTour').onclick=()=>{ q('#dlgHelp').close(); tourStart(); };
 const vis=el=>el&&el.offsetParent!==null&&el.getBoundingClientRect().height>0;
 const TOUR=()=>[
  ['#acctSeg',T('Paper atau uang asli','Paper or real money'),T('Mulai di Paper: uang simulasi dengan harga Binance live. Hasil Paper dan Real disimpan terpisah.','Start on Paper: simulated money at live Binance prices. Paper and real results are kept apart.')],
- ['#autoBtn',T('Autopilot','Autopilot'),T('Kalau ON, bot membuka trade sendiri saat semua syarat terpenuhi. Klik untuk mematikan kapan saja.','When on, the bot opens trades by itself once every rule is met. Click to turn it off any time.')],
- ['#obWin',T('Kapan bot trading','When the bot trades'),T(`Strategi hanya entry saat pembukaan New York: ${winRange()} waktu kamu. Di luar jam ini wajar kalau tidak ada trade.`,`The strategy only enters during the New York open: ${winRange()} your time. Outside it, no trades is normal.`)],
- ['.hero',T('Grafik strategi','Strategy chart'),T('Kotak berwarna adalah "gap" yang dicari bot. Garis biru = perubahan arah. Posisi terbuka, stop dan target muncul di sini.','Coloured boxes are the gaps the bot looks for. Blue line = change of direction. Open trades, stops and targets show here.')],
- ['.hero + section',T('Checklist setup','Setup checklist'),T('Lima syarat strategi. Saat semua centang hijau, bot memasang order limit. Ketuk istilah bergaris titik untuk penjelasan.','The five rules. When all are ticked, the bot places a limit order. Tap any dotted word for an explanation.')],
- ['#pNav',T('Saldo dan batas rugi','Balance and loss limit'),T('Untung/rugi total, risiko per trade (1%) dan batas rugi harian. Kalau batas tercapai, autopilot berhenti sampai besok.','Total profit/loss, risk per trade (1%) and the daily loss limit. If it is hit, autopilot pauses until tomorrow.')],
+ ['#autoBtn',T('Autopilot','Autopilot'),T('Bot latihan di dalam aplikasi, dengan uang simulasi. Bot server 24 jam diatur di Pengaturan.','The practice bot inside the app, with simulated money. The 24-hour server bot is in Settings.')],
+ ['#obWin',T('Kapan bot trading','When the bot trades'),srvW()?T(`Bot server trading ${srvW().when}. Hari tanpa trade itu wajar.`,`The server bot trades ${srvW().when}. Days without a trade are normal.`):T(`Strategi hanya entry saat pembukaan New York: ${winRange()} waktu kamu. Di luar jam ini wajar kalau tidak ada trade.`,`The strategy only enters during the New York open: ${winRange()} your time. Outside it, no trades is normal.`)],
+ ['.hero',T('Grafik strategi','Strategy chart'),T('Kotak berwarna adalah "gap", garisnya perubahan arah. Posisi terbuka, stop dan target muncul di sini.','Coloured boxes are gaps, the lines mark a change of direction. Open trades, stops and targets show here.')],
+ ['.hero + section',T('Checklist setup','Setup checklist'),T('Syarat yang ditunggu bot untuk coin di layar. Ketuk istilah bergaris titik untuk penjelasan.','What the bot waits for on the coin on screen. Tap any dotted word for an explanation.')],
+ ['#pNav',T('Saldo dan batas rugi','Balance and loss limit'),T('Untung/rugi, batas rugi per trade dan batas rugi harian. Kalau batas harian tercapai, tidak ada posisi baru sampai besok.','Profit/loss, the most one trade can lose, and the daily loss limit. Once that is hit, nothing new opens until tomorrow.')],
  ['#pTrade',T('Trade manual','Manual trading'),T('Pasang order sendiri seperti di Binance: market/limit, TP/SL, leverage. Di Paper semuanya simulasi.','Place your own orders like on Binance: market/limit, TP/SL, leverage. On Paper all of it is simulated.')],
  ['#btnRes',T('Hasil','Results'),T('Setiap trade yang ditutup tersimpan. Setelah 20+ trade, lihat di sini apakah strategi benar-benar menghasilkan.','Every closed trade is saved. After 20+ trades, check here whether the strategy really makes money.')],
  ['#pBots',T('Bot lain dan Risk guard','More bots and Risk guard'),T('Grid dan DCA bot (paper) dengan backtest, plus Risk guard: batas rugi, losing streak, drawdown.','Grid and DCA bots (paper) with backtests, plus Risk guard: loss limits, losing streak, drawdown.')],
@@ -4860,13 +4866,13 @@ async function botLoad(){ if(!AC.sb||!AC.user) return;
     const m=ses?'sessions':'any'; if(S.hoursMode!==m||(ses&&JSON.stringify([sp.sessions||[],sp.custom||{}])!==JSON.stringify([sessList(),hCust()]))){ S.hoursMode=m; if(ses){ S.sessions=(sp.sessions||[]).slice(); S.hCustom=Object.assign({on:false,from:0,to:0},sp.custom||{}); } saveS(); }
     if(os&&(S.nyOnly===false)!==any){ os.checked=!any; os.dispatchEvent(new Event('change')); } }
   dispatchEvent(new Event('patronos:bot'));
-  if(!(AC.bot&&AC.bot.enabled)&&!store.get('ob.botNudge',false)){ store.set('ob.botNudge',true); toast(T('Mau paper tetap jalan saat apps ditutup? Buka Akun dan nyalakan Bot server 24/7.','Want paper trading to keep running with the app closed? Open Account and turn on the 24/7 server bot.')); } }
+  if(!(AC.bot&&AC.bot.enabled)&&!store.get('ob.botNudge',false)){ store.set('ob.botNudge',true); toast(T('Mau bot tetap jalan saat aplikasi ditutup? Buka Akun dan nyalakan Bot server 24/7.','Want the bot to keep running with the app closed? Open Account and turn on the 24/7 server bot.')); } }
 /* The 24/7 server bot's closed trades also go into Results (paper account), once each, tagged as the server bot. */
 function srvToResults(){ try{ if(!AC.trades.length) return; const have=new Set(REC.paper.filter(r=>r.sid).map(r=>r.sid)); let add=0;
     AC.trades.forEach(x=>{ const sid='srv:'+x.id; if(have.has(sid)) return; add++; REC.paper.push({t:Date.parse(x.closed_at)||Date.now(),acct:'paper',src:'live',sid,strat:x.symbol==='XAU'?'Patronos Gold (server 24/7)':'Patronos Day Trade (server 24/7)',sym:x.symbol,dir:+x.dir,entry:+x.entry,exit:+x.exit,pnl:+(+x.pnl).toFixed(4),R:+(+x.r).toFixed(4),why:x.why||'Server bot',openT:Date.parse(x.opened_at)||null}); });
     if(!add) return; REC.paper.sort((a,b)=>b.t-a.t); if(REC.paper.length>REC_MAX) REC.paper.length=REC_MAX; recSave(); if(q('#dlgRes')&&q('#dlgRes').open) resRender();
     toast(T(`${add} trade dari bot server 24/7 masuk ke Results.`,`${add} trade${add>1?'s':''} from the 24/7 server bot added to Results.`)); }catch(e){} }
-window.__obAcct={get:()=>AC,save:p=>botSave(p),trades:()=>tradesLoad()};
+window.__obAcct={get:()=>AC,save:p=>botSave(p),trades:()=>tradesLoad(),reload:()=>botLoad()};
 /* Only the server bot's closed trades: lets the history pick up a new trade while the app stays open. */
 async function tradesLoad(){ if(!AC.sb||!AC.user) return; const {data}=await AC.sb.from('bot_trades').select('*').order('closed_at',{ascending:false}).limit(200); if(data){ AC.trades=data; srvToResults(); } }
 async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour,margin_usd:AC.bot.margin_usd==null?null:+AC.bot.margin_usd,leverage:+AC.bot.leverage||5}:{},patch,{updated_at:new Date().toISOString()});
@@ -4906,21 +4912,22 @@ function acRender(){ const B=q('#acBody');
       msg(data.session?T('Akun dibuat.','Account created.'):T('Cek email kamu (juga folder Spam/Promosi) dan klik link konfirmasi. Kalau halaman yang terbuka kosong atau error, tidak apa-apa: akunmu tetap aktif. Kembali ke sini dan tekan Masuk.','Check your email (also Spam/Promotions) and click the confirmation link. If the page it opens is blank or shows an error, that is fine: your account is still confirmed. Come back here and press Sign in.')); });
     q('#acLink').onclick=()=>run(async()=>{ const {error}=await AC.sb.auth.signInWithOtp({email:em(),options:{emailRedirectTo:location.origin}}); if(error) throw error; msg(T('Link login terkirim. Buka email di perangkat ini. Lebih mudah: pakai email + kata sandi lalu tekan Masuk.','Sign-in link sent. Open the email on this device. Easier: use email + password and press Sign in.')); });
     return; }
-  const b=AC.bot||{enabled:false,symbols:['BTC','ETH','SOL','XRP'],capital:10000,risk_pct:1}, st=botStats(), syms=['BTC','ETH','SOL','XRP'];
+  const b=AC.bot||{enabled:false,symbols:['BTC','ETH','SOL','XRP'],capital:10000,risk_pct:1}, st=botStats(), syms=['BTC','ETH','SOL','XRP'], sb=srvB(), sw=srvW(), bx=!!b.binance, dn=bx&&window.__demoNav?window.__demoNav():null, wk=bx&&window.__demoClosed?(window.__demoClosed()||[]).filter(x=>x.t>Date.now()-7*864e5):[], wn=wk.filter(x=>x.pnl>0).length, ws=wk.reduce((a,x)=>a+x.pnl,0);
   B.innerHTML=`<div class="ob-hd"><h3>${T('Akun kamu','Your account')}</h3><span class="bx-pill">${esc(AC.user.email||'')}</span></div>
    <div class="ob-sync"><span class="dot ${AC.err?'off':'on'}"></span><span>${AC.err?esc(T('Sinkron gagal: ','Sync failed: ')+AC.err):AC.last?T('Tersimpan di cloud · ','Saved to the cloud · ')+hm(AC.last):T('Belum disinkron','Not synced yet')}</span><span style="flex:1"></span><button type="button" class="chip-s" id="acSync">${T('Sinkron sekarang','Sync now')}</button></div>
    <section class="ob-bot"><div class="ob-hd"><h4>${T('Bot server 24/7','24/7 server bot')}</h4><label class="ob-sw"><input type="checkbox" id="abOn" ${b.enabled?'checked':''}><span>${b.enabled?T('ON','On'):T('OFF','Off')}</span></label></div>
-    <p class="cap">${T('Menjalankan Patronos Day Trade Strategy di server setiap 5 menit, walau aplikasi ditutup. Akun paper terpisah (tidak pernah memakai uang asli).','Runs the Patronos Day Trade Strategy on the server every 5 minutes, even with the app closed. Its own paper account (never real money).')}</p>
-    <div class="bx2"><label class="cap">${T('Modal paper (USD)','Paper capital (USD)')}<input id="abCap" type="number" min="100" step="100" value="${+b.capital}"></label><label class="cap">${T('Risiko per trade (%)','Risk per trade (%)')}<input id="abRisk" type="number" min="0.1" max="2" step="0.1" value="${+b.risk_pct}"></label></div>
-    <p class="cap">${S.bSize==='musd'&&S.exMarginUsd>0?T(`Ukuran per trade ikut Setelan bot: margin ${usd2(S.exMarginUsd)} × ${S.lev}× = posisi ${usd2(S.exMarginUsd*S.lev)}. Rugi di stop maksimal 2% modal.`,`Size per trade follows Bot settings: margin ${usd2(S.exMarginUsd)} × ${S.lev}× = position ${usd2(S.exMarginUsd*S.lev)}. Loss at the stop is capped at 2% of capital.`):T('Ukuran per trade: risiko % di atas.','Size per trade: the risk % above.')}</p>
+    <p class="cap">${sw?`<b>${esc(sb.name)}</b> · ${sw.when}. ${esc(sw.rule)} ${sw.sends}`:T('Mencari setup di server setiap 5 menit, walau aplikasi ditutup.','Looks for setups on the server every 5 minutes, even with the app closed.')}</p>
+    <div class="bx2" ${bx?'hidden':''}><label class="cap">${T('Modal paper (USD)','Paper capital (USD)')}<input id="abCap" type="number" min="100" step="100" value="${+b.capital}"></label><label class="cap">${T('Risiko per trade (%)','Risk per trade (%)')}<input id="abRisk" type="number" min="0.1" max="2" step="0.1" value="${+b.risk_pct}"></label></div>
+    <p class="cap">${sw?`${sw.size}. ${T('Rugi di stop maksimal','Loss at the stop at most')} ${sw.loss}.`:S.bSize==='musd'&&S.exMarginUsd>0?T(`Ukuran per trade ikut Setelan bot: margin ${usd2(S.exMarginUsd)} × ${S.lev}× = posisi ${usd2(S.exMarginUsd*S.lev)}. Rugi di stop maksimal 2% modal.`,`Size per trade follows Bot settings: margin ${usd2(S.exMarginUsd)} × ${S.lev}× = position ${usd2(S.exMarginUsd*S.lev)}. Loss at the stop is capped at 2% of capital.`):T('Ukuran per trade: risiko % di atas.','Size per trade: the risk % above.')}</p>
     <div class="ob-coins">${syms.map(s=>`<label class="chip-s"><input type="checkbox" value="${s}" ${(b.symbols||[]).includes(s)?'checked':''}> ${s}</label>`).join('')}</div>
-    <div class="ob-stats"><div><span>${T('Trade','Trades')}</span><b>${st.n}</b></div><div><span>Win rate</span><b>${st.n?(st.win*100).toFixed(0)+'%':'—'}</b></div><div><span>P&amp;L</span><b class="${st.pnl>=0?'up':'dn'}">${st.n?usd2(st.pnl):'—'}</b></div><div><span>${T('Total R','Total R')}</span><b>${st.n?st.R.toFixed(2)+'R':'—'}</b></div></div>
+    ${bx?`<div class="ob-stats"><div><span>${T('Trade 7 hari','Trades, 7 days')}</span><b>${dn?wk.length:'—'}</b></div><div><span>${T('Untung','Won')}</span><b>${wk.length?Math.round(wn/wk.length*100)+'%':'—'}</b></div><div><span>${T('Hasil 7 hari','Result, 7 days')}</span><b class="${ws>=0?'up':'dn'}">${wk.length?usd2(ws):'—'}</b></div><div><span>${T('Hari ini','Today')}</span><b class="${dn&&dn.today<0?'dn':'up'}">${dn?usd2(dn.today):'—'}</b></div></div>`:`<div class="ob-stats"><div><span>${T('Trade','Trades')}</span><b>${st.n}</b></div><div><span>Win rate</span><b>${st.n?(st.win*100).toFixed(0)+'%':'—'}</b></div><div><span>P&amp;L</span><b class="${st.pnl>=0?'up':'dn'}">${st.n?usd2(st.pnl):'—'}</b></div><div><span>${T('Total R','Total R')}</span><b>${st.n?st.R.toFixed(2)+'R':'—'}</b></div></div>`}
     <p class="cap ob-last">${b.last_run?T('Cek terakhir: ','Last check: ')+hm(b.last_run)+' · '+esc(b.last_note||''):b.enabled?T('Menunggu cek pertama (maks. 5 menit).','Waiting for the first check (up to 5 minutes).'):T('Mati.','Off.')}</p>
-    ${AC.trades.length?`<div class="ob-tbl"><table><thead><tr><th>${T('Waktu','Time')}</th><th>Coin</th><th></th><th>R</th><th>P&amp;L</th><th>${T('Alasan','Why')}</th></tr></thead><tbody>${AC.trades.slice(0,12).map(t=>`<tr><td>${new Date(t.closed_at).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(t.symbol)}</td><td>${t.dir>0?'Long':'Short'}</td><td>${(+t.r).toFixed(2)}</td><td class="${+t.pnl>=0?'up':'dn'}">${usd2(t.pnl)}</td><td>${esc(t.why)}</td></tr>`).join('')}</tbody></table></div>`:''}
+    ${bx?`<p class="cap">${T('Hasil dari Binance, sesudah biaya. Daftar lengkap ada di Riwayat trade.','Results from Binance, after fees. The full list is in Trade history.')}</p>`:AC.trades.length?`<div class="ob-tbl"><table><thead><tr><th>${T('Waktu','Time')}</th><th>Coin</th><th></th><th>R</th><th>P&amp;L</th><th>${T('Alasan','Why')}</th></tr></thead><tbody>${AC.trades.slice(0,12).map(t=>`<tr><td>${new Date(t.closed_at).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(t.symbol)}</td><td>${t.dir>0?'Long':'Short'}</td><td>${(+t.r).toFixed(2)}</td><td class="${+t.pnl>=0?'up':'dn'}">${usd2(t.pnl)}</td><td>${esc(t.why)}</td></tr>`).join('')}</tbody></table></div>`:''}
     <p class="cap ob-msg" id="abMsg"></p><button type="button" class="btn" id="abSave">${T('Simpan pengaturan bot','Save bot settings')}</button></section>
    <div class="act"><button type="button" class="btn" id="acOut">${T('Keluar','Sign out')}</button><button class="btn amber" value="ok">${T('Tutup','Close')}</button></div>`;
   const msg=(t,bad)=>{ const m=q('#abMsg'); m.textContent=t; m.classList.toggle('bad',!!bad); };
-  const form=()=>({capital:Math.max(100,+q('#abCap').value||10000),risk_pct:Math.min(2,Math.max(.1,+q('#abRisk').value||1)),symbols:qa('.ob-coins input:checked').map(x=>x.value),any_hour:S.nyOnly===false,leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:S.bSize==='musd'&&S.exMarginUsd>0?+S.exMarginUsd:null});
+  // hours, leverage and margin belong to Bot settings: once the server bot exists this form leaves them alone
+  const form=()=>({capital:Math.max(100,+q('#abCap').value||10000),risk_pct:Math.min(2,Math.max(.1,+q('#abRisk').value||1)),symbols:qa('.ob-coins input:checked').map(x=>x.value),...(AC.bot?{}:{any_hour:S.nyOnly===false,leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:S.bSize==='musd'&&S.exMarginUsd>0?+S.exMarginUsd:null})});
   const save=async(p)=>{ const f=Object.assign(form(),p); if(!f.symbols.length) return msg(T('Pilih minimal satu coin.','Pick at least one coin.'),1); try{ await botSave(f); acRender(); toast(f.enabled===undefined?T('Pengaturan bot disimpan.','Bot settings saved.'):f.enabled?T('Bot server ON. Cek pertama dalam 5 menit.','Server bot on. First check within 5 minutes.'):T('Bot server OFF.','Server bot off.')); }catch(e){ msg(String(e.message||e),1); } };
   q('#abOn').onchange=e=>save({enabled:e.target.checked}); q('#abSave').onclick=()=>save({});
   q('#acSync').onclick=()=>syncNow(true).then(botLoad).then(acRender);
@@ -4962,7 +4969,7 @@ function navPaint(x){ const put=(e,t)=>{ e=q(e); if(e&&e.textContent!==t) e.text
   put('#pNav>header .cap','Binance Demo'); put('#hEq',usd(x.total,0)); put('#hDay',sgn(day)); q('#hDay').className=cls(day); put('#hWin',wk.length?(won/wk.length*100).toFixed(0)+'%':'—'); put('#pPos>header .cap',T('Angka langsung dari Binance, sesudah biaya','Numbers straight from Binance, after fees'));
   if(b.previousElementSibling.textContent!==T('Untung/rugi 7 hari','P&L, last 7 days')) b.previousElementSibling.textContent=T('Untung/rugi 7 hari','P&L, last 7 days'); put('#pnlBig',sgn(all)); b.className='big '+cls(all);
   const h=[['Futures',sgn(sum(c=>c.mk==='futures')),cls(sum(c=>c.mk==='futures'))],['Spot',sgn(sum(c=>c.mk==='spot')),cls(sum(c=>c.mk==='spot'))],[T('Untung / rugi','Won / lost'),`${won} / ${wk.length-won}`,'']].map(([k,v,c])=>`<div><span>${k}</span><b class="${c}">${v}</b></div>`).join(''); if(kv._h!==h){ kv._h=h; kv.innerHTML=h; }
-  put('#wRisk',typeof sizeLine==='function'?sizeLine(x.fut):'—'); const lim=x.lim||S.daily, day0=x.wallet-(today||0), l=today<0&&day0>0?-today/day0*100:0;
+  put('#wRisk',typeof sizeLine==='function'?sizeLine(x.wallet):'—'); const lim=x.lim||S.daily, day0=x.wallet-(today||0), l=today<0&&day0>0?-today/day0*100:0;
   put('#wDD',`${l.toFixed(2)}% ${T('dari','of')} ${lim}%`); q('#ddBar').style.width=Math.min(100,lim?l/lim*100:0)+'%'; put('#killTxt',x.kill?'Kill switch on (server)':`Futures ${sgn(today||0,0)} · limit −${usd(day0*lim/100,0)}`);
   put('#wOpenRisk',x.open?`${x.open} ${T('posisi terbuka','open positions')}`:T('Tidak ada posisi','None open')); }
 function raPaint(){ const x=demo(); q('#pNav').classList.toggle('nav-demo',!!x); const real=acctNow()==='real', cap=q('#pNav>header .cap'), big=q('#pnlBig'), lbl=big&&big.previousElementSibling;
@@ -4992,21 +4999,23 @@ function raPaint(){ const x=demo(); q('#pNav').classList.toggle('nav-demo',!!x);
    capital, leverage, margin mode and daily limits, with a worked example in dollars and % of capital. */
 (function botSetup(){ const q=s=>document.querySelector(s), qa=s=>[...document.querySelectorAll(s)];
 const T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=window.__obAcct||{get:()=>({}),save:async()=>{}}, AC=new Proxy({},{get:(o,k)=>(OBA.get()||{})[k]}), botSave=p=>OBA.save(p);
-const MAXR=2; // server MAX_RISK_PCT default: no trade loses more than this at its stop
+let MAXR=2; // no trade loses more than this at its stop: the server bot's own cap when there is one, else the server's MAX_RISK_PCT default
+const srvB=()=>window.__srvBot?window.__srvBot():null, dayTrade=()=>{ const B=srvB(); return !B||B.daytrade; };
 const d=document.createElement('dialog'); d.id='dlgBot'; d.className='wide'; document.body.appendChild(d);
 const onBx=()=>!!(AC.user&&AC.bot&&AC.bot.enabled&&AC.bot.binance&&AC.bot.strategy); // the server bot sends its trades to Binance
 const F={}; // form state while the dialog is open
-function capital(){ const real=acctNow()==='real', r=real&&window.__raData&&window.__raData();
+function capital(){ const B=srvB(); if(B&&B.bx) return {v:B.wallet,avail:B.wallet,src:window.__bxLive?T('Saldo Futures Binance','Binance Futures balance'):T('Saldo Futures Binance Demo','Binance Demo Futures balance')};
+  const real=acctNow()==='real', r=real&&window.__raData&&window.__raData();
   if(real&&r&&r.balance) return {v:(+r.balance.wallet||0)+(+r.balance.unrealized||0),avail:+r.balance.available||0,src:T('Saldo Binance ','Binance balance ')+(r.testnet?'(demo)':T('(uang asli)','(real money)'))};
   if(real) return {v:null,avail:null,src:T('Saldo Binance (belum terbaca)','Binance balance (not read yet)')};
   const v=nav(); return {v,avail:v,src:T('Modal paper','Paper capital')}; }
 const seg=(id,opts,val)=>`<div class="seg" id="${id}" role="group">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`;
 const chips=(id,list,suf)=>`<div class="bs-chips" id="${id}">${list.map(v=>`<button type="button" class="chip-s" data-v="${v}">${v}${suf}</button>`).join('')}</div>`;
-function open(){ Object.assign(F,{size:S.bSize||'musd',musd:S.exMarginUsd>0?S.exMarginUsd:100,risk:S.riskPct,mpct:S.bMarginPct||10,usd:S.pcRiskUsd||0,lev:S.lev,follow:onBx()?!!(AC.bot.strategy.fut||{}).follow:S.exLevMode==='binance',margin:S.exMargin||'ISOLATED',loss:S.pcMaxLoss||2,trades:S.pcMaxTrades||3,daily:S.daily,maxPos:S.maxPos,stop:1,ny:S.nyOnly!==false});
+function open(){ const B=srvB(), L=B&&B.limits; MAXR=B?B.s.size.maxPct:2; Object.assign(F,{size:S.bSize||'musd',musd:S.exMarginUsd>0?S.exMarginUsd:100,risk:S.riskPct,mpct:S.bMarginPct||10,usd:S.pcRiskUsd||0,lev:S.lev,follow:onBx()?!!(AC.bot.strategy.fut||{}).follow:S.exLevMode==='binance',margin:S.exMargin||'ISOLATED',loss:L?L.losses:S.pcMaxLoss||2,trades:L?L.trades:S.pcMaxTrades||3,daily:S.daily,maxPos:S.maxPos,stop:1,ny:S.nyOnly!==false}); F.lim0=F.loss+'/'+F.trades;
   if(F.size==='usd'&&!(F.usd>0)) F.size='risk'; render(); d.showModal(); }
-function render(){ const real=acctNow()==='real'||onBx();
+function render(){ const real=acctNow()==='real'||onBx(), B=srvB();
   d.innerHTML=`<form method="dialog" class="dl bs">
-  <h3>${T('Setelan bot Patronos Day Trade','Patronos Day Trade bot settings')}</h3>
+  <h3>${T('Setelan bot','Bot settings')}${B?': '+String(B.name).replace(/[&<>"]/g,''):''}</h3>
   <p class="cap" id="bsCap"></p>
   <section><h4>1 · ${T('Ukuran posisi','Position size')}</h4>
    ${seg('bsSize',[['musd',T('Margin tetap $','Fixed margin $')],['risk',T('Risiko % modal','Risk % of capital')],['margin',T('Margin % modal (seperti Binance)','Margin % of capital (Binance style)')],['usd',T('Risiko tetap $','Fixed risk $')]],F.size)}
@@ -5020,17 +5029,17 @@ function render(){ const real=acctNow()==='real'||onBx();
    ${real&&F.follow?`<p class="cap">${T('Leverage dan Isolated/Cross dibaca dari Binance untuk tiap coin. Contoh di bawah memakai','Leverage and Isolated/Cross are read from Binance for each coin. The example below uses')} ${F.lev}×.</p>`:''}</section>
   <section><h4>3 · ${T('Batas harian','Daily limits')}</h4>
    <div class="bs-grid">
-    <label>${T('Berhenti setelah rugi','Stop after losses')}<span class="bs-in"><input id="bsLoss" type="number" min="1" max="5" value="${F.loss}"><i>${T('trade','trades')}</i></span></label>
-    <label>${T('Maks. trade per hari','Max trades per day')}<span class="bs-in"><input id="bsTrades" type="number" min="1" max="10" value="${F.trades}"><i>trade</i></span></label>
-    <label>${T('Batas rugi harian','Daily loss limit')}<span class="bs-in"><input id="bsDaily" type="number" min="0.5" max="10" step="0.5" value="${F.daily}"><i>% ${T('modal','capital')}</i></span></label>
-    <label>${T('Maks. posisi terbuka','Max open positions')}<span class="bs-in"><input id="bsMax" type="number" min="1" max="10" value="${F.maxPos}"><i>${T('posisi','positions')}</i></span></label></div></section>
+    <label>${T('Berhenti setelah rugi','Stop after losses')}<span class="bs-in"><input id="bsLoss" type="number" min="1" max="20" value="${F.loss}"><i>${T('trade','trades')}</i></span></label>
+    <label>${T('Maks. trade per hari','Max trades per day')}<span class="bs-in"><input id="bsTrades" type="number" min="1" max="50" value="${F.trades}"><i>trade</i></span></label>
+    <label ${B?'hidden':''}>${T('Batas rugi harian','Daily loss limit')}<span class="bs-in"><input id="bsDaily" type="number" min="0.5" max="10" step="0.5" value="${F.daily}"><i>% ${T('modal','capital')}</i></span></label>
+    <label ${B?'hidden':''}>${T('Maks. posisi terbuka','Max open positions')}<span class="bs-in"><input id="bsMax" type="number" min="1" max="10" value="${F.maxPos}"><i>${T('posisi','positions')}</i></span></label></div>${B?`<p class="cap">${B.srvDaily?T(`Batas rugi harian di server: ${B.srvDaily}% saldo Futures. `,`Daily loss limit on the server: ${B.srvDaily}% of the Futures balance. `):''}${T('Paling banyak satu posisi per coin.','At most one position per coin.')}</p>`:''}</section>
   <section><h4>4 · ${T('Jam trading','Trading hours')}</h4>
    <div class="ny-pick" id="bsNyPick"></div>
    <p class="cap" id="bsNyTxt"></p></section>
   <section class="bs-ex"><h4>${T('Contoh satu trade','One trade, worked out')}</h4>
    <div class="bs-row"><label for="bsStop">${T('Jarak stop loss dari entry','Stop loss distance from entry')}</label><span class="bs-in"><input id="bsStop" type="number" min="0.1" max="20" step="0.1" value="${F.stop}"><i>%</i></span></div>
    <table class="bs-tbl" id="bsTbl"></table><p class="cap bs-warn" id="bsWarn"></p></section>
-  <p class="fine">${T('Bot hanya membuka posisi kalau semua aturan strategi terpenuhi. Hasil masa lalu belum terbukti; mulai di paper.','The bot only opens a position when every strategy rule is met. Past results are unproven; start on paper.')} ${AC.user&&AC.bot?T('Bot server 24/7 ikut memakai risiko % yang sama.','The 24/7 server bot uses the same risk %.'):''}</p>
+  <p class="fine">${T('Bot hanya membuka posisi kalau semua aturan strategi terpenuhi. Hasil masa lalu tidak menjamin hasil ke depan.','The bot only opens a position when every strategy rule is met. Past results do not promise future ones.')} ${B?B.bx?T('Setelan ini dipakai bot server untuk order di Binance.','The server bot uses these settings for its Binance orders.'):T('Setelan ini dipakai bot server.','The server bot uses these settings.'):''}</p>
   <div class="act"><button class="btn" value="cancel">${T('Batal','Cancel')}</button><button type="button" class="btn" id="bsAdv">${T('Setelan lanjutan','Advanced')}</button><button class="btn amber" value="ok" id="bsSave">${T('Simpan','Save')}</button></div></form>`;
   sizeRow(); wire(); calc(); }
 function sizeRow(){ const r=q('#bsSizeRow'), c=capital();
@@ -5055,13 +5064,13 @@ function wire(){ const sync=()=>{ const v=val(); if(q('#bsV')&&document.activeEl
     q('#bsLevC').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ lv(b.dataset.v); sync(); } };
     q('#bsMargin').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b) return; F.margin=b.dataset.v; qa('#bsMargin [data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b)); calc(); }; }
   [['#bsLoss','loss'],['#bsTrades','trades'],['#bsDaily','daily'],['#bsMax','maxPos'],['#bsStop','stop']].forEach(([id,k])=>q(id).oninput=e=>{ const v=+e.target.value; if(v>0) F[k]=v; calc(); });
-  const nyTxt=()=>{ q('#bsNyTxt').textContent=sessOn()?T(`Bot hanya membuka posisi di jam pilihan: ${sessText()}. Tes 1 tahun London + New York: 257 trade, +28R, drawdown maks 20R. Batas harian tetap berlaku.`,`The bot only opens trades in your chosen hours: ${sessText()}. 1-year test London + New York: 257 trades, +28R, max drawdown 20R. Daily limits still apply.`):S.nyOnly!==false?T(`Aturan asli strategi: bot hanya membuka posisi 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} waktu kamu). Tes 1 tahun: 85 trade, +1.8R.`,`The strategy's own rule: the bot only opens trades 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} your time). 1-year test: 85 trades, +1.8R.`):T('Bot mencari setup yang sama sepanjang hari. Tes 1 tahun: 519 trade, menang 17%, +17R, drawdown maks 57R. Lebih banyak trade, tapi belum terbukti di live. Batas harian tetap berlaku.','The bot looks for the same setups all day. 1-year test: 519 trades, 17% winners, +17R, max drawdown 57R. More trades, but not proven live. Daily limits still apply.'); };
+  const nyTxt=()=>{ const B=srvB(); q('#bsNyTxt').textContent=!dayTrade()?`${window.__srvWords().rule} ${T('Jam trading','Trading hours')}: ${window.__srvWords().when}.${B.preset?' '+T('Mengganti jam juga mengganti botnya: pembukaan New York memakai batas rugi 2% per trade, 24 jam memakai 1%.','Changing the hours also changes the bot: New York open caps the loss at 2% per trade, 24 hours at 1%.'):''}`:sessOn()?T(`Bot hanya membuka posisi di jam pilihan: ${sessText()}. Tes 1 tahun London + New York: 257 trade, +28R, drawdown maks 20R. Batas harian tetap berlaku.`,`The bot only opens trades in your chosen hours: ${sessText()}. 1-year test London + New York: 257 trades, +28R, max drawdown 20R. Daily limits still apply.`):S.nyOnly!==false?T(`Aturan asli strategi: bot hanya membuka posisi 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} waktu kamu). Tes 1 tahun: 85 trade, +1.8R.`,`The strategy's own rule: the bot only opens trades 09:30–11:30 New York (${nyLocal(570)}–${nyLocal(690)} your time). 1-year test: 85 trades, +1.8R.`):T('Bot mencari setup yang sama sepanjang hari. Tes 1 tahun: 519 trade, menang 17%, +17R, drawdown maks 57R. Lebih banyak trade, tapi belum terbukti di live. Batas harian tetap berlaku.','The bot looks for the same setups all day. 1-year test: 519 trades, 17% winners, +17R, max drawdown 57R. More trades, but not proven live. Daily limits still apply.'); };
   nyPaint(); nyTxt(); q('#bsNyPick').addEventListener('click',e=>{ const b=e.target.closest('[data-ny]'); if(!b) return; nyPick(b.dataset.ny); nyTxt(); calc(); });
   q('#bsAdv').onclick=()=>{ d.close(); const b=document.getElementById('btnRiskAdv'); if(b) b.click(); };
   d.onclose=()=>{ if(d.returnValue==='ok') save(); }; }
 function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; const pctOf=x=>C?` · ${(x/C*100).toFixed(x/C<.1?2:1)}% ${T('modal','of capital')}`:'';
-  q('#bsCap').textContent=`${c.src}: ${C!=null?usd(C):'—'}${acctNow()==='real'?'':' · '+T('mode Paper (uang simulasi)','Paper mode (simulated money)')}`;
-  if(C==null){ q('#bsTbl').innerHTML=''; q('#bsWarn').textContent=T('Hubungkan Binance di Venues untuk melihat angka dari saldo asli.','Link Binance in Venues to see numbers from your real balance.'); return; }
+  q('#bsCap').textContent=`${c.src}: ${C!=null?usd(C):'—'}${acctNow()==='real'||(srvB()||{}).bx?'':' · '+T('mode Paper (uang simulasi)','Paper mode (simulated money)')}`;
+  if(C==null){ q('#bsTbl').innerHTML=''; q('#bsWarn').textContent=(srvB()||{}).bx?T('Saldo Binance sedang dibaca. Buka lagi sebentar lagi.','The Binance balance is still loading. Open this again in a moment.'):T('Hubungkan Binance di Venues untuk melihat angka dari saldo asli.','Link Binance in Venues to see numbers from your real balance.'); return; }
   let risk, pos, margin, note=[];
   if(q('#bsP')&&document.activeElement!==q('#bsP')) q('#bsP').value=Math.round(F.musd*L*100)/100;
   if(F.size==='margin'||F.size==='musd'){ margin=F.size==='musd'?F.musd:(c.avail??C)*F.mpct/100; pos=margin*L; risk=pos*dd; if(risk>C*MAXR/100){ risk=C*MAXR/100; pos=risk/dd; margin=pos/L; note.push(T(`Dikecilkan supaya rugi di stop maks. ${MAXR}% modal (+ biaya).`,`Made smaller so the loss at the stop stays at ${MAXR}% of capital (+ fees).`)); } }
@@ -5078,7 +5087,7 @@ function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; con
     +row(T('Rugi kalau kena stop','Loss if the stop is hit'),'−'+usd(risk+fees)+pctOf(risk+fees),'dn')
     +row(T('Untung di target 4R','Profit at the 4R target'),'+'+usd(risk*4-fees)+pctOf(risk*4-fees),'up')
     +row(T('Likuidasi kira-kira','Liquidation, roughly'),liq!=null?`${liq.toFixed(2)}% ${T('dari entry','from entry')}`:T('Cross: tergantung seluruh saldo','Cross: depends on the whole balance'))
-    +row(T('Batas rugi harian','Daily loss limit'),'−'+usd(C*F.daily/100)+` · ${F.daily}%`);
+    +(srvB()?'':row(T('Batas rugi harian','Daily loss limit'),'−'+usd(C*F.daily/100)+` · ${F.daily}%`));
   q('#bsSum').innerHTML=`<span>${T('Setiap trade','Every trade')}</span><b>${T('Margin','Margin')} ${usd(margin)}</b><i>×</i><b>${L}×</b><i>=</i><b class="amb">${T('Posisi','Position')} ${usd(pos,0)}</b><small>${T('Rugi kalau kena stop','Loss if the stop is hit')} ${F.stop}%: −${usd(risk+fees)}</small>`;
   q('#bsWarn').textContent=note.join(' '); q('#bsWarn').classList.toggle('bad',note.some(n=>/Bahaya|Danger|lebih besar|larger/.test(n))); }
 async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.daily; S.pcMaxLoss=Math.round(F.loss); S.pcMaxTrades=Math.round(F.trades);
@@ -5090,7 +5099,7 @@ async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.
   saveS(); try{ exFutRender(); }catch(e){} ['#pcRisk','#pcLoss','#pcTrades'].forEach((id,i)=>{ const e=q(id); if(e) e.value=[S.pcRiskUsd,S.pcMaxLoss,S.pcMaxTrades][i]; });
   log(`Bot settings: ${F.size==='musd'?usd(F.musd)+' margin ('+usd(F.musd*F.lev,0)+' position)':F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades · ${S.nyOnly!==false?'New York open only':'any hour'}.`);
   if(!(AC.user&&AC.bot)) toast(T('Setelan bot disimpan.','Bot settings saved.'));
-  else { try{ const h=hoursPatch(), st=h.strategy||AC.bot.strategy; if(st) h.strategy={...st,fut:{follow:!!F.follow&&onBx(),margin:F.margin}};
+  else { try{ const h=hoursPatch(), st=h.strategy||AC.bot.strategy; if(st) h.strategy={...st,...(F.lim0!==F.loss+'/'+F.trades?{limits:{...st.limits,losses:Math.round(F.loss),trades:Math.round(F.trades)}}:{}),fut:{follow:!!F.follow&&onBx(),margin:F.margin}};
     await botSave(Object.assign(h,{leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:F.size==='musd'&&F.musd>0?F.musd:null},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); toast(T('Setelan bot disimpan, termasuk bot server.','Bot settings saved, server bot included.')); }
     catch(e){ toast(T('Tersimpan di HP, tapi BELUM sampai ke bot server: ','Saved on this phone, but NOT on the server bot: ')+String(e&&e.message||e)); } } }
 // entry points: the Risk button, the Day Trade rules line, and the onboarding tour's Help
@@ -5126,7 +5135,7 @@ function sessBox(){ const c=hCust(), loc=Intl.DateTimeFormat().resolvedOptions()
    <div class="ny-chips">${Object.entries(SESS).map(([k,x])=>`<label class="chip-s"><input type="checkbox" data-sess="${k}" ${sessList().includes(k)?'checked':''}> ${x.id} <small>${tzLocal(x.tz,x.from)}–${tzLocal(x.tz,x.to)}</small></label>`).join('')}</div>
    <div class="ny-chips"><label class="chip-s"><input type="checkbox" data-cust="on" ${c.on?'checked':''}> ${T('Jam sendiri','My own hours')}</label>
     <input type="time" data-cust="from" value="${hm(c.from-tzo())}" aria-label="${T('Dari','From')}"> – <input type="time" data-cust="to" value="${hm(c.to-tzo())}" aria-label="${T('Sampai','To')}"> <small class="cap">${loc}</small></div>
-   <p class="cap">${T('Tes 1 tahun (Des 2025–Des 2026, BTC/ETH/SOL/XRP): London + New York 257 trade, +28R, drawdown maks 20R. 24 jam 519 trade, +17R, drawdown 57R.','1-year test (Dec 2025–Dec 2026, BTC/ETH/SOL/XRP): London + New York 257 trades, +28R, max drawdown 20R. 24 hours 519 trades, +17R, drawdown 57R.')}</p></div>`; }
+   <p class="cap" ${dayTrade()?'':'hidden'}>${T('Tes 1 tahun (Des 2025–Des 2026, BTC/ETH/SOL/XRP): London + New York 257 trade, +28R, drawdown maks 20R. 24 jam 519 trade, +17R, drawdown 57R.','1-year test (Dec 2025–Dec 2026, BTC/ETH/SOL/XRP): London + New York 257 trades, +28R, max drawdown 20R. 24 hours 519 trades, +17R, drawdown 57R.')}</p></div>`; }
 function sessWire(p){ p.addEventListener('change',e=>{ const el=e.target;
     if(el.dataset.sess){ S.sessions=[...p.querySelectorAll('[data-sess]:checked')].map(x=>x.dataset.sess); }
     else if(el.dataset.cust){ const c=hCust(), v=x=>{ const [h,m]=String(x||'0:0').split(':'); return ((+h*60+(+m)+tzo())%1440+1440)%1440; };
@@ -5135,10 +5144,10 @@ function sessWire(p){ p.addEventListener('change',e=>{ const el=e.target;
     saveS(); nyPaint(); hoursSync(); }); }
 let _hsT=0; function hoursSync(){ clearTimeout(_hsT); _hsT=setTimeout(()=>{ if(AC.user&&AC.bot) botSave(hoursPatch()).then(srvPaint).catch(()=>{}); },600); }
 function nyOpts(){ const w=nyLocal(570)+'–'+nyLocal(690);
-  return `<button type="button" data-ny="ny"><b>${T('NY open saja','NY open only')}</b><small>${T(`Scan hanya ${w} (aturan asli strategi). Lebih sedikit trade.`,`Scans only ${w} your time (the strategy's own rule). Fewer trades.`)}</small></button>`+
-    `<button type="button" data-ny="24"><b>${T('Scan 24 jam','Scan 24 hours')}</b><small>${T('Strategi yang sama, cari setup kapan saja. Lebih banyak trade, belum terbukti live.','Same strategy, looks for setups at any hour. More trades, not proven live.')}</small></button>`+
+  return `<button type="button" data-ny="ny"><b>${T('NY open saja','NY open only')}</b><small>${dayTrade()?T(`Scan hanya ${w} (aturan asli strategi). Lebih sedikit trade.`,`Scans only ${w} your time (the strategy's own rule). Fewer trades.`):T(`Senin sampai Jumat, ${w}. Sekitar 4 trade per minggu.`,`Monday to Friday, ${w} your time. About 4 trades a week.`)}</small></button>`+
+    `<button type="button" data-ny="24"><b>${T('Scan 24 jam','Scan 24 hours')}</b><small>${dayTrade()?T('Strategi yang sama, cari setup kapan saja. Lebih banyak trade, belum terbukti live.','Same strategy, looks for setups at any hour. More trades, not proven live.'):T('Setiap hari, kapan saja. Sekitar 9 trade per minggu.','Every day, at any hour. About 9 trades a week.')}</small></button>`+
     `<button type="button" data-ny="sess"><b>${T('Jam pilihan','Chosen hours')}</b><small>${T('Hanya di sesi Asia / London / New York yang kamu centang, atau jam sendiri.','Only in the Asia / London / New York sessions you tick, or your own hours.')}</small></button>`; }
-function nyPaint(){ const on=S.nyOnly!==false, cur=on?'ny':sessOn()?'sess':'24'; qa('.ny-pick').forEach(p=>{ if(!p.firstChild) p.innerHTML=nyOpts(); p.setAttribute('role','radiogroup'); p.setAttribute('aria-label',T('Kapan bot scan','When the bot scans'));
+function nyPaint(){ const on=S.nyOnly!==false, cur=on?'ny':sessOn()?'sess':'24'; qa('.ny-pick').forEach(p=>{ const oh=nyOpts(); if(p._h!==oh){ p._h=oh; p.innerHTML=oh; } p.setAttribute('role','radiogroup'); p.setAttribute('aria-label',T('Kapan bot scan','When the bot scans'));
     [...p.querySelectorAll('[data-ny]')].forEach(b=>{ const me=b.dataset.ny===cur; b.setAttribute('role','radio'); b.setAttribute('aria-checked',String(me)); });
     let sb=p.nextElementSibling; if(!(sb&&sb.classList.contains('ny-sess-w'))){ p.insertAdjacentHTML('afterend','<div class="ny-sess-w"></div>'); sb=p.nextElementSibling; sessWire(sb); }
     const open=sb.querySelector('.ny-sess'); if(!open||(!open.hidden)!==sessOn()||!sb.contains(document.activeElement)) sb.innerHTML=sessBox(); });
@@ -5285,11 +5294,12 @@ function paint(){ const A=OBA.get()||{}, d=D.d, live=d&&!d.testnet, name=live?T(
       ${old||D.err?`<p class="cap down">${esc(D.err||'')} ${T('Data terakhir','Last data')} ${when(D.at)}.</p>`:''}`; }
   h=`<div class="th-hd"><h3>${name}</h3><span class="cap">${d&&!D.err&&!old?`<i class="da-dot"></i>${T('Tersambung, dibaca langsung dari Binance','Connected, read straight from Binance')}`:''}</span></div>${h}`;
   if(m!==D.mini){ D.mini=m; morph(mini,m); } if(h!==D.html){ D.html=h; morph(box,h); } dlgLive();
-  // One panel: with a Binance account the buttons live in this box, and the table below only shows when the app's own bot holds something.
-  const own=positions.length+orders.length; pos.classList.toggle('da-merged',!!(A.user&&d)); pos.classList.toggle('da-noapp',!!(A.user&&d)&&!own); const at=T('Posisi bot di dalam aplikasi','Positions of the bot inside the app'); if(appH.textContent!==at) appH.textContent=at; }
+  // One panel: with a Binance account the buttons live in this box, and the table below only shows when the app itself holds something: its own bot, or a paper trade made by hand.
+  const own=positions.length+orders.length+(TD.paper?acctRows().length:0); pos.classList.toggle('da-merged',!!(A.user&&d)); pos.classList.toggle('da-noapp',!!(A.user&&d)&&!own); const at=T('Posisi latihan di aplikasi (paper, bukan Binance)','Practice positions in the app (paper, not Binance)'); if(appH.textContent!==at) appH.textContent=at; }
 mini.onclick=()=>{ const A=OBA.get()||{}; if(!A.user){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); return; } pos.classList.remove('uimin-on'); box.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}); };
 /* Close a position or set its TP / SL straight from the list. The server only lets this account manage what is already open. */
 const openAll=()=>!(OBA.get()||{}).user||!D.d?[]:[...(D.d.positions||[]).map(p=>({...livePos(p,D.px),mk:'futures',sl:((D.d.stops||[]).find(s=>s.symbol===p.symbol&&/^STOP/.test(s.type||''))||{}).trigger,tp:((D.d.stops||[]).find(s=>s.symbol===p.symbol&&/^TAKE/.test(s.type||''))||{}).trigger})),...((spotNow()||{}).bot||[]).map(p=>({...p,amt:p.qty,mk:'spot'}))];
+window.__demoOpen=()=>(OBA.get()||{}).user&&D.d?openAll().map(p=>({s:coin(p.symbol),dir:p.amt>0?1:-1,spot:p.mk==='spot',entry:p.entry,sl:p.sl,tp:p.tp})):null;
 const nm=p=>`${coin(p.symbol)} ${p.mk==='spot'?'Spot':p.amt>0?'Long':'Short'}`, live$=()=>!!(D.d&&!D.d.testnet);
 const send=async b=>{ try{ const r=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json','x-exec-token':exToken||''},body:JSON.stringify({manual:true,manage:true,...b})}), j=await r.json().catch(()=>({})); return {ok:r.ok&&!j.error,j,e:j.error||(r.ok?'':'HTTP '+r.status)}; }catch(e){ return {ok:false,j:{},e:T('Server tidak menjawab. Cek posisinya sebelum mencoba lagi.','The server did not answer. Check the position before trying again.')}; } };
 const pd=document.createElement('dialog'); pd.id='dlgPos'; document.body.appendChild(pd); const P={mode:'',mk:'',sym:'',pct:100,busy:false}, cur=()=>openAll().find(p=>p.mk===P.mk&&p.symbol===P.sym);
@@ -5492,6 +5502,67 @@ function labels(list,m){ const s=resStats(list), V={'Need more trades':T('Belum 
   q('#resLast').closest('details').querySelector('summary').textContent=T('Trade terakhir. Ketuk Chart untuk melihat trade-nya','Last trades. Tap Chart to see the trade');
   q('#resTbl tbody').querySelectorAll('td:last-child b').forEach(b=>{ if(V[b.textContent]) b.textContent=V[b.textContent]; });
   q('#resTbl').parentElement.nextElementSibling.textContent=T('Penilaian baru berlaku setelah 20 trade. "Bekerja" berarti untung dengan profit factor 1.3 atau lebih.','The verdict only counts after 20 trades. "Working" means profitable with a profit factor of 1.3 or more.'); }
+})();
+
+/* ---------- the 24/7 server bot in words ----------
+   One source for every text about what the bot does now: rule, hours, size and limits, read from bot_config (never written in here).
+   The rulebook, checklist, header, Help, Account and Lite all ask window.__srvBot(). It is null when nobody is signed in or no
+   server bot is set up; those places then describe the bot inside the app, as before. Read-only. */
+(function serverBotWords(){ const T=(id,en)=>window.__obT?window.__obT(id,en):en, q=s=>document.querySelector(s), acc=()=>(window.__obAcct&&window.__obAcct.get())||{};
+const clk=m=>{ m=((Math.round(m)%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+/* minutes to add to a city's clock to get this phone's clock */
+const ahead=tz=>{ const d=new Date(), f=z=>+new Date(d.toLocaleString('en-US',z?{timeZone:z}:{})); return (f()-f(tz))/6e4; };
+const nyDayOfWeek=t=>new Date(new Date(t).toLocaleString('en-US',{timeZone:'America/New_York'})).getDay();
+function hoursOf(s){ if(s.hours==='any') return T('24 jam','24 hours'); if(s.hours==='ny') return `${nyLocal(570)}–${nyLocal(690)}`;
+  const l=s.sessions.map(k=>{ const x=SB.SESSIONS[k], a=ahead(x.tz); return `${x.label.split(' (')[0]} ${clk(x.from+a)}–${clk(x.to+a)}`; }), o=new Date().getTimezoneOffset(); if(s.custom.on) l.push(`${clk(s.custom.from-o)}–${clk(s.custom.to-o)}`);
+  return l.join(' + ')||T('belum ada jam dipilih','no hours chosen'); }
+window.__srvBot=()=>{ const A=acc(), b=A.bot; if(!A.user||!b) return null; let s; try{ s=SB.normSpec(b.strategy||{hours:b.any_hour?'any':'ny'}); }catch(e){ return null; }
+  const br=s.entry.type==='breakout30', week=br&&s.hours==='ny', now=Date.now(), wd=nyDayOfWeek(now), nav=window.__demoNav&&window.__demoNav(), base=b.binance?(nav?nav.wallet:null):+b.capital, set=+b.margin_usd>0?null:Math.min(+b.risk_pct||1,s.size.maxPct), pct=set||s.size.maxPct;
+  return {b,s,on:!!b.enabled,bx:!!b.binance,name:s.name,breakout:br,daytrade:s.entry.type==='daytrade',preset:SB.presetOf(s),always:s.hours==='any',weekdays:week,hours:hoursOf(s),open:SB.inHours(s,now)&&!(week&&(wd===0||wd===6)),
+    pct,maxLoss:base>0?base*pct/100:null,margin:+b.margin_usd>0?+b.margin_usd:null,lev:+b.leverage||5,follow:!!s.fut.follow,limits:s.limits,wallet:base,srvDaily:nav&&nav.lim||null}; };
+const money=(v,d)=>usd(v,d==null?0:d), when=B=>B.always?T('24 jam, setiap hari','24 hours, every day'):B.hours+(B.weekdays?T(' waktu kamu, Senin sampai Jumat',' your time, Monday to Friday'):T(' waktu kamu',' your time'));
+const loss=B=>`${B.maxLoss!=null?money(B.maxLoss)+' ':''}(${B.pct}% ${T('saldo Futures','of the Futures balance')})`;
+const size=B=>B.margin?`${T('Margin','Margin')} ${money(B.margin)} × ${B.follow?T('leverage Binance','Binance leverage'):B.lev+'×'}`:`${T('Risiko','Risk')} ${B.pct}%`;
+const rule=B=>B.breakout?T('Bot masuk saat candle 30 menit tutup di atas titik tertinggi atau di bawah titik terendah 20 candle sebelumnya'+(B.s.vol.on?', hanya kalau pasar cukup bergerak':'')+'. Stop 3 ATR, target 4 kali jarak stop.','The bot enters when a 30-minute candle closes above the high or below the low of the 20 candles before it'+(B.s.vol.on?', only while the market is lively':'')+'. Stop 3 ATR, target 4 times the stop distance.')
+  :B.daytrade?T('Bot masuk setelah harga mengambil likuiditas, berbalik arah, lalu kembali ke gap yang ditinggalkan. Target 4 kali jarak stop.','The bot enters after a liquidity sweep and a change of direction, when price returns to the gap it left. Target 4 times the stop distance.'):SB.describeSpec(B.s);
+const sends=B=>!B.bx?T('Simulasi di dalam Patronos, tidak dikirim ke Binance.','Simulated inside Patronos, not sent to Binance.'):window.__bxLive?T('Order dikirim ke Binance dengan uang asli.','Orders go to Binance with real money.'):T('Order dikirim ke Binance Demo (uang latihan).','Orders go to Binance Demo (practice money).');
+/* Short line for "Size per trade": the most one trade can lose, because that is what limits the real position. */
+window.__srvSize=()=>{ const B=window.__srvBot(); return B?(B.maxLoss!=null?`${T('rugi maks.','max loss')} ${money(B.maxLoss)} (${B.pct}%)`:`${T('rugi maks.','max loss')} ${B.pct}%`):null; };
+window.__srvWords=()=>{ const B=window.__srvBot(); return B?{when:when(B),rule:rule(B),size:size(B),loss:loss(B),sends:sends(B)}:null; };
+
+/* ---------- rulebook: [state, title, text, value] ---------- */
+const TEST={ny:['+$23.100','+462%','55%'],any:['+$20.650','+413%','30%']}; // 4 years from $5,000 with the server's daily and weekly loss stop on (research/more-trades, Dec 2026)
+window.__srvBook=()=>{ const B=window.__srvBot(); if(!B) return null; const L=B.limits, c=window.__demoClosed&&B.bx?window.__demoClosed():null, wk=c&&c.filter(x=>x.t>Date.now()-7*864e5), sum=wk?wk.reduce((a,x)=>a+x.pnl,0):0, won=wk?wk.filter(x=>x.pnl>0).length:0, t=B.preset&&TEST[B.preset];
+  const rows=[[B.on?true:false,B.on?T('Bot server menyala','The server bot is on'):T('Bot server mati','The server bot is off'),sends(B),B.on?'ON':'OFF'],
+    [null,T('Aturan masuk','Entry rule'),rule(B),B.breakout?'30m':B.s.tf],
+    [B.open?true:null,T('Jam trading','Trading hours'),when(B)+'.',B.always?'24h':B.open?T('buka','open'):T('tutup','closed')],
+    [null,T('Ukuran posisi','Position size'),`${size(B)}. ${T('Posisi dikecilkan supaya rugi di stop tidak lebih dari ','The position is made smaller so the loss at the stop stays within ')}${loss(B)}.`,B.maxLoss!=null?'−'+money(B.maxLoss):B.pct+'%'],
+    [null,T('Stop loss dan take profit','Stop loss and take profit'),T('Terkirim bersama order dan tersimpan di Binance, jadi tetap jalan walau HP mati.','Sent with the order and kept on Binance, so they work with the phone off.')+(B.breakout?T(' Tidak ada ambil untung sebagian.',' No partial take profit.'):''),B.breakout?'4×':B.s.exit.rr+'×'],
+    [null,T('Batas harian bot','Bot limits per day'),T(`Berhenti sampai besok setelah ${L.losses} trade rugi atau ${L.trades} trade.`,`Stops until tomorrow after ${L.losses} losing trades or ${L.trades} trades.`)+(B.bx&&B.srvDaily?' '+T(`Server juga berhenti membuka posisi Futures kalau rugi hari itu sampai ${B.srvDaily}% saldo.`,`The server also stops opening Futures positions once the day's loss reaches ${B.srvDaily}% of the balance.`):''),`${L.losses} / ${L.trades}`]];
+  return {rows,stats:wk?[[T('Trade 7 hari','Trades, 7 days'),wk.length,''],[T('Untung','Won'),wk.length?Math.round(won/wk.length*100)+'%':'—',''],[T('Hasil 7 hari','Result, 7 days'),wk.length?sgn(sum):'—',cls(sum)],[T('Rata-rata per trade','Average per trade'),wk.length?sgn(sum/wk.length):'—',cls(sum)]]:[],
+    note:(B.bx?T('Hasil dari Binance, sesudah biaya. ','Results from Binance, after fees. '):'')+(t?T(`Tes 4 tahun mulai $5.000: ${t[0]} (${t[1]}), dengan penurunan terdalam ${t[2]}. `,`4-year test starting at $5,000: ${t[0].replace('.',',')} (${t[1]}), with a deepest drop of ${t[2]}. `):'')+T('Lebih banyak trade yang rugi kecil daripada yang untung besar, jadi rugi beberapa kali berturut-turut itu normal. Hasil masa lalu tidak menjamin hasil ke depan.','Small losses come more often than big wins, so several losses in a row are normal. Past results do not promise future ones.')}; };
+
+/* ---------- checklist for the 30-minute breakout: live, for the coin on screen ---------- */
+const K={}; function m30(sym){ const k=K[sym]=K[sym]||{at:0,d:null}; if(Date.now()-k.at>60000&&!k.busy&&!document.hidden){ k.busy=true; fetchK(sym,'30m',300).then(d=>{ if(d.length>SB.BREAKOUT.norm+20) k.d=d; }).catch(()=>{}).finally(()=>{ k.busy=false; k.at=Date.now(); }); } return k.d; }
+/* The same high, low and volatility the bot uses (stepBreakout in bot/spec.mjs), for the 30m candle that is forming now. */
+function levels(cs){ const G=SB.BREAKOUT, atr=[]; let a=null; cs.forEach((c,i)=>{ const p=i?cs[i-1].c:c.o, tr=Math.max(c.h-c.l,Math.abs(c.h-p),Math.abs(c.l-p)); a=a==null?tr:a+(tr-a)/G.atr; atr.push(a); }); const n=atr.slice(-G.norm-1,-1), l=cs.slice(-G.look); return {hi:Math.max(...l.map(c=>c.h)),lo:Math.min(...l.map(c=>c.l)),atr:a,norm:n.reduce((s,v)=>s+v,0)/n.length}; }
+window.__srvCheck=sym=>{ const B=window.__srvBot(); if(!B||B.daytrade) return null; const px=M[sym]&&M[sym].price, open=B.bx&&window.__demoOpen?(window.__demoOpen()||[]).filter(p=>p.s===sym):[], coin=(B.b.symbols||[]).includes(sym), rows=[], pc=v=>v.toFixed(2).replace('.',T(',','.'))+'%';
+  if(B.breakout){ const k=m30(sym), v=k&&levels(k); let up=null, dn=null; if(v&&px){ up=(v.hi/px-1)*100; dn=(1-v.lo/px)*100; }
+    rows.push([v&&px?(up<0||dn<0?true:null):null,T('Harga menembus batas 20 candle','Price breaks the 20-candle range'),v&&px?up<0?T(`Sekarang di atas ${pfmt(v.hi)}. Long kalau candle 30 menit tutup di atasnya.`,`Now above ${pfmt(v.hi)}. Long if the 30-minute candle closes there.`):dn<0?T(`Sekarang di bawah ${pfmt(v.lo)}. Short kalau candle 30 menit tutup di bawahnya.`,`Now below ${pfmt(v.lo)}. Short if the 30-minute candle closes there.`)
+      :T(`Long kalau tutup di atas ${pfmt(v.hi)} (${pc(up)} lagi). Short kalau tutup di bawah ${pfmt(v.lo)} (${pc(dn)} lagi).`,`Long on a close above ${pfmt(v.hi)} (${pc(up)} away). Short on a close below ${pfmt(v.lo)} (${pc(dn)} away).`):T('Memuat candle 30 menit…','Loading the 30-minute candles…')]);
+    if(B.s.vol.on) rows.push([v?v.atr>=v.norm:null,T('Pasar cukup bergerak','The market is lively'),v?T(`Gerak rata-rata ${pfmt(v.atr)} per candle, batasnya ${pfmt(v.norm)}.`,`Average move ${pfmt(v.atr)} a candle, needs ${pfmt(v.norm)}.`):'—']); }
+  else rows.push([null,B.name,rule(B)]);
+  rows.push([B.open,T('Jam trading','Trading hours'),when(B)+'.']);
+  rows.push([coin&&!open.length,T('Coin siap','Coin is free'),!coin?T(`Bot tidak memakai ${sym}.`,`The bot does not trade ${sym}.`):open.length?T(`Masih ada posisi ${sym}. Bot tidak menambah sampai posisinya ditutup.`,`There is an open ${sym} position. The bot adds nothing until it closes.`):T(`Belum ada posisi ${sym}.`,`No ${sym} position is open.`)]);
+  rows.push([B.on,T('Bot server menyala','Server bot is on'),B.on?sends(B):T('Nyalakan di Pengaturan, bagian Bot 24 jam.','Switch it on in Settings, under 24-hour bot.')]);
+  const p=open[0], next=new Date((Math.floor(Date.now()/18e5)+1)*18e5).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  return {tf:B.breakout?'30m':B.s.tf,rows,open:!!p,box:p?`${p.spot?'Spot':p.dir>0?'Long':'Short'} ${sym} ${T('terbuka di','open at')} ${pfmt(p.entry)}${p.sl?` · SL ${pfmt(p.sl)}`:''}${p.tp?` · TP ${pfmt(p.tp)}`:''}`
+    :!B.on?T('Bot server mati. Tidak ada posisi baru.','The server bot is off. No new positions.'):(B.breakout?T(`Candle 30 menit berikutnya tutup ${next}. `,`The next 30-minute candle closes at ${next}. `):'')+`${size(B)}, ${T('rugi di stop maksimal','loss at the stop at most')} ${loss(B)}.`}; };
+
+/* The fixed words around the rulebook. The original texts come back after signing out. */
+const R=q('#pRules'), old=R&&{h:R.querySelector('h2').textContent,c:R.querySelector('header .cap').textContent,f:R.querySelector('p.fine').textContent};
+function around(){ if(!R) return; const B=window.__srvBook(), put=(e,t)=>{ if(e&&e.textContent!==t) e.textContent=t; }; put(R.querySelector('h2'),B?T('Aturan bot','Bot rules'):old.h); put(R.querySelector('header .cap'),B?T('Apa yang dijalankan bot server sekarang','What the server bot runs now'):old.c); put(R.querySelector('p.fine'),B?B.note:old.f); const l=q('#rbLadder'); if(l) l.closest('label').style.display=B?'none':''; }
+const all=()=>{ around(); try{ rbRender(); }catch(e){} }; addEventListener('patronos:bot',all); setInterval(()=>{ if(!document.hidden) around(); },3000); setTimeout(around,900);
 })();
 /*/ob:js*/
 /*sb:js*/
@@ -5987,7 +6058,12 @@ let SP=load(), LAST=null;
 
 const d=document.createElement('dialog'); d.id='dlgSB'; d.className='wide'; d.setAttribute('aria-labelledby','sbTitle'); document.body.appendChild(d);
 // entry points: top bar + Day Trade rulebook header
-const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv){ const n=SB.normSpec(srv); SP.spot=n.spot; SP.spotUsd=n.spotUsd; SP.fut=n.fut; SP.gold=n.gold; SP.limits=n.limits; SP.size.maxPct=n.size.maxPct; } /* these are set in Settings and Bot settings */ render(); d.showModal(); };
+// With a server bot the builder always starts from what that bot runs: the copy on this device can be older, and saving it would
+// quietly put the bot back on another rule.
+let FROM=false; const onServer=()=>{ const A=ACX(), b=A.user&&A.bot; if(!b||!b.strategy) return null; const s=SB.normSpec(b.strategy), c=(b.symbols||[]).filter(k=>['BTC','ETH','SOL','XRP'].includes(k)); return SB.normSpec({...s,coins:c.length?c:s.coins}); };
+const start=()=>{ const s=onServer(); FROM=!!s; SP=s||load(); LAST=null; render(); };
+const open=()=>{ start(); d.showModal(); };
+addEventListener('patronos:bot',()=>{ if(d.open&&!FROM&&onServer()) start(); });
 // after the rest of the desk script (onboarding adds the Account button), whatever the injection order
 setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.top .tools'), b=`<button class="btn" id="sbBtn" title="">${T('Strategi saya','My strategy')}</button>`;
   if(acct) acct.insertAdjacentHTML('beforebegin',b); else if(tools) tools.insertAdjacentHTML('afterbegin',b);
@@ -6039,21 +6115,21 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
   <section class="sb-sec"><h4>7 · ${T('Jalankan','Run it')}</h4>
    ${signed?`<p class="cap">${T('Bot server 24/7','24/7 server bot')}: <b>${b.enabled?T('ON','On'):T('OFF','Off')}</b> · ${b.strategy?T('memakai','running')+' “'+e2(b.strategy.name||'')+'”':T('memakai Day Trade bawaan','running the built-in Day Trade')}</p>
    <div class="sb-row">${tog('sbBin',!!b.binance,T('Kirim trade bot ke akun Binance saya','Send the bot\'s trades to my Binance account'))}${tog('sbSpot',SP.spot,T('Beli juga di Spot (tanpa leverage, tidak pernah short)','Also buy on Spot (no leverage, never short)'))}</div>
-   <p class="cap">${T('Lewat server Patronos kamu (Vercel): Binance Demo dan dry run sampai kamu sendiri mengubahnya di Vercel. Hanya akun pemilik server yang bisa.','Goes through your Patronos server (Vercel): Binance Demo and dry run until you change that yourself in Vercel. Only the server owner\'s account can do this.')}</p>
+   <p class="cap">${window.__bxLive?T('Order bot dikirim ke Binance dengan uang asli.','The bot\'s orders go to Binance with real money.'):T('Order bot dikirim ke Binance Demo (uang latihan), bukan uang asli.','The bot\'s orders go to Binance Demo (practice money), not real money.')}</p>
    <div class="sb-row" id="sbTg"><span class="cap">Telegram: <b id="sbTgSt">${b.telegram_chat?T('terhubung','connected'):T('belum terhubung','not connected')}</b></span>
     ${b.telegram_chat?`<button type="button" class="chip-s" id="sbTgTest">${T('Kirim tes','Send a test')}</button><button type="button" class="chip-s" id="sbTgRep">${T('Kirim laporan minggu ini','Send this week\'s report')}</button><button type="button" class="chip-s" id="sbTgOff">${T('Putuskan','Disconnect')}</button>`:`<button type="button" class="chip-s" id="sbTgGo">${T('Hubungkan Telegram','Connect Telegram')}</button><button type="button" class="chip-s" id="sbTgChk" hidden>${T('Sudah tekan Start','I pressed Start')}</button>`}
     ${tog('sbWeekly',b.weekly_report!==false,T('Laporan mingguan (Senin 08:00 WIB)','Weekly report (Mondays 08:00 WIB)'))}</div>`
    :`<p class="cap">${T('Masuk akun dulu (tombol Akun) untuk menjalankan strategi di bot 24/7, Telegram dan Binance. Tanpa akun, strategi tetap tersimpan di perangkat ini untuk diuji.','Sign in first (Account button) to run the strategy on the 24/7 bot, Telegram and Binance. Without an account it is still saved on this device for testing.')}</p>`}
    <div id="sbWeek" class="sb-week"></div></section>
   <p class="cap ob-msg" id="sbMsg"></p>
-  <div class="act"><button type="button" class="btn" id="sbReset">${T('Kembali ke Day Trade','Reset to Day Trade')}</button><button type="button" class="btn" id="sbSaveL">${T('Simpan','Save')}</button>${signed?`<button type="button" class="btn amber" id="sbSaveB">${T('Simpan dan pakai di bot 24/7','Save and run on the 24/7 bot')}</button>`:''}<button class="btn" value="ok">${T('Tutup','Close')}</button></div></form>`;
+  <div class="act"><button type="button" class="btn" id="sbReset">${T('Kembali ke Day Trade','Reset to Day Trade')}</button><button type="button" class="btn" id="sbSaveL" ${signed&&b.strategy?'hidden':''}>${T('Simpan','Save')}</button>${signed?`<button type="button" class="btn amber" id="sbSaveB">${T('Simpan dan pakai di bot 24/7','Save and run on the 24/7 bot')}</button>`:''}<button class="btn" value="ok">${T('Tutup','Close')}</button></div></form>`;
   wire(); week(); }
 
 function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,dv)=>v(id)?v(id).checked:dv, s=SP;
   const type=(q('input[name=sbEntry]:checked')||{}).value||s.entry.type;
   return SB.normSpec({ name:v('sbName').value.trim()||s.name,
     entry:{...s.entry,type,fast:n('sbFast',s.entry.fast),slow:n('sbSlow',s.entry.slow),look:n('sbLook',s.entry.look),rsiLo:n('sbLo',s.entry.rsiLo),rsiHi:n('sbHi',s.entry.rsiHi),stopAtr:n('sbStopA',s.entry.stopAtr)},
-    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, gold:{on:c('sbGold',s.gold.on),marginUsd:n('sbGoldM',s.gold.marginUsd),lev:n('sbGoldL',s.gold.lev),mode:v('sbGoldMode').value}, coins:qa('.sbCoin:checked').map(x=>x.value),
+    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length||v('sbHours').value!=='sessions'?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, gold:{on:c('sbGold',s.gold.on),marginUsd:n('sbGoldM',s.gold.marginUsd),lev:n('sbGoldL',s.gold.lev),mode:v('sbGoldMode').value}, coins:qa('.sbCoin:checked').map(x=>x.value),
     regime:{on:c('sbReg'),adx:n('sbAdx'),ema:n('sbEma')}, mtf:{on:c('sbMtf'),ema:n('sbEma4')}, vol:{on:c('sbVol',s.vol.on)},
     exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB'),runner:{on:c('sbRun'),pct:n('sbRunPct')}},
     size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')},full:s.size.full,maxPct:s.size.maxPct}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR'),beFree:s.limits.beFree} }); }
@@ -6061,11 +6137,13 @@ const msg=(t,bad)=>{ const m=q('#sbMsg'); if(m){ m.textContent=t; m.classList.to
 
 function wire(){
   d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry'||el.id==='sbHours', was=SP; SP=read(); if(typeChanged){ if(Object.values(SB.ENTRY_TYPES).some(v=>v.label===was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); q('#sbGoldS').textContent=goldTxt(SP.gold); q('#sbGoldH').textContent=goldHow(SP.gold); }));
-  q('#sbReset').onclick=()=>{ SP=SB.normSpec(SB.DEFAULT_SPEC); LAST=null; render(); msg(T('Kembali ke bawaan. Tekan Simpan untuk menyimpan.','Back to the default. Press Save to keep it.')); };
+  q('#sbReset').onclick=()=>{ SP=SB.normSpec({...SB.DEFAULT_SPEC,coins:SP.coins,spot:SP.spot,spotUsd:SP.spotUsd,fut:SP.fut,gold:SP.gold}); LAST=null; render(); msg(T('Kembali ke bawaan. Tekan Simpan untuk menyimpan.','Back to the default. Press Save to keep it.')); };
   q('#sbSaveL').onclick=()=>{ SP=read(); save(SP); msg(T('Tersimpan di perangkat ini.','Saved on this device.')); };
-  const sb=q('#sbSaveB'); if(sb) sb.onclick=async()=>{ SP=read(); save(SP); sb.disabled=true;
-    try{ const A=ACX(), code=(A.bot&&A.bot.telegram_code)||rndCode(); await OBA().save({strategy:SP,symbols:SP.coins,any_hour:SP.hours!=='ny',telegram_code:code,weekly_report:q('#sbWeekly')?q('#sbWeekly').checked:true,binance:q('#sbBin')?q('#sbBin').checked:false});
-      msg(T('Tersimpan. Bot 24/7 memakai strategi ini mulai cek berikutnya (maks. 5 menit). Nyalakan bot di Akun kalau masih OFF.','Saved. The 24/7 bot uses this strategy from its next check (within 5 minutes). Turn the bot on in Account if it is off.')); render(); }
+  const sb=q('#sbSaveB'); if(sb) sb.onclick=async()=>{ SP=read(); sb.disabled=true;
+    try{ const A=ACX(), now=FROM?null:await A.sb.from('bot_config').select('strategy').maybeSingle(); // opened before the server bot was read: never save over a strategy that was not shown
+      if(now&&now.error) throw new Error(now.error.message); if(now&&now.data&&now.data.strategy){ await OBA().reload(); start(); msg(T('Ini strategi yang sedang dipakai bot. Ubah lalu simpan lagi.','This is the strategy the bot runs now. Change it, then save again.')); return; }
+      const code=(A.bot&&A.bot.telegram_code)||rndCode(); await OBA().save({strategy:SP,symbols:SP.coins,any_hour:SP.hours!=='ny',telegram_code:code,weekly_report:q('#sbWeekly')?q('#sbWeekly').checked:true,binance:q('#sbBin')?q('#sbBin').checked:false}); save(SP); FROM=true;
+      render(); msg(T('Tersimpan. Bot 24/7 memakai strategi ini mulai cek berikutnya (maks. 5 menit). Nyalakan bot di Akun kalau masih OFF.','Saved. The 24/7 bot uses this strategy from its next check (within 5 minutes). Turn the bot on in Account if it is off.')); }
     catch(e){ msg(String(e.message||e),1); } finally{ sb.disabled=false; } };
   const run=q('#sbRun'); run.onclick=async()=>{ SP=read(); run.disabled=true; run.textContent=T('Memuat data Binance…','Loading Binance data…');
     try{ LAST=await backtest(SP,+q('#sbDays').value); q('#sbRes').innerHTML=resHtml(LAST); }catch(e){ q('#sbRes').innerHTML=`<p class="cap bad">${T('Gagal memuat data: ','Could not load data: ')}${e2(e.message||e)}</p>`; }
@@ -6095,7 +6173,9 @@ function resHtml(r){ const row=(l,s)=>`<tr><td>${l}</td><td>${s.n}</td><td>${s.n
 /* ---------- weekly report (server bot trades) ---------- */
 function week(){ const el=q('#sbWeek'); if(!el) return; const A=ACX(); const tr=(A.trades||[]).map(x=>({t:Date.parse(x.closed_at),R:+x.r,pnl:+x.pnl,sym:x.symbol}));
   if(!A.user){ el.innerHTML=''; return; }
-  el.innerHTML=`<h4>${T('Laporan 7 hari terakhir (bot 24/7)','Last 7 days (24/7 bot)')}</h4><pre>${e2(SB.weeklyText(tr,Date.now(),'Patronos'))}</pre>`; }
+  const bx=A.bot&&A.bot.binance&&window.__demoClosed?window.__demoClosed():null;
+  if(bx){ const l=bx.filter(x=>x.t>Date.now()-7*864e5), sum=l.reduce((a,x)=>a+x.pnl,0); el.innerHTML=`<h4>${T('7 hari terakhir di Binance, sesudah biaya','Last 7 days on Binance, after fees')}</h4><p>${l.length?`${l.length} ${T('trade','trades')}, ${l.filter(x=>x.pnl>0).length} ${T('untung','won')}, ${T('hasil','result')} <b class="${sum>=0?'up':'dn'}">${sgn(sum)}</b>`:T('Belum ada trade yang ditutup.','No closed trades yet.')}</p>`; return; }
+  el.innerHTML=`<h4>${T('Laporan 7 hari terakhir (simulasi)','Last 7 days (simulation)')}</h4><pre>${e2(SB.weeklyText(tr,Date.now(),'Patronos'))}</pre>`; }
 
 /* ---------- Telegram: link the chat with a one-time code ---------- */
 const rndCode=()=>{ const a=new Uint8Array(9); crypto.getRandomValues(a); return [...a].map(x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join(''); };
@@ -6696,6 +6776,11 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
   }
   /* ---------- mirror the desk's live values ---------- */
   var txt=function(s){ var e=q(s); return e?e.textContent.trim():''; };
+  /* The 24/7 server bot when there is one (it is what trades on Binance), else the bot inside the app. */
+  var srv=function(){ return window.__srvBot?window.__srvBot():null; }, swBusy=false;
+  function flip(){ var B=srv(), ab=q('#autoBtn'); if(!B){ if(ab) ab.click(); setTimeout(refresh,60); return; } if(swBusy) return; swBusy=true; refresh();
+    var say=function(t){ if(window.__ltData&&window.__ltData.toast) window.__ltData.toast(t); };
+    window.__obAcct.save({enabled:!B.on}).then(function(){ say(B.on?T('Bot server mati. Tidak ada posisi baru. Posisi yang terbuka tetap dijaga SL dan TP.','Server bot off. No new positions. Open positions keep their SL and TP.'):T('Bot server menyala. Cek pertama dalam 5 menit.','Server bot on. First check within 5 minutes.')); },function(e){ say(T('Belum tersimpan: ','Not saved: ')+String(e&&e.message||e)); }).then(function(){ swBusy=false; refresh(); }); }
   var hist={};
   function spark(s,col){
     var d=window.__ltData, v=d&&d.closes?d.closes(s):null;
@@ -6727,12 +6812,12 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     var day=txt('#hDay')||'—', dEl=q('#ltDay'); dEl.firstChild.nodeValue=day+' ';
     var neg=/^[-−]/.test(day); dEl.style.color=day==='—'?'var(--muted)':neg?'var(--down)':'var(--up)';
     var d2=q('#ltDay2'); d2.textContent=day; d2.style.color=dEl.style.color;
-    var acct=txt('#acctBadge'); q('#ltAcct').textContent=acct||'PAPER';
-    var ab=q('#autoBtn'), on=!!ab&&(ab.getAttribute('aria-pressed')==='true'||/on$/i.test(ab.textContent.trim()));
-    q('#ltSw').setAttribute('aria-pressed',String(on)); q('#ltSw').setAttribute('aria-label',on?T('Matikan bot','Turn bot off'):T('Nyalakan bot','Turn bot on'));
+    var acct=txt('#acctBadge'); q('#ltAcct').textContent=dn?'BINANCE DEMO':acct||'PAPER';
+    var B=srv(), ab=q('#autoBtn'), on=B?B.on:!!ab&&(ab.getAttribute('aria-pressed')==='true'||/on$/i.test(ab.textContent.trim()));
+    q('#ltSw').disabled=swBusy; q('#ltSw').setAttribute('aria-pressed',String(on)); q('#ltSw').setAttribute('aria-label',on?T('Matikan bot','Turn bot off'):T('Nyalakan bot','Turn bot on'));
     q('#ltDot').className=on?'on':''; q('#ltBotT').textContent=on?T('Bot aktif','Bot on'):T('Bot mati','Bot off');
     var hm='ny'; try{ hm=window.__ltData&&window.__ltData.hours?window.__ltData.hours():'ny'; }catch(e){}
-    var ses=hm==='ny'?session():'', when=hm==='any'?T('scan 24 jam','scans 24 hours'):hm.indexOf('sess:')===0?T('jam pilihan ','your hours ')+hm.slice(5):(ses?T('sesi NY ','NY session ')+ses:'');
+    var ses=hm==='ny'?session():'', when=B?(B.always?T('scan 24 jam','scans 24 hours'):T('jam ','hours ')+B.hours+(B.weekdays?T(', Senin sampai Jumat',', Monday to Friday'):'')):hm==='any'?T('scan 24 jam','scans 24 hours'):hm.indexOf('sess:')===0?T('jam pilihan ','your hours ')+hm.slice(5):(ses?T('sesi NY ','NY session ')+ses:'');
     q('#ltBotS').textContent=(on?T('Menunggu setup','Waiting for a setup'):T('Tidak membuka posisi baru','Opens no new trades'))+(when?' · '+when:'');
     var lp=q('#livePos'), tgt=q('#ltPos');
     if(lp){ var c=lp.cloneNode(true); c.removeAttribute('id'); Array.prototype.forEach.call(c.querySelectorAll('[id]'),function(x){ x.removeAttribute('id'); });
@@ -6743,8 +6828,8 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     var ms=markets(), html=ms.map(function(m){ var col=m.up?getComputedStyle(document.documentElement).getPropertyValue('--up').trim()||'#7DB86A':getComputedStyle(document.documentElement).getPropertyValue('--down').trim()||'#E2665D';
       return '<button type="button" class="ltart" data-sym="'+m.s.replace(/[^A-Z0-9]/gi,'')+'"><div class="fr">'+spark(m.s,col)+'</div><div class="cap2"><b>'+m.s.replace(/[^A-Z0-9]/gi,'')+'<span> / USDT</span></b><div class="pr"><span>'+m.p.replace(/[<>&"]/g,'')+'</span><span style="color:'+col+'">'+m.ch.replace(/[<>&"]/g,'')+'</span></div></div></button>'; }).join('');
     if(html!==lastGal){ lastGal=html; q('#ltGal').innerHTML=html; }
-    var sv=((window.__obAcct?window.__obAcct.get():null)||{}).bot, sn=sv&&sv.strategy&&sv.strategy.name||'Patronos Day Trade'; if(q('#ltSName').textContent!==sn){ q('#ltSName').textContent=sn; q('#ltStrat').textContent=sn.replace(/^Patronos /,''); }
-    var sb=q('#sbBtn'); q('#ltSLead').textContent=T('Masuk otomatis saat semua syarat di checklist terpenuhi. Stop loss dan target ikut terkirim bersama order.','Enters automatically when every checklist rule is met. Stop loss and target go out with the order.');
+    var sn=B&&B.name||'Patronos Day Trade', w=B&&window.__srvWords(); if(q('#ltSName').textContent!==sn){ q('#ltSName').textContent=sn; q('#ltStrat').textContent=sn.replace(/^Patronos /,''); }
+    var sb=q('#sbBtn'); q('#ltSLead').textContent=w?w.rule+' '+w.sends:T('Masuk otomatis saat semua syarat di checklist terpenuhi. Stop loss dan target ikut terkirim bersama order.','Enters automatically when every checklist rule is met. Stop loss and target go out with the order.');
     var bb=bot.querySelector('[data-click="#sbBtn"]'); if(bb) bb.hidden=!sb;
   }
   /* ---------- switching ---------- */
@@ -6778,7 +6863,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
       var t=e.target.closest('.lttabs [data-t]'); if(t){ setTab(t.dataset.t); return; }
       var g=e.target.closest('#ltHome [data-go]'); if(g){ setTab(g.dataset.go); return; }
       var a=e.target.closest('#ltHome .ltart'); if(a){ var st=q('#symTabs [data-s="'+a.dataset.sym+'"]')||Array.prototype.find.call(document.querySelectorAll('#symTabs button'),function(x){ return x.textContent.trim().indexOf(a.dataset.sym)===0; }); if(st) st.click(); setTab('chart'); return; }
-      if(e.target.closest('#ltSw')){ var ab=q('#autoBtn'); if(ab) ab.click(); setTimeout(refresh,60); return; }
+      if(e.target.closest('#ltSw')){ flip(); return; }
       if(e.target.closest('#ltSet')){ var sb=q('#setBtn'); if(sb) sb.click(); return; }
       var c=e.target.closest('#ltBot [data-click]'); if(c){ var x=q(c.dataset.click); if(x) x.click(); }
     });
@@ -6896,13 +6981,22 @@ function pickEvents(rows, now, n = 4) {
     .filter(x => x.at >= now - 6e5 && x.at < now + 24 * 36e5 && (x.i === 'High' || x.c === 'USD' && (x.i === 'Medium' || x.i === 'Holiday')))
     .sort((a, b) => (a.i !== 'High') - (b.i !== 'High') || a.at - b.at).slice(0, n).sort((a, b) => a.at - b.at);
 }
-/* tickers: Binance /api/v3/ticker/24hr rows. trades: bot_trades rows. states: bot_state rows. tz: IANA name.
-   Money is the bot's own record; Binance fills can differ a little. A part that could not be read is null, never a zero. */
-function makeBrief({ news, cal, tickers, trades, states, now = Date.now(), tz }) {
-  return { now, tz, news: pickNews(news, now), events: pickEvents(cal, now),
+/* What the bot did on Binance, from the two read-only "check" answers of /api/signal: closed trades after fees, and what is open.
+   null when either market could not be read (or it was a dry run), so a wrong total is never shown. */
+function fromBinance(fut, spot) {
+  const ok = c => c && c.ok === true && c.dryRun !== true && Array.isArray(c.open) && Array.isArray(c.closed), coin = s => String(s).replace(/USDT$/, '');
+  if (!ok(fut) || !ok(spot)) return null;
+  return { trades: [...fut.closed, ...spot.closed].map(x => ({ pnl: x.pnl, closed_at: new Date(x.time).toISOString() })),
+    open: [...fut.open.map(p => ({ s: coin(p.symbol), dir: p.amt > 0 ? 1 : -1, entry: p.entry })), ...spot.open.map(p => ({ s: coin(p.symbol), dir: 1, spot: true, entry: p.entry, sl: p.sl }))] };
+}
+/* tickers: Binance /api/v3/ticker/24hr rows. trades: {pnl, closed_at}, from Binance, or bot_trades rows. open: positions on Binance
+   ({s, dir, spot, entry}); without it, states: bot_state rows. sim: the bot trades on paper only, and the text says so. tz: IANA name.
+   A part that could not be read is null, never a zero. */
+function makeBrief({ news, cal, tickers, trades, states, open, sim, now = Date.now(), tz }) {
+  return { now, tz, sim: !!sim, news: pickNews(news, now), events: pickEvents(cal, now),
     coins: (Array.isArray(tickers) ? tickers : []).map(x => ({ s: String(x.symbol || '').replace(/USDT$/, ''), px: +x.lastPrice, ch: +x.priceChangePercent })).filter(x => x.px > 0 && isFinite(x.ch)),
     closed: Array.isArray(trades) ? (l => ({ n: l.length, win: l.filter(t => +t.pnl > 0).length, pnl: l.reduce((s, t) => s + +t.pnl, 0) }))(trades.filter(t => Date.parse(t.closed_at) > now - 24 * 36e5)) : null,
-    open: Array.isArray(states) ? states.filter(x => x.state && x.state.pos).map(x => ({ s: x.symbol, dir: x.state.pos.dir, entry: +x.state.pos.entry, sl: +x.state.pos.sl })) : null };
+    open: Array.isArray(open) ? open : Array.isArray(states) ? states.filter(x => x.state && x.state.pos).map(x => ({ s: x.symbol, dir: x.state.pos.dir, entry: +x.state.pos.entry, sl: +x.state.pos.sl })) : null };
 }
 const hourIn = (t, tz) => +new Date(t).toLocaleString('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz });
 function greeting(t, tz) { const h = hourIn(t, tz); return `Good ${h >= 4 && h < 12 ? 'Morning' : h >= 12 && h < 18 ? 'Afternoon' : 'Evening'}, Sir`; }
@@ -6913,8 +7007,8 @@ const pct = v => (v >= 0 ? '+' : '-') + Math.abs(v).toFixed(1) + '%', usd = v =>
 function botLine(b, lang) {
   const id = lang === 'id', o = [];
   if (b.closed) o.push(b.closed.n ? id ? `${b.closed.n} trade ditutup dalam 24 jam, ${b.closed.win} untung, hasil ${usd(b.closed.pnl)}` : `${b.closed.n} trade${b.closed.n > 1 ? 's' : ''} closed in 24 hours, ${b.closed.win} won, result ${usd(b.closed.pnl)}` : id ? 'Tidak ada trade yang ditutup dalam 24 jam' : 'No trades closed in 24 hours');
-  if (b.open) o.push(b.open.length ? (id ? 'Terbuka: ' : 'Open: ') + b.open.map(p => `${p.s} ${p.dir > 0 ? 'Long' : 'Short'}`).join(', ') : id ? 'Tidak ada posisi terbuka' : 'No open positions');
-  return o.join('. ');
+  if (b.open) o.push(b.open.length ? (id ? 'Terbuka: ' : 'Open: ') + b.open.map(p => `${p.s} ${p.spot ? 'Spot' : p.dir > 0 ? 'Long' : 'Short'}`).join(', ') : id ? 'Tidak ada posisi terbuka' : 'No open positions');
+  return o.length && b.sim ? o.join('. ') + (id ? ' (simulasi)' : ' (simulated)') : o.join('. ');
 }
 /* The phone notification. */
 function briefPush(b, lang) {
@@ -6929,7 +7023,7 @@ function briefPush(b, lang) {
 function briefSpeech(b, lang) {
   const id = lang === 'id', S = [], en = t => S.push({ lang: 'en', text: t }), loc = t => S.push({ lang: id ? 'id' : 'en', text: t });
   en(greeting(b.now, b.tz) + '.');
-  const say = c => `${COIN[c.s] || c.s} ${id ? (c.ch >= 0 ? 'naik' : 'turun') : c.ch >= 0 ? 'is up' : 'is down'} ${id ? Math.abs(c.ch).toFixed(1).replace('.', ',') + ' persen' : Math.abs(c.ch).toFixed(1) + ' percent'}${id ? ', di ' + px(c.px).replace(/[.,]/g, x => (x === ',' ? '.' : ',')) + ' dolar' : ', at ' + px(c.px) + ' dollars'}.`;
+  const say = c => Math.abs(c.ch) < 0.05 ? `${COIN[c.s] || c.s} ${id ? 'hampir tidak berubah, di ' + px(c.px).replace(/[.,]/g, x => (x === ',' ? '.' : ',')) + ' dolar' : 'is almost unchanged, at ' + px(c.px) + ' dollars'}.` : `${COIN[c.s] || c.s} ${id ? (c.ch >= 0 ? 'naik' : 'turun') : c.ch >= 0 ? 'is up' : 'is down'} ${id ? Math.abs(c.ch).toFixed(1).replace('.', ',') + ' persen' : Math.abs(c.ch).toFixed(1) + ' percent'}${id ? ', di ' + px(c.px).replace(/[.,]/g, x => (x === ',' ? '.' : ',')) + ' dolar' : ', at ' + px(c.px) + ' dollars'}.`;
   if (b.coins.length) loc((id ? 'Dalam 24 jam terakhir. ' : 'Over the last 24 hours. ') + b.coins.slice(0, 3).map(say).join(' '));
   if (b.news.length) { loc(id ? 'Berita utama hari ini.' : "Today's headlines."); b.news.slice(0, 4).forEach(n => en(n.t.replace(/\s*[|–—]\s*/g, ', ') + '.')); }
   const ev = b.events.filter(e => e.i !== 'Holiday'); if (ev.length) { loc(id ? 'Agenda ekonomi hari ini.' : 'On the calendar.'); ev.slice(0, 3).forEach(e => en(`${e.c} ${e.t}, ${clock(e.at, b.tz)}.`)); }
@@ -6950,7 +7044,7 @@ var q = function (s, r) { return (r || document).querySelector(s); }, T = functi
 var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
 var TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta', LS = 'patronos.brief.voice';
 var lang = function () { return T('id', 'en'); }, acc = function () { return (window.__obAcct && window.__obAcct.get()) || {}; };
-var ST = { tickers: null, trades: null, states: null, uid: '', tried: false, all: false, talking: false, html: '' }, seen = null, card = null;
+var ST = { tickers: null, trades: null, states: null, open: null, sim: false, uid: '', tried: false, all: false, talking: false, html: '' }, seen = null, card = null;
 var synth = window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
 var voiceOn = function () { try { return localStorage.getItem(LS) !== '0'; } catch (e) { return true; } };
 
@@ -6976,29 +7070,39 @@ async function prices() {
   try { ST.tickers = await getJ('https://data-api.binance.vision' + p); } catch (e) { try { ST.tickers = await getJ('/bx' + p); } catch (e2) { ST.tickers = null; } }
 }
 async function botData() {
-  var A = acc(), uid = A.user && A.user.id || ''; if (uid !== ST.uid) { ST.uid = uid; ST.trades = ST.states = null; seen = null; }
-  if (!A.sb || !uid) return;
+  var A = acc(), uid = A.user && A.user.id || ''; if (uid !== ST.uid) { ST.uid = uid; ST.trades = ST.states = ST.open = null; seen = null; }
+  if (!A.sb || !uid || !A.bot) return;
+  if (ST.sim !== !A.bot.binance) { ST.sim = !A.bot.binance; ST.trades = ST.states = ST.open = null; seen = null; }
+  if (!ST.sim) return onBinance();
   var r = await Promise.all([A.sb.from('bot_state').select('symbol,state'), A.sb.from('bot_trades').select('id,symbol,dir,pnl,why,closed_at').order('closed_at', { ascending: false }).limit(50)]);
   if (uid !== ST.uid || r[0].error || r[1].error) return; ST.states = r[0].data; ST.trades = r[1].data; news();
 }
+/* The bot trades on Binance: only Binance's own numbers count (closed trades after fees, the same list as Trade history).
+   Nothing is shown until that account has been read; the paper record would be a different result. */
+function onBinance() {
+  if (ST.sim || !ST.uid) return; var c = window.__demoClosed && window.__demoClosed(), o = window.__demoOpen && window.__demoOpen(); if (!c || !o) return;
+  ST.trades = c.map(function (x) { return { id: x.id, symbol: x.sym, dir: x.mk === 'spot' ? 1 : x.dir, spot: x.mk === 'spot', pnl: x.pnl, closed_at: new Date(x.t).toISOString() }; }); ST.open = o; news();
+}
 /* What changed since the last look: a new position or a newly closed trade. The first look only remembers. */
 function news() {
-  var open = {}, done = {}; ST.states.forEach(function (x) { var p = x.state && x.state.pos; if (p) open[x.symbol + ':' + p.openT] = { s: x.symbol, p: p }; }); ST.trades.forEach(function (t) { done[t.id] = t; });
+  var open = {}, done = {}; if (ST.open) ST.open.forEach(function (p) { open[p.s + (p.spot ? ':spot:' : ':') + p.dir] = { s: p.s, p: p }; });
+  else ST.states.forEach(function (x) { var p = x.state && x.state.pos; if (p) open[x.symbol + ':' + p.openT] = { s: x.symbol, p: p }; }); ST.trades.forEach(function (t) { done[t.id] = t; });
   var was = seen; seen = { open: open, done: done }; if (!was) return; var en = [], id = [];
-  Object.keys(done).forEach(function (k) { if (was.done[k]) return; var t = done[k], v = Math.abs(+t.pnl).toFixed(2), sd = +t.dir > 0 ? 'long' : 'short', w = +t.pnl >= 0;
+  Object.keys(done).forEach(function (k) { if (was.done[k]) return; var t = done[k], v = Math.abs(+t.pnl).toFixed(2), sd = t.spot ? 'spot' : +t.dir > 0 ? 'long' : 'short', w = +t.pnl >= 0;
     en.push(t.symbol + ' ' + sd + ' closed, ' + (w ? 'profit ' : 'loss ') + v + ' dollars'); id.push(t.symbol + ' ' + sd + ' ditutup, ' + (w ? 'untung ' : 'rugi ') + v.replace('.', ',') + ' dolar'); });
-  Object.keys(open).forEach(function (k) { if (was.open[k]) return; var o = open[k], sd = o.p.dir > 0 ? 'long' : 'short', at = +(+o.p.entry).toPrecision(6);
+  Object.keys(open).forEach(function (k) { if (was.open[k]) return; var o = open[k], sd = o.p.spot ? 'spot' : o.p.dir > 0 ? 'long' : 'short', at = +(+o.p.entry).toPrecision(6);
     en.push(o.s + ' ' + sd + ' opened at ' + at); id.push(o.s + ' ' + sd + ' dibuka di ' + String(at).replace('.', ',')); });
   if (!en.length) return; var l = lang(), text = 'Sir, ' + (l === 'id' ? id : en).join('. ') + '.';
   if (window.__ltData && window.__ltData.toast) window.__ltData.toast(text); if (voiceOn() && document.visibilityState === 'visible' && !ST.talking) speak([{ lang: l, text: text }]);
 }
-function brief() { var x = window.__ltData && window.__ltData.ext ? window.__ltData.ext() : {}; return makeBrief({ news: x.news, cal: x.cal, tickers: ST.tickers, trades: ST.trades, states: ST.states, now: Date.now(), tz: TZ }); }
+function brief() { var x = window.__ltData && window.__ltData.ext ? window.__ltData.ext() : {}; return makeBrief({ news: x.news, cal: x.cal, tickers: ST.tickers, trades: ST.trades, states: ST.states, open: ST.open, sim: ST.sim, now: Date.now(), tz: TZ }); }
 
 /* ---------- card ---------- */
 var ago = function (t) { var m = Math.max(1, Math.round((Date.now() - t) / 6e4)); return m < 60 ? m + T(' mnt', 'm') : Math.round(m / 60) + T(' jam', 'h'); };
 function lead(b) {
   var c = b.coins[0]; if (!c) return T('Ini ringkasan hari ini.', "Here is today's summary.");
   var n = Math.abs(c.ch).toFixed(1) + '%', p = '$' + Math.round(c.px).toLocaleString('en-US');
+  if (Math.abs(c.ch) < 0.05) return T('Bitcoin hampir tidak berubah dalam 24 jam, sekarang ' + p + '.', 'Bitcoin is almost unchanged over 24 hours, now ' + p + '.');
   return T('Bitcoin ' + (c.ch >= 0 ? 'naik ' : 'turun ') + n + ' dalam 24 jam, sekarang ' + p + '.', 'Bitcoin is ' + (c.ch >= 0 ? 'up ' : 'down ') + n + ' in 24 hours, now ' + p + '.');
 }
 function paint() {
@@ -7021,7 +7125,7 @@ function start() {
   card.addEventListener('change', function (e) { if (e.target.dataset.bf !== 'voice') return; try { localStorage.setItem(LS, e.target.checked ? '1' : '0'); } catch (x) { /* private mode */ } });
   if (synth) { synth.getVoices(); addEventListener('pagehide', function () { synth.cancel(); }); }
   var poll = function () { if (document.visibilityState !== 'visible') return; Promise.all([prices(), botData().catch(function () {})]).then(paint); };
-  paint(); poll(); setInterval(poll, 60000); setInterval(paint, 5000); setTimeout(function () { ST.tried = true; paint(); }, 12000);
+  paint(); poll(); setInterval(poll, 60000); setInterval(function () { if (document.visibilityState === 'visible') onBinance(); paint(); }, 5000); setTimeout(function () { ST.tried = true; paint(); }, 12000);
   addEventListener('patronos:bot', function () { botData().then(paint).catch(function () {}); });
   document.addEventListener('visibilitychange', poll);
   if (/[?&]brief=1/.test(location.search)) { show(); try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* stays in the address */ } }

@@ -11,7 +11,12 @@ let SP=load(), LAST=null;
 
 const d=document.createElement('dialog'); d.id='dlgSB'; d.className='wide'; d.setAttribute('aria-labelledby','sbTitle'); document.body.appendChild(d);
 // entry points: top bar + Day Trade rulebook header
-const open=()=>{ SP=load(); const srv=(ACX().bot||{}).strategy; if(srv){ const n=SB.normSpec(srv); SP.spot=n.spot; SP.spotUsd=n.spotUsd; SP.fut=n.fut; SP.gold=n.gold; SP.limits=n.limits; SP.size.maxPct=n.size.maxPct; } /* these are set in Settings and Bot settings */ render(); d.showModal(); };
+// With a server bot the builder always starts from what that bot runs: the copy on this device can be older, and saving it would
+// quietly put the bot back on another rule.
+let FROM=false; const onServer=()=>{ const A=ACX(), b=A.user&&A.bot; if(!b||!b.strategy) return null; const s=SB.normSpec(b.strategy), c=(b.symbols||[]).filter(k=>['BTC','ETH','SOL','XRP'].includes(k)); return SB.normSpec({...s,coins:c.length?c:s.coins}); };
+const start=()=>{ const s=onServer(); FROM=!!s; SP=s||load(); LAST=null; render(); };
+const open=()=>{ start(); d.showModal(); };
+addEventListener('patronos:bot',()=>{ if(d.open&&!FROM&&onServer()) start(); });
 // after the rest of the desk script (onboarding adds the Account button), whatever the injection order
 setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.top .tools'), b=`<button class="btn" id="sbBtn" title="">${T('Strategi saya','My strategy')}</button>`;
   if(acct) acct.insertAdjacentHTML('beforebegin',b); else if(tools) tools.insertAdjacentHTML('afterbegin',b);
@@ -63,21 +68,21 @@ function render(){ const s=SP, E=s.entry, X=s.exit, A=ACX(), signed=!!A.user, b=
   <section class="sb-sec"><h4>7 · ${T('Jalankan','Run it')}</h4>
    ${signed?`<p class="cap">${T('Bot server 24/7','24/7 server bot')}: <b>${b.enabled?T('ON','On'):T('OFF','Off')}</b> · ${b.strategy?T('memakai','running')+' “'+e2(b.strategy.name||'')+'”':T('memakai Day Trade bawaan','running the built-in Day Trade')}</p>
    <div class="sb-row">${tog('sbBin',!!b.binance,T('Kirim trade bot ke akun Binance saya','Send the bot\'s trades to my Binance account'))}${tog('sbSpot',SP.spot,T('Beli juga di Spot (tanpa leverage, tidak pernah short)','Also buy on Spot (no leverage, never short)'))}</div>
-   <p class="cap">${T('Lewat server Patronos kamu (Vercel): Binance Demo dan dry run sampai kamu sendiri mengubahnya di Vercel. Hanya akun pemilik server yang bisa.','Goes through your Patronos server (Vercel): Binance Demo and dry run until you change that yourself in Vercel. Only the server owner\'s account can do this.')}</p>
+   <p class="cap">${window.__bxLive?T('Order bot dikirim ke Binance dengan uang asli.','The bot\'s orders go to Binance with real money.'):T('Order bot dikirim ke Binance Demo (uang latihan), bukan uang asli.','The bot\'s orders go to Binance Demo (practice money), not real money.')}</p>
    <div class="sb-row" id="sbTg"><span class="cap">Telegram: <b id="sbTgSt">${b.telegram_chat?T('terhubung','connected'):T('belum terhubung','not connected')}</b></span>
     ${b.telegram_chat?`<button type="button" class="chip-s" id="sbTgTest">${T('Kirim tes','Send a test')}</button><button type="button" class="chip-s" id="sbTgRep">${T('Kirim laporan minggu ini','Send this week\'s report')}</button><button type="button" class="chip-s" id="sbTgOff">${T('Putuskan','Disconnect')}</button>`:`<button type="button" class="chip-s" id="sbTgGo">${T('Hubungkan Telegram','Connect Telegram')}</button><button type="button" class="chip-s" id="sbTgChk" hidden>${T('Sudah tekan Start','I pressed Start')}</button>`}
     ${tog('sbWeekly',b.weekly_report!==false,T('Laporan mingguan (Senin 08:00 WIB)','Weekly report (Mondays 08:00 WIB)'))}</div>`
    :`<p class="cap">${T('Masuk akun dulu (tombol Akun) untuk menjalankan strategi di bot 24/7, Telegram dan Binance. Tanpa akun, strategi tetap tersimpan di perangkat ini untuk diuji.','Sign in first (Account button) to run the strategy on the 24/7 bot, Telegram and Binance. Without an account it is still saved on this device for testing.')}</p>`}
    <div id="sbWeek" class="sb-week"></div></section>
   <p class="cap ob-msg" id="sbMsg"></p>
-  <div class="act"><button type="button" class="btn" id="sbReset">${T('Kembali ke Day Trade','Reset to Day Trade')}</button><button type="button" class="btn" id="sbSaveL">${T('Simpan','Save')}</button>${signed?`<button type="button" class="btn amber" id="sbSaveB">${T('Simpan dan pakai di bot 24/7','Save and run on the 24/7 bot')}</button>`:''}<button class="btn" value="ok">${T('Tutup','Close')}</button></div></form>`;
+  <div class="act"><button type="button" class="btn" id="sbReset">${T('Kembali ke Day Trade','Reset to Day Trade')}</button><button type="button" class="btn" id="sbSaveL" ${signed&&b.strategy?'hidden':''}>${T('Simpan','Save')}</button>${signed?`<button type="button" class="btn amber" id="sbSaveB">${T('Simpan dan pakai di bot 24/7','Save and run on the 24/7 bot')}</button>`:''}<button class="btn" value="ok">${T('Tutup','Close')}</button></div></form>`;
   wire(); week(); }
 
 function read(){ const v=id=>q('#'+id), n=(id,dv)=>v(id)?+v(id).value:dv, c=(id,dv)=>v(id)?v(id).checked:dv, s=SP;
   const type=(q('input[name=sbEntry]:checked')||{}).value||s.entry.type;
   return SB.normSpec({ name:v('sbName').value.trim()||s.name,
     entry:{...s.entry,type,fast:n('sbFast',s.entry.fast),slow:n('sbSlow',s.entry.slow),look:n('sbLook',s.entry.look),rsiLo:n('sbLo',s.entry.rsiLo),rsiHi:n('sbHi',s.entry.rsiHi),stopAtr:n('sbStopA',s.entry.stopAtr)},
-    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, gold:{on:c('sbGold',s.gold.on),marginUsd:n('sbGoldM',s.gold.marginUsd),lev:n('sbGoldL',s.gold.lev),mode:v('sbGoldMode').value}, coins:qa('.sbCoin:checked').map(x=>x.value),
+    tf:v('sbTf').value, hours:v('sbHours').value, sessions:q('.sbSess')?qa('.sbSess:checked').map(x=>x.value):(s.sessions.length||v('sbHours').value!=='sessions'?s.sessions:['london','newyork']), custom:s.custom, btc:s.btc, side:v('sbSide').value, spot:c('sbSpot',s.spot), spotUsd:s.spotUsd, fut:s.fut, gold:{on:c('sbGold',s.gold.on),marginUsd:n('sbGoldM',s.gold.marginUsd),lev:n('sbGoldL',s.gold.lev),mode:v('sbGoldMode').value}, coins:qa('.sbCoin:checked').map(x=>x.value),
     regime:{on:c('sbReg'),adx:n('sbAdx'),ema:n('sbEma')}, mtf:{on:c('sbMtf'),ema:n('sbEma4')}, vol:{on:c('sbVol',s.vol.on)},
     exit:{rr:n('sbRR'),partial:{on:c('sbPart'),pct:n('sbPartPct'),at:n('sbPartAt')},be:c('sbBe'),trail:{on:c('sbTrail'),atr:n('sbTrailA')},legBe:s.exit.legBe,maxBars:n('sbMaxB'),runner:{on:c('sbRun'),pct:n('sbRunPct')}},
     size:{conf:{on:c('sbConf'),min:n('sbCMin'),max:n('sbCMax')},full:s.size.full,maxPct:s.size.maxPct}, limits:{losses:n('sbLoss'),trades:n('sbTrades'),dayLossR:n('sbDayR'),beFree:s.limits.beFree} }); }
@@ -85,11 +90,13 @@ const msg=(t,bad)=>{ const m=q('#sbMsg'); if(m){ m.textContent=t; m.classList.to
 
 function wire(){
   d.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{ const typeChanged=el.name==='sbEntry'||el.id==='sbHours', was=SP; SP=read(); if(typeChanged){ if(Object.values(SB.ENTRY_TYPES).some(v=>v.label===was.name)) SP.name=SB.ENTRY_TYPES[SP.entry.type].label; LAST=null; render(); return; } q('#sbSum').textContent=SB.describeSpec(SP); q('#sbGoldS').textContent=goldTxt(SP.gold); q('#sbGoldH').textContent=goldHow(SP.gold); }));
-  q('#sbReset').onclick=()=>{ SP=SB.normSpec(SB.DEFAULT_SPEC); LAST=null; render(); msg(T('Kembali ke bawaan. Tekan Simpan untuk menyimpan.','Back to the default. Press Save to keep it.')); };
+  q('#sbReset').onclick=()=>{ SP=SB.normSpec({...SB.DEFAULT_SPEC,coins:SP.coins,spot:SP.spot,spotUsd:SP.spotUsd,fut:SP.fut,gold:SP.gold}); LAST=null; render(); msg(T('Kembali ke bawaan. Tekan Simpan untuk menyimpan.','Back to the default. Press Save to keep it.')); };
   q('#sbSaveL').onclick=()=>{ SP=read(); save(SP); msg(T('Tersimpan di perangkat ini.','Saved on this device.')); };
-  const sb=q('#sbSaveB'); if(sb) sb.onclick=async()=>{ SP=read(); save(SP); sb.disabled=true;
-    try{ const A=ACX(), code=(A.bot&&A.bot.telegram_code)||rndCode(); await OBA().save({strategy:SP,symbols:SP.coins,any_hour:SP.hours!=='ny',telegram_code:code,weekly_report:q('#sbWeekly')?q('#sbWeekly').checked:true,binance:q('#sbBin')?q('#sbBin').checked:false});
-      msg(T('Tersimpan. Bot 24/7 memakai strategi ini mulai cek berikutnya (maks. 5 menit). Nyalakan bot di Akun kalau masih OFF.','Saved. The 24/7 bot uses this strategy from its next check (within 5 minutes). Turn the bot on in Account if it is off.')); render(); }
+  const sb=q('#sbSaveB'); if(sb) sb.onclick=async()=>{ SP=read(); sb.disabled=true;
+    try{ const A=ACX(), now=FROM?null:await A.sb.from('bot_config').select('strategy').maybeSingle(); // opened before the server bot was read: never save over a strategy that was not shown
+      if(now&&now.error) throw new Error(now.error.message); if(now&&now.data&&now.data.strategy){ await OBA().reload(); start(); msg(T('Ini strategi yang sedang dipakai bot. Ubah lalu simpan lagi.','This is the strategy the bot runs now. Change it, then save again.')); return; }
+      const code=(A.bot&&A.bot.telegram_code)||rndCode(); await OBA().save({strategy:SP,symbols:SP.coins,any_hour:SP.hours!=='ny',telegram_code:code,weekly_report:q('#sbWeekly')?q('#sbWeekly').checked:true,binance:q('#sbBin')?q('#sbBin').checked:false}); save(SP); FROM=true;
+      render(); msg(T('Tersimpan. Bot 24/7 memakai strategi ini mulai cek berikutnya (maks. 5 menit). Nyalakan bot di Akun kalau masih OFF.','Saved. The 24/7 bot uses this strategy from its next check (within 5 minutes). Turn the bot on in Account if it is off.')); }
     catch(e){ msg(String(e.message||e),1); } finally{ sb.disabled=false; } };
   const run=q('#sbRun'); run.onclick=async()=>{ SP=read(); run.disabled=true; run.textContent=T('Memuat data Binance…','Loading Binance data…');
     try{ LAST=await backtest(SP,+q('#sbDays').value); q('#sbRes').innerHTML=resHtml(LAST); }catch(e){ q('#sbRes').innerHTML=`<p class="cap bad">${T('Gagal memuat data: ','Could not load data: ')}${e2(e.message||e)}</p>`; }
@@ -119,7 +126,9 @@ function resHtml(r){ const row=(l,s)=>`<tr><td>${l}</td><td>${s.n}</td><td>${s.n
 /* ---------- weekly report (server bot trades) ---------- */
 function week(){ const el=q('#sbWeek'); if(!el) return; const A=ACX(); const tr=(A.trades||[]).map(x=>({t:Date.parse(x.closed_at),R:+x.r,pnl:+x.pnl,sym:x.symbol}));
   if(!A.user){ el.innerHTML=''; return; }
-  el.innerHTML=`<h4>${T('Laporan 7 hari terakhir (bot 24/7)','Last 7 days (24/7 bot)')}</h4><pre>${e2(SB.weeklyText(tr,Date.now(),'Patronos'))}</pre>`; }
+  const bx=A.bot&&A.bot.binance&&window.__demoClosed?window.__demoClosed():null;
+  if(bx){ const l=bx.filter(x=>x.t>Date.now()-7*864e5), sum=l.reduce((a,x)=>a+x.pnl,0); el.innerHTML=`<h4>${T('7 hari terakhir di Binance, sesudah biaya','Last 7 days on Binance, after fees')}</h4><p>${l.length?`${l.length} ${T('trade','trades')}, ${l.filter(x=>x.pnl>0).length} ${T('untung','won')}, ${T('hasil','result')} <b class="${sum>=0?'up':'dn'}">${sgn(sum)}</b>`:T('Belum ada trade yang ditutup.','No closed trades yet.')}</p>`; return; }
+  el.innerHTML=`<h4>${T('Laporan 7 hari terakhir (simulasi)','Last 7 days (simulation)')}</h4><pre>${e2(SB.weeklyText(tr,Date.now(),'Patronos'))}</pre>`; }
 
 /* ---------- Telegram: link the chat with a one-time code ---------- */
 const rndCode=()=>{ const a=new Uint8Array(9); crypto.getRandomValues(a); return [...a].map(x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join(''); };

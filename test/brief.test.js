@@ -28,3 +28,15 @@ test('due once a day at the chosen hour, up to 3 hours late, in the phone\'s own
   assert.equal(briefDue({}, '2026-12-24', now), null); assert.equal(briefDue({ brief: false }, undefined, now), null); assert.equal(briefDue({ briefH: 8 }, undefined, now), null);
   assert.equal(briefDue({}, undefined, now + 3 * 36e5), null); assert.ok(briefDue({}, undefined, now + 2 * 36e5)); assert.equal(briefDue({ tz: 'Nope/Bad' }, undefined, now).tz, 'Asia/Jakarta');
 });
+test('bot numbers from Binance: Futures and Spot after fees, and nothing when one of them could not be read', async () => {
+  const { fromBinance, makeBrief, botLine } = await load(), tz = 'Asia/Jakarta';
+  const fut = { ok: true, dryRun: false, open: [{ symbol: 'ETHUSDT', amt: -4.3, entry: 1528.85 }], closed: [{ symbol: 'ETHUSDT', time: now - 36e5, pnl: 12.5 }, { symbol: 'BTCUSDT', time: now - 30 * 36e5, pnl: 40 }] };
+  const spot = { ok: true, dryRun: false, open: [{ symbol: 'SOLUSDT', qty: 9, entry: 59.7, sl: 58 }], closed: [{ symbol: 'SOLUSDT', time: now - 2 * 36e5, pnl: -2.25 }] };
+  assert.equal(botLine(makeBrief({ now, tz, ...fromBinance(fut, spot) }), 'id'), '2 trade ditutup dalam 24 jam, 1 untung, hasil +$10.25. Terbuka: ETH Short, SOL Spot');
+  for (const bad of [null, { ok: true, dryRun: true, open: [], closed: [] }, { ok: false, error: 'x' }, { ok: true, open: [] }]) { assert.equal(fromBinance(fut, bad), null); assert.equal(fromBinance(bad, spot), null); }
+  assert.equal(botLine(makeBrief({ now, tz }), 'id'), '');
+});
+test('a bot that only trades on paper is marked as a simulation; a flat price is not "down 0.0"', async () => {
+  const { makeBrief, botLine, briefSpeech } = await load(), b = makeBrief({ now, tz: 'Asia/Jakarta', trades: [], states: [], sim: true, tickers: [{ symbol: 'BTCUSDT', lastPrice: '47012', priceChangePercent: '-0.02' }] });
+  assert.match(botLine(b, 'id'), /\(simulasi\)$/); assert.ok(briefSpeech(b, 'id').some(x => /Bitcoin hampir tidak berubah/.test(x.text)));
+});

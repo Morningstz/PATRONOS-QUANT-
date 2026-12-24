@@ -58,6 +58,11 @@
   }
   /* ---------- mirror the desk's live values ---------- */
   var txt=function(s){ var e=q(s); return e?e.textContent.trim():''; };
+  /* The 24/7 server bot when there is one (it is what trades on Binance), else the bot inside the app. */
+  var srv=function(){ return window.__srvBot?window.__srvBot():null; }, swBusy=false;
+  function flip(){ var B=srv(), ab=q('#autoBtn'); if(!B){ if(ab) ab.click(); setTimeout(refresh,60); return; } if(swBusy) return; swBusy=true; refresh();
+    var say=function(t){ if(window.__ltData&&window.__ltData.toast) window.__ltData.toast(t); };
+    window.__obAcct.save({enabled:!B.on}).then(function(){ say(B.on?T('Bot server mati. Tidak ada posisi baru. Posisi yang terbuka tetap dijaga SL dan TP.','Server bot off. No new positions. Open positions keep their SL and TP.'):T('Bot server menyala. Cek pertama dalam 5 menit.','Server bot on. First check within 5 minutes.')); },function(e){ say(T('Belum tersimpan: ','Not saved: ')+String(e&&e.message||e)); }).then(function(){ swBusy=false; refresh(); }); }
   var hist={};
   function spark(s,col){
     var d=window.__ltData, v=d&&d.closes?d.closes(s):null;
@@ -89,24 +94,24 @@
     var day=txt('#hDay')||'—', dEl=q('#ltDay'); dEl.firstChild.nodeValue=day+' ';
     var neg=/^[-−]/.test(day); dEl.style.color=day==='—'?'var(--muted)':neg?'var(--down)':'var(--up)';
     var d2=q('#ltDay2'); d2.textContent=day; d2.style.color=dEl.style.color;
-    var acct=txt('#acctBadge'); q('#ltAcct').textContent=acct||'PAPER';
-    var ab=q('#autoBtn'), on=!!ab&&(ab.getAttribute('aria-pressed')==='true'||/on$/i.test(ab.textContent.trim()));
-    q('#ltSw').setAttribute('aria-pressed',String(on)); q('#ltSw').setAttribute('aria-label',on?T('Matikan bot','Turn bot off'):T('Nyalakan bot','Turn bot on'));
+    var acct=txt('#acctBadge'); q('#ltAcct').textContent=dn?'BINANCE DEMO':acct||'PAPER';
+    var B=srv(), ab=q('#autoBtn'), on=B?B.on:!!ab&&(ab.getAttribute('aria-pressed')==='true'||/on$/i.test(ab.textContent.trim()));
+    q('#ltSw').disabled=swBusy; q('#ltSw').setAttribute('aria-pressed',String(on)); q('#ltSw').setAttribute('aria-label',on?T('Matikan bot','Turn bot off'):T('Nyalakan bot','Turn bot on'));
     q('#ltDot').className=on?'on':''; q('#ltBotT').textContent=on?T('Bot aktif','Bot on'):T('Bot mati','Bot off');
     var hm='ny'; try{ hm=window.__ltData&&window.__ltData.hours?window.__ltData.hours():'ny'; }catch(e){}
-    var ses=hm==='ny'?session():'', when=hm==='any'?T('scan 24 jam','scans 24 hours'):hm.indexOf('sess:')===0?T('jam pilihan ','your hours ')+hm.slice(5):(ses?T('sesi NY ','NY session ')+ses:'');
+    var ses=hm==='ny'?session():'', when=B?(B.always?T('scan 24 jam','scans 24 hours'):T('jam ','hours ')+B.hours+(B.weekdays?T(', Senin sampai Jumat',', Monday to Friday'):'')):hm==='any'?T('scan 24 jam','scans 24 hours'):hm.indexOf('sess:')===0?T('jam pilihan ','your hours ')+hm.slice(5):(ses?T('sesi NY ','NY session ')+ses:'');
     q('#ltBotS').textContent=(on?T('Menunggu setup','Waiting for a setup'):T('Tidak membuka posisi baru','Opens no new trades'))+(when?' · '+when:'');
     var lp=q('#livePos'), tgt=q('#ltPos');
     if(lp){ var c=lp.cloneNode(true); c.removeAttribute('id'); Array.prototype.forEach.call(c.querySelectorAll('[id]'),function(x){ x.removeAttribute('id'); });
       Array.prototype.forEach.call(c.querySelectorAll('button'),function(x){ x.setAttribute('tabindex','-1'); x.setAttribute('aria-hidden','true'); });
       tgt.innerHTML=''; while(c.firstChild) tgt.appendChild(c.firstChild);
-      var n=lp.querySelectorAll('.lp').length; q('#ltOpen').textContent=String(n);
+      var n=lp.querySelectorAll('.lp').length; q('#ltOpen').textContent=String(dn&&dn.open!=null?dn.open:n);
       if(!n&&!tgt.textContent.trim()) tgt.innerHTML='<div class="lpnone">'+T('Belum ada posisi.','No open positions.')+'</div>'; }
     var ms=markets(), html=ms.map(function(m){ var col=m.up?getComputedStyle(document.documentElement).getPropertyValue('--up').trim()||'#7DB86A':getComputedStyle(document.documentElement).getPropertyValue('--down').trim()||'#E2665D';
       return '<button type="button" class="ltart" data-sym="'+m.s.replace(/[^A-Z0-9]/gi,'')+'"><div class="fr">'+spark(m.s,col)+'</div><div class="cap2"><b>'+m.s.replace(/[^A-Z0-9]/gi,'')+'<span> / USDT</span></b><div class="pr"><span>'+m.p.replace(/[<>&"]/g,'')+'</span><span style="color:'+col+'">'+m.ch.replace(/[<>&"]/g,'')+'</span></div></div></button>'; }).join('');
     if(html!==lastGal){ lastGal=html; q('#ltGal').innerHTML=html; }
-    var sv=((window.__obAcct?window.__obAcct.get():null)||{}).bot, sn=sv&&sv.strategy&&sv.strategy.name||'Patronos Day Trade'; if(q('#ltSName').textContent!==sn){ q('#ltSName').textContent=sn; q('#ltStrat').textContent=sn.replace(/^Patronos /,''); }
-    var sb=q('#sbBtn'); q('#ltSLead').textContent=T('Masuk otomatis saat semua syarat di checklist terpenuhi. Stop loss dan target ikut terkirim bersama order.','Enters automatically when every checklist rule is met. Stop loss and target go out with the order.');
+    var sn=B&&B.name||'Patronos Day Trade', w=B&&window.__srvWords(); if(q('#ltSName').textContent!==sn){ q('#ltSName').textContent=sn; q('#ltStrat').textContent=sn.replace(/^Patronos /,''); }
+    var sb=q('#sbBtn'); q('#ltSLead').textContent=w?w.rule+' '+w.sends:T('Masuk otomatis saat semua syarat di checklist terpenuhi. Stop loss dan target ikut terkirim bersama order.','Enters automatically when every checklist rule is met. Stop loss and target go out with the order.');
     var bb=bot.querySelector('[data-click="#sbBtn"]'); if(bb) bb.hidden=!sb;
   }
   /* ---------- switching ---------- */
@@ -140,7 +145,7 @@
       var t=e.target.closest('.lttabs [data-t]'); if(t){ setTab(t.dataset.t); return; }
       var g=e.target.closest('#ltHome [data-go]'); if(g){ setTab(g.dataset.go); return; }
       var a=e.target.closest('#ltHome .ltart'); if(a){ var st=q('#symTabs [data-s="'+a.dataset.sym+'"]')||Array.prototype.find.call(document.querySelectorAll('#symTabs button'),function(x){ return x.textContent.trim().indexOf(a.dataset.sym)===0; }); if(st) st.click(); setTab('chart'); return; }
-      if(e.target.closest('#ltSw')){ var ab=q('#autoBtn'); if(ab) ab.click(); setTimeout(refresh,60); return; }
+      if(e.target.closest('#ltSw')){ flip(); return; }
       if(e.target.closest('#ltSet')){ var sb=q('#setBtn'); if(sb) sb.click(); return; }
       var c=e.target.closest('#ltBot [data-click]'); if(c){ var x=q(c.dataset.click); if(x) x.click(); }
     });
