@@ -18,8 +18,8 @@ const BAD = { fee: 0.0014, fund: 0.0001, thru: 0.0002 }; // dearer, longs pay fu
 
 const load = (s, tf) => JSON.parse(readFileSync(new URL(`./data/adv-${s}-${tf}.json`, import.meta.url)));
 const ema = (x, p) => { const r = new Float64Array(x.length), k = 2 / (p + 1); r[0] = x[0]; for (let i = 1; i < x.length; i++) r[i] = x[i] * k + r[i - 1] * (1 - k); return r; };
-function series(s, base) {
-  const raw = load(s, base), ms = SETS[base].ms, T0 = raw[0][0], N = Math.round((raw.at(-1)[0] - T0) / ms) + 1, [o, h, l, c] = [0, 1, 2, 3].map(() => new Float64Array(N));
+function series(s, base, ms = SETS[base].ms) {
+  const raw = load(s, base), T0 = raw[0][0], N = Math.round((raw.at(-1)[0] - T0) / ms) + 1, [o, h, l, c] = [0, 1, 2, 3].map(() => new Float64Array(N));
   for (let i = 0, j = 0; i < N; i++) { if (raw[j][0] === T0 + i * ms) { [, o[i], h[i], l[i], c[i]] = raw[j]; if (j < raw.length - 1) j++; } else o[i] = h[i] = l[i] = c[i] = c[i - 1]; }
   return { o, h, l, c, N, T0, ms };
 }
@@ -65,13 +65,13 @@ function signals(q, x, big) { // b = the candle whose close creates the order
   return out;
 }
 // Big gap: price came back into an open gap of the bigger chart within the last 24 candles and no candle closed beyond its middle.
-function bigGaps(q, r) {
+function bigGaps(q, r, near = 24) {
   const { l, h, c, M } = q, Q = { h: [], l: [], c: [], o: [] }, B = Math.floor(M / r), at = new Array(M).fill(null); let open = [];
   for (let b = 0; b < B; b++) { let H = -Infinity, L = Infinity; for (let k = b * r; k < (b + 1) * r; k++) { H = Math.max(H, h[k]); L = Math.min(L, l[k]); } Q.h.push(H); Q.l.push(L); }
   for (let i = 0; i < M; i++) {
     const b = Math.floor(i / r) - 1; if (i % r === 0 && b >= 2 && Q.l[b] - Q.h[b - 2] > 0.0005 * Math.abs(Q.l[b])) { open.push({ lo: Q.h[b - 2], hi: Q.l[b], hit: -1 }); if (open.length > 12) open.shift(); }
     open = open.filter(g => c[i] >= (g.lo + g.hi) / 2); let best = null;
-    for (const g of open) { if (l[i] <= g.hi) g.hit = i; if (g.hit >= 0 && i - g.hit <= 24) best = g; } at[i] = best && { lo: best.lo };
+    for (const g of open) { if (l[i] <= g.hi) g.hit = i; if (g.hit >= 0 && i - g.hit <= near) best = g; } at[i] = best && { lo: best.lo };
   }
   return i => at[i];
 }
