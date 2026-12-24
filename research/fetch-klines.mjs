@@ -1,7 +1,7 @@
 // Downloads Binance spot candles (public, no keys) into research/data/ (git-ignored).
 //   node research/fetch-klines.mjs <tf> <days> [endMs]
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs';
-export const COINS = ['BTC', 'ETH', 'SOL', 'XRP'], MS = { '5m': 3e5, '15m': 9e5, '1h': 36e5 };
+export const COINS = ['BTC', 'ETH', 'SOL', 'XRP'], MS = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '1h': 36e5 };
 const [tf, days] = [process.argv[2] || '1h', +(process.argv[3] || 1095)], dir = new URL('./data/', import.meta.url); mkdirSync(dir, { recursive: true });
 const end = Math.floor((+process.argv[4] || Date.now()) / 36e5) * 36e5, start = end - days * 864e5;
 for (const s of COINS) {
