@@ -39,7 +39,7 @@ const RULES = {
 const TREND = 'Trend 4h, 120 candles, trailing stop', NEARBY = Object.fromEntries([60, 90, 120, 150, 180, 240].flatMap(n => [2, 3, 4].map(k => [`${n} candles, trail ${k} ATR`, { m: 48, w: 260, sig: brk(n, 0), st: k, trail: k }])));
 
 // With workerData.size (dollars) every trade has that same position, and the results are dollars instead of times the risk: see fixed-margin.mjs.
-const FIXED = { ...Object.fromEntries([['24h', undefined], ['NY', NY]].flatMap(([h, at]) => [3, 4].flatMap(tp => [0, 1].map(run => [`${h} 1:${tp}${run ? ' half runs on' : ''}`, { m: 6, sig: brk(20), at, st: 3, tp, run }])))), 'trend, trailing stop': { m: 48, sig: brk(120, 0), st: 3, trail: 3 }, 'trend, 1:3': { m: 48, sig: brk(120, 0), st: 3, tp: 3 }, 'trend, trailing stop and 1:3': { m: 48, sig: brk(120, 0), st: 3, trail: 3, tp: 3 } };
+const FIXED = { ...Object.fromEntries([['24h', undefined], ['NY', NY]].flatMap(([h, at]) => [3, 4].flatMap(tp => [0, 1].map(run => [`${h} 1:${tp}${run ? ' half runs on' : ''}`, { m: 6, sig: brk(20), at, st: 3, tp, run }])))), 'trend, trailing stop': { m: 48, sig: brk(120, 0), st: 3, trail: 3 }, 'trend, 1:3': { m: 48, sig: brk(120, 0), st: 3, tp: 3 }, 'trend, 1:4': { m: 48, sig: brk(120, 0), st: 3, tp: 4 }, 'trend, trailing stop and 1:3': { m: 48, sig: brk(120, 0), st: 3, trail: 3, tp: 3 } };
 
 function charts(S, m) {
   const q = agg(S, m), z = flip(q), mk = c => { const x = indicators(c); x.e20 = ema(c.c, 20); x.e200 = ema(c.c, 200); const n = c.M; x.r3 = new Float64Array(n).fill(50); let u = 0, d = 0; for (let i = 1; i < n; i++) { const y = c.c[i] - c.c[i - 1]; u += (Math.max(y, 0) - u) / 3; d += (Math.max(-y, 0) - d) / 3; x.r3[i] = 100 - 100 / (1 + u / (d || 1e-12)); }
