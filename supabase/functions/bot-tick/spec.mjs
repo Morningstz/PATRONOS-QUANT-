@@ -360,6 +360,12 @@ export function breakoutSignals(m30, G = BREAKOUT) {
   }
   return out;
 }
+/* Hours are judged at the entry (the 30m close). 'ny' = entries at 9:30, 10:00, 10:30 and 11:00 New York, Monday to Friday, as tested over 4 years. */
+function breakoutHours(spec, t) {
+  if (!inHours(spec, t)) return false;
+  if (spec.hours !== 'ny') return true;
+  const day = new Date(t).getUTCDay(); return day > 0 && day < 6; // the New York open is on the same date in UTC
+}
 /* m5: closed 5m candles, m30: closed 30m candles; st: saved state or null; ctx as in stepSpec, plus now? (ms). */
 export function stepBreakout(m5, m30, st, spec, ctx = {}, G = BREAKOUT) {
   spec = normSpec(spec);
@@ -383,7 +389,7 @@ export function stepBreakout(m5, m30, st, spec, ctx = {}, G = BREAKOUT) {
     }
     const s = signals.get(c.t + 3e5);
     if (pos || !s || ctx.canOpen === false || (ctx.now && ctx.now - c.t - 3e5 > G.late) || G.fee * c.c / s.stop > G.maxCost) continue;
-    if ((spec.side !== 'both' && (spec.side === 'long') !== (s.dir > 0)) || !inHours(spec, c.t)) continue;
+    if ((spec.side !== 'both' && (spec.side === 'long') !== (s.dir > 0)) || !breakoutHours(spec, c.t + 3e5)) continue;
     if (spec.vol.on && !s.lively) { ev('skip', c, { dir: s.dir, why: 'market too quiet' }); continue; }
     const day = nyDay(c.t), td = history.filter(t => nyDay(t.t) === day), lost = td.filter(t => t.R < 0).length;
     if (lost >= spec.limits.losses || td.length >= spec.limits.trades || td.reduce((a, t) => a + t.R, 0) <= -spec.limits.dayLossR) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }

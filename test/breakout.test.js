@@ -29,3 +29,11 @@ test('30m breakout: the volatility filter skips a break in a quiet market and sa
   assert.ok(go(1, true).st.pos); assert.ok(go(40, false).st.pos);
   const quiet = go(40, true); assert.equal(quiet.st.pos, null); assert.equal(quiet.events[0].why, 'market too quiet');
 });
+test('30m breakout: New York open only means entries 9:30 to 11:00 New York, Monday to Friday', async () => {
+  const { stepSpec } = await import('../bot/spec.mjs');
+  const go = (y, mo, d, h, mi) => { const end = Date.UTC(y, mo - 1, d, h, mi), m30 = Array.from({ length: 300 }, (_, i) => bar(end - (301 - i) * M30, 1000)).concat(bar(end - M30, 1005, 1006, 999));
+    return !!stepSpec([bar(end - M5, 1005)], m30, { engine: 'breakout', lastT: end - 2 * M5, pos: null }, { ...spec, hours: 'ny' }, ctx).st.pos; };
+  assert.deepEqual([[14, 0], [14, 30], [16, 0], [16, 30]].map(([h, m]) => go(2026, 12, 23, h, m)), [false, true, true, false]); // winter: 9:30 is 14:30 UTC
+  assert.deepEqual([[13, 0], [13, 30], [15, 0], [15, 30]].map(([h, m]) => go(2026, 7, 22, h, m)), [false, true, true, false]); // summer: 13:30 UTC
+  assert.equal(go(2026, 12, 26, 15, 0), false); assert.equal(go(2026, 12, 27, 15, 0), false); // weekend
+});
