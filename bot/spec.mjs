@@ -48,7 +48,7 @@ export const DEFAULT_SPEC = {
   exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0, runner: { on: false, pct: 50 } },
   vol: { on: false },                                // 30m breakout only: trade only while volatility is above its norm
   size: { conf: { on: false, min: 0.5, max: 1.5 }, maxPct: 2 },
-  limits: { losses: 2, trades: 3, dayLossR: 3, beFree: false }, // beFree: a break-even exit is a trade, but not one of the losses
+  limits: { losses: 2, trades: 3, dayLossR: 3, beFree: false, maxOpen: 4 }, // beFree: a break-even exit is a trade, but not one of the losses; maxOpen: coins with a position at the same time (always one per coin)
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
@@ -78,12 +78,12 @@ export function normSpec(s) {
       be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
       runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
     size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi }, full: bool((s.size || {}).full, false), maxPct: num((s.size || {}).maxPct, 2, 0.25, 2) }, // maxPct: most % of the balance lost at the stop (paper capital here, the Futures wallet on Binance); full (30m breakout only): always margin x leverage, without the 2% cap on the loss at the stop
-    limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false) },
+    limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false), maxOpen: Math.round(num(l.maxOpen, 4, 1, 4)) },
     gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
 }
 /* The two ready-made bots behind the buttons in the app: the 30m breakout with the volatility filter, in two trading hours.
-   They set the rule, the hours and the loss cap; coins, margin, leverage, spot, gold and Binance settings stay the user's own. */
+   They set the rule, the hours and the loss cap; coins, positions at the same time, margin, leverage, spot, gold and Binance settings stay the user's own. */
 export const PRESETS = {
   ny: { name: 'Patronos Breakout · New York', hours: 'ny', maxPct: 2 },
   any: { name: 'Patronos Breakout · 24h', hours: 'any', maxPct: 1 },
@@ -91,7 +91,7 @@ export const PRESETS = {
 export function applyPreset(s, id) {
   const P = PRESETS[id]; s = normSpec(s); if (!P) return s;
   return normSpec({ ...s, name: P.name, entry: { ...s.entry, type: 'breakout30' }, hours: P.hours, side: 'both', vol: { on: true },
-    size: { ...s.size, full: false, maxPct: P.maxPct }, limits: { losses: 20, trades: 50, dayLossR: 50, beFree: true } });
+    size: { ...s.size, full: false, maxPct: P.maxPct }, limits: { losses: 20, trades: 50, dayLossR: 50, beFree: true, maxOpen: s.limits.maxOpen } });
 }
 /* 'ny' | 'any' when the strategy trades exactly like that button, else null. */
 export function presetOf(s) {
@@ -262,6 +262,9 @@ export const ctxTf = tf => (tf === '1m' ? '15m' : '1h');
 export const TF_MS = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5 };
 /* The context candles stepSpec needs for a whole strategy, and the engine name its saved state carries. */
 export const specCtx = spec => (spec.entry.type === 'breakout30' ? '30m' : ctxTf(spec.tf));
+/* Is there room for a new position on coin sym? states: {coin: saved state}. A waiting order holds its place; a paper trade that never
+   reached Binance does not when the bot trades on Binance. Gold has its own size and is not counted. */
+export const slotFree = (spec, coins, states, sym, onBinance) => coins.filter(k => { const s = states[k]; return k !== sym && s && (s.order || (s.pos && !(onBinance && s.pos.noEx))); }).length < spec.limits.maxOpen;
 export const specEngine = spec => (spec.entry.type === 'breakout30' ? 'breakout' : 'spec');
 export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
   spec = normSpec(spec); if (spec.entry.type === 'breakout30') return stepBreakout(cs, h, st, spec, ctx);
@@ -342,6 +345,7 @@ export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
         if (!why && reg && !reg.ok) why = reg.why; if (!why && mt && !mt.ok) why = mt.why;
         if (!why && dayR <= -spec.limits.dayLossR) { why = 'daily loss limit'; if (halt !== dk) { halt = dk; ev('halt', c, { why: `Daily loss limit hit (${dayR.toFixed(2)}R). No new trades until tomorrow (New York day).` }); } }
         if (!why && (td.filter(t => t.R < 0 && !(spec.limits.beFree && /^Break-even/.test(t.why || ''))).length >= spec.limits.losses || td.length >= spec.limits.trades)) why = 'daily trade limit';
+        if (!why && ctx.slotFree === false) why = 'max open positions';
         if (!why && ctx.canOpen === false) why = 'bot paused';
         if (why) { if (events.length < 50) ev('skip', c, { dir: d, why }); }
         else {
@@ -410,6 +414,7 @@ export function stepBreakout(m5, m30, st, spec, ctx = {}, G = BREAKOUT) {
     if (spec.vol.on && !s.lively) { ev('skip', c, { dir: s.dir, why: 'market too quiet' }); continue; }
     const day = nyDay(c.t), td = history.filter(t => nyDay(t.t) === day), lost = td.filter(t => t.R < 0).length;
     if (lost >= spec.limits.losses || td.length >= spec.limits.trades || td.reduce((a, t) => a + t.R, 0) <= -spec.limits.dayLossR) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
+    if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
     const d = s.dir, sl = c.c - d * s.stop;
     pos = { dir: d, entry: c.c, sl, sl0: sl, R: s.stop, tp: c.c + d * G.rr * s.stop, openT: c.t, riskUsd: riskDollars(spec.size.full ? { ...ctx, maxRiskUsd: 0 } : ctx, c.c, sl) };
     ev('fill', c, { dir: d, px: pos.entry, sl, tp: pos.tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1 });

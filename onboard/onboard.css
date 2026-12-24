@@ -78,6 +78,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 #dlgBot .seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));border-radius:8px;margin-bottom:10px;width:100%}
 #dlgBot .bs-row .seg{width:auto;grid-template-columns:repeat(2,minmax(80px,auto));margin:0}
 #dlgBot .seg button{min-height:32px}
+#dlgBot #bsOpen{grid-template-columns:repeat(auto-fit,minmax(56px,1fr));flex:1 1 224px;max-width:320px}#dlgBot #bsOpen button{min-height:44px;font-size:16px}
 #dlgBot .bs-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px 0}
 #dlgBot .bs-row>label{font-weight:600;font-size:13px;flex:1 1 160px}
 #dlgBot .bs-row>p{flex-basis:100%;margin:2px 0 0}

@@ -50,7 +50,7 @@ const limR=l=>T(`${l.losses} rugi atau ${l.trades} trade`,`${l.losses} losses or
 const strategyR=()=>T('Tidak disarankan','Not recommended');
 
 /* The plain summary on top: what this strategy does, in the same words as the rulebook, and what the long test said. */
-function sumHtml(){ const s=SP, W=window.__srvWords&&window.__srvWords(s), id=SB.presetOf(s), t=id&&s.coins.length===4&&window.__srvTest&&window.__srvTest[id], sv=onServer(), row=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+function sumHtml(){ const s=SP, W=window.__srvWords&&window.__srvWords(s), id=SB.presetOf(s), t=id&&s.coins.length===4&&s.limits.maxOpen===4&&window.__srvTest&&window.__srvTest[id], sv=onServer(), row=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const rows=W?row(T('Aturan','Rule'),e2(W.rule))+row(T('Jam','Hours'),e2(W.when))+row(T('Ukuran','Size'),s.size.full&&B30(s)?`${e2(W.size)}. ${T('Selalu penuh, rugi di stop tidak dibatasi.','Always full, the loss at the stop is not capped.')}`:`${e2(W.size)}. ${T('Dikecilkan supaya rugi di stop maksimal ','Made smaller so the loss at the stop is at most ')}${e2(W.loss)}.`):row(T('Aturan','Rule'),e2(SB.describeSpec(s)));
   const test=t?`${T('Dari saldo $5,000, untung sekitar','From a $5,000 balance, a gain of about')} <b class="up">${t[0]} (${t[1]})</b>, ${T('pernah turun paling dalam','deepest drop on the way')} <b class="dn">${t[2]}</b>. ${T('Sudah termasuk biaya dan batas rugi server. Hasil ke depan bisa berbeda.','Fees and the server\'s loss stop are included. Future results can differ.')}`
     :id?T('Angka tes 4 tahun hanya berlaku untuk keempat coin bersama-sama.','The 4-year test numbers only hold for all four coins together.')

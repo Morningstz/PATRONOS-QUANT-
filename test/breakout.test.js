@@ -46,3 +46,13 @@ test('the two ready-made bots: rule, hours and loss cap, with the user\'s own se
   for (const s of [a, b]) { assert.equal(s.spot, false); assert.equal(s.spotUsd, 300); assert.equal(s.fut.margin, 'CROSSED'); assert.deepEqual(s.coins, ['BTC', 'ETH']); }
   assert.equal(presetOf(a), 'ny'); assert.equal(presetOf(JSON.parse(JSON.stringify(b))), 'any'); assert.equal(presetOf({ ...b, vol: { on: false } }), null);
 });
+test('limit on open positions: a signal is skipped while the places are taken, and the presets keep the choice', async () => {
+  const { stepSpec, normSpec, applyPreset, presetOf, slotFree } = await import('../bot/spec.mjs'), end = at + M30, m30 = [...flat, bar(at, 1005, 1006, 999)], m5 = [bar(end - M5, 1005)], st = { engine: 'breakout', lastT: end - 2 * M5, pos: null };
+  const full = stepSpec(m5, m30, st, spec, { ...ctx, slotFree: false }); assert.equal(full.st.pos, null); assert.equal(full.events[0].why, 'max open positions'); assert.ok(stepSpec(m5, m30, st, spec, { ...ctx, slotFree: true }).st.pos);
+  const coins = ['BTC', 'ETH', 'SOL', 'XRP'], n = k => normSpec({ limits: { maxOpen: k } }), pos = { pos: { dir: 1 } }, two = { BTC: pos, ETH: { pos: { dir: 1, noEx: true } }, XAU: pos };
+  assert.deepEqual([undefined, 0, 2, 9].map(k => n(k).limits.maxOpen), [4, 1, 2, 4]);
+  assert.equal(slotFree(n(1), coins, two, 'SOL', true), false); assert.equal(slotFree(n(2), coins, two, 'SOL', true), true); // ETH never reached Binance, gold is not counted
+  assert.equal(slotFree(n(2), coins, two, 'SOL', false), false); assert.equal(slotFree(n(1), coins, { BTC: pos }, 'BTC', true), true); assert.equal(slotFree(n(1), coins, { BTC: { order: {} } }, 'ETH', true), false);
+  assert.equal(slotFree(n(1), ['ETH', 'SOL'], { BTC: pos }, 'ETH', true), true); // a coin the user switched off takes no place
+  const p = applyPreset({ limits: { maxOpen: 2 } }, 'any'); assert.equal(p.limits.maxOpen, 2); assert.equal(presetOf(p), 'any');
+});

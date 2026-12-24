@@ -9,7 +9,7 @@
 // one-time ticket. The Vercel server keeps its own rails: Binance Demo unless both live switches are set there.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
-import { stepSpec, normSpec, eventText, specCtx, specEngine, TF_MS } from './spec.mjs';
+import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, TF_MS } from './spec.mjs';
 import { stepGold, goldRule, GOLD } from './gold.mjs';
 import { sendPush, pushText } from './push.mjs';
 import { reached, flatOn, syncFlat } from './sync.mjs';
@@ -116,6 +116,7 @@ Deno.serve(async (req) => {
       const toEx = cfg.binance === true;
       const toSpot = toEx && (spec ? spec.spot : true);
       const set: any = toEx && spec?.fut.follow ? await onBinance(db, cfg.user_id) : {};
+      const now: Record<string, any> = Object.fromEntries((states || []).map((x) => [x.symbol, x.state])); // each coin's latest state, for the limit on open positions
       const held: { s: string; st: any; tfMs: number; spot: boolean }[] = []; // paper trades still open after this run, to compare with Binance
       const mode = toEx ? 'Paper + Binance' : 'Paper';
       for (const s of [...cfg.symbols as string[], ...(spec?.gold.on ? [GOLD.sym] : [])]) {
@@ -124,7 +125,7 @@ Deno.serve(async (req) => {
         if (!Array.isArray(cs) || !Array.isArray(h)) { notes.push(`${s}: ${(cs as any)?.err || (h as any)?.err || 'no data'}`); continue; }
         const lev = isGold ? spec!.gold.lev : set[`${s}USDT`]?.leverage || Number(cfg.leverage) || 5, marginType = set[`${s}USDT`]?.marginType || spec?.fut.margin || 'ISOLATED';
         let prev = states?.find((x) => x.symbol === s)?.state || null;
-        const ctx = { riskUsd, marginUsd: isGold ? spec!.gold.marginUsd : Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * (isGold || !spec ? 2 : spec.size.maxPct) / 100, tradesToday: history, canOpen: equity > 0, sym: s };
+        const ctx = { riskUsd, marginUsd: isGold ? spec!.gold.marginUsd : Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * (isGold || !spec ? 2 : spec.size.maxPct) / 100, tradesToday: history, canOpen: equity > 0, slotFree: isGold || !spec || slotFree(spec, cfg.symbols, now, s, toEx), sym: s };
         let closed: any[], st: any, evs: any[] = [], text: string[] = [];
         if (isGold) {
           const r = stepGold(cs, h, prev, { ...ctx, now: Date.now() }, goldRule(spec!.gold.mode)); st = r.st; closed = r.closed; evs = r.events;
@@ -163,6 +164,7 @@ Deno.serve(async (req) => {
         if (st?.pos && evs.some((e: any) => e.k === 'fill') && !sent) { // never reached Binance: paper only, so there is nothing to compare
           st = { ...st, pos: { ...st.pos, noEx: true } }; await db.from('bot_state').update({ state: st }).eq('user_id', cfg.user_id).eq('symbol', s);
         } else if (toEx && st?.pos && !st.pos.noEx) held.push({ s, st, tfMs: TF_MS[etf as '5m'], spot: toSpot && !isGold && st.pos.dir > 0 });
+        now[s] = st;
         if (text.length) notes.push(`${s}: ${text.slice(-3).join(', ')}`);
       }
       // closed by hand on Binance: let go of the paper trade, so the bot looks for a new setup on that coin
