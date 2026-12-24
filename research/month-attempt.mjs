@@ -50,6 +50,18 @@ if (!isMainThread) {
     for (const risk of [0.01, 0.02, 0.03, 0.05, 0.07, 0.1]) for (const cost of COSTS) md.push(`| ${n} | ${+(risk * 100).toFixed(1)}% | ${cost * 100}% | ` + [30, 91, 182, 365].map(d => { let i = 0, h = 0, b = 0, m = 0;
       for (let f = T0; f + d * DAY <= T1; f += DAY) { while (l[i].o < f) i++; const z = attempt(l, i, { risk, slots: 4, mode: 'compound', cost, target: 2, len: d * DAY, floor: 0.5 }, f); m++; if (z.s === 1) h++; if (z.s === -1) b++; } return `${(100 * h / m).toFixed(0)}% / ${(100 * b / m).toFixed(0)}%`; }).join(' | ') + ' |'); }
   writeFileSync(new URL('./month-double-results.md', import.meta.url), md.join('\n') + '\n'); console.log(md.join('\n'));
+} else if (process.argv[2] === 'beside') {
+  // The version in the app (strategy.goal in bot/spec.mjs): Bot 1's rule, one position, sized so that one win is enough, next to a main bot on the same coins. The try takes a coin first; a coin the main bot holds is closed to it.
+  const one = (l, i, held, { cost, floor, main }, from) => { const to = from + LEN; let w = 1, p = null; const h = { ...held }, settle = t => { if (p && p.x <= t) { const q = p; p = null; w = Math.max(0, w + q.g); if (w >= 1.999) return q.x <= to ? 1 : 2; } return 0; };
+    for (; i < l.length && l[i].o < to; i++) { const g = l[i], s = settle(g.o); if (s) return { s, w }; const busy = h[g.k] > g.o;
+      if (!p && g.ny && !busy) { const r = Math.min(Math.max(1, w) / 3, (w - floor) / (1 + cost / g.stop), (2 - w) / (g.rr - cost / g.stop), LEV * w * g.stop); if (r >= 0.02) { p = { k: g.k, x: g.x, g: r / g.stop * (g.move - cost) }; continue; } }
+      if (!busy && !(p && p.k === g.k) && (main === 'any' || g.ny)) h[g.k] = g.x; }
+    return { s: settle(Infinity) === 1 ? 1 : 0, w }; };
+  const md = ['# The one-month try next to the main bot: +100% in 30 days', '', 'Cells: reached +100% / ended within 5 points of the floor / average result. 30-day windows, one starting each day, four years.', '', '| Main bot | Floor | Cost | BTC ETH SOL XRP | BNB DOGE ADA AVAX | LINK LTC DOT BCH | Reached, average |', '|---|---|---|---|---|---|---|'], S = [MAIN, ...NEW].map(c => signals(load(c), 20, 3, [4])[4]);
+  for (const main of ['ny', 'any']) for (const floor of [0, 0.3, 0.5, 0.7]) for (const cost of COSTS) { const r = S.map(l => { let i = 0, h = 0, b = 0, m = 0; const held = {};
+    for (const f of starts) { for (; i < l.length && l[i].o < f; i++) if (!(held[l[i].k] > l[i].o) && (main === 'any' || l[i].ny)) held[l[i].k] = l[i].x; const z = one(l, i, held, { cost, floor, main }, f), e = z.s === 1 ? 2 : z.w; h += z.s === 1; b += e <= floor + 0.05; m += e; } const n = starts.length; return [100 * h / n, 100 * b / n, 100 * m / n - 100]; });
+    md.push(`| ${main === 'ny' ? 'New York' : '24 hours'} | ${floor * 100}% | ${cost * 100}% | ${r.map(x => x.map(v => v.toFixed(0) + '%').join(' / ')).join(' | ')} | ${(r.reduce((a, x) => a + x[0], 0) / 3).toFixed(0)}% |`); }
+  writeFileSync(new URL('./month-beside-results.md', import.meta.url), md.join('\n') + '\n'); console.log(md.join('\n'));
 } else {
   const run = coins => { const jobs = LOOKS.flatMap(a => STOPS.map(b => [a, b])); return Promise.all([0, 1, 2, 3].map(n => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { coins, jobs: jobs.filter((_, i) => i % 4 === n) } }); w.on('message', ok); w.on('error', no); }))).then(x => x.flat()); };
   const res = {}; for (const [n, c] of [['main', MAIN], ['new1', NEW[0]], ['new2', NEW[1]]]) { res[n] = await run(c); console.error(n, res[n].length); }

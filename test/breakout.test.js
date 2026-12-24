@@ -97,3 +97,19 @@ test('stop to the entry price and part of the profit: the bot sends both, and a 
   const only = stepSpec([first, up, { ...bar(end + M5, o.entry, o.entry + o.R, o.entry - 1), o: o.entry + o.R }], m30, st, { ...s, mng: { be: 1 } }, size).closed[0]; assert.ok(only.R === 0, String(only.R));
   assert.deepEqual(normSpec({ entry: { type: 'daytrade' }, mng: { be: 1, part: 2 } }).mng, { be: 0, part: 0, pct: 50 }); assert.equal(normSpec({ entry: { type: 'breakout30' }, mng: { be: 7 } }).mng.be, 0);
 });
+test('the one-month try: its own money, sized to the floor and the target, one position, and it ends for good', async () => {
+  const { normSpec, applyPreset, presetOf, goalSpec, goalState, goalRisk, slotFree, GOAL, stepSpec } = await import('../bot/spec.mjs');
+  const on = goal => normSpec({ ...applyPreset({}, 'any'), goal }).goal, g = on({ on: true, usd: 500, floor: 50, start: 1000 });
+  assert.deepEqual(g, { on: true, usd: 500, floor: 50, start: 1000 }); assert.equal(on({ on: true, usd: 9e9, floor: 12 }).usd, 2000); assert.equal(on({ floor: 12 }).floor, 50); assert.equal(on({ floor: 0 }).floor, 0);
+  assert.equal(normSpec({ goal: { on: true } }).goal.on, false); assert.equal(presetOf(normSpec({ ...applyPreset({}, 'any'), goal: g })), 'any'); assert.equal(presetOf(goalSpec()), 'ny');
+  const t = (pnl, opened = 2000, why = 'Stop loss' + GOAL.tag) => ({ why, opened, pnl }), st = (l, now = 5000) => goalState(g, l, now);
+  assert.equal(st([]).left, 500); assert.equal(st([t(-90), t(40, 2000, 'Stop loss'), t(-300, 10)]).left, 410); assert.equal(st([t(-90)]).done, null);
+  assert.equal(st([t(495)]).done, 'hit'); assert.equal(st([t(-245)]).done, 'floor'); assert.equal(st([], 1000 + 30 * 864e5).done, 'time');
+  // stop 1% away: fees are 0.1 of the risk
+  assert.equal(goalRisk(g, 500, 100, 99), +(500 / 3.9).toFixed(4)); assert.equal(goalRisk({ ...g, floor: 0 }, 300, 100, 98), +(500 / 3).toFixed(4)); assert.equal(goalRisk(g, 350, 100, 99), +(100 / 1.1).toFixed(4)); assert.equal(goalRisk(g, 900, 100, 99), +(100 / 3.9).toFixed(4));
+  assert.equal(goalRisk(g, 500, 100, 99.8), 50); assert.equal(goalRisk(g, 250, 100, 99), 0); // at most 50 times the money; nothing below the floor
+  const p = { pos: { dir: 1 } }, coins = ['BTC', 'ETH', 'SOL', 'XRP'], s = normSpec({ limits: { maxOpen: 2 } });
+  assert.equal(slotFree(s, coins, { 'BTC:GO': p }, 'ETH:GO', true), false); assert.equal(slotFree(s, coins, { BTC: p }, 'BTC:GO', true), false); assert.equal(slotFree(s, coins, { BTC: p, ETH: p }, 'SOL:GO', true), true);
+  assert.equal(slotFree(s, coins, { 'BTC:GO': p }, 'BTC', true), false); assert.equal(slotFree(s, coins, { 'BTC:GO': p }, 'BTC:DT', true), false); assert.equal(slotFree(s, coins, { 'BTC:GO': p, ETH: p }, 'SOL', true), true);
+  assert.equal(typeof stepSpec, 'function');
+});

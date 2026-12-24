@@ -52,6 +52,7 @@ export const DEFAULT_SPEC = {
   limits: { losses: 2, trades: 3, dayLossR: 3, beFree: false, maxOpen: 4, dayPct: 3, weekPct: 6 }, // beFree: a break-even exit is a trade, but not one of the losses; maxOpen: coins with a position at the same time (always one per coin); dayPct, weekPct: the server's loss stops in % of the Futures balance, 0 = none (30m breakout on Binance Demo; real money keeps 3 and 6)
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
   px: { on: false, pct: 0.5, usd: 0 },               // the Patronos Day Trade at the New York open next to the 30m breakout (pxSpec below), futures only; loses pct % of the balance, or usd dollars, at the stop
+  goal: { on: false, usd: 500, floor: 50, start: 0 }, // one try to double usd dollars within 30 days (goalState below), next to the main strategy; stops for good at +100%, at floor % of the money, or after 30 days. Binance Demo only
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
@@ -87,6 +88,7 @@ export function normSpec(s) {
     size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi }, full: bool((s.size || {}).full, false), maxPct: num((s.size || {}).maxPct, 2, 0.25, free ? 20 : 2), usd: fixed ? num(s.size.usd, 0, 10, 2000) : 0 }, // maxPct: most % of the balance lost at the stop (paper capital here, the Futures wallet on Binance); full (30m breakout only): always margin x leverage, without the 2% cap on the loss at the stop
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false), maxOpen: Math.round(num(l.maxOpen, 4, 1, 4)), dayPct: free ? num(l.dayPct, 3, 0, 90) : 3, weekPct: free ? num(l.weekPct, 6, 0, 90) : 6 },
     px: { on: free && bool((s.px || {}).on, false), pct: num((s.px || {}).pct, D.px.pct, 0.1, 5), usd: +((s.px || {}).usd) > 0 ? num(s.px.usd, 0, 10, 2000) : 0 },
+    goal: { on: free && bool((s.goal || {}).on, false), usd: Math.round(num((s.goal || {}).usd, D.goal.usd, 50, 2000)), floor: [50, 0, 30, 70].includes((s.goal || {}).floor) ? s.goal.floor : 50, start: Math.round(num((s.goal || {}).start, 0, 0, 1e13)) },
     gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
 }
@@ -105,6 +107,21 @@ export function applyPreset(s, id) {
    state is kept under "<coin>:DT". Four years, 0.10% cost: 319 trades, -40R (research/px-beside-results.md). On only because the owner asked for it. */
 export const PX = { suffix: ':DT', tag: ' \u00b7 Day Trade' };
 export const pxSpec = () => normSpec({ name: 'Patronos Day Trade', entry: { type: 'daytrade' }, hours: 'ny' });
+/* The one-month try at +100% (strategy.goal): Bot 1's rule with one position at a time, its own money and its own record. Each trade risks what one win
+   at 4 times the stop still needs, at most a third of the money (a quarter for the first trade), and never past the floor. State is saved as "<coin>:GO".
+   About half of the tries doubled without a floor, a third with a floor at 50% (research/month-attempt.mjs and month-beside-results.md). */
+export const GOAL = { suffix: ':GO', tag: ' \u00b7 Agresif', days: 30, times: 2, part: 1 / 3, lev: 50, fee: 0.001 };
+export const goalSpec = () => normSpec({ ...applyPreset({}, 'ny'), name: 'Patronos +100%' });
+/* trades: [{why, opened, pnl}] of the bot, opened in ms. left = money of this try now; done: 'hit' | 'floor' | 'time' | null. */
+export function goalState(g, trades, now) {
+  const mine = trades.filter(t => String(t.why || '').endsWith(GOAL.tag) && t.opened >= g.start), left = +(g.usd + mine.reduce((a, t) => a + (+t.pnl || 0), 0)).toFixed(2), end = g.start + GOAL.days * 864e5;
+  return { left, n: mine.length, won: mine.filter(t => +t.pnl > 0).length, end, done: left >= g.usd * GOAL.times * 0.98 ? 'hit' : left <= g.usd * (g.floor / 100 + 0.02) ? 'floor' : now >= end ? 'time' : null };
+}
+/* Dollars lost at the stop for the next trade of the try (fees come on top and are kept inside the floor). */
+export function goalRisk(g, left, entry, sl) {
+  const d = Math.abs(entry - sl) / entry, c = GOAL.fee / d, rr = DEFAULT_SPEC.brk.rr;
+  return +Math.max(0, Math.min(GOAL.part * Math.max(g.usd, left), (left - g.usd * g.floor / 100) / (1 + c), (g.usd * GOAL.times - left) / Math.max(0.5, rr - c), GOAL.lev * left * d)).toFixed(4);
+}
 /* 'ny' | 'any' when the strategy trades exactly like that button, else null. */
 export function presetOf(s) {
   if (!s) return null; s = normSpec(s);
@@ -120,7 +137,7 @@ export function hoursText(s) {
 /* One line a person can read, for lists, notes and Telegram. */
 export function describeSpec(s) {
   s = normSpec(s); const x = s.exit, bits = [ENTRY_TYPES[s.entry.type].label, s.tf];
-  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, s.vol.on ? 'only in lively markets' : '', s.brk.look === 20 ? '' : `range ${s.brk.look} candles`, s.brk.stopAtr === 3 ? '' : `stop ${s.brk.stopAtr} ATR`, `target ${s.brk.rr}R`, s.mng.part ? `${s.mng.pct}% off at ${s.mng.part}R` : '', s.mng.be ? `break-even at ${s.mng.be}R` : '', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.days === 'week' ? 'Mon-Fri' : '', s.px.on ? '+ Day Trade' : '', s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
+  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, s.vol.on ? 'only in lively markets' : '', s.brk.look === 20 ? '' : `range ${s.brk.look} candles`, s.brk.stopAtr === 3 ? '' : `stop ${s.brk.stopAtr} ATR`, `target ${s.brk.rr}R`, s.mng.part ? `${s.mng.pct}% off at ${s.mng.part}R` : '', s.mng.be ? `break-even at ${s.mng.be}R` : '', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.days === 'week' ? 'Mon-Fri' : '', s.px.on ? '+ Day Trade' : '', s.goal.on ? '+ one-month try' : '', s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
   if (s.regime.on) bits.push(`trend filter ADX ${s.regime.adx}+ / EMA ${s.regime.ema}`);
   if (s.mtf.on) bits.push('with the 4H trend');
   bits.push(x.rr ? `target ${x.rr}R` : 'no fixed target');
@@ -281,6 +298,10 @@ export const specCtx = spec => (spec.entry.type === 'breakout30' ? '30m' : ctxTf
    sym "<coin>:DT" asks for the Day Trade next to it: Binance keeps one position per coin, so a coin held by one strategy is closed to the other. */
 export function slotFree(spec, coins, states, sym, onBinance) {
   const pos = s => !!(s && s.pos && !(onBinance && s.pos.noEx)), main = k => !!(states[k] && states[k].order) || pos(states[k]), px = k => pos(states[k + PX.suffix]);
+  const goal = k => pos(states[k + GOAL.suffix]);
+  // The one-month try has its own money: it holds one position over all coins and takes no place from maxOpen, but a coin it holds is closed to the others.
+  if (sym.endsWith(GOAL.suffix)) { const k = sym.slice(0, -GOAL.suffix.length); return !main(k) && !px(k) && !Object.keys(states).some(x => x.endsWith(GOAL.suffix) && pos(states[x])); }
+  if (goal(sym.replace(PX.suffix, ''))) return false;
   const mine = sym.endsWith(PX.suffix), coin = mine ? sym.slice(0, -PX.suffix.length) : sym;
   if (mine ? main(coin) : px(coin)) return false;
   return [...new Set([...coins, ...Object.keys(states).filter(k => k.endsWith(PX.suffix)).map(k => k.slice(0, -PX.suffix.length))])].filter(k => k !== coin && ((coins.includes(k) && main(k)) || px(k))).length < spec.limits.maxOpen;
@@ -444,7 +465,7 @@ export function stepBreakout(m5, m30, st, spec, ctx = {}, G = null) {
     if (lost >= spec.limits.losses || td.length >= spec.limits.trades || td.reduce((a, t) => a + t.R, 0) <= -spec.limits.dayLossR) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
     if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
     const d = s.dir, sl = c.c - d * s.stop;
-    pos = { dir: d, entry: c.c, sl, sl0: sl, R: s.stop, tp: c.c + d * G.rr * s.stop, openT: c.t, ...(spec.mng.be || spec.mng.part ? { mng: spec.mng } : {}), riskUsd: spec.size.usd || exactRisk(spec) && ctx.maxRiskUsd || riskDollars(spec.size.full ? { ...ctx, maxRiskUsd: 0 } : ctx, c.c, sl) };
+    pos = { dir: d, entry: c.c, sl, sl0: sl, R: s.stop, tp: c.c + d * G.rr * s.stop, openT: c.t, ...(spec.mng.be || spec.mng.part ? { mng: spec.mng } : {}), riskUsd: ctx.riskOf ? ctx.riskOf(c.c, sl) : spec.size.usd || exactRisk(spec) && ctx.maxRiskUsd || riskDollars(spec.size.full ? { ...ctx, maxRiskUsd: 0 } : ctx, c.c, sl) };
     ev('fill', c, { dir: d, px: pos.entry, sl, tp: pos.tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1 });
   }
   return { st: { engine: 'breakout', lastT, pos }, closed, events };

@@ -190,3 +190,9 @@ test('bot ticket: own loss stops replace 3% a day and 6% a week on Demo, never w
   assert.equal((await go(own, 2, 150)).body.risk, 'weekly'); assert.equal((await go({ ...own, weekPct: 0 }, 2, 150)).code, 200); assert.equal((await go({ dayPct: 10 }, 2, 40)).body.risk, 'weekly');
   assert.equal((await go(undefined, 2, 40)).body.risk, 'daily'); assert.equal((await go(own, 2, 40, { ...LIVE, SIGNAL_DRY_RUN: 'false' })).body.risk, 'daily');
 });
+test('the one-month try is refused with real money and sized in dollars on Demo, whatever the day lost so far', async () => {
+  const sig = { symbol: 'BTC', action: 'buy', sl: 49000, tp: 54000, marginUsd: 40, leverage: 125, marginType: 'CROSSED', goal: true, rules: { lossUsd: 100, dayPct: 0, weekPct: 0 } }, client = mockClient();
+  client.income = async () => [{ symbol: 'ETHUSDT', incomeType: 'REALIZED_PNL', asset: 'USDT', income: '-150', time: Date.now(), tradeId: '1' }];
+  const demo = await bot(sig, { env: { ...DEMO }, client }); assert.equal(demo.code, 200, JSON.stringify(demo.body)); assert.equal(demo.client.calls.find(c => c[0] === 'market')[3], 0.1);
+  const live = await bot(sig, { env: { ...LIVE, SIGNAL_DRY_RUN: 'false' } }); assert.equal(live.code, 403); assert.equal(orders(live), 0);
+});

@@ -115,6 +115,7 @@ async function handler(req, res, deps = {}) {
     if (!(await redeem(ticket, sig, cfg, deps.fetch))) return send(res, 401, { error: 'Bot ticket is not valid any more.' });
     if (!cfg.hasKeys) return send(res, 503, { error: cfg.testnet ? 'No Binance Demo keys on the server yet (BINANCE_DEMO_API_KEY, BINANCE_DEMO_API_SECRET).' : 'No live Binance keys on the server.' });
     if (cfg.testnet && !cfg.signal.dryRunSet) cfg = Object.create(cfg, { signal: { value: { ...cfg.signal, dryRun: false } } });
+    if (sig.goal && !cfg.testnet) return send(res, 403, { error: 'The one-month try runs on Binance Demo only.', testnet: false });
     if (cfg.testnet && sig.rules && typeof sig.rules === 'object' && sig.market !== 'spot') cfg = freeRules(cfg, sig.rules);
   } else if (!same(sig.secret || req.headers['x-signal-secret'], cfg.signal.secret)) return send(res, 401, { error: 'Bad or missing signal secret.' });
   else if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN.' });
