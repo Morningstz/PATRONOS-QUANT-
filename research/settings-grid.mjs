@@ -7,7 +7,7 @@
 // moves a lot by chance. Output: builder/grid.json, read by the builder.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { aggregateTf, normSpec, breakoutSignals, breakoutRule, inHours } from '../bot/spec.mjs';
-const LOOK = [10, 20, 40], STOP = [2, 3, 4], RR = [2, 3, 4, 5], CAP = [0.5, 1, 2], HOURS = ['any', 'ny'], SIDE = ['both', 'long', 'short'], VOL = [1, 0];
+const LOOK = [10, 20, 40], STOP = [2, 2.5, 3, 4], RR = [2, 3, 4, 5], CAP = [0.5, 1, 2], HOURS = ['any', 'ny'], SIDE = ['both', 'long', 'short'], VOL = [1, 0];
 const tmp = l => `/tmp/settings-grid-${l}.json`, arg = process.argv[2];
 
 function merge() {

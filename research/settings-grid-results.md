@@ -20,4 +20,4 @@ From $5,000 over four years, middle of 75 small variations (lowest to highest). 
 | Loss cap 2% | +$26,400 | 528% (234 to 639) | 57% | 4 of 4 | 6.8 |
 | Bot 1 (New York open, cap 2%) | +$22,300 | 446% (317 to 687) | 55% | 3 of 4 | 3.9 |
 
-All 1296 combinations: 798 end with a profit, middle 20%, lowest -100%, highest 885%. Bot 2 is better than 97% of them.
+All 1728 combinations: 1043 end with a profit, middle 18%, lowest -100%, highest 975%. Bot 2 is better than 96% of them.

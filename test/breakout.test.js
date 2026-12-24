@@ -67,6 +67,14 @@ test('own range, stop and target: the bot uses them, Bot 2 stays as it was, and 
   const r = stepSpec([bar(end, 1005, a.tp + 1, 1004)], m30, { engine: 'breakout', lastT: end - M5, pos: a }, { ...spec, brk: { rr: 2 } }, ctx); assert.equal(r.closed[0].why, 'Take profit 4R'); assert.equal(r.closed[0].exit, a.tp);
 });
 test('the four-year numbers in the app cover every combination of the buttons', () => {
-  const g = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../builder/grid.json'), 'utf8')); assert.equal(Object.keys(g).length, 3 * 3 * 4 * 3 * 2 * 3 * 2);
+  const g = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../builder/grid.json'), 'utf8')); assert.equal(Object.keys(g).length, 3 * 4 * 4 * 3 * 2 * 3 * 2);
   for (const k of ['20|3|4|1|any|both|1', '20|3|4|2|ny|both|1']) assert.equal(g[k].length, 6); assert.ok(Object.values(g).every(v => v[1] <= v[0] && v[0] <= v[2]));
+});
+test('$200 a trade: one position, the same dollars at every stop, and leaving it restores the normal limits', async () => {
+  const { stepSpec, normSpec, applyPreset, presetOf } = await import('../bot/spec.mjs'), end = at + M30, m30 = [...flat, bar(at, 1005, 1006, 999)], m5 = [bar(end - M5, 1005)], st = { engine: 'breakout', lastT: end - 2 * M5, pos: null };
+  const s = normSpec({ ...applyPreset({}, 'any'), size: { usd: 200, maxPct: 1 }, coins: ['SOL'], limits: { losses: 3, trades: 50, dayLossR: 50, beFree: true, maxOpen: 4 } });
+  assert.equal(s.size.usd, 200); assert.equal(s.limits.maxOpen, 1); assert.equal(presetOf(s), null);
+  assert.equal(stepSpec(m5, m30, st, s, { ...ctx, riskUsd: 10, marginUsd: 100, lev: 125, maxRiskUsd: 50 }).st.pos.riskUsd, 200);
+  assert.equal(normSpec({ entry: { type: 'daytrade' }, size: { usd: 200 } }).size.usd, 0); assert.equal(applyPreset(s, 'any').size.usd, 0); assert.equal(applyPreset(s, 'any').limits.maxOpen, 4);
+  const g = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../builder/grid-fixed.json'), 'utf8')); assert.equal(Object.keys(g).length, 3 * 4 * 4 * 2 * 4);
 });

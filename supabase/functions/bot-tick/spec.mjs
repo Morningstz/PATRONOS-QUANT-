@@ -48,7 +48,7 @@ export const DEFAULT_SPEC = {
   exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0, runner: { on: false, pct: 50 } },
   vol: { on: false },                                // 30m breakout only: trade only while volatility is above its norm
   brk: { look: 20, stopAtr: 3, rr: 4 },              // 30m breakout only: candles in the range, stop in ATRs, target in times the stop (entry.look and exit.rr belong to the older rules)
-  size: { conf: { on: false, min: 0.5, max: 1.5 }, maxPct: 2 },
+  size: { conf: { on: false, min: 0.5, max: 1.5 }, maxPct: 2, usd: 0 }, // usd: 30m breakout only: lose these dollars at the stop on every trade, one position at a time (0 = off)
   limits: { losses: 2, trades: 3, dayLossR: 3, beFree: false, maxOpen: 4 }, // beFree: a break-even exit is a trade, but not one of the losses; maxOpen: coins with a position at the same time (always one per coin)
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
 };
@@ -59,6 +59,7 @@ export function normSpec(s) {
   s = s && typeof s === 'object' ? s : {}; const D = DEFAULT_SPEC, e = s.entry || {}, x = s.exit || {}, p = x.partial || {}, tr = x.trail || {};
   const r = s.regime || {}, m = s.mtf || {}, c = (s.size && s.size.conf) || {}, l = s.limits || {};
   const coins = Array.isArray(s.coins) ? s.coins.filter(k => D.coins.includes(k)) : D.coins;
+  const fixed = e.type === 'breakout30' && +((s.size || {}).usd) > 0;
   const lo = num(c.min, D.size.conf.min, 0.25, 1), hi = num(c.max, D.size.conf.max, 1, 2);
   return {
     v: 1, name: String(s.name || D.name).slice(0, 60),
@@ -79,8 +80,8 @@ export function normSpec(s) {
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
       be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
       runner: { on: bool((x.runner || {}).on, false), pct: num((x.runner || {}).pct, 50, 10, 90) } },
-    size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi }, full: bool((s.size || {}).full, false), maxPct: num((s.size || {}).maxPct, 2, 0.25, 2) }, // maxPct: most % of the balance lost at the stop (paper capital here, the Futures wallet on Binance); full (30m breakout only): always margin x leverage, without the 2% cap on the loss at the stop
-    limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false), maxOpen: Math.round(num(l.maxOpen, 4, 1, 4)) },
+    size: { conf: { on: bool(c.on, D.size.conf.on), min: lo, max: hi }, full: bool((s.size || {}).full, false), maxPct: num((s.size || {}).maxPct, 2, 0.25, 2), usd: fixed ? num(s.size.usd, 0, 10, 500) : 0 }, // maxPct: most % of the balance lost at the stop (paper capital here, the Futures wallet on Binance); full (30m breakout only): always margin x leverage, without the 2% cap on the loss at the stop
+    limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false), maxOpen: fixed ? 1 : Math.round(num(l.maxOpen, 4, 1, 4)) },
     gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
 }
@@ -93,7 +94,7 @@ export const PRESETS = {
 export function applyPreset(s, id) {
   const P = PRESETS[id]; s = normSpec(s); if (!P) return s;
   return normSpec({ ...s, name: P.name, entry: { ...s.entry, type: 'breakout30' }, hours: P.hours, side: 'both', vol: { on: true }, brk: { ...DEFAULT_SPEC.brk },
-    size: { ...s.size, full: false, maxPct: P.maxPct }, limits: { losses: 20, trades: 50, dayLossR: 50, beFree: true, maxOpen: s.limits.maxOpen } });
+    size: { ...s.size, full: false, maxPct: P.maxPct, usd: 0 }, limits: { losses: 20, trades: 50, dayLossR: 50, beFree: true, maxOpen: s.size.usd ? 4 : s.limits.maxOpen } });
 }
 /* 'ny' | 'any' when the strategy trades exactly like that button, else null. */
 export function presetOf(s) {
@@ -420,7 +421,7 @@ export function stepBreakout(m5, m30, st, spec, ctx = {}, G = null) {
     if (lost >= spec.limits.losses || td.length >= spec.limits.trades || td.reduce((a, t) => a + t.R, 0) <= -spec.limits.dayLossR) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
     if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
     const d = s.dir, sl = c.c - d * s.stop;
-    pos = { dir: d, entry: c.c, sl, sl0: sl, R: s.stop, tp: c.c + d * G.rr * s.stop, openT: c.t, riskUsd: riskDollars(spec.size.full ? { ...ctx, maxRiskUsd: 0 } : ctx, c.c, sl) };
+    pos = { dir: d, entry: c.c, sl, sl0: sl, R: s.stop, tp: c.c + d * G.rr * s.stop, openT: c.t, riskUsd: spec.size.usd || riskDollars(spec.size.full ? { ...ctx, maxRiskUsd: 0 } : ctx, c.c, sl) };
     ev('fill', c, { dir: d, px: pos.entry, sl, tp: pos.tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1 });
   }
   return { st: { engine: 'breakout', lastT, pos }, closed, events };

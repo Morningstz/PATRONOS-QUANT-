@@ -1,5 +1,5 @@
 // More than 14 trades a week: does any version of the breakout still hold up? Four coins, $5,000, $100 x 125, server loss stop on.
-//   node research/often.mjs 15 | 30 | near      (15m candles, 30m candles, or the neighbours of the best frequent version)
+//   node research/often.mjs 15 | 30 | near | bot2  (15m candles, 30m candles, the neighbours of the best frequent version; bot2 = Bot 2's own entry with other targets and stops)
 // "middle" = middle of 27 small variations as in settings-grid.mjs; "bad fills" = 0.18% cost instead of 0.10%; years = result per year of the
 // base run. Volatility filter on: 200 candles of the same timeframe.
 import { readFileSync } from 'node:fs';
@@ -33,6 +33,7 @@ function sim(list, cap, e, lag, cost) {
 }
 const mid = l => [...l].sort((a, b) => a - b)[l.length >> 1], vars = []; for (const e of [-0.002, 0, 0.002]) for (const lag of [-M5, 0, M5]) for (const c of [0.00095, 0.001, 0.00105]) vars.push([e, lag, c]);
 const sets = mode === '15' ? [10, 20, 48].flatMap(l => [2, 3, 4].flatMap(s => [2, 4].map(r => [l, s, r, 1]))) : mode === '30' ? [[20, 3, 4, 1], [20, 3, 2, 1], [10, 3, 2, 1], [20, 2, 4, 1], [10, 2, 4, 1], [20, 3, 2, 0], [20, 2, 2, 1], [10, 2, 2, 1]]
+  : mode === 'bot2' ? [[20, 3, 4], [20, 3, 3.5], [20, 3, 3], [20, 3, 2.5], [20, 3, 2], [20, 2.75, 4], [20, 2.5, 4], [20, 2.5, 3], [20, 3.5, 3], [20, 3, 3, 0], [20, 3, 4, 0]].map(x => x.length > 3 ? x : [...x, 1])
   : [[8, 2, 4], [12, 2, 4], [15, 2, 4], [10, 1.75, 4], [10, 2.25, 4], [10, 2.5, 4], [10, 2, 3], [10, 2, 3.5], [10, 2, 4.5], [10, 2, 5]].map(x => [...x, 1]);
 console.log('| candles, stop, target, filter | cap | trades a week | middle (low to high) | drop | bad fills | per year $ |\n|---|---|---|---|---|---|---|');
 for (const [l, s, r, v] of sets) { const sig = signals(l, s, r, v); for (const cap of mode === '15' ? [0.25, 0.5, 1] : [0.5, 1]) { const z = vars.map(x => sim(sig, cap, ...x)), p = z.map(x => x.pct), b = sim(sig, cap, 0, 0, 0.001), f = sim(sig, cap, 0, 0, 0.0018);

@@ -7,6 +7,7 @@
        "slPct": 1.2, "tpPct": 3            percent from the mark price
        "riskPct": 0.5 | "marginUsd": 20 | "sizeUsd": 100 | "quantity": 0.002   (default: SIGNAL_RISK_PCT % risk)
        "maxRiskPct": 1                    with marginUsd: most % of the wallet lost at the stop (can only lower MAX_RISK_PCT)
+       "lossUsd": 200, "dayLosses": 3     the 24/7 bot on Binance Demo only: dollars lost at the stop, under the FIXED_LOSS limits below
        "leverage": 5, "market": "futures"|"spot", "id": "optional alert id for the log" }
    The secret can also come in the x-signal-secret header. It is separate from EXEC_TOKEN because TradingView
    stores the alert text. Same safety rails as /api/order (testnet default, symbol whitelist, notional cap,
@@ -44,6 +45,9 @@ function normSymbol(s) {
   if (v && !v.endsWith('USDT')) v += 'USDT';
   return v;
 }
+/* The app's "$200 a trade" setting, chosen by the owner for Binance Demo: a trade may lose up to 5% of the wallet (instead of MAX_RISK_PCT),
+   the day stops after dayLosses losing trades (instead of a percent) and the week at 20%. Never with real money: there the normal limits stay. */
+const FIXED_LOSS = { maxRiskPct: 5, weeklyLossPct: 20 };
 const numOrNull = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
 
 /* Turns a webhook body into an /api/order body. Returns { error } or { kind, body }. */
@@ -79,6 +83,7 @@ async function translate(sig, cfg, client) {
   if (numOrNull(sig.quantity) > 0) body.quantity = +sig.quantity;
   else if (numOrNull(sig.sizeUsd) > 0) body.quantity = +sig.sizeUsd / mark;
   else if (market === 'spot') return { error: 'Spot signals need quantity or sizeUsd.' };
+  else if (cfg.fixedLoss) body.sizing = { mode: 'riskUsd', usd: +sig.lossUsd };
   else if (numOrNull(sig.marginUsd) > 0) body.sizing = { mode: 'margin', usd: +sig.marginUsd, ...(numOrNull(sig.maxRiskPct) > 0 ? { maxRiskPct: +sig.maxRiskPct } : {}) };
   else if (sl != null) body.sizing = { mode: 'risk', pct: numOrNull(sig.riskPct) > 0 ? +sig.riskPct : cfg.signal.defaultRiskPct };
   else return { error: 'Give a size: riskPct (needs a stop), marginUsd, sizeUsd or quantity.' };
@@ -104,6 +109,8 @@ async function handler(req, res, deps = {}) {
     if (!(await redeem(ticket, sig, cfg, deps.fetch))) return send(res, 401, { error: 'Bot ticket is not valid any more.' });
     if (!cfg.hasKeys) return send(res, 503, { error: cfg.testnet ? 'No Binance Demo keys on the server yet (BINANCE_DEMO_API_KEY, BINANCE_DEMO_API_SECRET).' : 'No live Binance keys on the server.' });
     if (cfg.testnet && !cfg.signal.dryRunSet) cfg = Object.create(cfg, { signal: { value: { ...cfg.signal, dryRun: false } } });
+    if (cfg.testnet && numOrNull(sig.lossUsd) > 0 && sig.market !== 'spot') cfg = Object.create(cfg, { fixedLoss: { value: true }, maxRiskPct: { value: Math.max(cfg.maxRiskPct, FIXED_LOSS.maxRiskPct) },
+      risk: { value: { ...cfg.risk, dailyLosses: Math.max(1, Math.min(5, Math.round(numOrNull(sig.dayLosses) || 3))), weeklyLossPct: cfg.risk.weeklyLossPct > 0 ? Math.max(cfg.risk.weeklyLossPct, FIXED_LOSS.weeklyLossPct) : 0 } } });
   } else if (!same(sig.secret || req.headers['x-signal-secret'], cfg.signal.secret)) return send(res, 401, { error: 'Bad or missing signal secret.' });
   else if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN.' });
   const spot = sig.market === 'spot';

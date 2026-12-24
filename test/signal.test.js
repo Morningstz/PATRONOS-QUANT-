@@ -174,3 +174,18 @@ test('bot ticket: maxRiskPct lowers the loss at the stop on the real order, and 
   const one = await lossPct(1), two = await lossPct(2), none = await lossPct(undefined), five = await lossPct(5);
   assert.ok(one > 0.8 && one <= 1, String(one)); assert.ok(two > 1.8 && two <= 2, String(two)); assert.equal(none, two); assert.equal(five, two);
 });
+test('bot ticket: a fixed $ loss goes up to 5% of the wallet on Demo only; with real money the normal cap stays', async () => {
+  const sig = { symbol: 'BTC', action: 'buy', sl: 49000, tp: 54000, marginUsd: 40, leverage: 50, maxRiskPct: 2, lossUsd: 40, dayLosses: 3, marginType: 'CROSSED' }, qty = r => r.client.calls.find(c => c[0] === 'market')[3];
+  const r = await bot(sig, { env: DEMO }); assert.equal(r.code, 200, JSON.stringify(r.body)); assert.equal(qty(r), 0.04); // $40 at $1,000 from the stop = 4% of $1,000
+  assert.equal(qty(await bot({ ...sig, lossUsd: 200 }, { env: DEMO })), 0.05); // never more than 5%
+  const live = await bot(sig, { env: { ...LIVE, SIGNAL_DRY_RUN: 'false', MAX_NOTIONAL_USD: '1000000' } }); assert.equal(live.code, 200, JSON.stringify(live.body)); assert.equal(qty(live), 0.02);
+  const web = await run({ secret: 'sig', ...sig }, { env: { BINANCE_DEMO_API_KEY: 'k', BINANCE_DEMO_API_SECRET: 's', SIGNAL_DRY_RUN: 'false' } }); assert.equal(web.code, 200, JSON.stringify(web.body)); assert.equal(qty(web), 0.02); // only the bot's ticket can ask for it
+});
+test('bot ticket: with a fixed $ loss the day stops at 3 losing trades and the week at 20%', async () => {
+  const sig = { symbol: 'BTC', action: 'buy', sl: 49000, tp: 54000, marginUsd: 40, leverage: 50, lossUsd: 40, dayLosses: 3, marginType: 'CROSSED' }, now = Date.now();
+  const go = (n, each, s = sig) => { const client = mockClient(); client.income = async () => Array.from({ length: n }, (_, i) => ({ symbol: 'BTCUSDT', incomeType: 'REALIZED_PNL', asset: 'USDT', income: String(-each), time: now, tradeId: String(i) })).map((x, i) => ({ ...x, symbol: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'][i] })); return bot(s, { env: DEMO, client }); };
+  assert.equal((await go(2, 40)).code, 200); // 7% down in a day, but only two losses
+  const three = await go(3, 40); assert.equal(three.code, 423); assert.equal(three.body.risk, 'daily'); assert.equal(orders(three), 0);
+  const week = await go(2, 150); assert.equal(week.code, 423); assert.equal(week.body.risk, 'weekly');
+  assert.equal((await go(2, 40, { ...sig, lossUsd: undefined })).body.risk, 'daily'); // every other setting keeps the 3% stop
+});

@@ -72,9 +72,9 @@ async function phones(db: any, user: string, ev: any, ex: any) {
   return out;
 }
 /* One bot event -> the matching /api/signal call. */
-function signalFor(ev: any, sym: string, lev: number, marginType: string, maxRiskPct: number) {
+function signalFor(ev: any, sym: string, lev: number, marginType: string, maxRiskPct: number, spec: any = null) {
   if (ev.k === 'fill') { const dist = Math.abs(ev.px - ev.sl) / ev.px; if (!(dist > 0)) return null;
-    return { symbol: sym, action: ev.dir > 0 ? 'buy' : 'sell', sl: ev.sl, tp: ev.tp ?? undefined, marginUsd: +(ev.riskUsd / dist / lev).toFixed(4), leverage: lev, marginType, maxRiskPct, id: `bot-${sym}-${ev.t}` }; }
+    return { symbol: sym, action: ev.dir > 0 ? 'buy' : 'sell', sl: ev.sl, tp: ev.tp ?? undefined, marginUsd: +(ev.riskUsd / dist / lev).toFixed(4), leverage: lev, marginType, maxRiskPct, ...(spec?.size.usd ? { lossUsd: spec.size.usd, dayLosses: spec.limits.losses } : {}), id: `bot-${sym}-${ev.t}` }; }
   if (ev.k === 'partial') return { symbol: sym, action: 'reduce', pct: ev.pct, id: `bot-${sym}-${ev.t}-tp1` };
   if (ev.k === 'stop') return { symbol: sym, action: 'move_stop', sl: ev.sl, id: `bot-${sym}-${ev.t}-sl` };
   if (ev.k === 'close') return { symbol: sym, action: 'close', id: `bot-${sym}-${ev.t}-close` };
@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
         const fresh = evs.filter((e: any) => e.t > Date.now() - 15 * 6e4);
         for (const e of fresh) {
           await telegram(cfg.telegram_chat, eventText(e, isGold ? goldRule(spec!.gold.mode) : spec, mode));
-          const ex: any = {}, b = toEx ? signalFor(e, s, lev, marginType, isGold || !spec ? 2 : spec.size.maxPct) : null;
+          const ex: any = {}, b = toEx ? signalFor(e, s, lev, marginType, isGold || !spec ? 2 : spec.size.maxPct, isGold ? null : spec) : null;
           if (b) { // longs also go to spot (buy only); the two orders do not wait for each other
             const { marginUsd, leverage: _l, marginType: _m, ...sp } = b as any; if (marginUsd) sp.sizeUsd = +Math.min(marginUsd * lev, spec?.spotUsd ?? 500).toFixed(2);
             [ex.fut, ex.spot] = await Promise.all([toBinance(db, cfg.user_id, b), toSpot && !isGold && e.dir > 0 ? toBinance(db, cfg.user_id, { ...sp, market: 'spot', id: b.id + '-spot' }) : '']);
