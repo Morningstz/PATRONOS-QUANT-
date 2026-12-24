@@ -7046,7 +7046,7 @@ function briefDue(ev, lastDay, now) {
 }
 
 /* The assistant's own voice: a synthetic British male voice made on the phone (public/vendor/voice-1, free, no key), shaped with Web Audio into
-   a calm butler ("jarvis") or a deep machine ("ultron"). It is not a copy of an actor. Without it the phone's own voice reads. */
+   a calm butler. It is not a copy of an actor. Without it the phone's own voice reads. */
 var AIV = { w: null, n: 0, wait: {}, ctx: null, src: [], onload: null };
 var LETTERS = /\b(?!(?:AND|FOR|THE|NEW|ALL|NOT|NATO|OPEC|SOLANA|LONG|SHORT)\b)[A-Z]{2,5}\b/g, SAY = { BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana', XAU: 'gold', USD: 'U S', JPY: 'Japan', EUR: 'Euro zone', GBP: 'U K', CNY: 'China', CAD: 'Canada', AUD: 'Australia', CHF: 'Swiss', NZD: 'New Zealand' };
 var UNIT = { k: 'thousand', m: 'million', b: 'billion', t: 'trillion' };
@@ -7066,22 +7066,14 @@ function aiWorker() {
 }
 function aiSynth(text, slow) { return new Promise(function (ok, no) { var w = aiWorker(), id = ++AIV.n; AIV.wait[id] = [ok, no]; w.postMessage({ id: id, text: text, slow: slow }); }); }
 /* pace: speech length in the model. rate: playback speed, below 1 also lowers the pitch and makes the speaker sound bigger. */
-var STYLE = { jarvis: { slow: 1.12, rate: 0.97, room: 0.35, wet: 0.09 }, ultron: { slow: 0.98, rate: 0.8, room: 1.1, wet: 0.14 } };
+var STYLE = { jarvis: { slow: 1.12, rate: 0.97, room: 0.35, wet: 0.09 } };
 function roomOf(ctx, sec) { var n = Math.round(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate); for (var c = 0; c < 2; c++) { var d = b.getChannelData(c); for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); } return b; }
 function aiChain(ctx, style) {
   var S = STYLE[style], node = function (k, o) { var x = ctx['create' + k](); Object.keys(o || {}).forEach(function (p) { if (x[p] && x[p].setValueAtTime) x[p].value = o[p]; else x[p] = o[p]; }); return x; };
-  var inp = node('Gain'), mix = node('Gain'), out = node('DynamicsCompressor', { threshold: -16, ratio: 4, attack: 0.004, release: 0.15 }), vol = node('Gain', { gain: style === 'ultron' ? 0.8 : 1.1 });
+  var inp = node('Gain'), mix = node('Gain'), out = node('DynamicsCompressor', { threshold: -16, ratio: 4, attack: 0.004, release: 0.15 }), vol = node('Gain', { gain: 1.1 });
   var link = function () { for (var i = 1; i < arguments.length; i++) arguments[i - 1].connect(arguments[i]); };
-  if (style === 'ultron') {
-    var curve = new Float32Array(1024); for (var i = 0; i < 1024; i++) curve[i] = Math.tanh((i / 511.5 - 1) * 1.7) / Math.tanh(1.7);
-    var low = node('BiquadFilter', { type: 'lowshelf', frequency: 160, gain: 5 }), pres = node('BiquadFilter', { type: 'peaking', frequency: 2600, Q: 0.8, gain: 5 });
-    link(inp, low, pres, node('WaveShaper', { curve: curve, oversample: '2x' }), mix);
-    var comb = ctx.createDelay(0.1), fb = node('Gain', { gain: 0.42 }), cg = node('Gain', { gain: 0.3 }); comb.delayTime.value = 0.0072; link(pres, comb, fb, comb); link(comb, cg, mix); // metal body
-    var ring = node('Gain', { gain: 0 }), osc = node('Oscillator', { frequency: 47 }), rg = node('Gain', { gain: 0.16 }); osc.connect(ring.gain); osc.start(); link(pres, ring, rg, mix); // machine growl
-  } else {
-    var hp = node('BiquadFilter', { type: 'highpass', frequency: 75 }), warm = node('BiquadFilter', { type: 'lowshelf', frequency: 190, gain: 2.5 }), air = node('BiquadFilter', { type: 'peaking', frequency: 3200, Q: 0.7, gain: 3.5 });
-    link(inp, hp, warm, air, mix); var dbl = ctx.createDelay(0.1), dg = node('Gain', { gain: 0.2 }); dbl.delayTime.value = 0.013; link(air, dbl, dg, mix); // speaking through the house
-  }
+  var hp = node('BiquadFilter', { type: 'highpass', frequency: 75 }), warm = node('BiquadFilter', { type: 'lowshelf', frequency: 190, gain: 2.5 }), air = node('BiquadFilter', { type: 'peaking', frequency: 3200, Q: 0.7, gain: 3.5 });
+  link(inp, hp, warm, air, mix); var dbl = ctx.createDelay(0.1), dg = node('Gain', { gain: 0.2 }); dbl.delayTime.value = 0.013; link(air, dbl, dg, mix); // speaking through the house
   var rev = node('Convolver', { buffer: roomOf(ctx, S.room) }), wet = node('Gain', { gain: S.wet * 4 }); link(mix, out, vol, ctx.destination); link(mix, rev, wet, out); return inp;
 }
 function aiStop() { AIV.src.forEach(function (s) { try { s.stop(); } catch (e) { /* already ended */ } }); AIV.src = []; }
@@ -7107,11 +7099,11 @@ var lang = function () { return T('id', 'en'); }, acc = function () { return (wi
 var ST = { tickers: null, trades: null, states: null, open: null, sim: false, uid: '', tried: false, all: false, talking: false, html: '' }, seen = null, card = null;
 var synth = window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
 var VK = 'patronos.brief.style', AIOK = !!(window.Worker && window.WebAssembly && (window.AudioContext || window.webkitAudioContext)) && /^https?:$/.test(location.protocol) && !/claude|anthropic/.test(location.hostname);
-var style = function () { var v = ''; try { v = localStorage.getItem(VK); } catch (e) { /* default */ } return !AIOK ? 'phone' : v === 'ultron' || v === 'phone' && synth ? v : 'jarvis'; }, canTalk = AIOK || !!synth;
+var style = function () { var v = ''; try { v = localStorage.getItem(VK); } catch (e) { /* default */ } return !AIOK ? 'phone' : v === 'phone' && synth ? v : 'jarvis'; }, canTalk = AIOK || !!synth;
 var got = function (v) { try { if (v) localStorage.setItem('patronos.voice.got', '1'); return localStorage.getItem('patronos.voice.got') === '1'; } catch (e) { return false; } };
 var voiceOn = function () { try { return localStorage.getItem(LS) !== '0'; } catch (e) { return true; } };
 
-/* ---------- voice: the assistant's own (voice.js), else the phone's, British male where it has one ---------- */
+/* ---------- voice: JARVIS (voice.js), or FRIDAY = the phone's own voice, British male where it has one ---------- */
 function voiceFor(l) {
   var vs = synth.getVoices(), own = vs.filter(function (v) { return v.lang.replace('_', '-').toLowerCase().indexOf(l === 'id' ? 'id' : 'en') === 0; });
   if (l === 'id') return own[0] || null;
@@ -7125,7 +7117,7 @@ function speak(make, auto) {
   if (synth) synth.cancel(); var my = ++turn, alive = function () { return my === turn; }, done = function () { if (alive()) { ST.talking = ST.wait = false; paint(); } };
   ST.talking = ST.wait = true; ST.load = 0; paint(); AIV.onload = function (p) { var v = Math.floor(p * 100); if (v !== ST.load) { ST.load = v; if (alive()) paint(); } };
   aiSpeak(make('en').map(function (p) { return p.text; }), st, alive, function () { got(true); ST.wait = false; paint(); }).then(done, function (e) {
-    console.warn('voice', e); if (!alive()) return; ST.wait = false; if (!auto && window.__ltData && window.__ltData.toast) window.__ltData.toast(T('Suara ini belum bisa dimuat. Sekarang memakai suara HP.', 'This voice could not be loaded. Using the phone\'s voice for now.')); if (synth) phoneSpeak(make(lang())); else done(); });
+    console.warn('voice', e); if (!alive()) return; ST.wait = false; if (!auto && window.__ltData && window.__ltData.toast) window.__ltData.toast(T('Suara ini belum bisa dimuat. Sekarang memakai FRIDAY.', 'This voice could not be loaded. Using FRIDAY for now.')); if (synth) phoneSpeak(make(lang())); else done(); });
 }
 function phoneSpeak(parts) {
   if (!synth) return; synth.cancel(); var my = ++turn; ST.talking = true; paint();
@@ -7180,7 +7172,7 @@ function paint() {
   if (!card) return; var b = brief(), x = window.__ltData && window.__ltData.ext ? window.__ltData.ext() : {}, l = lang(), list = ST.all ? b.news : b.news.slice(0, 3), bot = botLine(b, l);
   var h = '<div class="bf-top"><button type="button" class="bf-orb" data-bf="say" aria-label="' + (ST.talking ? T('Berhenti bicara', 'Stop speaking') : T('Dengarkan briefing', 'Listen to the briefing')) + '"' + (canTalk ? '' : ' disabled') + '><svg viewBox="0 0 72 72" aria-hidden="true"><circle class="o1" cx="36" cy="36" r="32"/><circle class="o2" cx="36" cy="36" r="25"/><circle class="o3" cx="36" cy="36" r="17"/><g class="o4"><path d="M27 32v8M33 27v18M39 30v12M45 33v6"/></g></svg></button>' +
     '<div><h2 id="bfT">' + greeting(b.now, TZ) + '.</h2><p>' + esc(lead(b)) + '</p></div></div>' +
-    '<div class="bf-act">' + (canTalk ? '<button type="button" class="pri" data-bf="say">' + (ST.wait ? (ST.load > 0 && ST.load < 100 && !got() ? T('Mengunduh suara ', 'Loading voice ') + ST.load + '%' : T('Menyiapkan…', 'One moment…')) : ST.talking ? T('Berhenti', 'Stop') : T('Dengarkan briefing', 'Listen')) + '</button><label><input type="checkbox" role="switch" data-bf="voice"' + (voiceOn() ? ' checked' : '') + '><span>' + T('Umumkan trade', 'Announce trades') + '</span></label>' + (AIOK ? '<fieldset class="bf-style"><legend>' + T('Suara', 'Voice') + '</legend>' + [['jarvis', 'JARVIS'], ['ultron', 'Ultron']].concat(synth ? [['phone', T('Suara HP', 'Phone')]] : []).map(function (v) { return '<label><input type="radio" name="bfStyle" value="' + v[0] + '"' + (style() === v[0] ? ' checked' : '') + '><span>' + v[1] + '</span></label>'; }).join('') + '</fieldset>' + (style() !== 'phone' && !got() ? '<p>' + T('Pertama kali mengunduh sekitar 25 MB, setelah itu tersimpan di HP. Berbicara dalam bahasa Inggris.', 'Downloads about 25 MB the first time, then stays on the phone.') + '</p>' : '') : '') : '<p>' + T('Browser ini tidak punya suara.', 'This browser has no voice.') + '</p>') + '</div>' +
+    '<div class="bf-act">' + (canTalk ? '<button type="button" class="pri" data-bf="say">' + (ST.wait ? (ST.load > 0 && ST.load < 100 && !got() ? T('Mengunduh suara ', 'Loading voice ') + ST.load + '%' : T('Menyiapkan…', 'One moment…')) : ST.talking ? T('Berhenti', 'Stop') : T('Dengarkan briefing', 'Listen')) + '</button><label><input type="checkbox" role="switch" data-bf="voice"' + (voiceOn() ? ' checked' : '') + '><span>' + T('Umumkan trade', 'Announce trades') + '</span></label>' + (AIOK ? (!synth ? '' : '<fieldset class="bf-style"><legend>' + T('Suara', 'Voice') + '</legend>' + [['jarvis', 'JARVIS'], ['phone', 'FRIDAY']].map(function (v) { return '<label><input type="radio" name="bfStyle" value="' + v[0] + '"' + (style() === v[0] ? ' checked' : '') + '><span>' + v[1] + '</span></label>'; }).join('') + '</fieldset>') + (style() !== 'phone' && !got() ? '<p>' + T('Pertama kali mengunduh sekitar 25 MB, setelah itu tersimpan di HP. Berbicara dalam bahasa Inggris.', 'Downloads about 25 MB the first time, then stays on the phone.') + '</p>' : '') : '') : '<p>' + T('Browser ini tidak punya suara.', 'This browser has no voice.') + '</p>') + '</div>' +
     '<h3>' + T('Berita hari ini', "Today's news") + '</h3>' + (list.length ? '<ul class="bf-news">' + list.map(function (n) { return '<li><a href="' + esc(n.u) + '" target="_blank" rel="noopener noreferrer">' + esc(n.t) + '</a><small>' + esc(n.s) + ', ' + ago(n.at) + '</small></li>'; }).join('') + '</ul>' + (b.news.length > 3 ? '<button type="button" class="bf-more" data-bf="all">' + (ST.all ? T('Lebih sedikit', 'Show less') : T('Berita lainnya', 'More news')) + '</button>' : '') :
       '<p class="bf-none">' + (x.news && x.news.length ? T('Belum ada berita baru dalam 24 jam.', 'No fresh headlines in the last 24 hours.') : ST.tried ? T('Berita belum bisa dimuat. Dicoba lagi otomatis.', 'The news could not be loaded. It retries by itself.') : T('Memuat berita…', 'Loading the news…')) + '</p>') +
     (b.events.length ? '<h3>' + T('Agenda ekonomi 24 jam ke depan', 'Economic events, next 24 hours') + '</h3><ul class="bf-ev">' + b.events.map(function (e) { return '<li><b>' + (e.i === 'Holiday' ? T('Libur', 'Holiday') : clock(e.at, TZ)) + '</b><span>' + esc(e.c + ' ' + e.t) + (e.f ? ' <small>' + T('perkiraan ', 'forecast ') + esc(e.f) + '</small>' : '') + '</span></li>'; }).join('') + '</ul>' : '') +
