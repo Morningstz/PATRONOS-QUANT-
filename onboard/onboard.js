@@ -232,10 +232,13 @@ function srvToResults(){ try{ if(!AC.trades.length) return; const have=new Set(R
     AC.trades.forEach(x=>{ const sid='srv:'+x.id; if(have.has(sid)) return; add++; REC.paper.push({t:Date.parse(x.closed_at)||Date.now(),acct:'paper',src:'live',sid,strat:x.symbol==='XAU'?'Patronos Gold (server 24/7)':/Tren$/.test(x.why||'')?'Patronos 4h trend (server 24/7)':'Patronos Day Trade (server 24/7)',sym:x.symbol,dir:+x.dir,entry:+x.entry,exit:+x.exit,pnl:+(+x.pnl).toFixed(4),R:+(+x.r).toFixed(4),why:x.why||'Server bot',openT:Date.parse(x.opened_at)||null}); });
     if(!add) return; REC.paper.sort((a,b)=>b.t-a.t); if(REC.paper.length>REC_MAX) REC.paper.length=REC_MAX; recSave(); if(q('#dlgRes')&&q('#dlgRes').open) resRender();
     toast(T(`${add} trade dari bot server 24/7 masuk ke Results.`,`${add} trade${add>1?'s':''} from the 24/7 server bot added to Results.`)); }catch(e){} }
-window.__obAcct={get:()=>AC,save:p=>botSave(p),trades:()=>tradesLoad(),reload:()=>botLoad()};
+window.__obAcct={get:()=>AC,save:p=>botSave(p),trades:()=>tradesLoad(),reload:()=>botLoad(),fresh:()=>botFresh()};
 /* Only the server bot's closed trades: lets the history pick up a new trade while the app stays open. */
 async function tradesLoad(){ if(!AC.sb||!AC.user) return; const {data}=await AC.sb.from('bot_trades').select('*').order('closed_at',{ascending:false}).limit(200); if(data){ AC.trades=data; srvToResults(); } }
-async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour,margin_usd:AC.bot.margin_usd==null?null:+AC.bot.margin_usd,leverage:+AC.bot.leverage||5}:{},patch,{updated_at:new Date().toISOString()});
+/* Read again right before a save: what is not changed here stays as it is now, also when it was changed on another device since. */
+async function botFresh(){ if(!AC.bot) return; const {data,error}=await AC.sb.from('bot_config').select('*').maybeSingle(); if(error) throw error; if(data) AC.bot=data; }
+async function botSave(patch){ await botFresh();
+  const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour,margin_usd:AC.bot.margin_usd==null?null:+AC.bot.margin_usd,leverage:+AC.bot.leverage||5}:{},patch,{updated_at:new Date().toISOString()});
   if(patch&&'any_hour' in patch&&!('strategy' in patch)&&AC.bot&&AC.bot.strategy) row.strategy=Object.assign({},AC.bot.strategy,{hours:patch.any_hour?(AC.bot.strategy.hours==='sessions'?'sessions':'any'):'ny'});
   // the database lets a user set user_id only when the row is first made, so an existing row is updated without it (an upsert is refused)
   const T0=AC.sb.from('bot_config'), {user_id,...upd}=row, {error}=AC.bot?await T0.update(upd).eq('user_id',user_id):await T0.insert(row); if(error) throw error; await botLoad(); }
@@ -360,7 +363,7 @@ function raPaint(){ const x=demo(); q('#pNav').classList.toggle('nav-demo',!!x);
 /* Bot setup (Patronos Day Trade Strategy), laid out like Binance's order settings: position size as a % of your
    capital, leverage, margin mode and daily limits, with a worked example in dollars and % of capital. */
 (function botSetup(){ const q=s=>document.querySelector(s), qa=s=>[...document.querySelectorAll(s)];
-const T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=window.__obAcct||{get:()=>({}),save:async()=>{}}, AC=new Proxy({},{get:(o,k)=>(OBA.get()||{})[k]}), botSave=p=>OBA.save(p);
+const T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=window.__obAcct||{get:()=>({}),save:async()=>{}}, AC=new Proxy({},{get:(o,k)=>(OBA.get()||{})[k]}), botSave=p=>OBA.save(p), botFresh=async()=>{ if(OBA.fresh) await OBA.fresh(); };
 let MAXR=2; // no trade loses more than this at its stop: the server bot's own cap when there is one, else the server's MAX_RISK_PCT default
 const srvB=()=>window.__srvBot?window.__srvBot():null, dayTrade=()=>{ const B=srvB(); return !B||B.daytrade; };
 const d=document.createElement('dialog'); d.id='dlgBot'; d.className='wide'; document.body.appendChild(d);
@@ -467,7 +470,7 @@ async function save(){ S.bSize=F.size; S.maxPos=Math.round(F.maxPos); S.daily=F.
   saveS(); try{ exFutRender(); }catch(e){} ['#pcRisk','#pcLoss','#pcTrades'].forEach((id,i)=>{ const e=q(id); if(e) e.value=[S.pcRiskUsd,S.pcMaxLoss,S.pcMaxTrades][i]; });
   log(`Bot settings: ${F.size==='musd'?usd(F.musd)+' margin ('+usd(F.musd*F.lev,0)+' position)':F.size==='risk'?F.risk+'% risk':F.size==='margin'?F.mpct+'% margin':usd(F.usd)+' risk'} per trade · ${F.lev}× ${F.margin==='ISOLATED'?'isolated':'cross'} · stop after ${S.pcMaxLoss} losses or ${S.pcMaxTrades} trades · ${S.nyOnly!==false?'New York open only':'any hour'}.`);
   if(!(AC.user&&AC.bot)) toast(T('Setelan bot disimpan.','Bot settings saved.'));
-  else { try{ const h=hoursPatch(), st=h.strategy||AC.bot.strategy; if(st) h.strategy={...st,...(F.lim0!==F.loss+'/'+F.trades||F.open!==F.open0?{limits:{...st.limits,losses:Math.round(F.loss),trades:Math.round(F.trades),...(F.open!==F.open0?{maxOpen:F.open}:{})}}:{}),fut:{follow:!!F.follow&&onBx(),margin:F.margin}};
+  else { try{ await botFresh(); const h=hoursPatch(), st=h.strategy||AC.bot.strategy; if(st) h.strategy={...st,...(F.lim0!==F.loss+'/'+F.trades||F.open!==F.open0?{limits:{...st.limits,losses:Math.round(F.loss),trades:Math.round(F.trades),...(F.open!==F.open0?{maxOpen:F.open}:{})}}:{}),fut:{follow:!!F.follow&&onBx(),margin:F.margin}};
     await botSave(Object.assign(h,{leverage:Math.max(1,Math.min(125,Math.round(S.lev)||5)),margin_usd:F.size==='musd'&&F.musd>0?F.musd:null},F.size==='risk'?{risk_pct:Math.min(2,F.risk)}:{})); toast(T('Setelan bot disimpan, termasuk bot server.','Bot settings saved, server bot included.')); }
     catch(e){ toast(T('Tersimpan di HP, tapi BELUM sampai ke bot server: ','Saved on this phone, but NOT on the server bot: ')+String(e&&e.message||e)); } } }
 // entry points: the Risk button, the Day Trade rules line, and the onboarding tour's Help
@@ -510,7 +513,9 @@ function sessWire(p){ p.addEventListener('change',e=>{ const el=e.target;
       c.on=p.querySelector('[data-cust=on]').checked; c.from=v(p.querySelector('[data-cust=from]').value); c.to=v(p.querySelector('[data-cust=to]').value); S.hCustom=c; }
     else return;
     saveS(); nyPaint(); hoursSync(); }); }
-let _hsT=0; function hoursSync(){ clearTimeout(_hsT); _hsT=setTimeout(()=>{ if(AC.user&&AC.bot) botSave(hoursPatch()).then(srvPaint).catch(()=>{}); },600); }
+let _hsT=0; function hoursSync(){ clearTimeout(_hsT); _hsT=setTimeout(hoursSave,600); }
+/* Only when the hours really differ: the app also sets its own switch to the server's hours when it loads. */
+async function hoursSave(){ if(!AC.user||!AC.bot) return; try{ await botFresh(); const h=hoursPatch(), b=AC.bot; if(b.strategy?JSON.stringify(h.strategy)===JSON.stringify(b.strategy):h.any_hour===!!b.any_hour) return; await botSave(h); srvPaint(); }catch(e){} }
 function nyOpts(){ const w=nyLocal(570)+'–'+nyLocal(690);
   return `<button type="button" data-ny="ny"><b>${T('NY open saja','NY open only')}</b><small>${dayTrade()?T(`Scan hanya ${w} (aturan asli strategi). Lebih sedikit trade.`,`Scans only ${w} your time (the strategy's own rule). Fewer trades.`):T(`Senin sampai Jumat, ${w}. Sekitar 4 trade per minggu.`,`Monday to Friday, ${w} your time. About 4 trades a week.`)}</small></button>`+
     `<button type="button" data-ny="24"><b>${T('Scan 24 jam','Scan 24 hours')}</b><small>${dayTrade()?T('Strategi yang sama, cari setup kapan saja. Lebih banyak trade, belum terbukti live.','Same strategy, looks for setups at any hour. More trades, not proven live.'):T('Setiap hari, kapan saja. Sekitar 9 trade per minggu.','Every day, at any hour. About 9 trades a week.')}</small></button>`+
@@ -539,7 +544,7 @@ function nyToggle(){ nySet(S.nyOnly===false); }
     if(sw) sw.addEventListener('change',nyPaint); }
   const ms=q('#modeSeg'), row=ms&&ms.closest('.subopts'); if(row) row.style.display='none';
   nyPaint(); }
-{ const os=q('#optSession'); if(os) os.addEventListener('change',()=>{ if(AC.user&&AC.bot) botSave(hoursPatch()).then(srvPaint).catch(()=>{}); }); }
+{ const os=q('#optSession'); if(os) os.addEventListener('change',hoursSave); }
 /* 24/7 server bot: one big ON/OFF switch in the Strategy panel that shows the server's real state (not this phone's copy),
    plus what it scans and when it last checked. The bot in the app stops when the phone locks; this one does not. */
 function srvPaint(){ const box=q('#srvBox'); if(!box) return; const b=AC.bot, on=!!(b&&b.enabled), e=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

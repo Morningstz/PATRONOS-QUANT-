@@ -13,8 +13,8 @@ const d=document.createElement('dialog'); d.id='dlgSB'; d.className='wide'; d.se
 // entry points: top bar + Day Trade rulebook header
 // With a server bot the builder always starts from what that bot runs: the copy on this device can be older, and saving it would
 // quietly put the bot back on another rule.
-let FROM=false; const onServer=()=>{ const A=ACX(), b=A.user&&A.bot; if(!b||!b.strategy) return null; const s=SB.normSpec(b.strategy), c=['BTC','ETH','SOL','XRP'].filter(k=>(b.symbols||[]).includes(k)); return SB.normSpec({...s,coins:c.length?c:s.coins}); };
-const start=()=>{ const s=onServer(); FROM=!!s; SP=s||load(); const b=ACX().bot||{}; BX=!!b.binance; WK=b.weekly_report!==false; MX=ACX().bot?rowM(b):{lev:125,margin:100,on:true}; LAST=null; render(); };
+let FROM=false, AT=null; const onServer=()=>{ const A=ACX(), b=A.user&&A.bot; if(!b||!b.strategy) return null; const s=SB.normSpec(b.strategy), c=['BTC','ETH','SOL','XRP'].filter(k=>(b.symbols||[]).includes(k)); return SB.normSpec({...s,coins:c.length?c:s.coins}); };
+const start=()=>{ const s=onServer(); FROM=!!s; AT=(ACX().bot||{}).updated_at||null; SP=s||load(); const b=ACX().bot||{}; BX=!!b.binance; WK=b.weekly_report!==false; MX=ACX().bot?rowM(b):{lev:125,margin:100,on:true}; LAST=null; render(); };
 const open=()=>{ OPEN={}; start(); d.showModal(); d.scrollTop=0; };
 addEventListener('patronos:bot',()=>{ if(d.open&&!FROM&&onServer()) start(); });
 // after the rest of the desk script (onboarding adds the Account button), whatever the injection order
@@ -225,6 +225,9 @@ const msg=(t,bad)=>{ const m=q('#sbMsg'); if(m){ m.textContent=t; m.classList.to
 /* Bot 1 and Bot 2 are chosen in one place only: the Strategy settings panel of the Pro view. */
 function toPick(){ d.close(); const v=q('.ltseg [data-v="pro"]'); if(document.body.classList.contains('lite')&&v) v.click(); setTimeout(()=>{ const x=q('[data-botpick]'); if(!x) return; const s=x.closest('section'); s.classList.remove('min'); s.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}); const b=x.querySelector('button'); if(b) b.focus({preventScroll:true}); },250); }
 
+/* The saved strategy has a setting this page does not know: the page is older than the bot, and saving would drop that setting. */
+const unknown=o=>{ const n=SB.normSpec(o), obj=v=>v&&typeof v==='object'&&!Array.isArray(v); return Object.keys(o).some(k=>!(k in n)||(obj(o[k])&&obj(n[k])&&Object.keys(o[k]).some(x=>!(x in n[k])))); };
+
 /* a test on screen no longer belongs to changed settings */
 function stale(){ if(!LAST) return; LAST=null; const x=q('#sbRes'); if(x) x.innerHTML=`<p class="cap">${T('Pengaturan berubah. Uji lagi untuk melihat hasilnya.','The settings changed. Test again to see the result.')}</p>`; }
 function wire(){ const v0=id=>(q('#'+id)||{}).value;
@@ -247,9 +250,11 @@ function wire(){ const v0=id=>(q('#'+id)||{}).value;
   q('#sbUndo').onclick=()=>{ start(); msg(T('Perubahan dibatalkan.','Changes undone.')); };
   const sl=q('#sbSaveL'); if(sl) sl.onclick=()=>{ SP=read(); save(SP); msg(T('Tersimpan di perangkat ini.','Saved on this device.')); };
   const sb=q('#sbSaveB'); if(sb) sb.onclick=async()=>{ SP=read(); sb.disabled=true; let done='';
-    try{ const A=ACX(), now=FROM?null:await A.sb.from('bot_config').select('strategy').maybeSingle(); // opened before the server bot was read: never save over a strategy that was not shown
-      if(now&&now.error) throw new Error(now.error.message); if(now&&now.data&&now.data.strategy){ await OBA().reload(); start(); msg(T('Ini strategi yang sedang dipakai bot. Ubah lalu simpan lagi.','This is the strategy the bot runs now. Change it, then save again.')); return; }
-      const code=(A.bot&&A.bot.telegram_code)||rndCode(); await OBA().save({strategy:SP,symbols:SP.coins,any_hour:SP.hours!=='ny',telegram_code:code,weekly_report:WK,binance:BX,enabled:MX.on,leverage:MX.lev,...(MX.margin?{margin_usd:MX.margin}:{})}); save(SP); FROM=true;
+    try{ const A=ACX(), now=await A.sb.from('bot_config').select('strategy,updated_at').maybeSingle(), was=now.data&&now.data.strategy; // never save over a strategy that was not shown
+      if(now.error) throw new Error(now.error.message);
+      if(was&&unknown(was)){ sb.disabled=false; msg(T('Aplikasi ini versi lama. Tutup lalu buka lagi, baru ubah setelannya.','This app is an older version. Close it and open it again, then change the settings.'),1); return; }
+      if(was&&(!FROM||(now.data.updated_at||null)!==AT)){ await OBA().reload(); start(); msg(T('Setelan bot sudah berubah sejak menu ini dibuka. Ini setelan yang sedang dipakai bot. Ubah lalu simpan lagi.','The bot\'s settings changed since this menu was opened. These are the ones it uses now. Change them, then save again.'),1); return; }
+      const code=(A.bot&&A.bot.telegram_code)||rndCode(); await OBA().save({strategy:SP,symbols:SP.coins,any_hour:SP.hours!=='ny',telegram_code:code,weekly_report:WK,binance:BX,enabled:MX.on,leverage:MX.lev,...(MX.margin?{margin_usd:MX.margin}:{})}); save(SP); FROM=true; AT=(ACX().bot||{}).updated_at||null;
       done=ACX().bot&&!ACX().bot.enabled?T('Tersimpan, tapi bot sedang mati. Nyalakan di Pengaturan, bagian Bot 24 jam.','Saved, but the bot is off. Switch it on in Settings, under 24-hour bot.'):T('Tersimpan. Berlaku mulai cek bot berikutnya, paling lama 5 menit. Posisi yang terbuka tetap berjalan dengan SL dan TP-nya.','Saved. Used from the bot\'s next check, within 5 minutes. Open positions keep their SL and TP.');
       render(); msg(done); }
     catch(e){ msg(T('Belum tersimpan: ','Not saved: ')+String(e&&e.message||e),1); sb.disabled=false; } };
