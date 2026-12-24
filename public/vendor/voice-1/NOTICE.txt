@@ -1,0 +1,4 @@
+Spoken assistant voice, generated on the device. It is a synthetic voice, not a copy of any actor.
+voice.onnx     Piper en_GB-vctk-medium, weights stored as 8-bit (research/voice/quantize.py). Trained on the VCTK corpus, University of Edinburgh, CC BY 4.0 (datashare.ed.ac.uk/handle/10283/3443), starting from Piper's en_US lessac voice.
+ort.*          onnxruntime-web, MIT, Microsoft.
+phonemizer.js  phonemizer 1.2.1, Apache-2.0; contains eSpeak NG, GPL-3.0-or-later (github.com/espeak-ng/espeak-ng).
