@@ -176,9 +176,10 @@ test('bot ticket: maxRiskPct lowers the loss at the stop on the real order, and 
 });
 test('bot ticket: the owner\'s own risk settings size the order on Demo only, up to 20% of the wallet', async () => {
   const sig = (rules, x = {}) => ({ symbol: 'BTC', action: 'buy', sl: 49000, tp: 54000, marginUsd: 40, leverage: 50, marginType: 'CROSSED', maxRiskPct: 2, rules, ...x }), qty = r => r.client.calls.find(c => c[0] === 'market')[3];
-  const demo = async rules => { const r = await bot(sig(rules), { env: DEMO }); assert.equal(r.code, 200, JSON.stringify(r.body)); return qty(r); };
+  const demo = async (rules, marginUsd = 40) => { const r = await bot(sig(rules, { marginUsd }), { env: DEMO }); assert.equal(r.code, 200, JSON.stringify(r.body)); return qty(r); };
   assert.equal(await demo({ lossUsd: 40 }), 0.04); assert.equal(await demo({ lossPct: 5 }), 0.05); // $1,000 wallet, stop $1,000 away
-  assert.equal(await demo({ lossUsd: 900 }), 0.2); assert.equal(await demo({ lossPct: 80 }), 0.2); assert.equal(await demo({ dayPct: 0 }), 0.02); assert.equal(await demo('x'), 0.02);
+  assert.equal(await demo({ lossUsd: 900 }, 400), 0.2); assert.equal(await demo({ lossPct: 80 }, 400), 0.2); assert.equal(await demo({ dayPct: 0 }), 0.02); assert.equal(await demo('x'), 0.02);
+  assert.equal(await demo({ lossUsd: 900 }), 0.06); // the price came close to the stop: never more than 1.5 times the bot's own position ($2,000)
   const live = await bot(sig({ lossUsd: 40, dayPct: 0 }), { env: { ...LIVE, SIGNAL_DRY_RUN: 'false', MAX_NOTIONAL_USD: '1000000' } }); assert.equal(live.code, 200, JSON.stringify(live.body)); assert.equal(qty(live), 0.02);
   const web = await run({ secret: 'sig', ...sig({ lossUsd: 40 }) }, { env: { BINANCE_DEMO_API_KEY: 'k', BINANCE_DEMO_API_SECRET: 's', SIGNAL_DRY_RUN: 'false' } }); assert.equal(web.code, 200, JSON.stringify(web.body)); assert.equal(qty(web), 0.02); // only the bot's ticket can ask for it
 });

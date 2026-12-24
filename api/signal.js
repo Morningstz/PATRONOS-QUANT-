@@ -49,10 +49,12 @@ function normSymbol(s) {
 /* The owner's own risk settings from the app menu, for Binance Demo only: the loss at the stop in dollars or percent, and the daily and weekly
    loss stops (0 = none). These bounds stay whatever the menu asks. With real money nothing of this applies: the server's normal limits do. */
 const FREE = { maxRiskPct: 20, maxNotional: 100000 };
-function freeRules(cfg, rules) {
+/* The stop costs exactly the asked amount from the price now, so an order that comes when the price is almost at its stop would become huge and lose
+   mostly fees. planned = the bot's own position in dollars at its entry price: the order is never more than 1.5 times that. */
+function freeRules(cfg, rules, planned = 0) {
   const n = (v, lo, hi) => (numOrNull(v) == null ? null : Math.max(lo, Math.min(hi, +v))), usd = n(rules.lossUsd, 1, 1e6), pct = usd ? null : n(rules.lossPct, 0.1, FREE.maxRiskPct), day = n(rules.dayPct, 0, 90), week = n(rules.weekPct, 0, 90), lost = n(rules.dayLosses, 1, 19);
   const sizing = usd ? { mode: 'riskUsd', usd } : pct ? { mode: 'risk', pct } : null, set = { risk: { value: { ...cfg.risk, ...(day == null ? {} : { dailyLossPct: day }), ...(week == null ? {} : { weeklyLossPct: week }), ...(lost == null ? {} : { dailyLosses: Math.round(lost) }) } } };
-  if (sizing) Object.assign(set, { ownSizing: { value: sizing }, maxRiskPct: { value: FREE.maxRiskPct }, maxNotional: { value: Math.max(cfg.maxNotional, FREE.maxNotional) } });
+  if (sizing) Object.assign(set, { ownSizing: { value: sizing }, maxRiskPct: { value: FREE.maxRiskPct }, maxNotional: { value: Math.min(Math.max(cfg.maxNotional, FREE.maxNotional), planned > 0 ? 1.5 * planned : Infinity) } });
   return Object.create(cfg, set);
 }
 const numOrNull = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
@@ -118,7 +120,7 @@ async function handler(req, res, deps = {}) {
     if (!cfg.hasKeys) return send(res, 503, { error: cfg.testnet ? 'No Binance Demo keys on the server yet (BINANCE_DEMO_API_KEY, BINANCE_DEMO_API_SECRET).' : 'No live Binance keys on the server.' });
     if (cfg.testnet && !cfg.signal.dryRunSet) cfg = Object.create(cfg, { signal: { value: { ...cfg.signal, dryRun: false } } });
     if (sig.goal && !cfg.testnet) return send(res, 403, { error: 'The one-month try runs on Binance Demo only.', testnet: false });
-    if (cfg.testnet && sig.rules && typeof sig.rules === 'object' && sig.market !== 'spot') cfg = freeRules(cfg, sig.rules);
+    if (cfg.testnet && sig.rules && typeof sig.rules === 'object' && sig.market !== 'spot') cfg = freeRules(cfg, sig.rules, sig.marginUsd * sig.leverage);
   } else if (!same(sig.secret || req.headers['x-signal-secret'], cfg.signal.secret)) return send(res, 401, { error: 'Bad or missing signal secret.' });
   else if (!cfg.configured) return send(res, 503, { error: 'Execution is not configured. Set BINANCE_API_KEY, BINANCE_API_SECRET and EXEC_TOKEN.' });
   const spot = sig.market === 'spot';
