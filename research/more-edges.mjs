@@ -38,6 +38,9 @@ const RULES = {
 
 const TREND = 'Trend 4h, 120 candles, trailing stop', NEARBY = Object.fromEntries([60, 90, 120, 150, 180, 240].flatMap(n => [2, 3, 4].map(k => [`${n} candles, trail ${k} ATR`, { m: 48, w: 260, sig: brk(n, 0), st: k, trail: k }])));
 
+// With workerData.size (dollars) every trade has that same position, and the results are dollars instead of times the risk: see fixed-margin.mjs.
+const FIXED = { ...Object.fromEntries([['24h', undefined], ['NY', NY]].flatMap(([h, at]) => [3, 4].flatMap(tp => [0, 1].map(run => [`${h} 1:${tp}${run ? ' half runs on' : ''}`, { m: 6, sig: brk(20), at, st: 3, tp, run }])))), 'trend, trailing stop': { m: 48, sig: brk(120, 0), st: 3, trail: 3 }, 'trend, 1:3': { m: 48, sig: brk(120, 0), st: 3, tp: 3 }, 'trend, trailing stop and 1:3': { m: 48, sig: brk(120, 0), st: 3, trail: 3, tp: 3 } };
+
 function charts(S, m) {
   const q = agg(S, m), z = flip(q), mk = c => { const x = indicators(c); x.e20 = ema(c.c, 20); x.e200 = ema(c.c, 200); const n = c.M; x.r3 = new Float64Array(n).fill(50); let u = 0, d = 0; for (let i = 1; i < n; i++) { const y = c.c[i] - c.c[i - 1]; u += (Math.max(y, 0) - u) / 3; d += (Math.max(-y, 0) - d) / 3; x.r3[i] = 100 - 100 / (1 + u / (d || 1e-12)); }
     const w = new Float64Array(n); x.sq = new Uint8Array(n); for (let i = 20; i < n; i++) { let a = 0, b = 0; for (let k = i - 19; k <= i; k++) a += c.c[k]; a /= 20; for (let k = i - 19; k <= i; k++) b += (c.c[k] - a) ** 2; w[i] = Math.sqrt(b / 20) / Math.abs(a); if (i >= 140) { let less = 0; for (let k = i - 120; k < i; k++) less += w[k] < w[i]; x.sq[i] = less < 24; } } return x; };
@@ -59,14 +62,14 @@ function play(S, side, r, fee = FEE, late = 0) {
         if (ran) { const p = x.pivL[b]; if (p === p && p < q.c[b]) { const s = (p - 0.1 * x.atr[b]) * d; sl = d > 0 ? Math.max(sl, s) : Math.min(sl, s); } }
         if (k + 1 >= end) { got += left * (c[k] - e) * d / R; done = true; break; } }
     }
-    if (!done) break; out.push(T0 + i * ms, T0 + k * ms, got - k0 - (d > 0 ? FUND * (k - i) * ms / 288e5 * e / R : 0)); free = k + 1;
+    if (!done) break; out.push(T0 + i * ms, T0 + k * ms, (got - k0 - (d > 0 ? FUND * (k - i) * ms / 288e5 * e / R : 0)) * (workerData?.size ? Math.min(workerData.size * R / e, workerData.cap || Infinity) : 1)); free = k + 1;
   }
   return Float64Array.from(out);
 }
 async function coin({ s, src }) {
   const S = series(s, src, 3e5), out = {}, ch = {}, { readFileSync } = await import('node:fs'), raw = JSON.parse(readFileSync(new URL(`./data/adv-${s}-${src}.json`, import.meta.url))), v = new Float64Array(S.N); for (const x of raw) v[Math.round((x[0] - S.T0) / S.ms)] = x[5];
   const V = {}; S.v30 = (m, i) => { if (!V[m]) { const a = V[m] = new Float64Array(Math.floor(S.N / m)); for (let b = 0; b < a.length; b++) for (let k = b * m; k < (b + 1) * m; k++) a[b] += v[k]; } const a = V[m]; let t = 0; for (let k = i - 20; k < i; k++) t += a[k]; return a[i] / (t / 20 || 1); };
-  for (const [n, r] of Object.entries({ ...RULES, ...NEARBY })) { const side = ch[r.m] ||= charts(S, r.m); out[n] = [play(S, side, r), play(S, side, r, 0.0014, 1)]; }
+  for (const [n, r] of Object.entries(workerData.size ? FIXED : { ...RULES, ...NEARBY })) { const side = ch[r.m] ||= charts(S, r.m); out[n] = [play(S, side, r), play(S, side, r, 0.0014, 1)]; }
   return { out, T0: S.T0 };
 }
 
