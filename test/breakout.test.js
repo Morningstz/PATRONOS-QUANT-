@@ -83,3 +83,12 @@ test('the 4-year test in the app gives the same numbers as the research run', as
     assert.ok(Math.abs(r.usd / 50 - g[key][0]) < 12, key + ' ' + r.usd / 50); assert.ok(Math.abs(r.dd - g[key][3]) <= 1); assert.ok(Math.abs(r.week - g[key][5]) < 0.2); }
   const wild = run({ stopAtr: 3, rr: 4 }, { size: { maxPct: 20 }, limits: { dayPct: 0, weekPct: 0 } }); assert.ok(wild.yearBust > 20 && wild.dd > 90, JSON.stringify(wild)); assert.equal(run({ stopAtr: 3.3, rr: 4 }), null);
 });
+test('stop to the entry price and part of the profit: the bot sends both, and a break-even close is not a loss', async () => {
+  const { stepSpec, normSpec, applyPreset, presetOf } = await import('../bot/spec.mjs'), end = at + M30, m30 = [...flat, bar(at, 1005, 1006, 999)], first = bar(end - M5, 1005), st = { engine: 'breakout', lastT: end - 2 * M5, pos: null };
+  const s = normSpec({ ...applyPreset({}, 'any'), vol: { on: false }, mng: { be: 1, part: 1, pct: 50 } }), size = { ...ctx, marginUsd: 100, lev: 125, maxRiskUsd: 100 }; assert.equal(presetOf(s), null);
+  const o = stepSpec([first], m30, st, s, size).st.pos, up = bar(end, o.entry + 1.2 * o.R, o.entry + 1.3 * o.R, o.entry), r = stepSpec([first, up], m30, st, s, size);
+  assert.deepEqual(r.events.map(e => e.k), ['fill', 'partial', 'stop']); assert.equal(r.events[1].pct, 50); assert.ok(r.st.pos.sl > o.entry);
+  const back = stepSpec([first, up, bar(end + M5, o.entry, o.entry + 1, o.entry - 1)], m30, st, s, size).closed[0]; assert.equal(back.why, 'Break-even'); assert.ok(back.R > 0.3 && back.R < 0.5, String(back.R)); // half at 1R, the rest at entry, fees paid
+  const only = stepSpec([first, up, { ...bar(end + M5, o.entry, o.entry + o.R, o.entry - 1), o: o.entry + o.R }], m30, st, { ...s, mng: { be: 1 } }, size).closed[0]; assert.ok(only.R === 0, String(only.R));
+  assert.deepEqual(normSpec({ entry: { type: 'daytrade' }, mng: { be: 1, part: 2 } }).mng, { be: 0, part: 0, pct: 50 }); assert.equal(normSpec({ entry: { type: 'breakout30' }, mng: { be: 7 } }).mng.be, 0);
+});

@@ -55,6 +55,7 @@ export const DEFAULT_SPEC = {
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
 /* Fills in defaults and clamps every number, so a bad or old spec can never break the bot or break the risk caps. */
+const pick = (o, k, list) => (o && list.includes(+o[k]) ? +o[k] : list[0]);
 export function normSpec(s) {
   s = s && typeof s === 'object' ? s : {}; const D = DEFAULT_SPEC, e = s.entry || {}, x = s.exit || {}, p = x.partial || {}, tr = x.trail || {};
   const r = s.regime || {}, m = s.mtf || {}, c = (s.size && s.size.conf) || {}, l = s.limits || {};
@@ -76,6 +77,8 @@ export function normSpec(s) {
     regime: { on: bool(r.on, D.regime.on), adx: num(r.adx, 20, 5, 50), ema: Math.round(num(r.ema, 200, 20, 400)) },
     vol: { on: bool((s.vol || {}).on, false) },
     brk: { look: Math.round(num((s.brk || {}).look, 20, 10, 96)), stopAtr: num((s.brk || {}).stopAtr, 3, 1.5, 5), rr: num((s.brk || {}).rr, 4, 1.5, 8) },
+    mng: { be: free ? pick(s.mng, 'be', [0, 1, 2]) : 0, part: free ? pick(s.mng, 'part', [0, 1, 2]) : 0, pct: Math.round(num((s.mng || {}).pct, 50, 10, 90)) }, // 30m breakout, in times the stop distance: be = move the stop to the entry price there, part = take pct % of the profit there, 0 = off
+    days: free && s.days === 'week' ? 'week' : 'all', // 'week' = Monday to Friday only (UTC)
     mtf: { on: bool(m.on, D.mtf.on), ema: Math.round(num(m.ema, 50, 10, 200)) },
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
       be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
@@ -93,7 +96,7 @@ export const PRESETS = {
 };
 export function applyPreset(s, id) {
   const P = PRESETS[id]; s = normSpec(s); if (!P) return s;
-  return normSpec({ ...s, name: P.name, entry: { ...s.entry, type: 'breakout30' }, hours: P.hours, side: 'both', vol: { on: true }, brk: { ...DEFAULT_SPEC.brk },
+  return normSpec({ ...s, name: P.name, entry: { ...s.entry, type: 'breakout30' }, hours: P.hours, side: 'both', vol: { on: true }, brk: { ...DEFAULT_SPEC.brk }, mng: {}, days: 'all',
     size: { ...s.size, full: false, maxPct: P.maxPct, usd: 0 }, limits: { losses: 20, trades: 50, dayLossR: 50, beFree: true, maxOpen: s.limits.maxOpen, dayPct: 3, weekPct: 6 } });
 }
 /* 'ny' | 'any' when the strategy trades exactly like that button, else null. */
@@ -111,7 +114,7 @@ export function hoursText(s) {
 /* One line a person can read, for lists, notes and Telegram. */
 export function describeSpec(s) {
   s = normSpec(s); const x = s.exit, bits = [ENTRY_TYPES[s.entry.type].label, s.tf];
-  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, s.vol.on ? 'only in lively markets' : '', s.brk.look === 20 ? '' : `range ${s.brk.look} candles`, s.brk.stopAtr === 3 ? '' : `stop ${s.brk.stopAtr} ATR`, `target ${s.brk.rr}R`, s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
+  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, s.vol.on ? 'only in lively markets' : '', s.brk.look === 20 ? '' : `range ${s.brk.look} candles`, s.brk.stopAtr === 3 ? '' : `stop ${s.brk.stopAtr} ATR`, `target ${s.brk.rr}R`, s.mng.part ? `${s.mng.pct}% off at ${s.mng.part}R` : '', s.mng.be ? `break-even at ${s.mng.be}R` : '', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.days === 'week' ? 'Mon-Fri' : '', s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
   if (s.regime.on) bits.push(`trend filter ADX ${s.regime.adx}+ / EMA ${s.regime.ema}`);
   if (s.mtf.on) bits.push('with the 4H trend');
   bits.push(x.rr ? `target ${x.rr}R` : 'no fixed target');
@@ -391,7 +394,7 @@ export function breakoutSignals(m30, G = BREAKOUT) {
 /* Hours are judged at the entry (the 30m close). 'ny' = entries at 9:30, 10:00, 10:30 and 11:00 New York, Monday to Friday, as tested over 4 years. */
 export function breakoutHours(spec, t) {
   if (!inHours(spec, t)) return false;
-  if (spec.hours !== 'ny') return true;
+  if (spec.hours !== 'ny' && spec.days !== 'week') return true;
   const day = new Date(t).getUTCDay(); return day > 0 && day < 6; // the New York open is on the same date in UTC
 }
 /* m5: closed 5m candles, m30: closed 30m candles; st: saved state or null; ctx as in stepSpec, plus now? (ms). */
@@ -405,12 +408,18 @@ export function stepBreakout(m5, m30, st, spec, ctx = {}, G = null) {
   for (const c of m5) {
     if (c.t <= lastT) continue; lastT = c.t;
     if (pos) {
-      const d = pos.dir; let px = null, why = 'Stop loss';
+      const d = pos.dir, M = pos.mng || {}; let px = null, why = pos.be ? 'Break-even' : 'Stop loss';
       if ((c.o - pos.sl) * d <= 0) px = c.o; // opened past the stop
       else if (d > 0 ? c.l <= pos.sl : c.h >= pos.sl) px = pos.sl;
       else if (d > 0 ? c.h >= pos.tp : c.l <= pos.tp) { px = pos.tp; why = `Take profit ${+(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(1)}R`; } // the target it was opened with
+      else { // still open: part of the profit, then the stop to the entry price (fees included), from the next candle on
+        const at = r => (d > 0 ? c.h >= pos.entry + r * pos.R : c.l <= pos.entry - r * pos.R);
+        const toBe = M.be && !pos.be && at(M.be); if (toBe) { pos.be = true; pos.sl = pos.entry + d * G.fee * pos.entry; }
+        if (M.part && !pos.took && at(M.part)) { pos.took = { pct: M.pct, at: M.part }; ev('partial', c, { dir: d, px: pos.entry + d * M.part * pos.R, pct: M.pct, at: M.part, sl: pos.sl }); }
+        if (toBe) ev('stop', c, { dir: d, sl: pos.sl, why: 'break-even' });
+      }
       if (px != null) {
-        const R = +(((px - pos.entry) * d - G.fee * pos.entry) / pos.R).toFixed(4), pnl = +(R * pos.riskUsd).toFixed(2);
+        const p = pos.took ? pos.took.pct / 100 : 0, R = +((p * (pos.took ? pos.took.at * pos.R : 0) + (1 - p) * (px - pos.entry) * d - G.fee * pos.entry) / pos.R).toFixed(4) + 0, pnl = +(R * pos.riskUsd).toFixed(2);
         closed.push({ t: c.t, dir: d, entry: pos.entry, exit: px, sl0: pos.sl0, tp: pos.tp, R, pnl, why, opened: pos.openT, conf: 0.5, mult: 1 }); history.push({ t: c.t, R, why });
         ev('close', c, { dir: d, px, R, pnl, why }); pos = null;
       }
@@ -423,7 +432,7 @@ export function stepBreakout(m5, m30, st, spec, ctx = {}, G = null) {
     if (lost >= spec.limits.losses || td.length >= spec.limits.trades || td.reduce((a, t) => a + t.R, 0) <= -spec.limits.dayLossR) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
     if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
     const d = s.dir, sl = c.c - d * s.stop;
-    pos = { dir: d, entry: c.c, sl, sl0: sl, R: s.stop, tp: c.c + d * G.rr * s.stop, openT: c.t, riskUsd: spec.size.usd || exactRisk(spec) && ctx.maxRiskUsd || riskDollars(spec.size.full ? { ...ctx, maxRiskUsd: 0 } : ctx, c.c, sl) };
+    pos = { dir: d, entry: c.c, sl, sl0: sl, R: s.stop, tp: c.c + d * G.rr * s.stop, openT: c.t, ...(spec.mng.be || spec.mng.part ? { mng: spec.mng } : {}), riskUsd: spec.size.usd || exactRisk(spec) && ctx.maxRiskUsd || riskDollars(spec.size.full ? { ...ctx, maxRiskUsd: 0 } : ctx, c.c, sl) };
     ev('fill', c, { dir: d, px: pos.entry, sl, tp: pos.tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1 });
   }
   return { st: { engine: 'breakout', lastT, pos }, closed, events };
