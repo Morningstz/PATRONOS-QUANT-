@@ -4,7 +4,7 @@
 //   node research/settings-grid.mjs merge
 // Same method as max-open-spread.mjs (signals in time order, server loss stop, $5,000, $100 x 125, four coins, four positions).
 // Each number is the middle of 75 small variations (loss stop within 0.2 points, 5 minutes, cost 0.095% to 0.105%), because one run alone
-// moves a lot by chance. Output: builder/grid.json, read by the builder.
+// moves a lot by chance. Output: research/settings-grid.json, which the tests compare with the app's own calculation (builder/tester.js).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { aggregateTf, normSpec, breakoutSignals, breakoutRule, inHours } from '../bot/spec.mjs';
 const LOOK = [10, 20, 40], STOP = [2, 2.5, 3, 4], RR = [2, 3, 4, 5], CAP = [0.5, 1, 2], HOURS = ['any', 'ny'], SIDE = ['both', 'long', 'short'], VOL = [1, 0];
@@ -12,7 +12,7 @@ const tmp = l => `/tmp/settings-grid-${l}.json`, arg = process.argv[2];
 
 function merge() {
   const g = Object.assign({}, ...LOOK.map(l => JSON.parse(readFileSync(tmp(l)))));
-  writeFileSync(new URL('../builder/grid.json', import.meta.url), JSON.stringify(g));
+  writeFileSync(new URL('./settings-grid.json', import.meta.url), JSON.stringify(g));
   const base = { look: 20, stop: 3, rr: 4, cap: 1, hours: 'any', side: 'both', vol: 1 }, get = o => { const x = { ...base, ...o }; return g[[x.look, x.stop, x.rr, x.cap, x.hours, x.side, x.vol].join('|')]; };
   const row = (n, o) => { const [m, lo, hi, dd, y, w] = get(o); return `| ${n} | ${m < 0 ? '-' : '+'}$${Math.abs(m * 50).toLocaleString('en-US')} | ${m}% (${lo} to ${hi}) | ${dd}% | ${y} of 4 | ${w} |`; };
   const one = [['**Bot 2 as it is**', {}], ['Range 10 candles', { look: 10 }], ['Range 40 candles', { look: 40 }], ['Stop 2 ATR', { stop: 2 }], ['Stop 4 ATR', { stop: 4 }], ['Target 2 times', { rr: 2 }], ['Target 3 times', { rr: 3 }], ['Target 5 times', { rr: 5 }],

@@ -9,7 +9,7 @@
 // one-time ticket. The Vercel server keeps its own rails: Binance Demo unless both live switches are set there.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
-import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, TF_MS } from './spec.mjs';
+import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, exactRisk, TF_MS } from './spec.mjs';
 import { stepGold, goldRule, GOLD } from './gold.mjs';
 import { sendPush, pushText } from './push.mjs';
 import { reached, flatOn, syncFlat } from './sync.mjs';
@@ -71,10 +71,18 @@ async function phones(db: any, user: string, ev: any, ex: any) {
       else await db.from('user_state').update({ value: { ...d.value, last } }).eq('user_id', user).eq('key', d.key).eq('value->>endpoint', d.value.endpoint); })); } catch (e) { console.log('push failed', String((e as Error)?.message || e)); /* the trade is saved either way */ }
   return out;
 }
+/* The risk settings of the 30m breakout that differ from the server's own limits. The server follows them on Binance Demo only (FREE in api/signal.js). */
+function ownRules(spec: any) {
+  if (!spec || specEngine(spec) !== 'breakout') return {};
+  const L = spec.limits, r: any = {};
+  if (exactRisk(spec)) { if (spec.size.usd) r.lossUsd = spec.size.usd; else r.lossPct = spec.size.maxPct; }
+  if (L.losses < 20) r.dayLosses = L.losses; if (L.dayPct !== 3) r.dayPct = L.dayPct; if (L.weekPct !== 6) r.weekPct = L.weekPct;
+  return Object.keys(r).length ? { rules: r } : {};
+}
 /* One bot event -> the matching /api/signal call. */
 function signalFor(ev: any, sym: string, lev: number, marginType: string, maxRiskPct: number, spec: any = null) {
   if (ev.k === 'fill') { const dist = Math.abs(ev.px - ev.sl) / ev.px; if (!(dist > 0)) return null;
-    return { symbol: sym, action: ev.dir > 0 ? 'buy' : 'sell', sl: ev.sl, tp: ev.tp ?? undefined, marginUsd: +(ev.riskUsd / dist / lev).toFixed(4), leverage: lev, marginType, maxRiskPct, ...(spec?.size.usd ? { lossUsd: spec.size.usd, dayLosses: spec.limits.losses } : {}), id: `bot-${sym}-${ev.t}` }; }
+    return { symbol: sym, action: ev.dir > 0 ? 'buy' : 'sell', sl: ev.sl, tp: ev.tp ?? undefined, marginUsd: +(ev.riskUsd / dist / lev).toFixed(4), leverage: lev, marginType, maxRiskPct, ...ownRules(spec), id: `bot-${sym}-${ev.t}` }; }
   if (ev.k === 'partial') return { symbol: sym, action: 'reduce', pct: ev.pct, id: `bot-${sym}-${ev.t}-tp1` };
   if (ev.k === 'stop') return { symbol: sym, action: 'move_stop', sl: ev.sl, id: `bot-${sym}-${ev.t}-sl` };
   if (ev.k === 'close') return { symbol: sym, action: 'close', id: `bot-${sym}-${ev.t}-close` };

@@ -66,15 +66,20 @@ test('own range, stop and target: the bot uses them, Bot 2 stays as it was, and 
   const mine = { ...old, brk: { look: 40, stopAtr: 2, rr: 3 } }; assert.equal(presetOf(mine), null); assert.equal(presetOf(applyPreset(mine, 'any')), 'any'); assert.match(describeSpec(mine), /range 40 candles · stop 2 ATR · target 3R/);
   const r = stepSpec([bar(end, 1005, a.tp + 1, 1004)], m30, { engine: 'breakout', lastT: end - M5, pos: a }, { ...spec, brk: { rr: 2 } }, ctx); assert.equal(r.closed[0].why, 'Take profit 4R'); assert.equal(r.closed[0].exit, a.tp);
 });
-test('the four-year numbers in the app cover every combination of the buttons', () => {
-  const g = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../builder/grid.json'), 'utf8')); assert.equal(Object.keys(g).length, 3 * 4 * 4 * 3 * 2 * 3 * 2);
-  for (const k of ['20|3|4|1|any|both|1', '20|3|4|2|ny|both|1']) assert.equal(g[k].length, 6); assert.ok(Object.values(g).every(v => v[1] <= v[0] && v[0] <= v[2]));
-});
-test('$200 a trade: one position, the same dollars at every stop, and leaving it restores the normal limits', async () => {
+test('own risk: dollars or more than 2% are lost at the stop exactly, and Bot 2 puts the normal limits back', async () => {
   const { stepSpec, normSpec, applyPreset, presetOf } = await import('../bot/spec.mjs'), end = at + M30, m30 = [...flat, bar(at, 1005, 1006, 999)], m5 = [bar(end - M5, 1005)], st = { engine: 'breakout', lastT: end - 2 * M5, pos: null };
-  const s = normSpec({ ...applyPreset({}, 'any'), size: { usd: 200, maxPct: 1 }, coins: ['SOL'], limits: { losses: 3, trades: 50, dayLossR: 50, beFree: true, maxOpen: 4 } });
-  assert.equal(s.size.usd, 200); assert.equal(s.limits.maxOpen, 1); assert.equal(presetOf(s), null);
-  assert.equal(stepSpec(m5, m30, st, s, { ...ctx, riskUsd: 10, marginUsd: 100, lev: 125, maxRiskUsd: 50 }).st.pos.riskUsd, 200);
-  assert.equal(normSpec({ entry: { type: 'daytrade' }, size: { usd: 200 } }).size.usd, 0); assert.equal(applyPreset(s, 'any').size.usd, 0); assert.equal(applyPreset(s, 'any').limits.maxOpen, 4);
-  const g = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../builder/grid-fixed.json'), 'utf8')); assert.equal(Object.keys(g).length, 3 * 4 * 4 * 2 * 4);
+  const b2 = applyPreset({}, 'any'), mk = (size, limits = {}) => normSpec({ ...b2, vol: { on: false }, size: { ...b2.size, ...size }, limits: { ...b2.limits, ...limits } }), lose = (s, max) => stepSpec(m5, m30, st, s, { ...ctx, marginUsd: 100, lev: 125, maxRiskUsd: max }).st.pos.riskUsd;
+  assert.equal(lose(mk({ usd: 200 }), 50), 200); assert.equal(lose(mk({ maxPct: 10 }), 1000), 1000); assert.ok(lose(mk({ maxPct: 2 }), 1000) < 1000); // 2% or less stays the $100 x 125 margin
+  const own = mk({ usd: 200 }, { losses: 3, dayPct: 0, weekPct: 20, maxOpen: 1 }); assert.equal(presetOf(own), null); assert.deepEqual([own.limits.dayPct, own.limits.weekPct, own.limits.losses], [0, 20, 3]);
+  const back = applyPreset(own, 'any'); assert.deepEqual([back.size.usd, back.limits.dayPct, back.limits.weekPct, back.limits.losses], [0, 3, 6, 20]);
+  const old = normSpec({ entry: { type: 'daytrade' }, size: { usd: 200, maxPct: 20 }, limits: { dayPct: 50 } }); assert.deepEqual([old.size.usd, old.size.maxPct, old.limits.dayPct], [0, 2, 3]); // only the 30m breakout has these
+  assert.deepEqual([mk({ maxPct: 90, usd: 9e9 }).size.maxPct, mk({ usd: 9e9 }).size.usd], [20, 2000]);
+});
+test('the 4-year test in the app gives the same numbers as the research run', async () => {
+  const fs = require('fs'), path = f => require('path').join(__dirname, '..', f), S = await import('../bot/spec.mjs'), { decodeTests, runTest } = new Function(fs.readFileSync(path('builder/tester.js'), 'utf8') + '\nreturn { decodeTests, runTest };')();
+  const g = JSON.parse(fs.readFileSync(path('research/settings-grid.json'), 'utf8')), pack = decodeTests(new Uint8Array(require('zlib').gunzipSync(fs.readFileSync(path('public/vendor/b30-4y-v1-20.bin')))));
+  const run = (brk, x = {}) => { const b = S.applyPreset({}, 'any'), s = S.normSpec({ ...b, brk: { look: 20, ...brk }, ...x, size: { ...b.size, ...x.size }, limits: { ...b.limits, ...x.limits } }); return runTest(pack, s, { size: 12500, hoursOk: t => S.breakoutHours(s, t), fee: S.BREAKOUT.fee, maxCost: S.BREAKOUT.maxCost }); };
+  for (const [key, r] of [['20|3|4|1|any|both|1', run({ stopAtr: 3, rr: 4 })], ['20|2.5|4|0.5|any|both|1', run({ stopAtr: 2.5, rr: 4 }, { size: { maxPct: 0.5 } })], ['20|2|2|1|any|short|1', run({ stopAtr: 2, rr: 2 }, { side: 'short' })]]) {
+    assert.ok(Math.abs(r.usd / 50 - g[key][0]) < 12, key + ' ' + r.usd / 50); assert.ok(Math.abs(r.dd - g[key][3]) <= 1); assert.ok(Math.abs(r.week - g[key][5]) < 0.2); }
+  const wild = run({ stopAtr: 3, rr: 4 }, { size: { maxPct: 20 }, limits: { dayPct: 0, weekPct: 0 } }); assert.ok(wild.yearBust > 20 && wild.dd > 90, JSON.stringify(wild)); assert.equal(run({ stopAtr: 3.3, rr: 4 }), null);
 });
