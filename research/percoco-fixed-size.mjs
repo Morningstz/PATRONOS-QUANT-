@@ -5,6 +5,7 @@
 // CHoCH: the 2026 reversal model of percoco-one-coin.mjs. "Bigger chart agrees": its last break of structure points the same way.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { COINS, FEE, series, agg, flip, indicators, bigGaps } from './percoco-models.mjs';
 import { find, go, START } from './percoco-one-coin.mjs';
 
@@ -27,6 +28,7 @@ function trend(q, r) { // direction of the last break of structure on the bigger
   const Q = agg({ ...q, N: q.M }, r), x = indicators(Q), d = new Int8Array(Q.M); for (let b = 1; b < Q.M; b++) { const a = x.nH[b], z = x.nL[b]; d[b] = a && Q.c[b] > Q.h[x.PH[a - 1]] ? 1 : z && Q.c[b] < Q.l[x.PL[z - 1]] ? -1 : d[b - 1]; }
   return i => { const b = Math.floor((i + 1) / r) - 1; return b < 0 ? 0 : d[b]; };
 }
+export { trend };
 const pack = ts => { const a = new Float64Array(ts.length * 4); ts.forEach((t, i) => a.set([t.o, t.t, t.R, t.c], i * 4)); return a; };
 function coin({ s, src }) {
   const S = series(s, src, src === '5m' ? 3e5 : 6e4), out = {};
@@ -45,7 +47,7 @@ function coin({ s, src }) {
 }
 
 if (!isMainThread) { if (workerData?.fix) parentPort.postMessage(coin(workerData)); }
-else {
+else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const job = d => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { fix: 1, ...d }, resourceLimits: { maxOldGenerationSizeMb: 5000 } }); w.on('message', ok); w.on('error', no); });
   const all = [...COINS, ...NEW], res = Object.fromEntries(all.map(s => [s, {}])); let T0;
   const batch = async (list, src) => (await Promise.all(list.map(s => job({ s, src })))).forEach((r, i) => { T0 ??= r.T0; Object.assign(res[list[i]], r.out); });
