@@ -105,7 +105,7 @@
     if(lp){ var c=lp.cloneNode(true); c.removeAttribute('id'); Array.prototype.forEach.call(c.querySelectorAll('[id]'),function(x){ x.removeAttribute('id'); });
       Array.prototype.forEach.call(c.querySelectorAll('button'),function(x){ x.setAttribute('tabindex','-1'); x.setAttribute('aria-hidden','true'); });
       tgt.innerHTML=''; while(c.firstChild) tgt.appendChild(c.firstChild);
-      var n=lp.querySelectorAll('.lp').length; q('#ltOpen').textContent=String(dn&&dn.open!=null?dn.open:n);
+      var n=lp.querySelectorAll('.lp').length; var sp0=dn&&dn.open>n?dn.open-n:0; q('#ltOpen').textContent=n+(sp0?' + '+sp0+' Spot':'');
       if(!n&&!tgt.textContent.trim()) tgt.innerHTML='<div class="lpnone">'+T('Belum ada posisi.','No open positions.')+'</div>'; }
     var ms=markets(), html=ms.map(function(m){ var col=m.up?getComputedStyle(document.documentElement).getPropertyValue('--up').trim()||'#7DB86A':getComputedStyle(document.documentElement).getPropertyValue('--down').trim()||'#E2665D';
       return '<button type="button" class="ltart" data-sym="'+m.s.replace(/[^A-Z0-9]/gi,'')+'"><div class="fr">'+spark(m.s,col)+'</div><div class="cap2"><b>'+m.s.replace(/[^A-Z0-9]/gi,'')+'<span> / USDT</span></b><div class="pr"><span>'+m.p.replace(/[<>&"]/g,'')+'</span><span style="color:'+col+'">'+m.ch.replace(/[<>&"]/g,'')+'</span></div></div></button>'; }).join('');

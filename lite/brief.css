@@ -21,6 +21,12 @@
 .bf-act button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--amber);background:var(--amber);color:var(--on-accent);font:700 14px var(--sans);cursor:pointer}
 .bf-act label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px;color:var(--ink);cursor:pointer}
 .bf-act input{width:18px;height:18px;margin:0;accent-color:var(--amber)}
+.bf-act .bf-style{display:flex;flex:1 1 100%;margin:0;padding:3px;border:1px solid var(--rule);border-radius:999px;min-width:0}
+.bf-style legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.bf-act .bf-style label{flex:1;justify-content:center;gap:0;min-height:40px;border-radius:999px;font:600 13px var(--sans);color:var(--muted)}
+.bf-act .bf-style input{position:absolute;opacity:0;pointer-events:none}
+.bf-act .bf-style label:has(:checked){background:var(--ink);color:var(--paper)}
+.bf-act .bf-style label:has(:focus-visible){outline:2px solid var(--amber);outline-offset:2px}
 #ltBrief h3{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--rule);font:600 13px var(--sans);letter-spacing:0;text-transform:none;color:var(--muted)}
 .bf-news,.bf-ev{list-style:none;margin:0;padding:0}
 .bf-news li{margin-top:10px}
