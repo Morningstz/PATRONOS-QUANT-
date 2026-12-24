@@ -9,6 +9,11 @@ writeFileSync(new URL('./engine.mjs', import.meta.url), src);
 // each Supabase Edge Function deploys its own copy of the files it imports
 writeFileSync(new URL('../supabase/functions/bot-tick/engine.mjs', import.meta.url), src);
 for (const f of ['step.mjs', 'spec.mjs', 'gold.mjs', 'push.mjs', 'sync.mjs']) writeFileSync(new URL('../supabase/functions/bot-tick/' + f, import.meta.url), readFileSync(new URL('./' + f, import.meta.url)));
+// morning-brief: the briefing itself and only the sending half of push.mjs
+const push = readFileSync(new URL('./push.mjs', import.meta.url), 'utf8'), cutAt = push.indexOf('/* The notification for one bot event');
+if (cutAt < 0) throw new Error('push.mjs: end of the sending half not found');
+writeFileSync(new URL('../supabase/functions/morning-brief/push.mjs', import.meta.url), push.slice(0, cutAt).trimEnd() + '\n');
+writeFileSync(new URL('../supabase/functions/morning-brief/brief.mjs', import.meta.url), readFileSync(new URL('./brief.mjs', import.meta.url)));
 // bot-report only needs the weekly report: summarize() + weeklyText(), cut out of spec.mjs
 const spec = readFileSync(new URL('./spec.mjs', import.meta.url), 'utf8');
 const r0 = spec.indexOf('export function summarize('), r1 = spec.indexOf('/* Telegram text for one bot event. */');

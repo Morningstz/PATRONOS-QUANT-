@@ -1090,6 +1090,41 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
 .lth-split b{font-family:var(--sans,inherit);font-weight:500;color:var(--muted)}
 .lth-split i{color:var(--rule);font-style:normal;margin:0 4px}
 .lth-split span{font-family:var(--sans,inherit);font-size:11.5px;color:var(--muted)}
+
+/* Patronos the assistant: greeting, briefing, voice */
+#ltBrief{margin-top:20px;scroll-margin-top:76px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:18px 16px 16px}
+.bf-top{display:flex;align-items:center;gap:14px}
+.bf-top h2{margin:0;font:800 clamp(21px,6.2vw,26px)/1.1 var(--sans);letter-spacing:-.02em;text-transform:none;color:var(--ink)}
+.bf-top p{margin:6px 0 0;font-size:14px;line-height:1.4;color:var(--muted)}
+.bf-orb{flex:none;width:72px;height:72px;padding:0;border:0;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--amber) 24%,transparent),transparent 68%);color:var(--amber);cursor:pointer}
+.bf-orb svg{display:block;width:72px;height:72px;overflow:visible;fill:none;stroke:currentColor;stroke-linecap:round}
+.bf-orb circle{transform-origin:36px 36px}
+.bf-orb .o1{stroke-width:1.5;stroke-dasharray:46 12 20 23;opacity:.55;animation:bfspin 18s linear infinite}
+.bf-orb .o2{stroke-width:3;stroke-dasharray:30 22.4;animation:bfspin 11s linear infinite reverse}
+.bf-orb .o3{stroke-width:1;opacity:.5}
+.bf-orb .o4 path{stroke-width:2.6;transform-origin:36px 36px;transform:scaleY(.55)}
+#ltBrief.talk .o1{animation-duration:5s}#ltBrief.talk .o2{animation-duration:3s}
+#ltBrief.talk .o4 path{animation:bfbar .5s ease-in-out infinite alternate}
+#ltBrief.talk .o4 path:nth-child(2){animation-delay:-.2s}
+@keyframes bfspin{to{transform:rotate(360deg)}}
+@keyframes bfbar{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
+.bf-act{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:16px}
+.bf-act p{margin:0;font-size:12.5px;color:var(--muted)}
+.bf-act button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--amber);background:var(--amber);color:var(--on-accent);font:700 14px var(--sans);cursor:pointer}
+.bf-act label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px;color:var(--ink);cursor:pointer}
+.bf-act input{width:18px;height:18px;margin:0;accent-color:var(--amber)}
+#ltBrief h3{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--rule);font:600 13px var(--sans);letter-spacing:0;text-transform:none;color:var(--muted)}
+.bf-news,.bf-ev{list-style:none;margin:0;padding:0}
+.bf-news li{margin-top:10px}
+.bf-news a{display:block;padding:2px 0;font-size:15px;line-height:1.35;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.bf-news a:hover{color:var(--amber)}
+.bf-news small,.bf-ev small{font-size:12px;color:var(--muted)}
+.bf-more{min-height:44px;padding:0;border:0;background:none;color:var(--amber);font:600 13px var(--sans);cursor:pointer}
+.bf-ev li{display:flex;gap:12px;margin-top:10px;font-size:14px;line-height:1.35}
+.bf-ev b{flex:none;min-width:48px;font:600 13px/1.45 var(--mono);color:var(--amber)}
+.bf-none,.bf-bot{margin:10px 0 0;font-size:14px;line-height:1.45;color:var(--ink)}
+.bf-none{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.bf-orb .o1,.bf-orb .o2,#ltBrief.talk .o4 path{animation:none}}
 </style><!--/lt:css-->
 </head>
 <body>
@@ -6119,7 +6154,7 @@ async function on(){ const A=OBA.get()||{}; const p=await Notification.requestPe
 async function off(){ const A=OBA.get()||{}, m=store.get('push.dev',null), s=await (await sw()).pushManager.getSubscription(); if(m){ const {error}=await A.sb.from('user_state').delete().eq('user_id',A.user.id).eq('key','push:'+m.id); if(error) throw error; } if(s) await s.unsubscribe(); store.set('push.dev',null); N.on=false; say(T('Notifikasi dimatikan.','Notifications are off.')); }
 const row=async()=>{ const m=store.get('push.dev',null), {data,error}=await OBA.get().sb.from('user_state').select('value').eq('key','push:'+m.id).maybeSingle(); if(error) throw error; return data&&{id:m.id,value:data.value}; };
 /* Which events buzz this phone: fill, close, partial, halt. Missing = on. */
-async function pref(k,v){ const ev={...store.get('push.ev',{}),[k]:v}, r=await row(); if(!r) return on(); const {error}=await OBA.get().sb.from('user_state').upsert({user_id:OBA.get().user.id,key:'push:'+r.id,value:{...r.value,ev},updated_at:new Date().toISOString()}); if(error) throw error; store.set('push.ev',ev); }
+async function pref(k,v){ const ev={...store.get('push.ev',{}),[k]:v,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Jakarta'}, r=await row(); if(!r) return on(); const {error}=await OBA.get().sb.from('user_state').upsert({user_id:OBA.get().user.id,key:'push:'+r.id,value:{...r.value,ev},updated_at:new Date().toISOString()}); if(error) throw error; store.set('push.ev',ev); }
 async function again(){ const r=await row(); if(!r) return on(); await test(r.value); say(T('Notifikasi tes sudah dikirim.','Test notification sent.')); }
 function paint(){ dispatchEvent(new Event('patronos:push')); box.hidden=N.on!==false; /* once on, it lives in Settings */ const u=(OBA.get()||{}).user, b=(a,t,c)=>`<button type="button" class="btn ${c||''}" data-pn="${a}" ${N.busy?'disabled':''}>${t}</button>`;
   const h=`<div class="pn-t"><b>${T('Notifikasi HP','Phone notifications')}</b><span>${!can?T('Browser ini belum mendukung notifikasi. Buka Patronos di Chrome.','This browser does not support notifications. Open Patronos in Chrome.'):!u?T('Masuk akun dulu untuk menyalakannya.','Sign in first to turn them on.'):N.on?T('Menyala. Kamu diberi tahu saat bot server membuka atau menutup posisi.','On. You hear when the server bot opens or closes a position.'):T('Beri tahu saya saat bot server membuka atau menutup posisi.','Tell me when the server bot opens or closes a position.')}</span></div>${!can?'':!u?b('in',T('Masuk akun','Sign in')):N.on?b('test',T('Kirim tes','Send a test'))+b('off',T('Matikan','Turn off')):b('on',N.busy?T('Menyalakan…','Turning on…'):T('Nyalakan','Turn on'),'amber')}${N.msg?`<p class="cap ${N.bad?'down':''}" role="status">${esc(N.msg)}</p>`:''}`;
@@ -6144,7 +6179,7 @@ function lastPush(N){ const l=N.last, w=l&&new Date(l.t).toLocaleString(T('id-ID
   return `<p class="cap ${N.gone||l&&!l.ok?'down':''}">${N.gone?T('HP ini belum terdaftar di server. Matikan lalu nyalakan lagi notifikasinya.','This phone is not registered on the server. Switch notifications off and on again.'):!l?T('Belum ada notifikasi dari bot sejak dinyalakan.','No message from the bot yet.'):l.ok?`${T('Terakhir dikirim bot','Last sent by the bot')}: ${esc(l.title)}, ${w}.`:`${T('Gagal dikirim','Could not be sent')}: ${esc(l.title)}, ${w} (${esc(l.err||l.status)}).`}</p><p class="cap">${T('Terkirim tetapi tidak muncul? Di Setelan HP, matikan mode hemat daya, lalu buka Aplikasi, Patronos (atau Chrome): izinkan notifikasi dan pilih baterai Tidak dibatasi.','Sent but not showing? In the phone\'s Settings, switch power saving off, then open Apps, Patronos (or Chrome): allow notifications and set the battery to Unrestricted.')}</p>`; }
 function push(u){ const p=P(); if(!p) return note(T('Notifikasi hanya berjalan di alamat web Patronos.','Notifications only work on the Patronos web address.')); const N=p.state, ev=store.get('push.ev',{})||{}, on=!!N.on, e=(k,t)=>sw('ev:'+k,ev[k]!==false,t,'',!on||N.busy);
   if(!p.can) return note(T('Browser ini belum mendukung notifikasi. Buka Patronos di Chrome.','This browser does not support notifications. Open Patronos in Chrome.'));
-  return sw('push',on,T('Notifikasi di HP ini','Notifications on this phone'),N.busy?T('Sebentar…','One moment…'):T('Tetap masuk saat aplikasi ditutup.','They arrive with the app closed.'),!u||N.busy)+`<div class="set-sub">${e('fill',T('Posisi dibuka','Position opened'))}${e('close',T('Posisi ditutup, dengan untung atau rugi','Position closed, with profit or loss'))}${e('partial',T('Sebagian untung diambil','Part of the profit taken'))}${e('halt',T('Bot berhenti karena batas rugi harian','Bot stopped at the daily loss limit'))}</div>${on?`<button type="button" class="btn" data-go="test" ${N.busy?'disabled':''}>${T('Kirim notifikasi tes','Send a test notification')}</button>${lastPush(N)}`:''}${N.msg?`<p class="cap ${N.bad?'down':''}" role="status">${esc(N.msg)}</p>`:''}`; }
+  return sw('push',on,T('Notifikasi di HP ini','Notifications on this phone'),N.busy?T('Sebentar…','One moment…'):T('Tetap masuk saat aplikasi ditutup.','They arrive with the app closed.'),!u||N.busy)+`<div class="set-sub">${e('fill',T('Posisi dibuka','Position opened'))}${e('close',T('Posisi ditutup, dengan untung atau rugi','Position closed, with profit or loss'))}${e('partial',T('Sebagian untung diambil','Part of the profit taken'))}${e('halt',T('Bot berhenti karena batas rugi harian','Bot stopped at the daily loss limit'))}${e('brief',T('Briefing pagi: harga, berita, agenda, dan hasil bot','Morning briefing: prices, news, events and bot results'))}${on&&ev.brief!==false?`<div class="set-r"><b>${T('Jam briefing','Briefing time')}</b>${seg('briefH',String(Number.isInteger(ev.briefH)?ev.briefH:7),[5,6,7,8,9].map(h=>[String(h),`0${h}.00`]))}</div>`:''}</div>${on?`<button type="button" class="btn" data-go="test" ${N.busy?'disabled':''}>${T('Kirim notifikasi tes','Send a test notification')}</button>${lastPush(N)}`:''}${N.msg?`<p class="cap ${N.bad?'down':''}" role="status">${esc(N.msg)}</p>`:''}`; }
 function paint(){ const A=OBA.get()||{}, u=A.user, b=A.bot, st=b&&b.strategy, th=document.documentElement.dataset.theme||'auto', inst=q('#btnInstall'), signin=note(T('Masuk akun dulu untuk mengatur bagian ini.','Sign in first to change this.'));
   const h=`<form method="dialog" class="dl set"><div class="set-hd"><h3 id="setT">${T('Pengaturan','Settings')}</h3><button class="btn" value="ok">${T('Tutup','Close')}</button>${msg?`<p class="cap ${bad?'down':''}" role="status">${esc(msg)}</p>`:''}</div>
   ${u?'':`<button type="button" class="btn amber set-in" data-go="acct">${T('Masuk akun','Sign in')}</button>`}
@@ -6160,7 +6195,7 @@ async function save(k,v){ const b=OBA.get().bot||{}; busy=k; msg=''; paint();
   catch(e){ msg=T('Belum tersimpan: ','Not saved: ')+String(e&&e.message||e); bad=true; } busy=''; html=''; paint(); }
 d.addEventListener('change',e=>{ const k=e.target.dataset.set, v=e.target.checked; if(!k) return; if(k==='push') P().act(v?'on':'off').then(()=>{ html=''; paint(); }); else if(k.startsWith('ev:')) P().act('pref',k.slice(3),v).then(()=>{ html=''; paint(); }); else save(k,v); });
 d.addEventListener('click',e=>{ const s=e.target.closest('[data-seg]'), g=e.target.closest('[data-go]');
-  if(s){ const v=s.dataset.v; if(s.dataset.seg==='lang'){ if(v!==T('id','en')) q(`#obLang [data-l="${v}"]`).click(); return; } if(v==='auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme=v; store.set('theme',v==='auto'?null:v); readColors(); paint(); return; }
+  if(s){ const v=s.dataset.v; if(s.dataset.seg==='briefH'){ if(!P().state.busy) P().act('pref','briefH',+v).then(()=>{ html=''; paint(); }); return; } if(s.dataset.seg==='lang'){ if(v!==T('id','en')) q(`#obLang [data-l="${v}"]`).click(); return; } if(v==='auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme=v; store.set('theme',v==='auto'?null:v); readColors(); paint(); return; }
   if(!g) return; const k=g.dataset.go; if(k==='test') return P().act('test'); if(k==='upd'){ g.disabled=true; const r=()=>location.reload(); if('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(x=>x&&x.update()).then(r,r); else r(); return; }
   const to=q({risk:'#btnRisk',strat:'#sbBtn',acct:'#obAcctBtn',inst:'#btnInstall',help:'#obHelpBtn'}[k]); d.close(); if(to) to.click(); });
 const label=()=>{ btn.lastElementChild.textContent=T('Pengaturan','Settings'); }; label();
@@ -6258,7 +6293,7 @@ function labels(list,m){ const s=resStats(list), V={'Need more trades':T('Belum 
 })();
 /*/ob:js*/
 /*lt:js*/
-try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48).map(c=>c.c):null; }, hours:()=>S.nyOnly!==false?'ny':S.hoursMode==='sessions'?'sess:'+(typeof sessText==='function'?sessText():''):'any' }; }catch(e){}
+try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48).map(c=>c.c):null; }, hours:()=>S.nyOnly!==false?'ny':S.hoursMode==='sessions'?'sess:'+(typeof sessText==='function'?sessText():''):'any', ext:()=>({news:EXT.news,cal:EXT.cal}), toast:t=>toast(t) }; }catch(e){}
 /*/lt:js*/
 })();
 
@@ -6783,6 +6818,164 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
   window.__ltFx={ flash:function(){ flashT=40; var n=document.getElementById('ltNav'); if(n&&!RM.matches){ n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); } } };
   var tries=0; (function wait(){ if(attach()) return; if(++tries<40) setTimeout(wait,250); })();
 })();
-</script><!--/lt:js-->
+
+(function(){
+'use strict';
+// The Patronos morning briefing: prices, headlines, today's events and what the bot did, as data, phone notification and spoken text.
+// Pure functions, shared by the morning-brief Edge Function and the app (lite/build.mjs injects this file without the exports).
+const COIN = { BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana', XRP: 'XRP', XAU: 'Gold' };
+/* What moves a crypto trader's day, most important first. Features, opinion and year-end lists are left out. */
+const HOT = [[/\b(fed|fomc|powell|rate (hike|cut)s?|inflation|cpi|pce|payrolls?|tariffs?)\b/i, 4], [/\b(hack(ed|s)?|exploit(ed)?|theft|stolen|breach|insolven\w*|bankrupt\w*|halts?|outage)\b/i, 4], [/\b(bitcoin|btc)\b/i, 3], [/\betfs?\b/i, 3],
+  [/\b(ethereum|ether|eth|solana|sol|xrp|ripple)\b/i, 2], [/\b(sec|cftc|lawsuit|sues?|regulat\w*|bill|law|ban(s|ned)?)\b/i, 2], [/\b(binance|liquidat\w*|expiry|options|open interest)\b/i, 2], [/\b(falls?|drops?|slips?|jumps?|surges?|rall(y|ies)|record|plunges?|rebounds?|near \$)/i, 2], [/\bstablecoins?\b/i, 1]];
+const SKIP = /\/(magazine|opinion|sponsored|press-release)s?\/|morning minute|the year in|of the year|best-performing|what happened in crypto today|how to (survive|buy)|price prediction/i;
+const words = t => new Set(String(t).toLowerCase().replace(/[^a-z0-9$ ]/g, ' ').split(/\s+/).filter(w => w.length > 3));
+const alike = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n >= 3 && n / Math.min(a.size, b.size) >= 0.3; };
+function pickNews(rows, now, n = 5) {
+  const out = [], list = (Array.isArray(rows) ? rows : []).map(x => ({ t: String(x.t || '').trim(), u: String(x.u || ''), s: String(x.s || ''), at: Date.parse(x.d) }))
+    .filter(x => x.t && /^https?:\/\//.test(x.u) && x.at > now - 24 * 36e5 && x.at < now + 36e5 && !SKIP.test(x.u + ' ' + x.t))
+    .map(x => ({ ...x, w: words(x.t), pts: HOT.reduce((p, [re, v]) => p + (re.test(x.t) ? v : 0), 0) - (now - x.at) / 36e5 / 8 })).sort((a, b) => b.pts - a.pts);
+  for (const x of list) { if (out.length >= n) break; if (!out.some(y => alike(x.w, y.w))) out.push(x); }
+  return out.map(({ t, u, s, at }) => ({ t, u, s, at }));
+}
+/* The next 24 hours: high-impact events anywhere, and medium ones plus holidays in the US. */
+function pickEvents(rows, now, n = 4) {
+  return (Array.isArray(rows) ? rows : []).map(x => ({ t: String(x.t || ''), c: String(x.c || ''), i: x.i, at: Date.parse(x.d), f: x.f || '' }))
+    .filter(x => x.at >= now - 6e5 && x.at < now + 24 * 36e5 && (x.i === 'High' || x.c === 'USD' && (x.i === 'Medium' || x.i === 'Holiday')))
+    .sort((a, b) => (a.i !== 'High') - (b.i !== 'High') || a.at - b.at).slice(0, n).sort((a, b) => a.at - b.at);
+}
+/* tickers: Binance /api/v3/ticker/24hr rows. trades: bot_trades rows. states: bot_state rows. tz: IANA name.
+   Money is the bot's own record; Binance fills can differ a little. A part that could not be read is null, never a zero. */
+function makeBrief({ news, cal, tickers, trades, states, now = Date.now(), tz }) {
+  return { now, tz, news: pickNews(news, now), events: pickEvents(cal, now),
+    coins: (Array.isArray(tickers) ? tickers : []).map(x => ({ s: String(x.symbol || '').replace(/USDT$/, ''), px: +x.lastPrice, ch: +x.priceChangePercent })).filter(x => x.px > 0 && isFinite(x.ch)),
+    closed: Array.isArray(trades) ? (l => ({ n: l.length, win: l.filter(t => +t.pnl > 0).length, pnl: l.reduce((s, t) => s + +t.pnl, 0) }))(trades.filter(t => Date.parse(t.closed_at) > now - 24 * 36e5)) : null,
+    open: Array.isArray(states) ? states.filter(x => x.state && x.state.pos).map(x => ({ s: x.symbol, dir: x.state.pos.dir, entry: +x.state.pos.entry, sl: +x.state.pos.sl })) : null };
+}
+const hourIn = (t, tz) => +new Date(t).toLocaleString('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz });
+function greeting(t, tz) { const h = hourIn(t, tz); return `Good ${h >= 4 && h < 12 ? 'Morning' : h >= 12 && h < 18 ? 'Afternoon' : 'Evening'}, Sir`; }
+const clock = (t, tz) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz });
+const dayIn = (t, tz) => new Date(t).toLocaleDateString('en-CA', { timeZone: tz });
+const px = v => (v >= 1000 ? Math.round(v).toLocaleString('en-US') : String(+v.toPrecision(4)));
+const pct = v => (v >= 0 ? '+' : '-') + Math.abs(v).toFixed(1) + '%', usd = v => (v >= 0 ? '+' : '-') + '$' + Math.abs(v).toFixed(2);
+function botLine(b, lang) {
+  const id = lang === 'id', o = [];
+  if (b.closed) o.push(b.closed.n ? id ? `${b.closed.n} trade ditutup dalam 24 jam, ${b.closed.win} untung, hasil ${usd(b.closed.pnl)}` : `${b.closed.n} trade${b.closed.n > 1 ? 's' : ''} closed in 24 hours, ${b.closed.win} won, result ${usd(b.closed.pnl)}` : id ? 'Tidak ada trade yang ditutup dalam 24 jam' : 'No trades closed in 24 hours');
+  if (b.open) o.push(b.open.length ? (id ? 'Terbuka: ' : 'Open: ') + b.open.map(p => `${p.s} ${p.dir > 0 ? 'Long' : 'Short'}`).join(', ') : id ? 'Tidak ada posisi terbuka' : 'No open positions');
+  return o.join('. ');
+}
+/* The phone notification. */
+function briefPush(b, lang) {
+  const id = lang === 'id', L = [], cut = t => (t.length > 90 ? t.slice(0, 88).trimEnd() + '…' : t);
+  if (b.coins.length) L.push(b.coins.map(c => `${c.s} $${px(c.px)} ${pct(c.ch)}`).slice(0, 3).join(' · '));
+  b.news.slice(0, 3).forEach(n => L.push('• ' + cut(n.t)));
+  if (b.events.length) L.push((id ? 'Agenda: ' : 'Watch: ') + b.events.slice(0, 2).map(e => `${e.i === 'Holiday' ? '' : clock(e.at, b.tz) + ' '}${e.c} ${e.t}`).join(', '));
+  const bot = botLine(b, lang); if (bot) L.push('Bot: ' + bot);
+  return { title: greeting(b.now, b.tz), body: L.join('\n') || (id ? 'Berita belum bisa dimuat. Buka Patronos untuk mencoba lagi.' : 'The news could not be loaded. Open Patronos to try again.'), tag: 'brief-' + dayIn(b.now, b.tz), url: '/?brief=1' };
+}
+/* Spoken version, in pieces with their own language: headlines stay English, so an English voice reads them. */
+function briefSpeech(b, lang) {
+  const id = lang === 'id', S = [], en = t => S.push({ lang: 'en', text: t }), loc = t => S.push({ lang: id ? 'id' : 'en', text: t });
+  en(greeting(b.now, b.tz) + '.');
+  const say = c => `${COIN[c.s] || c.s} ${id ? (c.ch >= 0 ? 'naik' : 'turun') : c.ch >= 0 ? 'is up' : 'is down'} ${id ? Math.abs(c.ch).toFixed(1).replace('.', ',') + ' persen' : Math.abs(c.ch).toFixed(1) + ' percent'}${id ? ', di ' + px(c.px).replace(/[.,]/g, x => (x === ',' ? '.' : ',')) + ' dolar' : ', at ' + px(c.px) + ' dollars'}.`;
+  if (b.coins.length) loc((id ? 'Dalam 24 jam terakhir. ' : 'Over the last 24 hours. ') + b.coins.slice(0, 3).map(say).join(' '));
+  if (b.news.length) { loc(id ? 'Berita utama hari ini.' : "Today's headlines."); b.news.slice(0, 4).forEach(n => en(n.t.replace(/\s*[|–—]\s*/g, ', ') + '.')); }
+  const ev = b.events.filter(e => e.i !== 'Holiday'); if (ev.length) { loc(id ? 'Agenda ekonomi hari ini.' : 'On the calendar.'); ev.slice(0, 3).forEach(e => en(`${e.c} ${e.t}, ${clock(e.at, b.tz)}.`)); }
+  const bot = botLine(b, lang).replace(/([+-])\$(\d+\.\d\d)/g, (_, s, v) => (id ? (s === '-' ? 'rugi ' : 'untung ') + v.replace('.', ',') + ' dolar' : (s === '-' ? 'minus ' : 'plus ') + v + ' dollars')); if (bot) loc((id ? 'Laporan bot. ' : 'Your bot. ') + bot + '.');
+  return S;
+}
+/* Due when the phone's chosen hour has come (up to 3 hours late, if a run was missed) and today's was not sent yet. */
+function briefDue(ev, lastDay, now) {
+  const e = ev || {}; if (e.brief === false) return null;
+  let tz = e.tz || 'Asia/Jakarta'; try { hourIn(now, tz); } catch (_) { tz = 'Asia/Jakarta'; }
+  const at = Number.isInteger(e.briefH) ? e.briefH : 7, h = hourIn(now, tz), day = dayIn(now, tz);
+  return h >= at && h < at + 3 && lastDay !== day ? { tz, day } : null;
+}
+
+/* Patronos the assistant (Lite home): greets, shows the briefing, reads it aloud and reports what the bot does while the app is open.
+   Shares every rule with the phone notification (bot/brief.mjs is injected right above). Read-only: it never touches trading. */
+var q = function (s, r) { return (r || document).querySelector(s); }, T = function (id, en) { return window.__obT ? window.__obT(id, en) : en; };
+var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+var TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta', LS = 'patronos.brief.voice';
+var lang = function () { return T('id', 'en'); }, acc = function () { return (window.__obAcct && window.__obAcct.get()) || {}; };
+var ST = { tickers: null, trades: null, states: null, uid: '', tried: false, all: false, talking: false, html: '' }, seen = null, card = null;
+var synth = window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
+var voiceOn = function () { try { return localStorage.getItem(LS) !== '0'; } catch (e) { return true; } };
+
+/* ---------- voice: a British male voice where the phone has one, free and on the device ---------- */
+function voiceFor(l) {
+  var vs = synth.getVoices(), own = vs.filter(function (v) { return v.lang.replace('_', '-').toLowerCase().indexOf(l === 'id' ? 'id' : 'en') === 0; });
+  if (l === 'id') return own[0] || null;
+  var gb = own.filter(function (v) { return /en[-_]gb/i.test(v.lang); });
+  return gb.find(function (v) { return /\b(male|daniel|george|ryan|arthur)\b|gb-x-(rjs|gbb|gbd)/i.test(v.name) && !/female/i.test(v.name); }) || gb[0] || own[0] || null;
+}
+var turn = 0;
+function speak(parts) {
+  if (!synth) return; synth.cancel(); var my = ++turn; ST.talking = true; paint();
+  var end = function () { if (my === turn) { ST.talking = false; paint(); } };
+  parts.forEach(function (p, i) { var u = new SpeechSynthesisUtterance(p.text), v = voiceFor(p.lang); if (v) u.voice = v; u.lang = v ? v.lang.replace('_', '-') : p.lang === 'id' ? 'id-ID' : 'en-GB'; u.rate = 1; u.pitch = 0.9; u.onerror = end; if (i === parts.length - 1) u.onend = end; ST.u = u; synth.speak(u); });
+}
+function hush() { turn++; if (synth) synth.cancel(); ST.talking = false; paint(); }
+
+/* ---------- data ---------- */
+async function getJ(u) { var r = await fetch(u, { signal: AbortSignal.timeout(9000) }); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function prices() {
+  var p = '/api/v3/ticker/24hr?symbols=' + encodeURIComponent('["BTCUSDT","ETHUSDT","SOLUSDT"]');
+  try { ST.tickers = await getJ('https://data-api.binance.vision' + p); } catch (e) { try { ST.tickers = await getJ('/bx' + p); } catch (e2) { ST.tickers = null; } }
+}
+async function botData() {
+  var A = acc(), uid = A.user && A.user.id || ''; if (uid !== ST.uid) { ST.uid = uid; ST.trades = ST.states = null; seen = null; }
+  if (!A.sb || !uid) return;
+  var r = await Promise.all([A.sb.from('bot_state').select('symbol,state'), A.sb.from('bot_trades').select('id,symbol,dir,pnl,why,closed_at').order('closed_at', { ascending: false }).limit(50)]);
+  if (uid !== ST.uid || r[0].error || r[1].error) return; ST.states = r[0].data; ST.trades = r[1].data; news();
+}
+/* What changed since the last look: a new position or a newly closed trade. The first look only remembers. */
+function news() {
+  var open = {}, done = {}; ST.states.forEach(function (x) { var p = x.state && x.state.pos; if (p) open[x.symbol + ':' + p.openT] = { s: x.symbol, p: p }; }); ST.trades.forEach(function (t) { done[t.id] = t; });
+  var was = seen; seen = { open: open, done: done }; if (!was) return; var en = [], id = [];
+  Object.keys(done).forEach(function (k) { if (was.done[k]) return; var t = done[k], v = Math.abs(+t.pnl).toFixed(2), sd = +t.dir > 0 ? 'long' : 'short', w = +t.pnl >= 0;
+    en.push(t.symbol + ' ' + sd + ' closed, ' + (w ? 'profit ' : 'loss ') + v + ' dollars'); id.push(t.symbol + ' ' + sd + ' ditutup, ' + (w ? 'untung ' : 'rugi ') + v.replace('.', ',') + ' dolar'); });
+  Object.keys(open).forEach(function (k) { if (was.open[k]) return; var o = open[k], sd = o.p.dir > 0 ? 'long' : 'short', at = +(+o.p.entry).toPrecision(6);
+    en.push(o.s + ' ' + sd + ' opened at ' + at); id.push(o.s + ' ' + sd + ' dibuka di ' + String(at).replace('.', ',')); });
+  if (!en.length) return; var l = lang(), text = 'Sir, ' + (l === 'id' ? id : en).join('. ') + '.';
+  if (window.__ltData && window.__ltData.toast) window.__ltData.toast(text); if (voiceOn() && document.visibilityState === 'visible' && !ST.talking) speak([{ lang: l, text: text }]);
+}
+function brief() { var x = window.__ltData && window.__ltData.ext ? window.__ltData.ext() : {}; return makeBrief({ news: x.news, cal: x.cal, tickers: ST.tickers, trades: ST.trades, states: ST.states, now: Date.now(), tz: TZ }); }
+
+/* ---------- card ---------- */
+var ago = function (t) { var m = Math.max(1, Math.round((Date.now() - t) / 6e4)); return m < 60 ? m + T(' mnt', 'm') : Math.round(m / 60) + T(' jam', 'h'); };
+function lead(b) {
+  var c = b.coins[0]; if (!c) return T('Ini ringkasan hari ini.', "Here is today's summary.");
+  var n = Math.abs(c.ch).toFixed(1) + '%', p = '$' + Math.round(c.px).toLocaleString('en-US');
+  return T('Bitcoin ' + (c.ch >= 0 ? 'naik ' : 'turun ') + n + ' dalam 24 jam, sekarang ' + p + '.', 'Bitcoin is ' + (c.ch >= 0 ? 'up ' : 'down ') + n + ' in 24 hours, now ' + p + '.');
+}
+function paint() {
+  if (!card) return; var b = brief(), x = window.__ltData && window.__ltData.ext ? window.__ltData.ext() : {}, l = lang(), list = ST.all ? b.news : b.news.slice(0, 3), bot = botLine(b, l);
+  var h = '<div class="bf-top"><button type="button" class="bf-orb" data-bf="say" aria-label="' + (ST.talking ? T('Berhenti bicara', 'Stop speaking') : T('Dengarkan briefing', 'Listen to the briefing')) + '"' + (synth ? '' : ' disabled') + '><svg viewBox="0 0 72 72" aria-hidden="true"><circle class="o1" cx="36" cy="36" r="32"/><circle class="o2" cx="36" cy="36" r="25"/><circle class="o3" cx="36" cy="36" r="17"/><g class="o4"><path d="M27 32v8M33 27v18M39 30v12M45 33v6"/></g></svg></button>' +
+    '<div><h2 id="bfT">' + greeting(b.now, TZ) + '.</h2><p>' + esc(lead(b)) + '</p></div></div>' +
+    '<div class="bf-act">' + (synth ? '<button type="button" class="pri" data-bf="say">' + (ST.talking ? T('Berhenti', 'Stop') : T('Dengarkan briefing', 'Listen')) + '</button><label><input type="checkbox" role="switch" data-bf="voice"' + (voiceOn() ? ' checked' : '') + '><span>' + T('Umumkan trade', 'Announce trades') + '</span></label>' : '<p>' + T('Browser ini tidak punya suara.', 'This browser has no voice.') + '</p>') + '</div>' +
+    '<h3>' + T('Berita hari ini', "Today's news") + '</h3>' + (list.length ? '<ul class="bf-news">' + list.map(function (n) { return '<li><a href="' + esc(n.u) + '" target="_blank" rel="noopener noreferrer">' + esc(n.t) + '</a><small>' + esc(n.s) + ', ' + ago(n.at) + '</small></li>'; }).join('') + '</ul>' + (b.news.length > 3 ? '<button type="button" class="bf-more" data-bf="all">' + (ST.all ? T('Lebih sedikit', 'Show less') : T('Berita lainnya', 'More news')) + '</button>' : '') :
+      '<p class="bf-none">' + (x.news && x.news.length ? T('Belum ada berita baru dalam 24 jam.', 'No fresh headlines in the last 24 hours.') : ST.tried ? T('Berita belum bisa dimuat. Dicoba lagi otomatis.', 'The news could not be loaded. It retries by itself.') : T('Memuat berita…', 'Loading the news…')) + '</p>') +
+    (b.events.length ? '<h3>' + T('Agenda ekonomi 24 jam ke depan', 'Economic events, next 24 hours') + '</h3><ul class="bf-ev">' + b.events.map(function (e) { return '<li><b>' + (e.i === 'Holiday' ? T('Libur', 'Holiday') : clock(e.at, TZ)) + '</b><span>' + esc(e.c + ' ' + e.t) + (e.f ? ' <small>' + T('perkiraan ', 'forecast ') + esc(e.f) + '</small>' : '') + '</span></li>'; }).join('') + '</ul>' : '') +
+    (bot ? '<h3>' + T('Bot kamu', 'Your bot') + '</h3><p class="bf-bot">' + esc(bot) + '.</p>' : '');
+  card.classList.toggle('talk', ST.talking); if (h === ST.html) return; ST.html = h;
+  var f = card.contains(document.activeElement) ? document.activeElement.dataset.bf : ''; card.innerHTML = h; if (f) { var e = q('.bf-act [data-bf="' + f + '"]', card) || q('[data-bf="' + f + '"]', card); if (e) e.focus({ preventScroll: true }); }
+}
+function show() { var t = q('.lttabs [data-t="home"]'), v = q('.ltseg [data-v="lite"]'); if (v && !document.body.classList.contains('lite')) v.click(); if (t) t.click(); setTimeout(function () { if (card) card.scrollIntoView({ block: 'start' }); }, 80); }
+function start() {
+  var hero = q('#ltHome .lthero'); if (!hero) return setTimeout(start, 200);
+  card = document.createElement('section'); card.id = 'ltBrief'; card.setAttribute('aria-labelledby', 'bfT'); hero.after(card);
+  card.addEventListener('click', function (e) { var a = e.target.closest('button[data-bf]'); if (!a) return; if (a.dataset.bf === 'all') { ST.all = !ST.all; paint(); } else if (ST.talking) hush(); else speak(briefSpeech(brief(), lang())); });
+  card.addEventListener('change', function (e) { if (e.target.dataset.bf !== 'voice') return; try { localStorage.setItem(LS, e.target.checked ? '1' : '0'); } catch (x) { /* private mode */ } });
+  if (synth) { synth.getVoices(); addEventListener('pagehide', function () { synth.cancel(); }); }
+  var poll = function () { if (document.visibilityState !== 'visible') return; Promise.all([prices(), botData().catch(function () {})]).then(paint); };
+  paint(); poll(); setInterval(poll, 60000); setInterval(paint, 5000); setTimeout(function () { ST.tried = true; paint(); }, 12000);
+  addEventListener('patronos:bot', function () { botData().then(paint).catch(function () {}); });
+  document.addEventListener('visibilitychange', poll);
+  if (/[?&]brief=1/.test(location.search)) { show(); try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* stays in the address */ } }
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && /[?&]brief=1/.test(e.data.patronosOpen || '')) show(); });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+})();</script><!--/lt:js-->
 </body>
 </html>
