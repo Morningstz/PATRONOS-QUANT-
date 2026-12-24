@@ -237,7 +237,8 @@ window.__obAcct={get:()=>AC,save:p=>botSave(p),trades:()=>tradesLoad(),reload:()
 async function tradesLoad(){ if(!AC.sb||!AC.user) return; const {data}=await AC.sb.from('bot_trades').select('*').order('closed_at',{ascending:false}).limit(200); if(data){ AC.trades=data; srvToResults(); } }
 async function botSave(patch){ const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour,margin_usd:AC.bot.margin_usd==null?null:+AC.bot.margin_usd,leverage:+AC.bot.leverage||5}:{},patch,{updated_at:new Date().toISOString()});
   if(patch&&'any_hour' in patch&&!('strategy' in patch)&&AC.bot&&AC.bot.strategy) row.strategy=Object.assign({},AC.bot.strategy,{hours:patch.any_hour?(AC.bot.strategy.hours==='sessions'?'sessions':'any'):'ny'});
-  const {error}=await AC.sb.from('bot_config').upsert(row); if(error) throw error; await botLoad(); }
+  // the database lets a user set user_id only when the row is first made, so an existing row is updated without it (an upsert is refused)
+  const T0=AC.sb.from('bot_config'), {user_id,...upd}=row, {error}=AC.bot?await T0.update(upd).eq('user_id',user_id):await T0.insert(row); if(error) throw error; await botLoad(); }
 async function acInit(){ if(!onHost()){ acctLabel(); return; }
   try{ const sb=await loadSb(); const {data}=await sb.auth.getSession(); AC.user=data.session?data.session.user:null; acctExec();
     sb.auth.onAuthStateChange((ev,s)=>{ const was=AC.user&&AC.user.id; AC.user=s?s.user:null; acctExec(); acctLabel(); if(AC.user&&AC.user.id!==was){ syncNow(true); botLoad(); } if(q('#dlgAcct').open) acRender(); });
