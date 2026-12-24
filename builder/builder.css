@@ -55,3 +55,11 @@
 .sb-srv>.strat,.sb-srv>.subopts,.sb-srv>.fine,.sb-srv .ny-box>.cap,.sb-srv .ny-pick,.sb-srv .ny-sess-w{display:none!important}
 .sb-srv .srv-box .cap{margin:0}
 @media (max-width:640px){.bp-g{grid-template-columns:1fr}}
+
+/* the rule's settings as buttons */
+#dlgSB .sb-set{padding:10px 0 2px}#dlgSB .sb-set>b{display:block;font-size:14px;margin-bottom:6px}#dlgSB .sb-set .cap{margin:6px 0 0;max-width:60ch}
+#dlgSB .sb-set .seg{display:flex;width:100%;max-width:440px;margin:0;border-radius:8px}#dlgSB .sb-set .seg button{flex:1 1 0;min-width:0;min-height:44px;padding:6px 4px;font:600 14px/1.2 var(--sans)}
+#dlgSB .sb-set .seg button+button{border-left:1px solid var(--rule)}#dlgSB .sb-set .seg button[aria-pressed="true"]{background:var(--amber);color:var(--on-accent)}
+#dlgSB .sb-set .seg button:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
+#dlgSB .sb-t{margin:0 0 8px;font-size:14px;line-height:1.4;color:var(--ink);max-width:none}#dlgSB .sb-t:empty{display:none}
+.bp-own{justify-self:start;min-height:44px}

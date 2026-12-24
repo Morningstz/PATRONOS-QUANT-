@@ -13,6 +13,6 @@ const engine = `const SB=(()=>{\n${spec.replace(/^import [^\n]*\n/gm, '').replac
 const end = h.includes('<!--mo:js-->') ? h.indexOf('<!--mo:js-->') : h.lastIndexOf('</body>');
 const close = h.lastIndexOf('})();', end);
 if (close < 0 || !/^\}\)\(\);\s*<\/script>\s*$/.test(h.slice(close, end))) throw new Error('desk script end not found');
-h = h.slice(0, close) + `/*sb:js*/\n${engine}${rd('builder.js')}/*/sb:js*/\n` + h.slice(close);
+h = h.slice(0, close) + `/*sb:js*/\n${engine}const SB_GRID=${rd('grid.json')};\n${rd('builder.js')}/*/sb:js*/\n` + h.slice(close);
 writeFileSync(file, h);
 console.log('public/index.html', h.length, 'bytes');

@@ -56,3 +56,17 @@ test('limit on open positions: a signal is skipped while the places are taken, a
   assert.equal(slotFree(n(1), ['ETH', 'SOL'], { BTC: pos }, 'ETH', true), true); // a coin the user switched off takes no place
   const p = applyPreset({ limits: { maxOpen: 2 } }, 'any'); assert.equal(p.limits.maxOpen, 2); assert.equal(presetOf(p), 'any');
 });
+test('own range, stop and target: the bot uses them, Bot 2 stays as it was, and an open position keeps its own target', async () => {
+  const { stepSpec, normSpec, applyPreset, presetOf, breakoutRule, BREAKOUT, describeSpec } = await import('../bot/spec.mjs'), end = at + M30, m30 = [...flat, bar(at, 1005, 1006, 999)], m5 = [bar(end - M5, 1005)], st = { engine: 'breakout', lastT: end - 2 * M5, pos: null };
+  const old = applyPreset({}, 'any'), bare = JSON.parse(JSON.stringify(old)); delete bare.brk; // saved before these settings existed
+  assert.equal(presetOf(bare), 'any'); assert.deepEqual(breakoutRule(normSpec(bare)), BREAKOUT); assert.deepEqual(normSpec({ entry: { look: 48, stopAtr: 1.5 }, exit: { rr: 9 } }).brk, { look: 20, stopAtr: 3, rr: 4 }); // the older rules' fields do not leak in
+  assert.deepEqual(normSpec({ brk: { look: 1, stopAtr: 99, rr: 'x' } }).brk, { look: 10, stopAtr: 5, rr: 4 });
+  const go = brk => stepSpec(m5, m30, st, { ...spec, brk }, ctx).st.pos, a = go(), b = go({ look: 20, stopAtr: 2, rr: 3 });
+  assert.ok(Math.abs((a.tp - a.entry) / a.R - 4) < 1e-9); assert.ok(Math.abs((b.tp - b.entry) / b.R - 3) < 1e-9); assert.ok(Math.abs(b.R / a.R - 2 / 3) < 1e-9);
+  const mine = { ...old, brk: { look: 40, stopAtr: 2, rr: 3 } }; assert.equal(presetOf(mine), null); assert.equal(presetOf(applyPreset(mine, 'any')), 'any'); assert.match(describeSpec(mine), /range 40 candles · stop 2 ATR · target 3R/);
+  const r = stepSpec([bar(end, 1005, a.tp + 1, 1004)], m30, { engine: 'breakout', lastT: end - M5, pos: a }, { ...spec, brk: { rr: 2 } }, ctx); assert.equal(r.closed[0].why, 'Take profit 4R'); assert.equal(r.closed[0].exit, a.tp);
+});
+test('the four-year numbers in the app cover every combination of the buttons', () => {
+  const g = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../builder/grid.json'), 'utf8')); assert.equal(Object.keys(g).length, 3 * 3 * 4 * 3 * 2 * 3 * 2);
+  for (const k of ['20|3|4|1|any|both|1', '20|3|4|2|ny|both|1']) assert.equal(g[k].length, 6); assert.ok(Object.values(g).every(v => v[1] <= v[0] && v[0] <= v[2]));
+});

@@ -12,7 +12,7 @@ export const ENTRY_TYPES = {
   pullback: { label: 'Trend pullback', note: 'Trend up (fast EMA above slow EMA), price dips to the fast EMA and closes back above it. Mirror for shorts.' },
   breakout: { label: 'Range breakout', note: 'Close beyond the highest high / lowest low of the last N candles. Stop a set number of ATRs away.' },
   reversal: { label: 'RSI reversal', note: 'RSI leaves oversold (long) or overbought (short). Best with the regime filter off.' },
-  breakout30: { label: 'Patronos Breakout 30m', note: 'A 30m candle closes beyond the high or low of the last 20 candles. Stop 3 ATR, target 4R. Its own fixed rule: filters and exits below do not apply.' },
+  breakout30: { label: 'Patronos Breakout 30m', note: 'A 30m candle closes beyond the high or low of the last 20 candles. Stop 3 ATR, target 4R unless changed. Filters and exits below do not apply.' },
   // Tested Dec 2026 (research/upgrade-results.md): the trend retest lost in every version (-238R in a year), so it is not offered in the app.
   retest: { hidden: true, label: 'Trend retest', note: 'With the 1h trend: a level breaks with a strong candle that leaves a gap, then a limit waits where price comes back to test the broken level from the other side.' },
   combo: { hidden: true, label: 'Day Trade + Trend retest', note: 'Both setups: the Day Trade gap reaction and the trend retest, whichever comes first.' },
@@ -47,6 +47,7 @@ export const DEFAULT_SPEC = {
   mtf: { on: false, ema: 50 },                       // 4h close and 4h EMA slope agree with the trade
   exit: { rr: 4, partial: { on: false, at: 1, pct: 50 }, be: true, trail: { on: false, atr: 2.5 }, legBe: true, maxBars: 0, runner: { on: false, pct: 50 } },
   vol: { on: false },                                // 30m breakout only: trade only while volatility is above its norm
+  brk: { look: 20, stopAtr: 3, rr: 4 },              // 30m breakout only: candles in the range, stop in ATRs, target in times the stop (entry.look and exit.rr belong to the older rules)
   size: { conf: { on: false, min: 0.5, max: 1.5 }, maxPct: 2 },
   limits: { losses: 2, trades: 3, dayLossR: 3, beFree: false, maxOpen: 4 }, // beFree: a break-even exit is a trade, but not one of the losses; maxOpen: coins with a position at the same time (always one per coin)
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
@@ -73,6 +74,7 @@ export function normSpec(s) {
     fut: { follow: bool((s.fut || {}).follow, false), margin: (s.fut || {}).margin === 'CROSSED' ? 'CROSSED' : 'ISOLATED' }, // futures margin mode; follow = leverage and mode as set on Binance per coin
     regime: { on: bool(r.on, D.regime.on), adx: num(r.adx, 20, 5, 50), ema: Math.round(num(r.ema, 200, 20, 400)) },
     vol: { on: bool((s.vol || {}).on, false) },
+    brk: { look: Math.round(num((s.brk || {}).look, 20, 10, 96)), stopAtr: num((s.brk || {}).stopAtr, 3, 1.5, 5), rr: num((s.brk || {}).rr, 4, 1.5, 8) },
     mtf: { on: bool(m.on, D.mtf.on), ema: Math.round(num(m.ema, 50, 10, 200)) },
     exit: { rr: num(x.rr, 4, 0, 20), partial: { on: bool(p.on, D.exit.partial.on), at: num(p.at, 1, 0.3, 10), pct: num(p.pct, 50, 10, 90) },
       be: bool(x.be, true), trail: { on: bool(tr.on, D.exit.trail.on), atr: num(tr.atr, 2.5, 0.5, 10) }, legBe: bool(x.legBe, true), maxBars: Math.round(num(x.maxBars, 0, 0, 2000)),
@@ -83,14 +85,14 @@ export function normSpec(s) {
   };
 }
 /* The two ready-made bots behind the buttons in the app: the 30m breakout with the volatility filter, in two trading hours.
-   They set the rule, the hours and the loss cap; coins, positions at the same time, margin, leverage, spot, gold and Binance settings stay the user's own. */
+   They set the rule with its range, stop and target, the hours and the loss cap; coins, positions at the same time, margin, leverage, spot, gold and Binance settings stay the user's own. */
 export const PRESETS = {
   ny: { name: 'Patronos Breakout · New York', hours: 'ny', maxPct: 2 },
   any: { name: 'Patronos Breakout · 24h', hours: 'any', maxPct: 1 },
 };
 export function applyPreset(s, id) {
   const P = PRESETS[id]; s = normSpec(s); if (!P) return s;
-  return normSpec({ ...s, name: P.name, entry: { ...s.entry, type: 'breakout30' }, hours: P.hours, side: 'both', vol: { on: true },
+  return normSpec({ ...s, name: P.name, entry: { ...s.entry, type: 'breakout30' }, hours: P.hours, side: 'both', vol: { on: true }, brk: { ...DEFAULT_SPEC.brk },
     size: { ...s.size, full: false, maxPct: P.maxPct }, limits: { losses: 20, trades: 50, dayLossR: 50, beFree: true, maxOpen: s.limits.maxOpen } });
 }
 /* 'ny' | 'any' when the strategy trades exactly like that button, else null. */
@@ -108,7 +110,7 @@ export function hoursText(s) {
 /* One line a person can read, for lists, notes and Telegram. */
 export function describeSpec(s) {
   s = normSpec(s); const x = s.exit, bits = [ENTRY_TYPES[s.entry.type].label, s.tf];
-  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, s.vol.on ? 'only in lively markets' : '', 'target 4R', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
+  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, s.vol.on ? 'only in lively markets' : '', s.brk.look === 20 ? '' : `range ${s.brk.look} candles`, s.brk.stopAtr === 3 ? '' : `stop ${s.brk.stopAtr} ATR`, `target ${s.brk.rr}R`, s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
   if (s.regime.on) bits.push(`trend filter ADX ${s.regime.adx}+ / EMA ${s.regime.ema}`);
   if (s.mtf.on) bits.push('with the 4H trend');
   bits.push(x.rr ? `target ${x.rr}R` : 'no fixed target');
@@ -369,6 +371,8 @@ export function stepSpec(cs, h, st, spec, ctx = {}, opt = SPEC_OPT) {
 export const BREAKOUT = { name: 'Patronos Breakout · 30m', look: 20, atr: 14, stopAtr: 3, rr: 4, warm: 250, norm: 200,
   fee: 0.001, maxCost: 0.25, late: 15 * 6e4 }; // fee: market in and out; skip when fees eat over 25% of the risk; late: never enter on an old signal
 
+/* The breakout rule with the user's own range, stop and target. */
+export const breakoutRule = spec => ({ ...BREAKOUT, ...spec.brk });
 /* Map(time a 30m candle closes -> {dir, stop distance, lively}) from closed 30m candles, oldest first. */
 export function breakoutSignals(m30, G = BREAKOUT) {
   const out = new Map(), atr = []; let a = null, sum = 0; // sum: the last G.norm ATRs before this candle
@@ -388,8 +392,8 @@ function breakoutHours(spec, t) {
   const day = new Date(t).getUTCDay(); return day > 0 && day < 6; // the New York open is on the same date in UTC
 }
 /* m5: closed 5m candles, m30: closed 30m candles; st: saved state or null; ctx as in stepSpec, plus now? (ms). */
-export function stepBreakout(m5, m30, st, spec, ctx = {}, G = BREAKOUT) {
-  spec = normSpec(spec);
+export function stepBreakout(m5, m30, st, spec, ctx = {}, G = null) {
+  spec = normSpec(spec); G = G || breakoutRule(spec);
   const closed = [], events = [], note = text => ({ st, closed, events: [{ k: 'note', text }] });
   if (!m5 || !m5.length || !m30 || m30.length <= G.warm) return note('not enough candles');
   if (!st || st.engine !== 'breakout' || !st.lastT) { st = { engine: 'breakout', lastT: m5[m5.length - 1].t, pos: null }; return note('started'); }
@@ -401,7 +405,7 @@ export function stepBreakout(m5, m30, st, spec, ctx = {}, G = BREAKOUT) {
       const d = pos.dir; let px = null, why = 'Stop loss';
       if ((c.o - pos.sl) * d <= 0) px = c.o; // opened past the stop
       else if (d > 0 ? c.l <= pos.sl : c.h >= pos.sl) px = pos.sl;
-      else if (d > 0 ? c.h >= pos.tp : c.l <= pos.tp) { px = pos.tp; why = `Take profit ${G.rr}R`; }
+      else if (d > 0 ? c.h >= pos.tp : c.l <= pos.tp) { px = pos.tp; why = `Take profit ${+(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(1)}R`; } // the target it was opened with
       if (px != null) {
         const R = +(((px - pos.entry) * d - G.fee * pos.entry) / pos.R).toFixed(4), pnl = +(R * pos.riskUsd).toFixed(2);
         closed.push({ t: c.t, dir: d, entry: pos.entry, exit: px, sl0: pos.sl0, tp: pos.tp, R, pnl, why, opened: pos.openT, conf: 0.5, mult: 1 }); history.push({ t: c.t, R, why });

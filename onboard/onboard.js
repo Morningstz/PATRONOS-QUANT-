@@ -390,6 +390,7 @@ function render(){ const real=acctNow()==='real'||onBx(), B=srvB();
    ${real&&F.follow?`<p class="cap">${T('Leverage dan Isolated/Cross dibaca dari Binance untuk tiap coin. Contoh di bawah memakai','Leverage and Isolated/Cross are read from Binance for each coin. The example below uses')} ${F.lev}×.</p>`:''}</section>
   <section><h4>3 · ${B?T('Posisi bersamaan dan batas harian','Open positions and daily limits'):T('Batas harian','Daily limits')}</h4>
    ${B&&AC.bot.strategy&&B.coins.length>1?`<div class="bs-row"><label id="bsOpenL">${T('Posisi terbuka bersamaan','Positions open at the same time')}</label>${seg('bsOpen',B.coins.map((_,i)=>[i+1,i+1]),F.open)}</div><p class="cap" id="bsOpenTxt" aria-live="polite"></p>`:''}
+   ${B?`<div class="bs-row"><button type="button" class="chip-s" data-sbopen style="min-height:44px">${T('Atur strategi: arah, stop, target, batas rugi','Set the strategy: direction, stop, target, loss cap')}</button></div>`:''}
    <div class="bs-grid">
     <label>${T('Berhenti setelah rugi','Stop after losses')}<span class="bs-in"><input id="bsLoss" type="number" min="1" max="20" value="${F.loss}"><i>${T('trade','trades')}</i></span></label>
     <label>${T('Maks. trade per hari','Max trades per day')}<span class="bs-in"><input id="bsTrades" type="number" min="1" max="50" value="${F.trades}"><i>trade</i></span></label>
@@ -441,7 +442,7 @@ function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; con
   if(F.size==='margin'||F.size==='musd'){ margin=F.size==='musd'?F.musd:(c.avail??C)*F.mpct/100; pos=margin*L; risk=pos*dd; if(risk>C*MAXR/100){ risk=C*MAXR/100; pos=risk/dd; margin=pos/L; note.push(T(`Dikecilkan supaya rugi di stop maks. ${MAXR}% modal (+ biaya).`,`Made smaller so the loss at the stop stays at ${MAXR}% of capital (+ fees).`)); } }
   else { risk=F.size==='usd'?Math.min(F.usd,C*MAXR/100):C*F.risk/100; if(F.size==='usd'&&F.usd>C*MAXR/100) note.push(T(`Risiko dibatasi ${MAXR}% modal.`,`Risk capped at ${MAXR}% of capital.`)); pos=risk/dd; margin=pos/L;
     if(pos>C*L){ pos=C*L; margin=C; risk=pos*dd; note.push(T('Leverage terlalu kecil untuk ukuran ini; posisi dibatasi modal × leverage.','Leverage is too low for this size; the position is capped at capital × leverage.')); } }
-  const fees=pos*.0005*2, liq=F.margin==='ISOLATED'?Math.max(0,1/L-mmr)*100:null;
+  const B=srvB(), rr=B&&B.breakout?B.s.brk.rr:4, fees=pos*.0005*2, liq=F.margin==='ISOLATED'?Math.max(0,1/L-mmr)*100:null;
   if(liq!=null&&liq<=F.stop) note.push(T(`Bahaya: likuidasi (≈${liq.toFixed(2)}% dari entry) lebih dekat dari stop ${F.stop}%. Turunkan leverage.`,`Danger: liquidation (≈${liq.toFixed(2)}% from entry) is closer than the ${F.stop}% stop. Lower the leverage.`));
   if(margin>(c.avail??C)) note.push(T('Margin lebih besar dari saldo tersedia.','Margin is larger than the available balance.'));
   const row=(k,v,cls)=>`<tr><td>${k}</td><td class="${cls||''}">${v}</td></tr>`;
@@ -450,7 +451,7 @@ function calc(){ const c=capital(), C=c.v, L=F.lev, dd=F.stop/100, mmr=.004; con
     +row(T('Jumlah koin, seperti di Binance','Size in coins, as Binance shows it'),`${qx('BTC')}<br>${qx('ETH')}`)
     +row(T('Margin dipakai','Margin used'),usd(margin)+pctOf(margin)+` · ${L}× ${F.margin==='ISOLATED'?'Isolated':'Cross'}`)
     +row(T('Rugi kalau kena stop','Loss if the stop is hit'),'−'+usd(risk+fees)+pctOf(risk+fees),'dn')
-    +row(T('Untung di target 4R','Profit at the 4R target'),'+'+usd(risk*4-fees)+pctOf(risk*4-fees),'up')
+    +row(T(`Untung di target ${rr}×`,`Profit at the ${rr}× target`),'+'+usd(risk*rr-fees)+pctOf(risk*rr-fees),'up')
     +row(T('Likuidasi kira-kira','Liquidation, roughly'),liq!=null?`${liq.toFixed(2)}% ${T('dari entry','from entry')}`:T('Cross: tergantung seluruh saldo','Cross: depends on the whole balance'))
     +(srvB()?'':row(T('Batas rugi harian','Daily loss limit'),'−'+usd(C*F.daily/100)+` · ${F.daily}%`));
   q('#bsSum').innerHTML=`<span>${T('Setiap trade','Every trade')}</span><b>${T('Margin','Margin')} ${usd(margin)}</b><i>×</i><b>${L}×</b><i>=</i><b class="amb">${T('Posisi','Position')} ${usd(pos,0)}</b><small>${T('Rugi kalau kena stop','Loss if the stop is hit')} ${F.stop}%: −${usd(risk+fees)}</small>`;
