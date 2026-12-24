@@ -6270,8 +6270,8 @@ const OLD={daytrade:()=>[T('Mengambil likuiditas, berbalik arah, lalu masuk di g
 const label=k=>k==='breakout30'?'Patronos Breakout':SB.ENTRY_TYPES[k].label;
 /* The name follows the settings, so it never says "24h" for a bot that trades other hours. A name typed by hand stays. */
 const P2=()=>Object.values(SB.PRESETS).map(p=>p.name);
-const autoName=s=>{ const id=SB.presetOf(s); return id?SB.PRESETS[id].name:B30(s)?'Patronos Breakout · '+T('diubah','edited'):SB.ENTRY_TYPES[s.entry.type].label; };
-const isAuto=n=>P2().includes(n)||Object.values(SB.ENTRY_TYPES).some(v=>v.label===n)||/^Patronos Breakout · (diubah|edited)$/.test(n);
+const autoName=s=>{ const id=SB.presetOf(s); return id?SB.PRESETS[id].name:B30(s)?'Patronos Breakout':SB.ENTRY_TYPES[s.entry.type].label; };
+const isAuto=n=>P2().includes(n)||Object.values(SB.ENTRY_TYPES).some(v=>v.label===n)||/^Patronos Breakout( · (diubah|edited))?$/.test(n);
 const botName=s=>{ const id=SB.presetOf(s); return id==='ny'?T('Bot 1 · Pembukaan New York','Bot 1 · New York open'):id==='any'?T('Bot 2 · 24 jam','Bot 2 · 24 hours'):s.name; };
 /* what is on screen but not saved yet */
 let BX=false, WK=true, OPEN={}, MX={lev:125,margin:100,on:true}; const snap=(s,bx,wk,m)=>JSON.stringify([s,!!bx,!!wk,m]), rowM=b=>({lev:+b.leverage||5,margin:b.margin_usd==null?null:+b.margin_usd,on:!!b.enabled});
