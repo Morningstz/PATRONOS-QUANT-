@@ -6071,7 +6071,7 @@ new MutationObserver(()=>{ if(visible()&&!root.querySelector('.adv-chart')) { re
 })();
 /*/adv:js*/
 /*lt:js*/
-try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48).map(c=>c.c):null; }, hours:()=>S.nyOnly!==false?'ny':S.hoursMode==='sessions'?'sess:'+(typeof sessText==='function'?sessText():''):'any', ext:()=>({news:EXT.news,cal:EXT.cal}), toast:t=>toast(t) }; }catch(e){}
+try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48).map(c=>c.c):null; }, hours:()=>S.nyOnly!==false?'ny':S.hoursMode==='sessions'?'sess:'+(window.__sessText?window.__sessText():''):'any', ext:()=>({news:EXT.news,cal:EXT.cal}), toast:t=>toast(t) }; }catch(e){}
 /*/lt:js*/
 /*ob:js*/
 
@@ -6398,7 +6398,7 @@ async function botLoad(){ if(!AC.sb||!AC.user) return;
   if(AC.bot&&AC.bot.enabled){ const L=+AC.bot.leverage||5, f=(AC.bot.strategy||{}).fut||{}, mt=f.margin==='CROSSED'?'CROSSED':'ISOLATED'; if(S.lev!==L||S.exMargin!==mt){ S.lev=S.exLev=L; S.exMargin=mt; saveS(); } }
   // the server bot's scan hours win over what this phone last saved, so the app always shows the server's real setting
   if(AC.bot&&AC.bot.enabled){ const sp=AC.bot.strategy||{}, ses=sp.hours==='sessions', any=sp.hours?sp.hours!=='ny':!!AC.bot.any_hour, os=q('#optSession');
-    const m=ses?'sessions':'any'; if(S.hoursMode!==m||(ses&&JSON.stringify([sp.sessions||[],sp.custom||{}])!==JSON.stringify([sessList(),hCust()]))){ S.hoursMode=m; if(ses){ S.sessions=(sp.sessions||[]).slice(); S.hCustom=Object.assign({on:false,from:0,to:0},sp.custom||{}); } saveS(); }
+    const m=ses?'sessions':'any'; if(S.hoursMode!==m||(ses&&JSON.stringify([sp.sessions||[],sp.custom||{}])!==JSON.stringify([S.sessions||[],S.hCustom||{}]))){ S.hoursMode=m; if(ses){ S.sessions=(sp.sessions||[]).slice(); S.hCustom=Object.assign({on:false,from:0,to:0},sp.custom||{}); } saveS(); }
     if(os&&(S.nyOnly===false)!==any){ os.checked=!any; os.dispatchEvent(new Event('change')); } }
   dispatchEvent(new Event('patronos:bot'));
   if(!(AC.bot&&AC.bot.enabled)&&!store.get('ob.botNudge',false)){ store.set('ob.botNudge',true); toast(T('Mau bot tetap jalan saat aplikasi ditutup? Buka Akun dan nyalakan Bot server 24/7.','Want the bot to keep running with the app closed? Open Account and turn on the 24/7 server bot.')); } }
@@ -6416,7 +6416,8 @@ async function botSave(patch){ await botFresh();
   const row=Object.assign({user_id:AC.user.id},AC.bot?{enabled:AC.bot.enabled,symbols:AC.bot.symbols,capital:AC.bot.capital,risk_pct:AC.bot.risk_pct,any_hour:!!AC.bot.any_hour,margin_usd:AC.bot.margin_usd==null?null:+AC.bot.margin_usd,leverage:+AC.bot.leverage||5}:{},patch,{updated_at:new Date().toISOString()});
   if(patch&&'any_hour' in patch&&!('strategy' in patch)&&AC.bot&&AC.bot.strategy) row.strategy=Object.assign({},AC.bot.strategy,{hours:patch.any_hour?(AC.bot.strategy.hours==='sessions'?'sessions':'any'):'ny'});
   // the database lets a user set user_id only when the row is first made, so an existing row is updated without it (an upsert is refused)
-  const T0=AC.sb.from('bot_config'), {user_id,...upd}=row, {error}=AC.bot?await T0.update(upd).eq('user_id',user_id):await T0.insert(row); if(error) throw error; await botLoad(); }
+  const T0=AC.sb.from('bot_config'), {user_id,...upd}=row, {error}=AC.bot?await T0.update(upd).eq('user_id',user_id):await T0.insert(row); if(error) throw error;
+  await botLoad().catch(e=>console.warn('bot settings saved, view not refreshed',e)); } // the save itself went through, so it must not read as "not saved"
 async function acInit(){ if(!onHost()){ acctLabel(); return; }
   try{ const sb=await loadSb(); const {data}=await sb.auth.getSession(); AC.user=data.session?data.session.user:null; acctExec();
     sb.auth.onAuthStateChange((ev,s)=>{ const was=AC.user&&AC.user.id; AC.user=s?s.user:null; acctExec(); acctLabel(); if(AC.user&&AC.user.id!==was){ syncNow(true); botLoad(); } if(q('#dlgAcct').open) acRender(); });
@@ -6668,7 +6669,7 @@ const hCust=()=>Object.assign({on:false,from:0,to:0},S.hCustom||{});
 function hoursOk(t){ if(!sessOn()) return true; const inW=(m,a,b)=>a<=b?m>=a&&m<b:m>=a||m<b;
   for(const k of sessList()){ const x=SESS[k]; if(inW(tzMin(t,x.tz),x.from,x.to)) return true; }
   const c=hCust(); return !!(c.on&&inW(Math.floor(t/6e4)%1440,c.from,c.to)); }
-window.__hoursOk=t=>hoursOk(t);
+window.__hoursOk=t=>hoursOk(t); window.__sessText=()=>sessText();
 function sessText(){ const b=sessList().map(k=>`${SESS[k].id} ${tzLocal(SESS[k].tz,SESS[k].from)}–${tzLocal(SESS[k].tz,SESS[k].to)}`), c=hCust(); if(c.on) b.push(`${hm(c.from-tzo())}–${hm(c.to-tzo())}`); return b.length?b.join(' + '):T('belum ada jam dipilih','no hours chosen'); }
 /* What the server bot should run for the chosen hours: sessions need a strategy spec (the plain Day Trade if there is none yet). */
 function hoursPatch(){ const any=S.nyOnly===false, b=AC.bot, base=b&&b.strategy?b.strategy:null;

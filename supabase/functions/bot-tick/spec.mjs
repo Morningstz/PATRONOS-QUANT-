@@ -53,7 +53,7 @@ export const DEFAULT_SPEC = {
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
   px: { on: false, pct: 0.5, usd: 0 },               // the Patronos Day Trade at the New York open next to the 30m breakout (pxSpec below), futures only; loses pct % of the balance, or usd dollars, at the stop
   trend: { on: false, rr: 3 },                       // the slow 4h trend on its own coins next to the 30m breakout (TREND below), futures only, same size setting; rr = target in times the stop, 3 or 4
-  trial: { on: false, usd: 0 },                     // Patronos Day Trade Trial next to the main strategy (TRIAL below, bot/trial.mjs), futures only; loses usd dollars at the stop, 0 = the main strategy's position size and loss cap (mainRisk)
+  trial: { on: false, usd: 0 },                     // Patronos Day Trade Trial in place of the main strategy (TRIAL below, bot/trial.mjs), futures only; loses usd dollars at the stop, 0 = the main strategy's position size and loss cap (mainRisk)
   goal: { on: false, usd: 500, floor: 50, start: 0 }, // one try to double usd dollars within 30 days (goalState below), next to the main strategy; stops for good at +100%, at floor % of the money, or after 30 days. Binance Demo only
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
@@ -120,8 +120,8 @@ export const trendSpec = spec => { const b = applyPreset({}, 'any'); return norm
 /* h4: closed 4h candles; the rest as in stepBreakout, with the user's own strategy as spec. */
 export const stepTrend = (m5, h4, st, spec, ctx) => { spec = normSpec(spec); return stepBreakout(m5, h4, st, trendSpec(spec), ctx, trendRule(spec)); };
 /* Patronos Day Trade Trial: the owner's trial of a top-down day trade from the 1 day to the 1 minute chart, with entries on fair value gaps. The rules
-   are in bot/trial.mjs, checked every minute. It uses the main strategy's coins that are free, holds at most maxOpen positions of its own, takes no place
-   from the main strategy's limit, and has its own daily limits. State is saved as "<coin>:PT". Tests: research/trial-results.md. */
+   are in bot/trial.mjs, checked every minute. One bot at a time: while it is on, the main strategy, the slow trend and the Day Trade open nothing new. A coin
+   on which one of them still holds a position stays closed to it. At most maxOpen positions and its own daily limits. State is saved as "<coin>:PT". Tests: research/trial-results.md. */
 export const TRIAL = { suffix: ':PT', tag: ' \u00b7 Day Trade Trial', name: 'Patronos Day Trade Trial', coins: ['BTC', 'ETH', 'SOL', 'XRP'], maxOpen: 2,
   dir: 'day', minStop: 0.0025, exit: 'levels', wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
 /* The one-month try at +100% (strategy.goal): Bot 1's rule with one position at a time, its own money and its own record. Each trade risks what one win
