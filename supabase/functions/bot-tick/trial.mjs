@@ -1,7 +1,8 @@
 // Patronos Day Trade Trial: the owner's own trial of a top-down day trade, next to the main bot. Reads the chart from 1 day down to 1 minute.
-//   1. Direction of the day: the last structure break (CHoCH / BOS) on the 1 day, 4 hour and 1 hour charts.
-//   2. Zone: price comes back into an open 15 minute fair value gap (FVG) on that side, and no candle closes through its middle.
-//   3. Entry on 1 minute: a strong candle breaks the last swing (change of character) and leaves a new FVG at the 50-61.8% pullback;
+//   1. Side: price comes back into an open 15 minute fair value gap (FVG) and no candle closes through its middle. An up gap that holds means long, a down
+//      gap that holds means short, so both can happen on one day. TRIAL.dir can still ask for the 1 day and 4 hour charts to agree (until Dec 25 2026 it did).
+//   2. The 1 day, 4 hour and 1 hour charts are read as information only.
+//   3. Entry on 1 minute: a strong candle breaks the last swing (change of character) to that side and leaves a new FVG at the 50-61.8% pullback;
 //      wait for price in the middle of that gap.
 //   4. Stop outside the candles that made the gap. Stop to the entry price once a 1 minute candle closes beyond the move.
 //   5. Take profit: half at the first key level, the rest at the next one.

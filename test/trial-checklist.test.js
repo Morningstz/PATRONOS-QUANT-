@@ -7,7 +7,7 @@ const path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '../onboard/server-bot.js'), 'utf8');
 const i = src.indexOf('const PT={at:0'), j = src.indexOf('window.__srvCheck=sym=>', i);
 assert.ok(i > 0 && j > i);
-async function check({ states = {}, trades = [], read = { day: 1, d1: 1, h4: 1, inside: true }, held = [], on = true, sym = 'ETH', today = 0, loaded = true } = {}) {
+async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, side: -1 }, held = [], on = true, sym = 'ETH', today = 0, loaded = true } = {}) {
   const { TRIAL } = await import('../bot/spec.mjs');
   const { nyDay } = await import('../bot/engine.mjs');
   const rows = Object.entries(states).map(([s, state]) => ({ symbol: s + ':PT', state }));
@@ -24,17 +24,20 @@ const stop = { r: -1.2, why: 'Stop loss · Day Trade Trial', closed_at: new Date
 
 test('price in the 15-minute gap without the 1-minute turn is not fully ticked', async () => {
   const c = await check({ states: idle }); assert.equal(c.all, false); assert.equal(c.open, false);
-  assert.deepEqual(c.ok, [true, true, false, false, true, true, true]);
+  assert.deepEqual(c.ok, [true, false, false, true, true, true]);
+});
+test('the 1 day and 4 hour charts may disagree, but price has to be in one gap', async () => {
+  assert.equal((await check({ states: idle, read: { d1: 1, h4: 1, side: 0 } })).ok[0], false);
 });
 test('a prepared order ticks the turn but still waits for the middle of the new FVG', async () => {
-  const c = await check({ states: { ...idle, ETH: { order } } }); assert.deepEqual(c.ok, [true, true, true, false, true, true, true]); assert.equal(c.open, false);
+  const c = await check({ states: { ...idle, ETH: { order } } }); assert.deepEqual(c.ok, [true, true, false, true, true, true]); assert.equal(c.open, false);
 });
 test('everything is ticked once the position is open, also when the chart has moved on', async () => {
-  const c = await check({ states: { ...idle, ETH: { pos } }, read: { day: 0, d1: 1, h4: -1 }, held: [{ s: 'ETH', dir: 1, entry: 1590 }] });
+  const c = await check({ states: { ...idle, ETH: { pos } }, read: { d1: 1, h4: -1, side: 0 }, held: [{ s: 'ETH', dir: 1, entry: 1590 }] });
   assert.equal(c.all, true); assert.equal(c.open, true);
 });
 test('each limit of the bot shows as not met', async () => {
-  const limit = async o => (await check(o)).ok[5];
+  const limit = async o => (await check(o)).ok[4];
   assert.equal(await limit({ states: { ...idle, BTC: { pos }, SOL: { pos } } }), false);
   assert.equal(await limit({ states: idle, trades: [stop, stop, stop] }), false);
   assert.equal(await limit({ states: idle, trades: Array(10).fill({ ...stop, r: 0 }) }), false);
@@ -42,9 +45,9 @@ test('each limit of the bot shows as not met', async () => {
   assert.equal(await limit({ states: idle, trades: [stop, stop], today: -200 }), true);
 });
 test('a coin held by another position, a switched off bot and missing bot data are never ticked', async () => {
-  assert.equal((await check({ states: idle, held: [{ s: 'ETH', dir: 1, entry: 1600 }] })).ok[4], false);
-  assert.equal((await check({ states: idle, on: false })).ok[6], false);
-  assert.equal((await check({ loaded: false })).ok[2], null);
+  assert.equal((await check({ states: idle, held: [{ s: 'ETH', dir: 1, entry: 1600 }] })).ok[3], false);
+  assert.equal((await check({ states: idle, on: false })).ok[5], false);
+  assert.equal((await check({ loaded: false })).ok[1], null);
   assert.equal((await check({ sym: 'DOGE' })).all, false);
 });
 

@@ -121,9 +121,10 @@ export const trendSpec = spec => { const b = applyPreset({}, 'any'); return norm
 export const stepTrend = (m5, h4, st, spec, ctx) => { spec = normSpec(spec); return stepBreakout(m5, h4, st, trendSpec(spec), ctx, trendRule(spec)); };
 /* Patronos Day Trade Trial: the owner's trial of a top-down day trade from the 1 day to the 1 minute chart, with entries on fair value gaps. The rules
    are in bot/trial.mjs, checked every minute. One bot at a time: while it is on, the main strategy, the slow trend and the Day Trade open nothing new. A coin
-   on which one of them still holds a position stays closed to it. At most maxOpen positions and its own daily limits. State is saved as "<coin>:PT". Tests: research/trial-results.md. */
+   on which one of them still holds a position stays closed to it. At most maxOpen positions and its own daily limits. State is saved as "<coin>:PT". dir 'none': the side of the 15 minute gap that holds
+   decides long or short; 'day' also needs the 1 day and 4 hour charts on that side. Tests: research/trial-results.md. */
 export const TRIAL = { suffix: ':PT', tag: ' \u00b7 Day Trade Trial', name: 'Patronos Day Trade Trial', coins: ['BTC', 'ETH', 'SOL', 'XRP'], maxOpen: 2,
-  dir: 'day', minStop: 0.0025, exit: 'levels', wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
+  dir: 'none', minStop: 0.0025, exit: 'levels', wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
 /* The one-month try at +100% (strategy.goal): Bot 1's rule with one position at a time, its own money and its own record. Each trade risks what one win
    at 4 times the stop still needs, at most a third of the money (a quarter for the first trade), and never past the floor. State is saved as "<coin>:GO".
    About half of the tries doubled without a floor, a third with a floor at 50% (research/month-attempt.mjs and month-beside-results.md). */

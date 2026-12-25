@@ -8,18 +8,18 @@ Of 72 versions, after cost: 0 positive in 2018-22, 0 in 2022-26, 0 in both. Befo
 
 | Rule | Trades 2018-22 | Before cost | After cost | Trades 2022-26 | Won / break-even | Cost per trade | Before cost | After cost | Deepest drop |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 day and 4 hours agree · min stop 0.25% · half at key level, rest at next · 24 hours | 4954 | +165 | -1729 | 5916 | 12% / 44% | 0.41R | +286 | -2146 | -2147 |
+| any direction · min stop 0.25% · half at key level, rest at next · 24 hours | 14686 | +475 | -5201 | 17497 | 11% / 45% | 0.41R | +965 | -6246 | -6246 |
 
-With the bot's own limits (2 positions, 3 losses or 10 trades a day, over all coins): 2018-22 4208 trades, +109R before cost, -1506R after; 2022-26 5042 trades, +203R before cost, -1868R after, 11% won, 44% closed at entry. 0 of 49 calendar months of 2022-26 ended positive, average -39R a month.
+With the bot's own limits (2 positions, 3 losses or 10 trades a day, over all coins): 2018-22 8326 trades, +171R before cost, -3071R after; 2022-26 9596 trades, +519R before cost, -3443R after, 11% won, 46% closed at entry. 0 of 49 calendar months of 2022-26 ended positive, average -72R a month.
 
-With the size of Patronos Breakout ($200 margin x 125 = $25,000, smaller when the stop would lose more than $200): 2018-22 -$98,197, 2022-26 -$113,473 (-$2,364 a month), before cost +$12,477. Middle loss at the stop $61 plus $25 cost. 0 of 49 months positive.
+With the size of Patronos Breakout ($200 margin x 125 = $25,000, smaller when the stop would lose more than $200): 2018-22 -$193,713, 2022-26 -$207,455 (-$4,322 a month), before cost +$32,362. Middle loss at the stop $61 plus $25 cost. 0 of 49 months positive.
 
 | Coin | 2018-22 after cost | 2022-26 after cost |
 |---|---|---|
-| BTC | -592 (1451) | -584 (1630) |
-| ETH | -549 (1467) | -590 (1728) |
-| SOL | -173 (722) | -481 (1270) |
-| XRP | -415 (1314) | -490 (1288) |
+| BTC | -1732 (4250) | -1541 (4659) |
+| ETH | -1535 (4271) | -1712 (4925) |
+| SOL | -603 (2100) | -1469 (3892) |
+| XRP | -1331 (4065) | -1523 (4021) |
 
 ## All versions
 

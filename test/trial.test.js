@@ -26,8 +26,9 @@ test('trial: minute by minute with saved state gives the same trades as one long
     const r = stepTrial(M1.slice(i - 999, i + 1), { m15: cut(F.m15, 9e5, 1000), h1: cut(F.h1, 36e5, 1000), h4: cut(F.h4, 144e5, 500), d1: cut(F.d1, 864e5, 400) }, JSON.parse(JSON.stringify(st)), { riskUsd: 25, now: now + 2000, tradesToday: closed.map(t => ({ t: t.t, R: t.R })) }, G); st = r.st; closed.push(...r.closed); }
   assert.ok(closed.length > 0); assert.deepEqual(closed, all.closed);
 });
-test('trial: only with the direction of the day; paused or full means no new position', async () => {
-  const [{ stepTrial, trialBias }, { TRIAL }] = await load(), r = stepTrial(M1, F, from(60000), { riskUsd: 25 });
+test('trial: takes longs and shorts; the 1 day and 4 hour rule still works when asked; paused or full means no new position', async () => {
+  const [{ stepTrial, trialBias }, { TRIAL }] = await load(), r = stepTrial(M1, F, from(60000), { riskUsd: 25 }, { ...TRIAL, dir: 'day' }), live = stepTrial(M1, F, from(60000), { riskUsd: 25 });
+  assert.equal(TRIAL.dir, 'none'); assert.deepEqual([...new Set(live.events.filter(e => e.k === 'order').map(e => e.dir))].sort(), [-1, 1]); assert.ok(!live.events.some(e => /direction of the day/.test(e.why || '')));
   for (const e of r.events.filter(e => e.k === 'order')) assert.equal(trialBias(F, e.t + 6e4).day, e.dir);
   const G = { ...TRIAL, dir: 'none' }; for (const c of [{ canOpen: false }, { slotFree: false }]) assert.equal(stepTrial(M1, F, from(60000), { riskUsd: 25, ...c }, G).closed.length, 0);
 });
