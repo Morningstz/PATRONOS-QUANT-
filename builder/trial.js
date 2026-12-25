@@ -1,0 +1,60 @@
+/* Patronos Day Trade Trial: its own button and window. Switches strategy.trial on the 24/7 server bot (bot/trial.mjs), shows how the bot reads each coin
+   right now from 1 day down to 1 minute, and what the rules made on old data (research/trial.json). Uses SB, fetchK, pfmt and window.__obAcct like builder.js. */
+(function dayTradeTrial(){ const q=s=>document.querySelector(s), T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=()=>window.__obAcct||null, ACX=()=>{ const o=OBA(); return o?o.get()||{}:{}; };
+const TT=__TRIAL__, NAME=SB.TRIAL.name, COINS=SB.TRIAL.coins, RISKS=[10,25,50,100,200], usd0=v=>(v<0?'−$':'$')+Math.abs(Math.round(v)).toLocaleString('en-US');
+const cfg=()=>{ const A=ACX(), b=A.user&&A.bot; return b?{b,s:SB.normSpec(b.strategy||{})}:null; };
+let busy=false, note='', bad=false, risk=null, read={}, at=0, timer=0;
+const d=document.createElement('dialog'); d.id='dlgPT'; d.className='wide'; d.setAttribute('aria-labelledby','ptTitle'); document.body.appendChild(d);
+const isOn=()=>{ const c=cfg(); return !!(c&&c.s.trial.on); };
+
+/* The same reading the bot does (trialBias), on closed candles only. */
+async function scan(){ if(Date.now()-at<55000) return; at=Date.now();
+  await Promise.all(COINS.map(async s=>{ try{ const [d1,h4,h1,m15]=await Promise.all([['1d',400],['4h',500],['1h',500],['15m',500]].map(([tf,n])=>fetchK(s,tf,n))), now=Date.now(), shut=(a,ms)=>a.filter(c=>c.t+ms<=now), tf={d1:shut(d1,864e5),h4:shut(h4,144e5),h1:shut(h1,36e5),m15:shut(m15,9e5)};
+      const b=SB.trialBias(tf,now), cx=htfContext(tf.m15,tf.m15.length-1), px=m15[m15.length-1].c, gaps=cx.fvgs.filter(g=>g.dir===b.day), inside=gaps.find(g=>px<=g.top&&px>=g.bot), near=gaps.slice().sort((x,y)=>Math.abs(x.mid-px)-Math.abs(y.mid-px))[0];
+      read[s]={...b,px,inside,near}; }catch(e){ read[s]={err:true}; } })); if(d.open) paint(); }
+const arrow=v=>v>0?`<b class="up">▲ ${T('Naik','Up')}</b>`:v<0?`<b class="dn">▼ ${T('Turun','Down')}</b>`:'<span>–</span>';
+function plan(r){ if(!r) return T('Membaca chart…','Reading the charts…'); if(r.err) return T('Data harga belum bisa dimuat.','Prices could not be loaded.');
+  if(!r.day) return T('Tunggu. 1 hari dan 4 jam belum searah.','Wait. The 1-day and 4-hour charts disagree.');
+  const side=r.day>0?'long':'short'; if(r.inside) return T(`Cari ${side}. Harga ada di gap 15 menit, menunggu perubahan arah di 1 menit.`,`Looking for a ${side}. Price is in a 15-minute gap, waiting for the turn on 1 minute.`);
+  return r.near?T(`Cari ${side}. Menunggu harga ke gap 15 menit di ${pfmt(r.near.bot)} sampai ${pfmt(r.near.top)}.`,`Looking for a ${side}. Waiting for price at the 15-minute gap from ${pfmt(r.near.bot)} to ${pfmt(r.near.top)}.`):T(`Cari ${side}. Belum ada gap 15 menit yang terbuka.`,`Looking for a ${side}. No 15-minute gap is open yet.`); }
+const table=()=>COINS.map(s=>{ const r=read[s]||{}; return `<div class="pt-c"><b class="pt-s">${s}</b><dl><div><dt>${T('1 hari','1 day')}</dt><dd>${arrow(r.d1)}</dd></div><div><dt>${T('4 jam','4 hours')}</dt><dd>${arrow(r.h4)}</dd></div><div><dt>${T('1 jam','1 hour')}</dt><dd>${arrow(r.h1)}</dd></div></dl><p>${plan(read[s])}</p></div>`; }).join('');
+function result(){ const t=(ACX().trades||[]).filter(x=>String(x.why||'').endsWith(SB.TRIAL.tag)); if(!t.length) return T('Belum ada trade yang selesai.','No finished trades yet.');
+  const p=t.reduce((a,x)=>a+(+x.pnl||0),0), w=t.filter(x=>+x.pnl>0).length; return T(`${t.length} trade selesai, ${w} untung, hasil <b class="${p<0?'dn':'up'}">${usd0(p)}</b> menurut catatan bot. Hasil dari Binance ada di Results.`,`${t.length} finished trades, ${w} won, result <b class="${p<0?'dn':'up'}">${usd0(p)}</b> in the bot's own record. Binance's figures are in Results.`); }
+const testT=u=>{ const l=TT.last4, o=TT.first4, g=TT.months, n=v=>Math.abs(Math.round(v)).toLocaleString('en-US'), usd=R=>(R<0?'−$':'+$')+n(R*u), mo=l.R/48, fee=n(l.cost*u/100), avg=`<b class="${mo<0?'dn':'up'}">${usd(mo)}</b>`;
+  return T(`Tes di harga lama, sesudah biaya: rata-rata ${avg} per bulan dalam 4 tahun terakhir (${n(l.n)} trade, ${l.won} dari 100 untung, ${l.be} tutup di harga masuk). ${g.up?`${g.up} dari ${g.n} bulan untung`:'Tidak ada bulan yang untung'}, dan 4 tahun sebelumnya juga ${o.R<0?'rugi':'untung'}. Sebelum biaya hasilnya ${usd(l.gross/48)} per bulan. Stop di chart 1 menit sangat dekat, jadi biaya sekitar $${fee} per trade, di luar $${u} tadi.`,
+    `Test on old prices, after fees: ${avg} a month on average over the last 4 years (${n(l.n)} trades, ${l.won} of 100 won, ${l.be} closed at the entry price). ${g.up?`${g.up} of ${g.n} months made money`:'No month made money'}, and the 4 years before also ${o.R<0?'lost':'gained'}. Before fees it made ${usd(l.gross/48)} a month. Stops on the 1-minute chart are very close, so fees are about $${fee} a trade, on top of the $${u}.`); };
+const STEPS=()=>[[T('1 hari, 4 jam, 1 jam','1 day, 4 hours, 1 hour'),T('Bot membaca arah hari itu dari struktur harga. Ia hanya mencari long kalau 1 hari dan 4 jam sama-sama naik, dan hanya short kalau keduanya turun.','The bot reads the direction of the day from price structure. It only looks for longs when the 1-day and 4-hour charts both point up, and only for shorts when both point down.')],
+  [T('15 menit','15 minutes'),T('Menunggu harga kembali ke fair value gap (FVG) yang searah, dan tengah gap itu harus bertahan.','It waits for price to come back to a fair value gap (FVG) on that side, and the middle of that gap has to hold.')],
+  [T('1 menit','1 minute'),T('Candle kuat menembus titik balik terakhir dan meninggalkan FVG baru di area pullback 50 sampai 61.8%. Bot masuk saat harga menyentuh tengah FVG itu.','A strong candle breaks the last swing and leaves a new FVG at the 50 to 61.8% pullback. The bot enters when price touches the middle of that FVG.')],
+  ['Stop loss',T('Di luar candle yang membuat FVG. Stop pindah ke harga masuk begitu candle 1 menit tutup melewati ujung gerakan tadi.','Outside the candle that made the FVG. The stop moves to the entry price once a 1-minute candle closes beyond that move.')],
+  ['Take profit',T('Separuh ditutup di titik balik 15 menit berikutnya, sekitar 2 sampai 4 kali jarak stop. Sisanya di level besar berikutnya, 4 sampai 10 kali.','Half closes at the next 15-minute swing point, about 2 to 4 times the stop distance. The rest at the next big level, 4 to 10 times.')]];
+function paint(){ const c=cfg(), on=isOn(), ok=c&&c.s.entry.type==='breakout30', u=risk||(c?c.s.trial.usd:10), set=(id,h)=>{ const e=q('#'+id); if(e&&e._h!==h){ e._h=h; e.innerHTML=h; } };
+  set('ptState',`<i class="${on?'on':''}">${on?T('Menyala','On'):T('Mati','Off')}</i> ${!c?T('Masuk akun dulu untuk menyalakannya.','Sign in first to switch it on.'):!c.b.enabled?T('Bot server sedang mati, jadi trial ini juga berhenti.','The server bot is off, so the trial is stopped too.'):!c.b.binance?T('Simulasi saja, order tidak dikirim ke Binance.','Simulation only, no orders go to Binance.'):window.__bxLive?T('Order dikirim ke Binance dengan uang asli.','Orders go to Binance with real money.'):T('Order dikirim ke Binance Demo (uang latihan).','Orders go to Binance Demo (practice money).')}`);
+  const g=q('#ptGo'); if(g){ g.textContent=busy?T('Menyimpan…','Saving…'):on?T('Matikan trial','Switch the trial off'):T('Nyalakan trial','Switch the trial on'); g.disabled=busy||!ok; g.classList.toggle('amber',!on); }
+  const sv=q('#ptSave'); if(sv) sv.hidden=!(on&&u!==c.s.trial.usd);
+  set('ptMsg',note||(c&&!ok?T('Trial ini berjalan di samping Patronos Breakout. Pilih strategi itu dulu.','The trial runs next to Patronos Breakout. Choose that strategy first.'):'')); q('#ptMsg').classList.toggle('bad',bad);
+  set('ptTab',table()); set('ptRes',result()); set('ptTest',testT(u)); document.querySelectorAll('[data-ptr]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.ptr===u))); }
+function render(){ d.innerHTML=`<form method="dialog" class="dl pt"><div class="ob-hd"><h3 id="ptTitle" tabindex="-1" autofocus>${NAME}</h3></div>
+  <p class="pt-st" id="ptState"></p>
+  <h4>${T('Arah hari ini','Direction today')}</h4><div class="pt-g" id="ptTab"></div>
+  <h4 id="ptRL">${T('Rugi per trade kalau kena stop, belum termasuk biaya','Loss a trade at the stop, before fees')}</h4><div class="seg" role="group" aria-labelledby="ptRL">${RISKS.map(r=>`<button type="button" data-ptr="${r}" aria-pressed="false">$${r}</button>`).join('')}</div>
+  <p class="pt-warn" id="ptTest"></p>
+  <h4>${T('Hasil trial','Trial result')}</h4><p id="ptRes"></p>
+  <h4>${T('Cara kerja','How it works')}</h4><ol class="pt-ol">${STEPS().map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('')}</ol>
+  <p class="cap">${T(`Coin ${COINS.join(', ')}, 24 jam, dicek setiap menit, hanya Futures. Paling banyak ${SB.TRIAL.maxOpen} posisi trial, berhenti sampai besok setelah ${SB.TRIAL.losses} kali kena stop. Satu coin tetap satu posisi, jadi coin yang dipegang trial tidak dipakai Patronos Breakout sampai tutup. Batas rugi harian akun dihitung bersama.`,`${COINS.join(', ')}, 24 hours, checked every minute, Futures only. At most ${SB.TRIAL.maxOpen} trial positions, stops until tomorrow after ${SB.TRIAL.losses} stop losses. Still one position per coin, so Patronos Breakout leaves a coin alone while the trial holds it. The account's daily loss limit counts both.`)}</p>
+  <div class="pt-foot"><p class="cap" id="ptMsg" role="status"></p><div class="act"><button type="button" class="btn" id="ptSave" hidden>${T('Simpan risiko','Save the risk')}</button><button type="button" class="btn" id="ptGo"></button><button class="btn" value="ok">${T('Tutup','Close')}</button></div></div></form>`;
+  q('#ptGo').onclick=()=>put({on:!isOn()}); q('#ptSave').onclick=()=>put({}); d.querySelectorAll('[data-ptr]').forEach(b=>b.onclick=()=>{ risk=+b.dataset.ptr; note=''; paint(); }); paint(); }
+async function put(x){ if(busy||!cfg()) return; busy=true; note=''; bad=false; paint();
+  try{ await OBA().fresh(); const s=SB.normSpec(ACX().bot.strategy||{}), usd=risk||s.trial.usd; await OBA().save({strategy:SB.normSpec({...s,trial:{on:s.trial.on,usd,...x}})}); risk=null;
+    note=isOn()?T(`Trial menyala, rugi $${usd} per trade. Bot mulai memeriksa dalam 1 menit.`,`The trial is on, $${usd} lost a trade at the stop. The bot starts checking within a minute.`):T('Trial mati. Posisi trial yang masih terbuka tetap dijaga sampai tutup.','The trial is off. A trial position that is still open is looked after until it closes.'); }
+  catch(e){ bad=true; note=T('Belum tersimpan: ','Not saved: ')+String(e&&e.message||e).replace(/[<>&]/g,''); } busy=false; paint(); marks(); }
+function show(){ const o=document.querySelector('dialog[open]'); if(o&&o!==d) o.close(); note=''; bad=false; risk=null; render(); d.showModal(); d.scrollTop=0; scan(); clearInterval(timer); timer=setInterval(()=>{ if(!d.open) return clearInterval(timer); if(!document.hidden) scan(); },15000); }
+window.__trialOpen=show;
+
+/* The buttons that open it: Strategy settings (Pro), the Bot tab (Lite) and the strategy window. */
+function marks(){ const on=isOn(), b=(id)=>`<button type="button" class="pt-btn" id="${id}" data-pt><span><b>${NAME}</b><small>${T('Dari chart 1 hari sampai 1 menit, masuk di FVG','From the 1-day to the 1-minute chart, enters on FVGs')}</small></span><i class="${on?'on':''}">${on?T('Menyala','On'):T('Mati','Off')}</i></button>`;
+  const at=(id,host,where)=>{ const e=q('#'+id); if(!host){ return; } if(!e) host.insertAdjacentHTML(where,b(id)); else { const i=e.querySelector('i'), t=on?T('Menyala','On'):T('Mati','Off'); if(i.textContent!==t){ i.textContent=t; i.className=on?'on':''; } } };
+  const p=q('[data-botpick]'), l=q('#ltBot .ltbtns'), w=q('#dlgSB #sbSum'); at('ptPro',p&&p.parentNode?p:null,'afterend'); at('ptLite',l,'afterend'); at('ptSet',w,'afterend'); }
+document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('[data-pt]')) show(); });
+addEventListener('patronos:bot',()=>{ marks(); if(d.open) paint(); }); setInterval(()=>{ if(!document.hidden) marks(); },2000); setTimeout(marks,0);
+})();

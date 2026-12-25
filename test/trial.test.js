@@ -1,0 +1,41 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const load = () => Promise.all([import('../bot/trial.mjs'), import('../bot/spec.mjs')]);
+/* A seeded random walk with trends, so gaps, breaks and stops all happen. */
+function walk(n, seed = 7) {
+  let x = seed; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647, g = () => rnd() + rnd() + rnd() - 1.5, cs = []; let p = 100, drift = 0;
+  for (let i = 0; i < n; i++) { if (i % 700 === 0) drift = g() * 0.0001; const o = p, big = rnd() < 0.04 ? 4 : 1; p = o * (1 + drift + g() * 0.0009 * big); const w = 0.0003 * o; cs.push({ t: i * 6e4, o, h: Math.max(o, p) + rnd() * w, l: Math.min(o, p) - rnd() * w, c: p, v: 1 }); }
+  return cs;
+}
+const agg = (cs, ms) => { const out = []; let k = null; for (const c of cs) { const b = Math.floor(c.t / ms) * ms; if (!k || k.t !== b) out.push(k = { t: b, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v }); else { k.h = Math.max(k.h, c.h); k.l = Math.min(k.l, c.l); k.c = c.c; } } return out; };
+const M1 = walk(60 * 24 * 50), F = { m15: agg(M1, 9e5), h1: agg(M1, 36e5), h4: agg(M1, 144e5), d1: agg(M1, 864e5) };
+const from = i => ({ engine: 'trial', tf: '1m', lastT: M1[i].t, order: null, pos: null, used: [] });
+
+test('trial: trades on a long walk are consistent: stop on the right side, two targets, results that add up', async () => {
+  const [{ stepTrial }, { TRIAL }] = await load(), G = { ...TRIAL, dir: 'none' }, r = stepTrial(M1, F, from(60000), { riskUsd: 25, sym: 'BTC' }, G);
+  assert.ok(r.closed.length > 5, 'some trades: ' + r.closed.length);
+  for (const e of r.events.filter(e => e.k === 'fill')) { assert.ok((e.px - e.sl) * e.dir > 0); assert.ok((e.tp - e.px) * e.dir > 0); assert.ok((e.tp2 - e.tp) * e.dir > 0); assert.equal(e.riskUsd, 25); assert.equal(e.tpPart, 50); }
+  for (const t of r.closed) { assert.ok(Math.abs(t.pnl - t.R * 25) < 0.02); assert.ok(t.R > -2.2); assert.ok(t.t >= t.opened); if (/^Break-even$/.test(t.why)) assert.ok(t.R > -1); }
+  assert.equal(r.events.filter(e => e.k === 'partial').every(e => e.run === true), true);
+});
+test('trial: minute by minute with saved state gives the same trades as one long run', async () => {
+  const [{ stepTrial }, { TRIAL }] = await load(), G = { ...TRIAL, dir: 'none' }, a = 68400, all = stepTrial(M1.slice(0, a + 3000), F, from(a), { riskUsd: 25 }, G);
+  let st = from(a), closed = [];
+  for (let i = a + 1; i < a + 3000; i++) { const now = M1[i].t + 6e4, cut = (h, len, n) => h.filter(c => c.t + len <= now).slice(-n);
+    const r = stepTrial(M1.slice(i - 999, i + 1), { m15: cut(F.m15, 9e5, 1000), h1: cut(F.h1, 36e5, 1000), h4: cut(F.h4, 144e5, 500), d1: cut(F.d1, 864e5, 400) }, JSON.parse(JSON.stringify(st)), { riskUsd: 25, now: now + 2000, tradesToday: closed.map(t => ({ t: t.t, R: t.R })) }, G); st = r.st; closed.push(...r.closed); }
+  assert.ok(closed.length > 0); assert.deepEqual(closed, all.closed);
+});
+test('trial: only with the direction of the day; paused or full means no new position', async () => {
+  const [{ stepTrial, trialBias }, { TRIAL }] = await load(), r = stepTrial(M1, F, from(60000), { riskUsd: 25 });
+  for (const e of r.events.filter(e => e.k === 'order')) assert.equal(trialBias(F, e.t + 6e4).day, e.dir);
+  const G = { ...TRIAL, dir: 'none' }; for (const c of [{ canOpen: false }, { slotFree: false }]) assert.equal(stepTrial(M1, F, from(60000), { riskUsd: 25, ...c }, G).closed.length, 0);
+});
+test('trial: settings, one position per coin, and its own limit of positions', async () => {
+  const [, { normSpec, slotFree, applyPreset, TRIAL }] = await load(), s = normSpec({ ...applyPreset({}, 'any'), trial: { on: true, usd: 9999 } }), c = ['BTC', 'ETH', 'SOL', 'XRP'], p = { pos: {} };
+  assert.deepEqual(s.trial, { on: true, usd: 500 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
+  const k = x => x + TRIAL.suffix;
+  assert.equal(slotFree(s, c, { BTC: p }, k('BTC'), true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC', true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC:DT', true), false);
+  assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'ETH', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('ETH'), true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p, [k('ETH')]: p }, k('SOL'), true), false);
+  assert.equal(slotFree(s, c, { [k('BTC')]: { pos: { noEx: true } } }, 'BTC', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('BTC'), true), true);
+});

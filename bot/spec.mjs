@@ -53,6 +53,7 @@ export const DEFAULT_SPEC = {
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
   px: { on: false, pct: 0.5, usd: 0 },               // the Patronos Day Trade at the New York open next to the 30m breakout (pxSpec below), futures only; loses pct % of the balance, or usd dollars, at the stop
   trend: { on: false, rr: 3 },                       // the slow 4h trend on its own coins next to the 30m breakout (TREND below), futures only, same size setting; rr = target in times the stop, 3 or 4
+  trial: { on: false, usd: 10 },                    // Patronos Day Trade Trial next to the main strategy (TRIAL below, bot/trial.mjs), futures only; loses usd dollars at the stop
   goal: { on: false, usd: 500, floor: 50, start: 0 }, // one try to double usd dollars within 30 days (goalState below), next to the main strategy; stops for good at +100%, at floor % of the money, or after 30 days. Binance Demo only
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
@@ -90,6 +91,7 @@ export function normSpec(s) {
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false), maxOpen: Math.round(num(l.maxOpen, 4, 1, 4)), dayPct: free ? num(l.dayPct, 3, 0, 90) : 3, weekPct: free ? num(l.weekPct, 6, 0, 90) : 6 },
     px: { on: free && bool((s.px || {}).on, false), pct: num((s.px || {}).pct, D.px.pct, 0.1, 5), usd: +((s.px || {}).usd) > 0 ? num(s.px.usd, 0, 10, 2000) : 0 },
     trend: { on: free && bool((s.trend || {}).on, false), rr: pick(s.trend, 'rr', [3, 4]) },
+    trial: { on: free && bool((s.trial || {}).on, false), usd: Math.round(num((s.trial || {}).usd, D.trial.usd, 5, 500)) },
     goal: { on: free && bool((s.goal || {}).on, false), usd: Math.round(num((s.goal || {}).usd, D.goal.usd, 50, 2000)), floor: [50, 0, 30, 70].includes((s.goal || {}).floor) ? s.goal.floor : 50, start: Math.round(num((s.goal || {}).start, 0, 0, 1e13)) },
     gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
@@ -117,6 +119,11 @@ export const trendRule = spec => ({ ...BREAKOUT, ...TREND, name: 'Patronos Trend
 export const trendSpec = spec => { const b = applyPreset({}, 'any'); return normSpec({ ...b, name: 'Patronos Trend \u00b7 4h', vol: { on: false }, brk: { ...b.brk, rr: spec.trend.rr }, size: spec.size }); };
 /* h4: closed 4h candles; the rest as in stepBreakout, with the user's own strategy as spec. */
 export const stepTrend = (m5, h4, st, spec, ctx) => { spec = normSpec(spec); return stepBreakout(m5, h4, st, trendSpec(spec), ctx, trendRule(spec)); };
+/* Patronos Day Trade Trial: the owner's trial of a top-down day trade from the 1 day to the 1 minute chart, with entries on fair value gaps. The rules
+   are in bot/trial.mjs, checked every minute. It uses the main strategy's coins that are free, holds at most maxOpen positions of its own, takes no place
+   from the main strategy's limit, and has its own daily limits. State is saved as "<coin>:PT". Tests: research/trial-results.md. */
+export const TRIAL = { suffix: ':PT', tag: ' \u00b7 Day Trade Trial', name: 'Patronos Day Trade Trial', coins: ['BTC', 'ETH', 'SOL', 'XRP'], maxOpen: 2,
+  dir: 'day', minStop: 0.0025, exit: 'levels', wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
 /* The one-month try at +100% (strategy.goal): Bot 1's rule with one position at a time, its own money and its own record. Each trade risks what one win
    at 4 times the stop still needs, at most a third of the money (a quarter for the first trade), and never past the floor. State is saved as "<coin>:GO".
    About half of the tries doubled without a floor, a third with a floor at 50% (research/month-attempt.mjs and month-beside-results.md). */
@@ -147,7 +154,7 @@ export function hoursText(s) {
 /* One line a person can read, for lists, notes and Telegram. */
 export function describeSpec(s) {
   s = normSpec(s); const x = s.exit, bits = [ENTRY_TYPES[s.entry.type].label, s.tf];
-  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, s.vol.on ? 'only in lively markets' : '', s.brk.look === 20 ? '' : `range ${s.brk.look} candles`, s.brk.stopAtr === 3 ? '' : `stop ${s.brk.stopAtr} ATR`, `target ${s.brk.rr}R`, s.mng.part ? `${s.mng.pct}% off at ${s.mng.part}R` : '', s.mng.be ? `break-even at ${s.mng.be}R` : '', s.mng.run ? 'half runs on' : '', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.days === 'week' ? 'Mon-Fri' : '', s.px.on ? '+ Day Trade' : '', s.trend.on ? '+ slow 4h trend' : '', s.goal.on ? '+ one-month try' : '', s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
+  if (s.entry.type === 'breakout30') return [ENTRY_TYPES.breakout30.label, s.vol.on ? 'only in lively markets' : '', s.brk.look === 20 ? '' : `range ${s.brk.look} candles`, s.brk.stopAtr === 3 ? '' : `stop ${s.brk.stopAtr} ATR`, `target ${s.brk.rr}R`, s.mng.part ? `${s.mng.pct}% off at ${s.mng.part}R` : '', s.mng.be ? `break-even at ${s.mng.be}R` : '', s.mng.run ? 'half runs on' : '', s.side === 'both' ? '' : s.side + ' only', hoursText(s), s.days === 'week' ? 'Mon-Fri' : '', s.px.on ? '+ Day Trade' : '', s.trend.on ? '+ slow 4h trend' : '', s.goal.on ? '+ one-month try' : '', s.trial.on ? '+ Day Trade Trial' : '', s.gold.on ? '+ gold' : ''].filter(Boolean).join(' · ');
   if (s.regime.on) bits.push(`trend filter ADX ${s.regime.adx}+ / EMA ${s.regime.ema}`);
   if (s.mtf.on) bits.push('with the 4H trend');
   bits.push(x.rr ? `target ${x.rr}R` : 'no fixed target');
@@ -308,7 +315,9 @@ export const specCtx = spec => (spec.entry.type === 'breakout30' ? '30m' : ctxTf
    sym "<coin>:DT" asks for the Day Trade next to it: Binance keeps one position per coin, so a coin held by one strategy is closed to the other. */
 export function slotFree(spec, coins, states, sym, onBinance) {
   const pos = s => !!(s && s.pos && !(onBinance && s.pos.noEx)), main = k => !!(states[k] && states[k].order) || pos(states[k]), px = k => pos(states[k + PX.suffix]);
-  const goal = k => pos(states[k + GOAL.suffix]);
+  const goal = k => pos(states[k + GOAL.suffix]), trial = k => pos(states[k + TRIAL.suffix]);
+  if (sym.endsWith(TRIAL.suffix)) { const k = sym.slice(0, -TRIAL.suffix.length); return !main(k) && !px(k) && !goal(k) && Object.keys(states).filter(x => x !== sym && x.endsWith(TRIAL.suffix) && pos(states[x])).length < TRIAL.maxOpen; }
+  if (trial(sym.split(':')[0])) return false; // a coin the trial holds is closed to the others until it closes
   // The one-month try has its own money: it holds one position over all coins and takes no place from maxOpen, but a coin it holds is closed to the others.
   if (sym.endsWith(GOAL.suffix)) { const k = sym.slice(0, -GOAL.suffix.length); return !main(k) && !px(k) && !Object.keys(states).some(x => x.endsWith(GOAL.suffix) && pos(states[x])); }
   if (goal(sym.replace(PX.suffix, ''))) return false;

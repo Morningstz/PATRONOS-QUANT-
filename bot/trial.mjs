@@ -1,0 +1,92 @@
+// Patronos Day Trade Trial: the owner's own trial of a top-down day trade, next to the main bot. Reads the chart from 1 day down to 1 minute.
+//   1. Direction of the day: the last structure break (CHoCH / BOS) on the 1 day, 4 hour and 1 hour charts.
+//   2. Zone: price comes back into an open 15 minute fair value gap (FVG) on that side, and no candle closes through its middle.
+//   3. Entry on 1 minute: a strong candle breaks the last swing (change of character) and leaves a new FVG at the 50-61.8% pullback;
+//      wait for price in the middle of that gap.
+//   4. Stop outside the candles that made the gap. Stop to the entry price once a 1 minute candle closes beyond the move.
+//   5. Take profit: half at the first key level, the rest at the next one.
+// Where the rules come from, and what they earned on old data: research/trial-results.md. Pure: candles + state in, new state + closed trades + events out.
+import { isPiv, htfContext, nyDay, MODES, pxStrategy } from './engine.mjs';
+import { TRIAL } from './spec.mjs';
+
+const MODE = { ...MODES.percoco, fib: [.45, .72], minConf: 0, sweep: false, window: null, midEntry: true, gapStop: true, costMax: 0 };
+const M15 = 9e5, H1 = 36e5, H4 = 144e5, D1 = 864e5;
+/* index of the last candle of chart h that has closed at time t */
+const closedAt = (h, len, t) => { let lo = 0, hi = h.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (h[m].t + len <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; };
+const memo = new WeakMap(); // the higher charts change rarely, so what was read on a closed candle is kept
+function read(h, i) { let m = memo.get(h); if (!m) memo.set(h, m = new Map()); if (!m.has(i)) { if (m.size > 400) m.clear(); m.set(i, htfContext(h, i)); } return m.get(i); }
+
+/* Direction per chart at time t: 1 up, -1 down, 0 not known yet. tf: {d1, h4, h1, m15}, closed candles oldest first. */
+export function trialBias(tf, t) {
+  const g = (h, len) => { const i = closedAt(h, len, t); return i >= 30 ? read(h, i).trend || 0 : 0; };
+  const d1 = g(tf.d1, D1), h4 = g(tf.h4, H4), h1 = g(tf.h1, H1);
+  return { d1, h4, h1, day: d1 && d1 === h4 ? d1 : 0, most: Math.sign(d1 + h4 + h1) };
+}
+const allowed = (rule, b, d) => rule === 'none' || (rule === 'd1' ? b.d1 : rule === 'most' ? b.most : b.day) === d;
+
+/* The two take profits, in times the stop: the first swing point on the 15 minute chart at least 2R away (else 3R), and the next
+   key level behind it (the middle of an opposite 15 minute gap, or yesterday's high / low) between 4R and 10R (else 5R). */
+export function trialTargets(m15, i, d, entry, R) {
+  const at = p => (p - entry) * d / R, cx = read(m15, i), sw = [];
+  for (let k = Math.max(2, i - 160); k <= i - 2; k++) if (isPiv(m15, k, d > 0 ? 'H' : 'L', i)) sw.push(at(d > 0 ? m15[k].h : m15[k].l));
+  const a = Math.min(...sw.filter(x => x >= 2 && x <= 4)), b = Math.min(...[...cx.fvgs.filter(g => g.dir === -d).map(g => at(g.mid)), at(d > 0 ? cx.pdh ?? NaN : cx.pdl ?? NaN)].filter(x => x >= 4 && x <= 10));
+  return [isFinite(a) ? a : 3, isFinite(b) ? b : 5];
+}
+
+/* The 1 minute entry (points 2 to 4 above) on the candle m1[e], or undefined. */
+const setupAt = (m1, e, cx, G) => pxStrategy(m1.slice(e - 139, e + 1), 139, cx, MODE, { rr: 4, minStop: G.minStop, anyHour: true }).setup;
+
+/* m1: closed 1 minute candles; tf: closed candles {m15, h1, h4, d1}; st: saved state or null;
+   ctx: {riskUsd, tradesToday: [{t, R}], canOpen, slotFree, sym, now?}. Events as in spec.mjs stepBreakout. */
+export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
+  const closed = [], events = [], note = text => ({ st, closed, events: [{ k: 'note', text }] });
+  if (!m1 || m1.length <= G.warm || !tf.m15 || tf.m15.length < 40) return note('not enough candles');
+  if (!st || st.engine !== 'trial' || !st.lastT) return { ...note('started'), st: { engine: 'trial', tf: '1m', lastT: m1[m1.length - 1].t, order: null, pos: null, used: [] } };
+  let { lastT, order } = st, pos = st.pos ? { ...st.pos } : null; const used = [...(st.used || [])], history = [...(ctx.tradesToday || [])];
+  const ev = (k, c, o) => events.push({ k, t: c.t, sym: ctx.sym, ...o });
+  for (let e = G.warm; e < m1.length; e++) {
+    const c = m1[e]; if (c.t <= lastT) continue; lastT = c.t; const now = c.t + 6e4;
+    if (pos) {
+      const d = pos.dir; let px = null, why = pos.be ? 'Break-even' : 'Stop loss'; const hit = p => (d > 0 ? c.h >= p : c.l <= p);
+      if ((c.o - pos.sl) * d <= 0) px = c.o;
+      else if (d > 0 ? c.l <= pos.sl : c.h >= pos.sl) px = pos.sl;
+      else {
+        if (pos.tp2 && !pos.took && hit(pos.tp)) { pos.took = { pct: 50, at: +(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(4) }; pos.be = true; if ((pos.entry - pos.sl) * d > 0) pos.sl = pos.entry; ev('partial', c, { dir: d, px: pos.tp, pct: 50, at: +pos.took.at.toFixed(1), sl: pos.sl, run: true }); }
+        const last = pos.tp2 || pos.tp; if ((!pos.tp2 || pos.took) && hit(last)) { px = last; why = `Take profit ${+(Math.abs(last - pos.entry) / pos.R).toFixed(1)}R`; }
+        else if (!pos.be && (c.c - pos.leg) * d > 0) { const be = pos.entry * (1 + d * G.fee); if ((c.c - be) * d > 0) { pos.be = true; pos.sl = be; ev('stop', c, { dir: d, sl: be, why: 'break-even' }); } }
+      }
+      if (px != null) {
+        const p = pos.took ? 0.5 : 0, R = +((p * (pos.took ? pos.took.at * pos.R : 0) + (1 - p) * (px - pos.entry) * d - G.fee * pos.entry) / pos.R).toFixed(4) + 0, pnl = +(R * pos.riskUsd).toFixed(2);
+        closed.push({ t: c.t, dir: d, entry: pos.entry, exit: px, sl0: pos.sl0, tp: pos.tp2 || pos.tp, R, pnl, why, opened: pos.openT, conf: 0.5, mult: 1 }); history.push({ t: c.t, R, why });
+        ev('close', c, { dir: d, px, R, pnl, why }); pos = null;
+      }
+      continue;
+    }
+    const cold = ctx.canOpen === false || ctx.slotFree === false || (ctx.now && ctx.now - now > G.late);
+    if (order) { // the bot buys right after the candle that touched the middle of the gap, at that candle's close
+      const d = order.dir;
+      if (d > 0 ? c.l <= order.entry : c.h >= order.entry) {
+        const R = (c.c - order.sl) * d; if (!cold && R >= G.minStop * c.c * 0.6) {
+          const [a, b] = order.at, both = G.exit === 'levels', tp = c.c + d * (both ? a : 4) * R;
+          pos = { dir: d, entry: c.c, sl: order.sl, sl0: order.sl, R, tp, tp2: both ? c.c + d * b * R : null, leg: order.leg, openT: c.t, riskUsd: ctx.riskUsd || 0 };
+          ev('fill', c, { dir: d, px: c.c, sl: pos.sl, tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1, ...(both ? { tpPart: 50, tp2: pos.tp2 } : {}) });
+        } else ev('cancel', c, { why: cold ? 'no room or paused' : 'price ran to the stop' });
+        order = null; if (pos) continue;
+      } else if (now - order.t0 > G.wait * 6e4 || (c.c - order.leg) * d > 0 && now - order.t0 > 6e4 * 5) order = null;
+    }
+    if (order || ctx.canOpen === false) continue;
+    const p = m1[e - 1], q = m1[e - 2], r = m1[e - 3]; // cheap check first: a gap within the last candles
+    if (!(c.l > q.h || c.h < q.l || p.l > r.h || p.h < r.l || q.l > m1[e - 4].h || q.h < m1[e - 4].l)) continue;
+    const i = closedAt(tf.m15, M15, now); if (i < 40) continue; const cx = read(tf.m15, i); if (!cx.fvgs.length) continue;
+    if (G.hoursOk && !G.hoursOk(now)) continue;
+    const s = G.find ? G.find(c.t, () => setupAt(m1, e, cx, G)) : setupAt(m1, e, cx, G);
+    if (!s || used.includes(s.key)) continue; used.push(s.key);
+    const b = trialBias(tf, now); if (!allowed(G.dir, b, s.dir)) { ev('skip', c, { dir: s.dir, why: 'against the direction of the day' }); continue; }
+    const day = nyDay(now), td = history.slice(-40).filter(t => now - t.t < 2 * D1 && nyDay(t.t) === day);
+    if (td.filter(t => t.R < -0.5).length >= G.losses || td.length >= G.trades) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
+    if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
+    order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: trialTargets(tf.m15, i, s.dir, s.entry, s.R) };
+    ev('order', c, { dir: s.dir, px: s.entry, sl: s.sl });
+  }
+  return { st: { engine: 'trial', tf: '1m', lastT, order, pos, used: used.slice(-60) }, closed, events };
+}
