@@ -47,3 +47,27 @@ test('a coin held by another position, a switched off bot and missing bot data a
   assert.equal((await check({ loaded: false })).ok[2], null);
   assert.equal((await check({ sym: 'DOGE' })).all, false);
 });
+
+const mi = src.indexOf('function trialMark(sym)'), mj = src.indexOf('window.__srvCheck=sym=>', mi);
+async function mark(state, { trial = true, on = true, trades = [], sym = 'BTC' } = {}) {
+  const { TRIAL } = await import('../bot/spec.mjs');
+  const f = new Function('window', 'SB', 'PT', 'ptState', 'trialCheck', 'acc', src.slice(mi, mj) + '\nreturn trialMark;');
+  const st = { BTC: state };
+  return f({ __srvBot: () => ({ trial, on, bx: true }) }, { TRIAL }, { st }, () => st, () => ({ rows: [[true], [false]] }), () => ({ trades }))(sym);
+}
+test('the chart shows the entry it waits for, with stop, both targets and the time it ends', async () => {
+  const m = await mark({ order: { dir: -1, entry: 100, sl: 102, t0: 5, at: [3, 5] } });
+  assert.deepEqual(m.order, { dir: -1, entry: 100, sl: 102, tps: [94, 90], t: 5, until: 5 + 20 * 6e4 }); assert.equal(m.pos, null); assert.equal(m.met, 1); assert.equal(m.of, 2);
+  assert.equal((await mark({ order: { dir: 1, entry: 1, sl: 2, t0: 5, at: [3, 5] } }, { on: false })).order, null);
+});
+test('the chart shows an open position and the entries and exits of the last day', async () => {
+  const p = { dir: 1, entry: 100, sl: 98, tp: 106, tp2: 110, openT: Date.now(), noEx: true }, iso = h => new Date(Date.now() - h * 36e5).toISOString();
+  const t = (h, why, symbol = 'BTC') => ({ symbol, dir: 1, entry: 90, exit: 95, pnl: 40, opened_at: iso(h + 1), closed_at: iso(h), why });
+  const m = await mark({ pos: p }, { trades: [t(2, 'Take profit 3R · Day Trade Trial'), t(3, 'Stop loss'), t(4, 'Stop loss · Day Trade Trial', 'ETH'), t(30, 'Stop loss · Day Trade Trial')] });
+  assert.deepEqual(m.pos.tps, [106, 110]); assert.equal(m.pos.sim, true); assert.deepEqual(m.marks.map(k => [k.k, k.px]), [['in', 90], ['out', 95], ['in', 100]]);
+  assert.deepEqual((await mark({ pos: { ...p, took: { pct: 50, at: 3 } } })).pos.tps, [110]);
+});
+test('with the trial off the chart shows nothing of it, unless it still holds a position', async () => {
+  assert.equal(await mark({ pos: null }, { trial: false }), null); assert.equal(await mark({}, { sym: 'DOGE' }), null);
+  assert.ok((await mark({ pos: { dir: 1, entry: 1, sl: 0.9, tp: 2, tp2: 3, openT: 1 } }, { trial: false })).pos);
+});

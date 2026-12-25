@@ -3130,7 +3130,9 @@ reg('cvSetup',(o,t)=>{
   if(!CH.ys) extra.forEach(x=>{ lo=Math.min(lo,x.sl,x.tp||x.sl,x.entry); hi=Math.max(hi,x.sl,x.tp||x.sl,x.entry); });
   const exP=posLinesOn()?exLivePos().filter(p=>p.symbol===sel+'USDT'):[];
   if(!CH.ys) exP.forEach(p=>[p.entry,...p.stops.map(s=>s.trigger)].forEach(v=>{ lo=Math.min(lo,v); hi=Math.max(hi,v); }));
-  const plan=posLinesOn()&&CH.off===0&&!extra.length&&!exP.length&&m.an&&m.an.setup?m.an.setup:null;
+  const tm=window.__trialMark?window.__trialMark(sel):null, tl=tm&&posLinesOn()&&CH.off===0&&!exP.length?tm.pos||tm.order:null; // the server bot's trial: its own entry, not the plan of the app's rule
+  if(tl&&!CH.ys) [tl.entry,tl.sl,...tl.tps].forEach(v=>{ lo=Math.min(lo,v); hi=Math.max(hi,v); });
+  const plan=!tm&&posLinesOn()&&CH.off===0&&!extra.length&&!exP.length&&m.an&&m.an.setup?m.an.setup:null;
   if(plan&&!CH.ys) [plan.entry,plan.sl,plan.tp].forEach(v=>{ lo=Math.min(lo,v); hi=Math.max(hi,v); });
   const sp=(hi-lo)||hi*.001; lo-=sp*.06; hi+=sp*.06;
   // manual price scale (drag the price axis / drag the chart up and down); double-click returns to auto
@@ -3186,11 +3188,20 @@ reg('cvSetup',(o,t)=>{
     [[x.entry,POS_OR,`${side}${isPos?' '+sgn(pnlOf(x)):''}`,`${side} · ENTRY ${pfmt(x.entry)}${isPos?` · P&L ${sgn(pnlOf(x))}`:''}`,[]],[x.tp,C.up,`TP +${tR}R`,x.tp?`TAKE PROFIT ${pfmt(x.tp)} · +${tR}R${q?` · +${usd(Math.abs(x.tp-x.entry)*q,0)}`:''}`:'',[7,4]],[x.sl,C.down,x.be?'BE':'SL −1R',`${x.be?'STOP · BREAK-EVEN':'CUT LOSS'} ${pfmt(x.sl)}${x.be?'':` · −1R${q?` · −${usd(Math.abs(x.entry-x.sl)*q,0)}`:''}`}`,[7,4]]].forEach(([v,c2,sh,l,d])=>{ if(!v) return; if(!(v>lo&&v<hi)) return edge(v,c2,sh); lvl(v,c2,sh,l,d,x0); }); });
   if(plan){ const ye=Y(plan.entry), yt=Y(plan.tp), ys=Y(plan.sl), x0=pad.l+(xr-pad.l)*.55; ctx.fillStyle=A(C.up,.05); ctx.fillRect(x0,Math.min(ye,yt),xr-x0,Math.abs(yt-ye)); ctx.fillStyle=A(C.down,.05); ctx.fillRect(x0,Math.min(ye,ys),xr-x0,Math.abs(ys-ye));
     [[plan.entry,POS_OR,`PLAN ${plan.dir>0?'BUY':'SELL'}`,`PLAN ${plan.dir>0?'BUY':'SELL'} · ENTRY ${pfmt(plan.entry)}`],[plan.tp,C.up,`PLAN TP +${plan.rr||4}R`,`PLAN TAKE PROFIT ${pfmt(plan.tp)} · +${plan.rr||4}R`],[plan.sl,C.down,'PLAN SL',`PLAN CUT LOSS ${pfmt(plan.sl)} · −1R`]].forEach(([v,c2,sh,l])=>lvl(v,c2,sh,l,[4,4],x0,1.2)); }
+  if(tl){ const open=tl===tm.pos, side=tl.dir>0?'LONG':'SHORT', what=open?(tl.sim?`SIM ${side}`:side):`${tl.dir>0?'BUY':'SELL'} WAIT`, R=Math.abs(tl.entry-tl.sl)||1, x0=Math.max(pad.l,Math.min(X(Math.floor((tl.t-view[0].t)/ms)),xr-(xr-pad.l)*.45)), ye=Yc(tl.entry), far=tl.tps[tl.tps.length-1], zone=(v,c2)=>{ const y=Yc(v); ctx.fillStyle=A(c2,.07); ctx.fillRect(x0,Math.min(ye,y),xr-x0,Math.abs(y-ye)); };
+    zone(tl.sl,C.down); if(far) zone(far,C.up); const dash=open?[]:[4,4], hm=v=>new Date(v).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    [[tl.entry,POS_OR,what,`${what} · ENTRY ${pfmt(tl.entry)}${open?'':` · until ${hm(tl.until)}`}`,dash],...tl.tps.map((v,i)=>[v,C.up,`TP${tl.tps.length>1?i+1:''}`,`TAKE PROFIT ${pfmt(v)}${tl.be?'':` · +${(Math.abs(v-tl.entry)/R).toFixed(1)}R`}`,[7,4]]),[tl.sl,C.down,tl.be?'BE':'SL',`${tl.be?'STOP · BREAK-EVEN':'STOP LOSS'} ${pfmt(tl.sl)}`,[7,4]]].forEach(([v,c2,sh,l,d])=>{ if(!(v>lo&&v<hi)) return edge(v,c2,sh); lvl(v,c2,sh,l,d,x0); }); }
   exP.forEach(p=>{ const {pnl}=exLivePnl(p), long=p.amt>0, tag=p.tag, side=p.spot?'SPOT BUY':`${long?'LONG':'SHORT'} ${p.leverage}×`, roe=p.margin?pnl/p.margin*100:0;
     const rows=[[p.entry,POS_OR,`${side} ${sgn(pnl)}`,`${tag} ${side} · ${qfmt(Math.abs(p.amt))} · ENTRY ${pfmt(p.entry)} · ${sgn(pnl)} (${roe>=0?'+':''}${roe.toFixed(1)}%)`,[]]];
     p.stops.forEach(s=>{ const tp=/TAKE/.test(s.type), tr=/TRAIL/.test(s.type); rows.push([s.trigger,tp?C.up:C.down,tr?'TRAIL':tp?(s.n?'TP'+s.n:'TP'):'SL',`${tag} ${tr?'TRAILING STOP':tp?'TAKE PROFIT'+(s.n?' '+s.n:''):'STOP LOSS'} ${pfmt(s.trigger)} · ${sgn((s.trigger-p.entry)*p.amt)}`,[7,4]]); });
     if(p.liq) rows.push([p.liq,'#B57EDC','LIQ',`LIQUIDATION ${pfmt(p.liq)}`,[2,3]]);
     rows.forEach(([v,c2,sh,l,dash])=>{ if(!(v>lo&&v<hi)) return edge(v,c2,sh); lvl(v,c2,sh,l,dash,pad.l); }); });
+  /* where the trial went in and out: an arrow at the candle, a dot at the price */
+  const mUsed=[{x1:pad.l,x2:pad.l+190,y:pad.t+2}]; if(tm&&posLinesOn()) tm.marks.slice().reverse().forEach((k,n)=>{ const i=Math.floor((k.t-view[0].t)/ms), c=view[i]; if(!c) return; const real=k.now&&exP.find(p=>!p.spot), v=real?real.entry:k.px; if(!(v>lo&&v<hi)) return;
+    const into=k.k==='in', below=into===(k.dir>0), s=below?1:-1, x=X(i), y0=Math.max(pad.t+20,Math.min(priceB-20,Y(below?Math.min(c.l,v):Math.max(c.h,v))+s*5)), c2=into?POS_OR:k.pnl>=0?C.up:C.down, l=into?`${k.dir>0?'LONG':'SHORT'} ${pfmt(v)}`:sgn(k.pnl);
+    ctx.save(); ctx.fillStyle=c2; ctx.strokeStyle=C.paper; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(x,Y(v),4,0,7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x,y0); ctx.lineTo(x-6,y0+s*9); ctx.lineTo(x+6,y0+s*9); ctx.closePath(); ctx.fill();
+    ctx.font='700 10px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+10, tx=Math.max(pad.l+2,Math.min(xr-tw-2,x-tw/2)), hit=y=>mUsed.some(u=>tx<u.x2+3&&tx+tw>u.x1-3&&Math.abs(u.y-y)<17)||lUsed.some(u=>tx<u.x2+3&&tx+tw>u.x1-3&&y<u.y&&y+15>u.y-17); let ty=below?y0+11:y0-26, j=0; while(hit(ty)&&j++<14) ty+=s*6;
+    if(!k.now&&(n>2||ms>3e5||hit(ty)||ty<pad.t||ty>priceB-15)) return ctx.restore(); /* the newest trade keeps its prices, older ones only their arrows */ ty=Math.max(pad.t,Math.min(priceB-15,ty)); mUsed.push({x1:tx,x2:tx+tw,y:ty}); rr(ctx,tx,ty,tw,15,3); ctx.fill(); text(ctx,l,tx+5,ty+11,'#fff',10,'left',700); ctx.restore(); });
   const last=view[view.length-1], lx=X(view.length-1), px=CH.off===0?(m.price||last.c):last.c, py=Math.max(pad.t+8,Math.min(priceB-8,Y(px))), col=px>=last.o?C.up:C.down;
   ctx.strokeStyle=A(col,.7); ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(pad.l,py); ctx.lineTo(xr,py); ctx.stroke(); ctx.setLineDash([]);
   if(CH.off===0){ const pu=(Math.sin(t*4)+1)/2; ctx.save(); ctx.shadowColor=col; ctx.shadowBlur=14+pu*12; ctx.fillStyle=col; ctx.beginPath(); ctx.arc(lx,py,3+pu*1.6,0,7); ctx.fill(); ctx.restore(); }
@@ -3206,7 +3217,9 @@ reg('cvSetup',(o,t)=>{
       const tl=new Date(hb.t).toISOString().slice(0,16).replace('T',' '); ctx.font='500 9px "Geist Mono",monospace'; const tw=ctx.measureText(tl).width+12; ctx.fillStyle=C.ink; rr(ctx,Math.max(0,X(hiI)-tw/2),h-pad.b+3,tw,15,3); ctx.fill(); text(ctx,tl,Math.max(tw/2,X(hiI)),h-pad.b+13,C.paper,9,'center'); } }
   if(CH.off>0||CH.ys) text(ctx,CH.off>0?`${CH.off} bars back · double-tap to reset`:'Double-tap to reset',xr-6,pad.t+14,C.muted,9.5,'right');
   else if(!CH.hover&&w>=520) text(ctx,'Scroll: zoom · drag: move freely · drag price scale: stretch · double-click: reset',pad.l+4,priceB-6,A(C.muted,.8),9,'left');
-  if(!onLtf&&!XM[sel]) text(ctx,`strategy overlays show on ${p.ltf}`,pad.l+2,pad.t+14,C.muted,9);
+  if(tm&&tm.of){ const T=(id,en)=>window.__obT?window.__obT(id,en):en, all=tm.met===tm.of, wait=!all&&tm.order, sim=tm.pos&&tm.pos.sim, l=sim?T('Simulasi, tidak di Binance','Simulation, not on Binance'):all?T(`✓ ${tm.met}/${tm.of} · posisi terbuka`,`✓ ${tm.met}/${tm.of} · position open`):wait?T(`${tm.met}/${tm.of} · tunggu harga ${pfmt(tm.order.entry)}`,`${tm.met}/${tm.of} · waiting for ${pfmt(tm.order.entry)}`):T(`${tm.met}/${tm.of} syarat terpenuhi`,`${tm.met}/${tm.of} conditions met`), c2=sim?C.muted:all?C.up:wait?POS_OR:C.muted;
+    ctx.font='700 10px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+12; ctx.fillStyle=A(C.paper,.85); rr(ctx,pad.l+2,pad.t+2,tw,17,3); ctx.fill(); ctx.strokeStyle=c2; ctx.lineWidth=1; rr(ctx,pad.l+2,pad.t+2,tw,17,3); ctx.stroke(); text(ctx,l,pad.l+8,pad.t+14,c2,10,'left',700); }
+  else if(!onLtf&&!XM[sel]) text(ctx,`strategy overlays show on ${p.ltf}`,pad.l+2,pad.t+14,C.muted,9);
 });
 (()=>{ const cv=$('#cvSetup'), pins=new Map(); let drag=null;
   const pos=e=>{ const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top,w:r.width}; };
@@ -3983,7 +3996,10 @@ function pcSetData(fit){ const b=PC.bars; if(!b.length||!PC.main) return; const 
   pcMarkers(); if(fit){ PC.chart.timeScale().scrollToRealTime(); } pcLegend({}); }
 function pcMarkers(){ if(!PC.main||!PC.bars.length) return; const base=PC.sym.replace('USDT',''), b=PC.bars, t0=b[0].time, step=(b[1]?b[1].time-b[0].time:60);
   const snap=t=>{ const tt=t/1e3; if(tt<t0) return null; return b[Math.min(b.length-1,Math.floor((tt-t0)/step))].time; };
-  const mk=journal.filter(j=>j.sym===base).slice(0,60).map(j=>{ const tm=snap(j.t); return tm?{time:tm,position:j.pnl>=0?'aboveBar':'belowBar',color:j.pnl>=0?'#26A269':'#E0453D',shape:j.pnl>=0?'arrowDown':'arrowUp',text:`${j.pnl>=0?'+':''}${j.pnl.toFixed(0)}`}:null; }).filter(Boolean).sort((a,c)=>a.time-c.time);
+  const mk=journal.filter(j=>j.sym===base).slice(0,60).map(j=>{ const tm=snap(j.t); return tm?{time:tm,position:j.pnl>=0?'aboveBar':'belowBar',color:j.pnl>=0?'#26A269':'#E0453D',shape:j.pnl>=0?'arrowDown':'arrowUp',text:`${j.pnl>=0?'+':''}${j.pnl.toFixed(0)}`}:null; }).filter(Boolean);
+  const tm=window.__trialMark?window.__trialMark(base):null, exF=(typeof exLivePos==='function'?exLivePos():[]).find(p=>p.symbol===PC.sym&&!p.spot);
+  if(tm&&posLinesOn()) tm.marks.forEach(k=>{ const time=snap(k.t), into=k.k==='in', below=into===(k.dir>0); if(time) mk.push({time,position:below?'belowBar':'aboveBar',color:into?POS_OR:k.pnl>=0?'#26A269':'#E0453D',shape:below?'arrowUp':'arrowDown',text:into?`${k.dir>0?'LONG':'SHORT'} ${pfmt(k.now&&exF?exF.entry:k.px)}`:sgn(k.pnl)}); });
+  mk.sort((a,c)=>a.time-c.time);
   if(PC.main.setMarkers) PC.main.setMarkers(mk);
   PC.posLines.forEach(l=>{ try{ PC.main.removePriceLine(l); }catch(e){} }); PC.posLines=[];
   PC.lvls=[]; const lastC=b[b.length-1].close;
@@ -3993,7 +4009,9 @@ function pcMarkers(){ if(!PC.main||!PC.bars.length) return; const base=PC.sym.re
     pp.forEach(p=>{ L(p.entry,POS_OR,`${p.dir>0?'LONG':'SHORT'} ${sgn(pnlOf(p))}`,0,1.5); L(p.tp,'#26A269','TP',2,1); L(p.sl,'#E0453D',p.be?'BE':'SL',2,1); });
     oo.forEach(o=>{ L(o.entry,POS_OR,`${o.dir>0?'BUY':'SELL'} LMT`,1,1); L(o.tp,'#26A269','TP',2,1); L(o.sl,'#E0453D','SL',2,1); });
     ex.forEach(p=>{ const {pnl}=exLivePnl(p); L(p.entry,POS_OR,`${p.spot?'SPOT':`${p.amt>0?'LONG':'SHORT'} ${p.leverage}×`} ${sgn(pnl)}`,0,1.5); p.stops.forEach(x=>{ const tp=/TAKE/.test(x.type), tr=/TRAIL/.test(x.type); L(x.trigger,tp?'#26A269':'#E0453D',tr?'TRAIL':tp?(x.n?'TP'+x.n:'TP'):'SL',2,1); }); L(p.liq,'#B57EDC','LIQ',3,1); });
-    const mm=M[base], pl=!pp.length&&!oo.length&&!ex.length&&mm&&mm.an&&mm.an.setup;
+    const tl=tm&&!ex.length?tm.pos||tm.order:null, open=tl&&tl===tm.pos;
+    if(tl){ L(tl.entry,POS_OR,open?`${tl.sim?'SIM ':''}${tl.dir>0?'LONG':'SHORT'}`:`${tl.dir>0?'BUY':'SELL'} WAIT`,open?0:2,1.5); tl.tps.forEach((v,i)=>L(v,'#26A269',`TP${tl.tps.length>1?i+1:''}`,2,1)); L(tl.sl,'#E0453D',tl.be?'BE':'SL',2,1); }
+    const mm=M[base], pl=!tm&&!pp.length&&!oo.length&&!ex.length&&mm&&mm.an&&mm.an.setup;
     if(pl){ L(pl.entry,POS_OR,`PLAN ${pl.dir>0?'BUY':'SELL'}`,2,1); L(pl.tp,'#26A269',`PLAN TP`,2,1); L(pl.sl,'#E0453D','PLAN SL',2,1); } } }
 function pcLegend(param){ const b=PC.bars; if(!b.length) return; let x=b[b.length-1]; if(param&&param.time){ const f=b.find(y=>y.time===param.time); if(f) x=f; } const ch=(x.close/x.open-1)*100;
   $('#pcLegend').innerHTML=`<b>${PC.sym}</b> · ${PC.tf} · ${PC.live?'Binance live':'replay data'}<br>O <span>${pfmt(x.open)}</span> H <span>${pfmt(x.high)}</span> L <span>${pfmt(x.low)}</span> C <span class="${ch>=0?'up':'down'}">${pfmt(x.close)} ${ch>=0?'+':''}${ch.toFixed(2)}%</span> Vol <span>${(x.volume||0).toLocaleString('en-US',{maximumFractionDigits:0})}</span>`; }
@@ -7181,6 +7199,15 @@ function trialCheck(B,sym){ const G=SB.TRIAL, coin=G.coins.includes(sym), r=coin
     [B.on,T('Bot server menyala','Server bot is on'),B.on?sends(B):T('Nyalakan di Pengaturan, bagian Bot 24 jam.','Switch it on in Settings, under 24-hour bot.')]], met=rows.filter(x=>x[0]===true).length, p=pos||bx;
   return {tf:'1m',open:!!p,rows,box:pos&&B.bx&&pos.noEx?T(`${side(pos.dir)} ${sym} hanya tercatat di simulasi karena order tidak masuk ke Binance.`,`${side(pos.dir)} ${sym} is only in the simulation, because the order did not reach Binance.`):p?`${side(p.dir)} ${sym} ${T('terbuka di','open at')} ${pfmt(p.entry)}${p.sl?` · SL ${pfmt(p.sl)}`:''}${p.tp?` · TP ${pfmt(p.tp)}`:''}`
     :!B.on?T('Bot server mati. Tidak ada posisi baru.','The server bot is off. No new positions.'):T(`${met} dari ${rows.length} syarat terpenuhi. Bot membuka posisi setelah semuanya tercentang. Dicek setiap menit, ${size(B).toLowerCase()}.`,`${met} of ${rows.length} conditions met. The bot opens the position once all are ticked. Checked every minute, ${size(B)}.`)}; }
+/* What the charts draw for the trial: how many conditions are met, the entry it waits for (order), the open position, and the last day's entries and exits.
+   Prices are the bot's own; an open position's lines come from Binance when it is there. null while the trial is off and holds nothing. */
+const TM={}; window.__trialMark=sym=>{ const m=TM[sym]; if(m&&Date.now()-m.at<1000) return m.v; const v=trialMark(sym); TM[sym]={at:Date.now(),v}; return v; };
+function trialMark(sym){ const G=SB.TRIAL, B=window.__srvBot(); if(!B||!G.coins.includes(sym)||!B.trial&&!(PT.st&&PT.st[sym]&&PT.st[sym].pos)) return null;
+  const st=(ptState()||{})[sym]||{}, pos=st.pos||null, w=!pos&&B.trial&&B.on&&st.order||null, rows=B.trial?trialCheck(B,sym).rows:[], day=Date.now()-864e5, R=w?Math.abs(w.entry-w.sl):0;
+  const past=(acc().trades||[]).filter(x=>x.symbol===sym&&String(x.why||'').endsWith(G.tag)&&x.opened_at&&Date.parse(x.closed_at)>day);
+  return {met:rows.filter(x=>x[0]===true).length,of:rows.length,pos:pos&&{dir:pos.dir,entry:pos.entry,sl:pos.sl,be:!!pos.be,tps:[pos.took?null:pos.tp,pos.tp2].filter(Boolean),t:pos.openT,sim:!!(B.bx&&pos.noEx)},
+    order:w&&{dir:w.dir,entry:w.entry,sl:w.sl,tps:(w.at||[]).map(k=>w.entry+w.dir*k*R),t:w.t0,until:w.t0+G.wait*6e4},
+    marks:[...past.flatMap(x=>[{k:'in',t:Date.parse(x.opened_at),px:+x.entry,dir:x.dir},{k:'out',t:Date.parse(x.closed_at),px:+x.exit,dir:x.dir,pnl:+x.pnl}]),...(pos?[{k:'in',t:pos.openT,px:pos.entry,dir:pos.dir,now:true}]:[])].sort((a,b)=>a.t-b.t)}; }
 window.__srvCheck=sym=>{ const B=window.__srvBot(); if(B&&B.trial) return trialCheck(B,sym); if(B&&SB.TREND.coins.includes(sym)) return trendCheck(B,sym); if(!B||B.daytrade) return null; const px=M[sym]&&M[sym].price, open=B.bx&&window.__demoOpen?(window.__demoOpen()||[]).filter(p=>p.s===sym):[], coin=(B.b.symbols||[]).includes(sym), rows=[], pc=v=>v.toFixed(2)+'%';
   if(B.breakout){ const k=m30(sym), v=k&&levels(k,B.s), nb=B.s.brk.look; let up=null, dn=null; if(v&&px){ up=(v.hi/px-1)*100; dn=(1-v.lo/px)*100; }
     rows.push([v&&px?(up<0||dn<0?true:null):null,T(`Harga menembus batas ${nb} candle`,`Price breaks the ${nb}-candle range`),v&&px?up<0?T(`Sekarang di atas ${pfmt(v.hi)}. Long kalau candle 30 menit tutup di atasnya.`,`Now above ${pfmt(v.hi)}. Long if the 30-minute candle closes there.`):dn<0?T(`Sekarang di bawah ${pfmt(v.lo)}. Short kalau candle 30 menit tutup di bawahnya.`,`Now below ${pfmt(v.lo)}. Short if the 30-minute candle closes there.`)
