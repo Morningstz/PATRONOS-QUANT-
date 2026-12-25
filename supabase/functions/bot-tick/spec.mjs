@@ -53,7 +53,7 @@ export const DEFAULT_SPEC = {
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
   px: { on: false, pct: 0.5, usd: 0 },               // the Patronos Day Trade at the New York open next to the 30m breakout (pxSpec below), futures only; loses pct % of the balance, or usd dollars, at the stop
   trend: { on: false, rr: 3 },                       // the slow 4h trend on its own coins next to the 30m breakout (TREND below), futures only, same size setting; rr = target in times the stop, 3 or 4
-  trial: { on: false, usd: 10 },                    // Patronos Day Trade Trial next to the main strategy (TRIAL below, bot/trial.mjs), futures only; loses usd dollars at the stop
+  trial: { on: false, usd: 0 },                     // Patronos Day Trade Trial next to the main strategy (TRIAL below, bot/trial.mjs), futures only; loses usd dollars at the stop, 0 = the main strategy's position size and loss cap (mainRisk)
   goal: { on: false, usd: 500, floor: 50, start: 0 }, // one try to double usd dollars within 30 days (goalState below), next to the main strategy; stops for good at +100%, at floor % of the money, or after 30 days. Binance Demo only
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
@@ -91,7 +91,7 @@ export function normSpec(s) {
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false), maxOpen: Math.round(num(l.maxOpen, 4, 1, 4)), dayPct: free ? num(l.dayPct, 3, 0, 90) : 3, weekPct: free ? num(l.weekPct, 6, 0, 90) : 6 },
     px: { on: free && bool((s.px || {}).on, false), pct: num((s.px || {}).pct, D.px.pct, 0.1, 5), usd: +((s.px || {}).usd) > 0 ? num(s.px.usd, 0, 10, 2000) : 0 },
     trend: { on: free && bool((s.trend || {}).on, false), rr: pick(s.trend, 'rr', [3, 4]) },
-    trial: { on: free && bool((s.trial || {}).on, false), usd: Math.round(num((s.trial || {}).usd, D.trial.usd, 5, 500)) },
+    trial: { on: free && bool((s.trial || {}).on, false), usd: +((s.trial || {}).usd) > 0 ? Math.round(num(s.trial.usd, 0, 5, 500)) : 0 },
     goal: { on: free && bool((s.goal || {}).on, false), usd: Math.round(num((s.goal || {}).usd, D.goal.usd, 50, 2000)), floor: [50, 0, 30, 70].includes((s.goal || {}).floor) ? s.goal.floor : 50, start: Math.round(num((s.goal || {}).start, 0, 0, 1e13)) },
     gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
@@ -300,6 +300,9 @@ export function riskDollars(ctx, entry, sl, mult = 1) {
   const r = base * mult; return +Math.min(r, ctx.maxRiskUsd > 0 ? ctx.maxRiskUsd : r).toFixed(4);
 }
 
+/* Dollars lost at the stop with the 30m breakout's own size setting: a set amount, exactly maxPct, or margin x leverage under its cap. */
+export const mainRisk = (spec, ctx, entry, sl) => spec.size.usd || exactRisk(spec) && ctx.maxRiskUsd || riskDollars(spec.size.cap ? { ...ctx, maxRiskUsd: spec.size.cap } : spec.size.full ? { ...ctx, maxRiskUsd: 0 } : ctx, entry, sl);
+
 /* ---------- the bot, bar by bar ----------
    cs: closed entry-timeframe candles oldest first; h: closed context candles (ctxTf: 15m for 1m entries, else 1h); st: saved state or null;
    ctx: {riskUsd | marginUsd+lev, maxRiskUsd, tradesToday:[{t,R,why}], canOpen, sym}. Returns {st, closed, events}.
@@ -499,7 +502,7 @@ export function stepBreakout(m5, m30, st, spec, ctx = {}, G = null) {
     if (lost >= spec.limits.losses || td.length >= spec.limits.trades || td.reduce((a, t) => a + t.R, 0) <= -spec.limits.dayLossR) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
     if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
     const d = s.dir, sl = c.c - d * s.stop;
-    pos = { dir: d, entry: c.c, sl, sl0: sl, R: s.stop, tp: c.c + d * G.rr * s.stop, openT: c.t, ...(spec.mng.be || spec.mng.part || spec.mng.run ? { mng: spec.mng } : {}), riskUsd: ctx.riskOf ? ctx.riskOf(c.c, sl) : spec.size.usd || exactRisk(spec) && ctx.maxRiskUsd || riskDollars(spec.size.cap ? { ...ctx, maxRiskUsd: spec.size.cap } : spec.size.full ? { ...ctx, maxRiskUsd: 0 } : ctx, c.c, sl) };
+    pos = { dir: d, entry: c.c, sl, sl0: sl, R: s.stop, tp: c.c + d * G.rr * s.stop, openT: c.t, ...(spec.mng.be || spec.mng.part || spec.mng.run ? { mng: spec.mng } : {}), riskUsd: ctx.riskOf ? ctx.riskOf(c.c, sl) : mainRisk(spec, ctx, c.c, sl) };
     ev('fill', c, { dir: d, px: pos.entry, sl, tp: pos.tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1, ...(spec.mng.run ? { tpPart: 50 } : {}) });
   }
   return { st: { engine: 'breakout', lastT, pos }, closed, events };

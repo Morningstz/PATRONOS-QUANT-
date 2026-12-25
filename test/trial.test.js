@@ -33,9 +33,15 @@ test('trial: only with the direction of the day; paused or full means no new pos
 });
 test('trial: settings, one position per coin, and its own limit of positions', async () => {
   const [, { normSpec, slotFree, applyPreset, TRIAL }] = await load(), s = normSpec({ ...applyPreset({}, 'any'), trial: { on: true, usd: 9999 } }), c = ['BTC', 'ETH', 'SOL', 'XRP'], p = { pos: {} };
-  assert.deepEqual(s.trial, { on: true, usd: 500 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
+  assert.deepEqual(s.trial, { on: true, usd: 500 }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 0 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
   const k = x => x + TRIAL.suffix;
   assert.equal(slotFree(s, c, { BTC: p }, k('BTC'), true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC', true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC:DT', true), false);
   assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'ETH', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('ETH'), true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p, [k('ETH')]: p }, k('SOL'), true), false);
   assert.equal(slotFree(s, c, { [k('BTC')]: { pos: { noEx: true } } }, 'BTC', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('BTC'), true), true);
+});
+test('trial: the size of the main strategy, margin x leverage under its dollar cap', async () => {
+  const [{ stepTrial }, { normSpec, applyPreset, mainRisk, TRIAL }] = await load(), b = applyPreset({}, 'any'), s = normSpec({ ...b, size: { ...b.size, cap: 200 } }), ctx = { marginUsd: 200, lev: 125, maxRiskUsd: 60 };
+  assert.equal(mainRisk(s, ctx, 100, 99.6), 100); assert.equal(mainRisk(s, ctx, 100, 98), 200); // $25,000 x 0.4%, and 2% held at $200
+  const r = stepTrial(M1, F, from(60000), { riskOf: (e, sl) => mainRisk(s, ctx, e, sl) }, { ...TRIAL, dir: 'none' }), f = r.events.filter(e => e.k === 'fill'); assert.ok(f.length > 0);
+  for (const e of f) assert.ok(Math.abs(e.riskUsd - Math.min(200, 25000 * Math.abs(e.px - e.sl) / e.px)) < 0.01);
 });

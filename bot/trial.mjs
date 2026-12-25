@@ -37,7 +37,7 @@ export function trialTargets(m15, i, d, entry, R) {
 const setupAt = (m1, e, cx, G) => pxStrategy(m1.slice(e - 139, e + 1), 139, cx, MODE, { rr: 4, minStop: G.minStop, anyHour: true }).setup;
 
 /* m1: closed 1 minute candles; tf: closed candles {m15, h1, h4, d1}; st: saved state or null;
-   ctx: {riskUsd, tradesToday: [{t, R}], canOpen, slotFree, sym, now?}. Events as in spec.mjs stepBreakout. */
+   ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sym, now?}. Events as in spec.mjs stepBreakout. */
 export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
   const closed = [], events = [], note = text => ({ st, closed, events: [{ k: 'note', text }] });
   if (!m1 || m1.length <= G.warm || !tf.m15 || tf.m15.length < 40) return note('not enough candles');
@@ -68,7 +68,7 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       if (d > 0 ? c.l <= order.entry : c.h >= order.entry) {
         const R = (c.c - order.sl) * d; if (!cold && R >= G.minStop * c.c * 0.6) {
           const [a, b] = order.at, both = G.exit === 'levels', tp = c.c + d * (both ? a : 4) * R;
-          pos = { dir: d, entry: c.c, sl: order.sl, sl0: order.sl, R, tp, tp2: both ? c.c + d * b * R : null, leg: order.leg, openT: c.t, riskUsd: ctx.riskUsd || 0 };
+          pos = { dir: d, entry: c.c, sl: order.sl, sl0: order.sl, R, tp, tp2: both ? c.c + d * b * R : null, leg: order.leg, openT: c.t, riskUsd: ctx.riskOf ? ctx.riskOf(c.c, order.sl) : ctx.riskUsd || 0 };
           ev('fill', c, { dir: d, px: c.c, sl: pos.sl, tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1, ...(both ? { tpPart: 50, tp2: pos.tp2 } : {}) });
         } else ev('cancel', c, { why: cold ? 'no room or paused' : 'price ran to the stop' });
         order = null; if (pos) continue;

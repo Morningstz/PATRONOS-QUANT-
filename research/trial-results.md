@@ -12,6 +12,8 @@ Of 72 versions, after cost: 0 positive in 2018-22, 0 in 2022-26, 0 in both. Befo
 
 With the bot's own limits (2 positions, 3 losses or 10 trades a day, over all coins): 2018-22 4208 trades, +109R before cost, -1506R after; 2022-26 5042 trades, +203R before cost, -1868R after, 11% won, 44% closed at entry. 0 of 49 calendar months of 2022-26 ended positive, average -39R a month.
 
+With the size of Patronos Breakout ($200 margin x 125 = $25,000, smaller when the stop would lose more than $200): 2018-22 -$98,197, 2022-26 -$113,473 (-$2,364 a month), before cost +$12,477. Middle loss at the stop $61 plus $25 cost. 0 of 49 months positive.
+
 | Coin | 2018-22 after cost | 2022-26 after cost |
 |---|---|---|
 | BTC | -592 (1451) | -584 (1630) |
