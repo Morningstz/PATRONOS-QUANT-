@@ -8,6 +8,6 @@ h = one(h, '</head>', `<!--ob:css--><style id="obCss">\n${rd('onboard.css')}</st
 const end = h.includes('<!--mo:js-->') ? h.indexOf('<!--mo:js-->') : h.lastIndexOf('</body>');
 const close = h.lastIndexOf('})();', end);
 if (close < 0 || !/^\}\)\(\);\s*<\/script>\s*$/.test(h.slice(close, end))) throw new Error('desk script end not found');
-h = h.slice(0, close) + `/*ob:js*/\n${rd('onboard.js')}${rd('results.js')}${rd('server-bot.js')}/*/ob:js*/\n` + h.slice(close);
+h = h.slice(0, close) + `/*ob:js*/\n${rd('trade-card.js')}${rd('onboard.js')}${rd('results.js')}${rd('server-bot.js')}/*/ob:js*/\n` + h.slice(close);
 writeFileSync(file, h);
 console.log('public/index.html', h.length, 'bytes');

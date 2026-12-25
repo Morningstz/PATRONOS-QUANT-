@@ -152,7 +152,7 @@ body.ob-notips .ob-term{text-decoration:none;cursor:auto}
 .th-hd h3{margin:0;font-size:16px}
 .th-f{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
 .th-f .chip-s{min-height:34px}
-.th-f .chip-s[aria-pressed=true]{border-color:var(--amber);color:var(--amber);font-weight:700}
+.th-f .chip-s[aria-pressed=true]{border-color:var(--amber);background:var(--amber);color:var(--paper);font-weight:700}
 .th-day{margin:14px 0 2px;font-size:12px;font-weight:600;color:var(--muted)}
 .th-row{border-top:1px solid var(--rule)}
 .th-main{display:grid;grid-template-columns:1fr auto;gap:3px 12px;width:100%;padding:10px 2px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -279,3 +279,20 @@ label.set-r,button.set-r{cursor:pointer}
 #resWhy a{color:var(--amber)}
 #resPct p span{white-space:nowrap}
 #resLast td{padding:8px 0 8px 8px;vertical-align:top}#resLast td:first-child{padding-left:0}
+/* Binance trade cards and number grids (trade-card.js) */
+.bx-c{padding:12px 0;border-top:1px solid var(--rule);font-size:13px}
+.bx-h{display:flex;gap:4px 12px;justify-content:space-between;align-items:baseline;font-size:15px;font-variant-numeric:tabular-nums}
+.bx-c i,.bx-kv i{font-style:normal}.bx-mu{color:var(--muted);font-size:12.5px}
+.bx-c .up,.bx-kv .up{color:var(--up)}.bx-c .down,.bx-kv .down{color:var(--down)}
+.bx-kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 0;text-align:left}
+.bx-kv dt{font-size:11.5px;line-height:1.3;color:var(--muted)}
+.bx-kv dd{margin:2px 0 0;font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.bx-kv small{display:block;font-size:11.5px;color:var(--muted)}
+.bx-more{margin-top:12px;padding-top:2px;border-top:1px dashed var(--rule)}
+.bx-more p{margin:10px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted);max-width:62ch}
+.bx-b{display:flex;gap:8px;margin-top:12px}.bx-b .chip-s{min-height:38px}
+.da-row>.bx-kv{grid-column:1/-1;margin:6px 0 4px;text-align:left}
+.da>.bx-kv{margin:6px 0 12px}
+#resLast.bx-on{table-layout:fixed}#resLast.bx-on td{padding:0;white-space:normal}#resLast.bx-on tr:first-child .bx-c{border-top:0}
+#dlgRes .bx-list{max-height:70vh!important}
+.bx-h>b{white-space:nowrap}#resLast.bx-on .bx-c{font-family:var(--sans,Inter,system-ui,sans-serif)}

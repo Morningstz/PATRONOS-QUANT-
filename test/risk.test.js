@@ -68,3 +68,25 @@ test('exit price: walks the order book for the size, on the right side', () => {
   assert.equal(exitPrice(book, 2), 99.5); assert.equal(exitPrice(book, -4), 102); assert.equal(exitPrice(book, 10), null);
   assert.equal(exitPrice(null, 1), null); assert.equal(exitPrice(book, 0), null);
 });
+
+test('trade detail: opening time follows the position, funding is split from the trading fee', () => {
+  const { openTimes, closedFromIncome, withPrices } = require('../lib/risk'), m = 6e4;
+  const f = (id, time, side, qty, realizedPnl = 0) => ({ id, symbol: 'ETHUSDT', time, side, qty: String(qty), price: '100', realizedPnl: String(realizedPnl) });
+  const fills = [f(1, m, 'SELL', 9, 4), f(2, 2 * m, 'SELL', 0.1), f(3, 3 * m, 'SELL', 0.2), f(4, 5 * m, 'BUY', 0.1, 1), f(5, 7 * m, 'BUY', 0.2, 1), f(6, 9 * m, 'BUY', 1)];
+  const o = openTimes(fills);
+  assert.deepEqual(o.closes, { ETHUSDT5: 2 * m, ETHUSDT7: 2 * m }); assert.equal(o.open.ETHUSDT.t, 9 * m);
+  const r = (incomeType, time, income) => ({ incomeType, symbol: 'ETHUSDT', time, income: String(income), asset: 'USDT' });
+  const c = withPrices(closedFromIncome([r('COMMISSION', 2 * m, -0.5), r('FUNDING_FEE', 4 * m, -0.2), r('REALIZED_PNL', 5 * m, 1), r('COMMISSION', 5 * m, -0.1), r('REALIZED_PNL', 7 * m, 1)]), fills);
+  assert.deepEqual(c.map(x => [x.openT, x.pnl, x.funding, x.fee]), [[2 * m, 1, undefined, 0], [2 * m, 0.2, -0.2, 0.8]]);
+});
+
+test('trade detail: names the order that closed the position and the stop and target it had', async () => {
+  const { closeDetail } = require('../lib/risk'), t = 6e4 * 100, fill = { symbol: 'ETHUSDT', time: t + 9, side: 'BUY', realizedPnl: '-180', orderId: 77 };
+  const algo = (orderType, triggerPrice, createTime, actualOrderId = '') => ({ orderType, side: 'BUY', triggerPrice: String(triggerPrice), createTime, actualOrderId });
+  const c = (algos, orders) => ({ allAlgos: async () => algos, allOrders: async () => orders, userTrades: async () => [fill] });
+  const list = [algo('STOP_MARKET', 1590, t - 9e5), algo('STOP_MARKET', 1580, t - 6e5, '77'), algo('TAKE_PROFIT_MARKET', 1400, t - 9e5), algo('STOP_MARKET', 1700, t + 5e4)];
+  assert.deepEqual(await closeDetail(c(list, []), 'ETHUSDT', t, t - 9e5), { why: 'sl', sl: 1580, tp: 1400 });
+  const by = async (clientOrderId, type = 'MARKET') => (await closeDetail(c([], [{ orderId: 77, clientOrderId, type, origType: type }]), 'ETHUSDT', t, null)).why;
+  assert.equal(await by('web_x'), 'market'); assert.equal(await by('autoclose-1'), 'liq'); assert.equal(await by('adl_autoclose'), 'adl'); assert.equal(await by('x', 'LIMIT'), 'limit');
+  assert.deepEqual(await closeDetail({ allAlgos: async () => { throw new Error('x'); }, allOrders: async () => { throw new Error('x'); }, userTrades: async () => [] }, 'ETHUSDT', t, null), { why: null, sl: null, tp: null });
+});

@@ -6,7 +6,7 @@ const { send } = require('../lib/http');
 const { allowed } = require('../lib/auth');
 const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
-const { pnlFrom, windowStarts, closedFromIncome, withPrices, withFills, exitPrice, firstFills, moreFills } = require('../lib/risk');
+const { pnlFrom, windowStarts, closedFromIncome, withPrices, withFills, exitPrice, firstFills, moreFills, openTimes, closeDetail } = require('../lib/risk');
 const { positionsFrom, closedWeek } = require('../lib/botspot');
 
 async function handler(req, res, deps = {}) {
@@ -41,6 +41,13 @@ async function handler(req, res, deps = {}) {
     } catch (e) { return send(res, 502, { error: e.message, code: e.code }); }
   }
   const bx = deps.client || createClient(cfg);
+  // ?trade=ETHUSDT&t=<close>&open=<opening>: why that one position closed. Asked when the owner opens a trade, not on every refresh.
+  const q = new URL(req.url || '/', 'http://x').searchParams;
+  if (q.get('trade')) {
+    const sym = q.get('trade'), t = +q.get('t'), open = +q.get('open') || null;
+    if (!cfg.symbols.includes(sym) || !(t > 0) || (open && open > t)) return send(res, 400, { error: 'Unknown trade.' });
+    try { return send(res, 200, { testnet: cfg.testnet, ...await closeDetail(bx, sym, t, open) }); } catch (e) { return send(res, 502, { error: e.message, code: e.code }); }
+  }
   try {
     const starts = windowStarts(), last7 = Date.now() - 7 * 864e5;
     const [bal, pos, algos, orders, mode, brk, acc, income, fast] = await Promise.all([
@@ -54,6 +61,7 @@ async function handler(req, res, deps = {}) {
     const pnl = income ? pnlFrom(all, starts) : null;
     const closed = withPrices(closedFromIncome(all), fills).slice(0, 50); // last 7 days, after fees
     const open = (pos || []).filter(p => +p.positionAmt);
+    const since = openTimes(fills).open, paid = (sym, t) => (income || []).reduce((s, r) => s + (r.incomeType === 'FUNDING_FEE' && r.symbol === sym && +r.time >= t ? +r.income : 0), 0);
     const exits = Object.fromEntries(await Promise.all(open.map(async p => [p.symbol, bx.depth ? exitPrice(await bx.depth(p.symbol).catch(() => null), +p.positionAmt) : null])));
     const accPos = sym => ((acc && acc.positions) || []).find(x => x.symbol === sym && (x.positionSide || 'BOTH') === 'BOTH') || {};
     // Margin ratio the way Binance shows it: maintenance margin / margin balance.
@@ -96,6 +104,7 @@ async function handler(req, res, deps = {}) {
         const ratio = iso ? (isoMargin > 0 && maint ? maint / isoMargin * 100 : null) : crossRatio;
         return { symbol: p.symbol, amt, entry, breakEven: +p.breakEvenPrice || null, mark: +p.markPrice, exit: exits[p.symbol], pnl, leverage: lev, liq: +p.liquidationPrice,
           marginType: p.marginType, margin: r2(margin), maintMargin: r2(maint), marginRatio: r2(ratio), notional: r2(notional),
+          openT: (since[p.symbol] || {}).t || null, funding: since[p.symbol] && income ? r2(paid(p.symbol, since[p.symbol].t)) : null,
           roe: initMargin ? r2(pnl / (iso ? (+p.isolatedWallet || initMargin) : initMargin) * 100) : 0 };
       }),
       orders: (orders || []).map(o => ({ symbol: o.symbol, orderId: o.orderId, side: o.side, type: o.type, price: +o.price, qty: +o.origQty, filled: +o.executedQty, reduceOnly: !!o.reduceOnly, time: o.time })),
