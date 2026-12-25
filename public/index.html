@@ -2020,6 +2020,9 @@ let VS=Object.assign({binance:'paper',hyperliquid:'paper',aster:'paper'},store.g
 
 /* ---------- market state ---------- */
 const M={}; SYMS.forEach(s=>M[s]={s,data:{},ltf:[],htf:[],cur:null,price:0,ticks:[],ctx:{trend:0,fvgs:[]},an:null,used:new Set(),chochs:[],feat:null,p:.5,al:[0,0,0,0],alpha:0,pend:[],qw:0,qEntry:0,qShadow:0,ofiB:0,ofiS:0});
+/* Coins the charts can show but the engine does not trade: the slow trend's coins (TREND in bot/spec.mjs). They have candles and a price, no strategy state. */
+const XCOINS=['BNB','DOGE','NEAR','TRX','ADA','UNI','LINK','AVAX','LTC','BCH'], XM={}; XCOINS.forEach(s=>XM[s]={s,data:{},ltf:[],price:0,ctx:{trend:0,fvgs:[]},an:null});
+const mOf=s=>M[s]||XM[s], chartable=s=>!!mOf(s);
 let feed='connecting', ws=null, replay=null, speed=4;
 let L=makeLearner(8,PR().H), IC=makeIC(4);
 let START=store.get('capital',10000);
@@ -2383,8 +2386,14 @@ $('#btnCSV').onclick=async()=>{ if(!journal.length){ toast('No closed trades to 
 
 /* ---------- render loop (DOM) ---------- */
 let sel=store.get('sel','BTC');
-$('#symTabs').innerHTML=SYMS.map(s=>`<button data-sym="${s}" aria-pressed="${s===sel}">${s}<i class="dot" id="sd_${s}"></i></button>`).join('');
-$('#symTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-sym]'); if(!b) return; if(b.dataset.sym!==sel){ CH.ys=null; CH.yc=null; } /* a hand-set price scale belongs to one coin */ sel=b.dataset.sym; CH.anim=performance.now(); CH.off=0; store.set('sel',sel); [...$('#symTabs').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); renderSlow(); });
+/* The coin on the top chart: usually the engine's coin (sel), or one of XCOINS (xsel), which leaves sel and everything that hangs on it alone. */
+let xsel=store.get('xsel',''); if(!XM[xsel]) xsel='';
+const cSym=()=>xsel||sel; let tabsKey='';
+function tabsPaint(){ const list=[...SYMS,...XCOINS], key=cSym(); if(key===tabsKey) return; tabsKey=key;
+  $('#symTabs').innerHTML=list.map(s=>`<button data-sym="${s}" aria-pressed="${s===cSym()}">${s}<i class="dot" id="sd_${s}"></i></button>`).join(''); }
+tabsPaint();
+$('#symTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-sym]'); if(!b) return; chartPick(b.dataset.sym); });
+function chartPick(s){ if(s!==cSym()){ CH.ys=null; CH.yc=null; } /* a hand-set price scale belongs to one coin */ if(XM[s]) xsel=s; else { xsel=''; sel=s; store.set('sel',sel); } store.set('xsel',xsel); CH.anim=performance.now(); CH.off=0; tabsPaint(); if(xsel) xLoad(); renderSlow(); }
 const STEPS=['Change of character','Gap from the move','At 61.8% retracement','Higher timeframe agrees','Confluence','Order'];
 $('#loop').innerHTML=STEPS.map((s,i)=>`<div class="step"><i>${i+1}</i><span>${s.split(' ')[0]}</span></div>`).join('');
 const FN=['Changes of character','Gap from the move','At 61.8%','HTF agrees','Confluence met','Orders'];
@@ -2420,10 +2429,10 @@ function renderFast(){
 }
 function renderSlow(){
   if(SYMS.some(x=>!M[x].ltf.length)) return;
-  const m=M[sel], a=m.an, p=PR(); $('#ckSym').textContent=`${sel} · ${p.ltf}`; $('#chartTitle').textContent=`${sel} · ${tfLab(CH.tf)}${CH.tf===p.ltf?' · strategy view':''}`;
+  const m=M[sel], a=m.an, p=PR(), cs=cSym(); $('#ckSym').textContent=`${cs} · ${xsel?'4h':p.ltf}`; $('#chartTitle').textContent=`${cs} · ${tfLab(CH.tf)}${CH.tf===p.ltf&&!xsel?' · strategy view':''}`;
   const it=(ok,t,sub)=>`<li class="${ok===true?'ok':ok===false?'no':'wait'}"><span class="ic">${ok===true?'✓':ok===false?'✕':'·'}</span><div><b>${t}</b><small>${sub}</small></div></li>`;
-  let h=''; const srv=window.__srvCheck?window.__srvCheck(sel):null; // the server bot's own conditions, unless it runs the Day Trade rule below
-  if(srv){ $('#ckSym').textContent=`${sel} · ${srv.tf}`; h=srv.rows.map(x=>it(...x)).join(''); }
+  let h=''; const srv=(window.__srvCheck?window.__srvCheck(cs):null)||(xsel?{tf:'4h',rows:[[null,`${cs} is shown on the chart only`,'The bot inside the app does not trade it.']],open:false,box:`No bot rule runs on ${cs} here.`}:null); // the server bot's own conditions, unless it runs the Day Trade rule below
+  if(srv){ $('#ckSym').textContent=`${cs} · ${srv.tf}`; h=srv.rows.map(x=>it(...x)).join(''); }
   else if(!a||!a.brk){ h=it(null,'Change of character','Waiting for a close through the last swing')+it(null,'Fair value gap','—')+it(null,'61.8% retracement','—')+it(null,'Higher timeframe','Trend '+['down','flat','up'][m.ctx.trend+1])+it(null,'Confluence','—'); }
   else { const d=a.brk.dir, side=d>0?'Bullish':'Bearish';
     h+=it(true,'Change of character',`${side} close through ${pfmt(a.brk.level)}`);
@@ -2973,11 +2982,11 @@ const CH={tf:store.get('chartTf',null)||PR().ltf,zoom:0,off:0,anim:performance.n
 const defZoom=()=>innerWidth<720?56:96;
 const tfLab=t=>t==='1d'?'1D':t;
 $('#tfSeg').innerHTML=TFS.map(t=>`<button data-tf="${t}">${tfLab(t)}</button>`).join('');
-function setTf(t){ CH.ys=null; CH.yc=null; CH.tf=t; store.set('chartTf',t); CH.off=0; CH.anim=performance.now(); segSet('#tfSeg','tf',t); }
+function setTf(t){ CH.ys=null; CH.yc=null; CH.tf=t; setTimeout(xLoad,0); store.set('chartTf',t); CH.off=0; CH.anim=performance.now(); segSet('#tfSeg','tf',t); }
 setTf(TFS.includes(CH.tf)?CH.tf:'5m');
 $('#tfSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-tf]'); if(b) setTf(b.dataset.tf); });
 $('#czIn').onclick=()=>{ CH.zoom=Math.max(10,Math.round((CH.zoom||defZoom())*.75)); };
-$('#czOut').onclick=()=>{ const a=chartMemo(sel,CH.tf); CH.zoom=Math.min(Math.max(60,Math.min(1500,a?a.length:400)),Math.round((CH.zoom||defZoom())*1.33)); };
+$('#czOut').onclick=()=>{ const a=chartMemo(cSym(),CH.tf); CH.zoom=Math.min(Math.max(60,Math.min(1500,a?a.length:400)),Math.round((CH.zoom||defZoom())*1.33)); };
 $('#czLive').onclick=()=>{ CH.off=0; CH.zoom=0; CH.ys=null; CH.yc=null; CH.anim=performance.now(); };
 (()=>{ const nm={short:'Labels: short',full:'Labels: full',off:'Labels: off'}, b=$('#czLbl'); b.textContent=nm[localStorage.getItem('chartLbl')||'short']; b.onclick=()=>{ const o=['short','full','off'], c=localStorage.getItem('chartLbl')||'short', n=o[(o.indexOf(c)+1)%3]; localStorage.setItem('chartLbl',n); b.textContent=nm[n]; }; })();
 $('#czBig').onclick=()=>{ const big=document.body.classList.toggle('chartbig'); $('#czBig').textContent=big?'⤡ Smaller':'⤢ Bigger'; store.set('chartBig',big); };
@@ -2986,8 +2995,8 @@ function liveAgg(s,px,t,q,buy){ const m=M[s]; for(const tf of TFS){ const a=m.da
   if(last.t===b){ last.h=Math.max(last.h,px); last.l=Math.min(last.l,px); last.c=px; last.v+=q; if(buy) last.tb+=q; }
   else if(b>last.t){ a.push({t:b,o:last.c,h:Math.max(last.c,px),l:Math.min(last.c,px),c:px,v:q,tb:buy?q:0}); if(a.length>1500) a.shift(); } } }
 function chartBars(s,tf){
-  const m=M[s], ms=TFMS[tf], data=m.data[tf]||[];
-  if(feed==='live') return data;
+  const m=mOf(s), ms=TFMS[tf], data=m.data[tf]||[];
+  if(feed==='live'||XM[s]) return data;
   const p=PR(), Lb=m.ltf.concat(m.cur?[m.cur]:[]); if(!Lb.length) return data;
   const now=Lb[Lb.length-1].t+p.ltfMs;
   if(ms<p.ltfMs) return data.filter(c=>c.t+ms<=now);
@@ -2997,8 +3006,15 @@ function chartBars(s,tf){
     else { cur.h=Math.max(cur.h,c.h); cur.l=Math.min(cur.l,c.l); cur.c=c.c; cur.v+=c.v; cur.tb+=c.tb; } }
   if(cur) agg.push(cur); return hist.concat(agg);
 }
-function chartMemo(s,tf){ const m=M[s], k=`${s}|${tf}|${feed}|${m.ltf.length}|${m.price}|${(m.data[tf]||[]).length}`; if(CH.memo.k!==k){ CH.memo={k,v:chartBars(s,tf)}; } return CH.memo.v; }
+function chartMemo(s,tf){ const m=mOf(s), k=`${s}|${tf}|${feed}|${m.ltf.length}|${m.price}|${(m.data[tf]||[]).length}`; if(CH.memo.k!==k){ CH.memo={k,v:chartBars(s,tf)}; } return CH.memo.v; }
 function emaArr(a,n){ const k=2/(n+1); let v=a[0]; return a.map((x,i)=>i?(v=x*k+v*(1-k)):v); }
+/* Candles of the chart-only coin on screen, read every 3 seconds (the live stream carries only the engine's coins). */
+let xBusy='';
+async function xLoad(){ const s=xsel, tf=CH.tf, key=s+tf; if(!s||feed!=='live'||document.hidden||xBusy===key) return; xBusy=key;
+  try{ const m=XM[s], get=async n=>(await bxFetch(`/api/v3/klines?symbol=${s}USDT&interval=${tf}&limit=${n}`,8000)).map(kl); let a=m.data[tf], d=await get(a&&a.length?3:1000); if(!d.length) return;
+    if(a&&a.length&&d[0].t>a[a.length-1].t) d=await get(1000); // candles were missed (phone asleep, or another coin was on screen)
+    if(a&&a.length&&d.length<=3) d=a.filter(c=>c.t<d[0].t).concat(d); m.data[tf]=d.slice(-1500); m.price=d[d.length-1].c; }catch(e){} finally{ if(xBusy===key) xBusy=''; } }
+setInterval(xLoad,3000); document.addEventListener('visibilitychange',xLoad);
 const easeO=x=>1-Math.pow(1-x,3);
 /* Open positions, live: paper and the Binance account, refreshed every second above the top chart. */
 const POS_OR='#F7931A';
@@ -3011,7 +3027,7 @@ let posPick=store.get('posPick','auto'); if(posPick!=='auto'&&posPick!=='none'&&
 const posLinesOn=()=>posPick!=='none';
 function exLivePnl(p){ if(p.live) return {px:p.mark,pnl:p.pnl}; const m=M[p.symbol.replace(/USDT$/,'')], px=m&&m.price||p.mark; return {px,pnl:(px-p.entry)*p.amt}; }
 function qfmt(q){ return +(+q).toPrecision(5); }
-function liveStrip(){ const el=$('#livePos'); if(!el) return; const out=[], a=TD.acct.futures;
+function liveStrip(){ const el=$('#livePos'); if(!el) return; const sel=cSym(), out=[], a=TD.acct.futures;
   positions.forEach(p=>{ const m=M[p.sym]; if(!m||!m.price) return; const pl=pnlOf(p), R=Math.abs(p.entry-(p.sl0||p.sl))||p.R||1, r=(m.price-p.entry)*p.dir/R;
     out.push(`<button class="lp ${pl>=0?'up':'down'}" data-lsym="${p.sym}" aria-pressed="${p.sym===sel}"><b>${p.sym} ${p.dir>0?'Long':'Short'}</b><i>${r>=0?'+':''}${r.toFixed(2)}R</i><span>${qfmt(p.qty)} @ ${pfmt(p.entry)}</span><span>Mark ${pfmt(m.price)}</span><b class="v">${sgn(pl)}</b><em>Paper</em></button>`); });
   exLivePos().forEach(p=>{ const b=p.symbol.replace(/USDT$/,''), {px,pnl}=exLivePnl(p), roe=p.margin?pnl/p.margin*100:0;
@@ -3020,7 +3036,7 @@ function liveStrip(){ const el=$('#livePos'); if(!el) return; const out=[], a=TD
   // When the bot opens a trade (or places its order) on another coin, both charts jump to it so its entry, cut loss and take profit lines are in view.
   const keys=[...positions.map(p=>[p.sym,'P'+p.sym+p.entry]),...orders.map(o=>[o.sym,'O'+o.sym+o.entry]),...exLivePos().map(p=>[p.symbol.replace(/USDT$/,''),'X'+p.symbol+p.entry])]; posPickPaint();
   if(!lpDemo&&window.__demoPos&&window.__demoPos()){ lpDemo=true; if(lpSeen) keys.forEach(k=>lpSeen.add(k[1])); if(posPick==='auto'&&keys.length&&!keys.some(k=>k[0]===sel)) followPos(keys[0][0],false,true); } // first read of the account: nothing is new
-  if(posPick!=='auto'){ if(!lpSeen&&posPick!=='none') followPos(posPick,false,true); else if(SYMS.includes(posPick)&&posPick!==sel){ posPick=sel; store.set('posPick',posPick); posPickPaint(); } lpSeen=new Set(keys.map(k=>k[1])); return; }
+  if(posPick!=='auto'){ if(!lpSeen&&posPick!=='none') followPos(posPick,false,true); else if(chartable(posPick)&&posPick!==sel){ posPick=sel; store.set('posPick',posPick); posPickPaint(); } lpSeen=new Set(keys.map(k=>k[1])); return; }
   if(lpSeen){ const fresh=keys.find(k=>!lpSeen.has(k[1])); if(fresh) followPos(fresh[0],true); }
   else if(keys.length&&!keys.some(k=>k[0]===sel)) followPos(keys[0][0],false);
   lpSeen=new Set(keys.map(k=>k[1])); }
@@ -3033,7 +3049,7 @@ function posPickPaint(){ const el=$('#posPick'); if(!el) return; const T=(id,en)
     +chip('none',T('Tanpa garis','No lines'));
   if(h!==ppHtml){ ppHtml=h; morph(el,h); el.setAttribute('aria-label',T('Pilih coin untuk garis posisi','Choose the coin for the position lines')); } }
 $('#posPick').addEventListener('click',e=>{ const b=e.target.closest('[data-pick]'); if(!b) return; posPick=b.dataset.pick; store.set('posPick',posPick); if(posPick!=='auto'&&posPick!=='none') followPos(posPick,false,true); else try{ pcMarkers(); }catch(x){} liveStrip(); });
-function followPos(base,say,keepTf){ let moved=false; try{ if(!keepTf&&TFMS[CH.tf]>9e5){ setTf(PR().ltf); moved=true; } }catch(e){} if(base!==sel){ const t=$(`#symTabs [data-sym="${base}"]`); if(t){ t.click(); moved=true; } }
+function followPos(base,say,keepTf){ let moved=false; try{ if(!keepTf&&XM[base]){ if(CH.tf!=='4h'){ setTf('4h'); moved=true; } } /* these trades last days: on 5m the candles would be a flat line between the stop and the target */ else if(!keepTf&&TFMS[CH.tf]>9e5){ setTf(PR().ltf); moved=true; } }catch(e){} if(base!==cSym()&&chartable(base)){ const t=$(`#symTabs [data-sym="${base}"]`); if(t){ t.click(); moved=true; } }
   try{ if(PC.sym!==base+'USDT'){ PC.sym=base+'USDT'; store.set('pcSym',PC.sym); pcRender(); if(PC.tab==='pro') pcLoad(); moved=true; } else pcMarkers(); }catch(e){}
   if(say&&moved) toast(`Chart switched to ${base}: new trade, its entry, cut loss and take profit are on the chart.`); }
 $('#livePos').addEventListener('click',e=>{ const b=e.target.closest('[data-lsym]'); if(!b) return; if(posPick!=='auto'){ posPick=b.dataset.lsym; store.set('posPick',posPick); } followPos(b.dataset.lsym,false); });
@@ -3047,11 +3063,11 @@ async function beCheck(a){ const W=store.get('beWatch',{}); if(!a||!a.positions|
   if(ch) store.set('beWatch',W); }
 setInterval(liveStrip,1000); setInterval(exAcctPoll,5000); setTimeout(()=>{ liveStrip(); exAcctPoll(); },2500);
 reg('cvSetup',(o,t)=>{
-  const {ctx,w,h}=o, m=M[sel], tf=CH.tf, ms=TFMS[tf], p=PR();
+  const {ctx,w,h}=o, sel=cSym(), m=mOf(sel), tf=CH.tf, ms=TFMS[tf], p=PR();
   const bg=ctx.createRadialGradient(w*.5,h*.4,10,w*.5,h*.5,Math.max(w,h)*.8); bg.addColorStop(0,A(C.panel,0)); bg.addColorStop(1,A(C.ink,.07)); ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
   ctx.save(); ctx.globalAlpha=.055; text(ctx,`${sel} · ${tfLab(tf)}`,w*.44,h*.52,C.ink,Math.min(96,w*.13),'center',800,'sans'); ctx.restore();
   const all=chartMemo(sel,tf);
-  if(!all||all.length<3){ text(ctx,(feed==='replay'||feed==='synthetic')&&ms<p.ltfMs?'Finer than the engine timeframe: shown in the live app':'Loading candles…',w/2,h/2+40,C.muted,12,'center'); return; }
+  if(!all||all.length<3){ text(ctx,XM[sel]&&(feed==='replay'||feed==='synthetic')?`${sel} candles load in the Patronos web app`:(feed==='replay'||feed==='synthetic')&&ms<p.ltfMs?'Finer than the engine timeframe: shown in the live app':'Loading candles…',w/2,h/2+40,C.muted,12,'center'); return; }
   const N=Math.min(all.length,CH.zoom||defZoom()); CH.off=Math.max(0,Math.min(CH.off|0,all.length-N));
   const end=all.length-CH.off, start=end-N, view=all.slice(start,end), closes=all.map(c=>c.c), e20=emaArr(closes,20), e50=emaArr(closes,50);
   const pad={l:8,r:74,t:28,b:22}, volH=(h-pad.t-pad.b)*.16, priceB=h-pad.b-volH-10, cw=(w-pad.l-pad.r)/N, xr=w-pad.r;
@@ -3136,14 +3152,14 @@ reg('cvSetup',(o,t)=>{
       const tl=new Date(hb.t).toISOString().slice(0,16).replace('T',' '); ctx.font='500 9px "Geist Mono",monospace'; const tw=ctx.measureText(tl).width+12; ctx.fillStyle=C.ink; rr(ctx,Math.max(0,X(hiI)-tw/2),h-pad.b+3,tw,15,3); ctx.fill(); text(ctx,tl,Math.max(tw/2,X(hiI)),h-pad.b+13,C.paper,9,'center'); } }
   if(CH.off>0||CH.ys) text(ctx,CH.off>0?`${CH.off} bars back · double-tap to reset`:'Double-tap to reset',xr-6,pad.t+14,C.muted,9.5,'right');
   else if(!CH.hover&&w>=520) text(ctx,'Scroll: zoom · drag: move freely · drag price scale: stretch · double-click: reset',pad.l+4,priceB-6,A(C.muted,.8),9,'left');
-  if(!onLtf) text(ctx,`strategy overlays show on ${p.ltf}`,pad.l+2,pad.t+14,C.muted,9);
+  if(!onLtf&&!XM[sel]) text(ctx,`strategy overlays show on ${p.ltf}`,pad.l+2,pad.t+14,C.muted,9);
 });
 (()=>{ const cv=$('#cvSetup'), pins=new Map(); let drag=null;
   const pos=e=>{ const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top,w:r.width}; };
-  const maxZ=()=>{ const a=chartMemo(sel,CH.tf); return Math.max(60,Math.min(1500,a?a.length:400)); };
+  const maxZ=()=>{ const a=chartMemo(cSym(),CH.tf); return Math.max(60,Math.min(1500,a?a.length:400)); };
   const onAxis=p=>CH.geo&&p.x>p.w-CH.geo.padR;
   const ppx=()=>CH.geo?(CH.geo.hi-CH.geo.lo)/Math.max(1,CH.geo.bot-CH.geo.top):0;
-  const toManual=atPrice=>{ if(!CH.ys&&CH.geo){ CH.ys=1; const px=M[sel]&&M[sel].price; CH.yc=atPrice&&px?px:(CH.geo.hi+CH.geo.lo)/2; } };
+  const toManual=atPrice=>{ if(!CH.ys&&CH.geo){ CH.ys=1; const px=mOf(cSym()).price; CH.yc=atPrice&&px?px:(CH.geo.hi+CH.geo.lo)/2; } };
   cv.addEventListener('pointerdown',e=>{ cv.setPointerCapture&&cv.setPointerCapture(e.pointerId); pins.set(e.pointerId,{x:e.clientX,y:e.clientY}); const p=pos(e); CH.hover={x:p.x,y:p.y};
     if(pins.size===2){ const [a,b]=[...pins.values()]; drag={d:Math.hypot(a.x-b.x,a.y-b.y),z:CH.zoom||defZoom()}; }
     else if(onAxis(p)){ toManual(true); drag={axis:true,y:e.clientY,ys:CH.ys}; }
@@ -3570,8 +3586,8 @@ async function startStream(title){
 }
 function stopStream(){ if(!CX.live) return; clearInterval(CX.live.timer); cxPublish(CX.live.topic,KIND_FRAME,'end'); CX.live=null; $('#btnLive').classList.remove('amber'); $('#btnLive').textContent='Go live'; cxSys('Stream ended.'); cxRender(); }
 async function streamFrame(){ const L=CX.live; if(!L) return; const now=Date.now(); for(const [k,t] of CX.viewers) if(now-t>60000) CX.viewers.delete(k);
-  const bars=(chartMemo(sel,CH.tf)||[]).slice(-70).map(c=>[c.t,+c.o.toPrecision(7),+c.h.toPrecision(7),+c.l.toPrecision(7),+c.c.toPrecision(7),+(c.v||0).toPrecision(4),+(c.tb||0).toPrecision(4)]);
-  const frame={t:'frame',title:L.title,from:CX.nick,since:L.since,sym:sel,tf:CH.tf,price:M[sel].price,nav:+nav().toFixed(2),pnl:+(nav()-START).toFixed(2),day:+(nav()-acct.dayStart).toFixed(2),viewers:CX.viewers.size,feed,
+  const bars=(chartMemo(cSym(),CH.tf)||[]).slice(-70).map(c=>[c.t,+c.o.toPrecision(7),+c.h.toPrecision(7),+c.l.toPrecision(7),+c.c.toPrecision(7),+(c.v||0).toPrecision(4),+(c.tb||0).toPrecision(4)]);
+  const frame={t:'frame',title:L.title,from:CX.nick,since:L.since,sym:cSym(),tf:CH.tf,price:mOf(cSym()).price,nav:+nav().toFixed(2),pnl:+(nav()-START).toFixed(2),day:+(nav()-acct.dayStart).toFixed(2),viewers:CX.viewers.size,feed,
     pos:positions.map(p=>({sym:p.sym,side:p.dir>0?'LONG':'SHORT',sleeve:p.sleeve,entry:p.entry,sl:p.sl,tp:p.tp,pnl:+pnlOf(p).toFixed(2)})),
     orders:orders.map(o=>({sym:o.sym,side:o.dir>0?'BUY':'SELL',entry:o.entry,sl:o.sl,tp:o.tp})),
     journal:journal.slice(0,8).map(j=>({t:j.t,sym:j.sym,side:j.dir>0?'LONG':'SHORT',pnl:+j.pnl.toFixed(2),r:j.R,why:j.why})),
@@ -3963,7 +3979,8 @@ async function pcLoad(quiet){ const tok=++pcTok, sym=PC.sym, tf=PC.tf, key=sym+t
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&PC.ready&&PC.tab==='pro'&&Date.now()-pcAt>60e3) pcLoad(true); });
 /* Coin picker like TradingView's: every Binance USDT pair, search, favorites, gainers, volume. */
 const PCX={tick:null,at:0,list:'vol',i:0,rows:[],fav:store.get('pcFav',['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT'])};
-if(!store.get('pcFavXau',0)){ if(!PCX.fav.includes('XAUUSDT')) PCX.fav.splice(PCX.fav.indexOf('SOLUSDT')+1||PCX.fav.length,0,'XAUUSDT'); store.set('pcFav',PCX.fav); store.set('pcFavXau',1); } // gold joins the coin buttons once; it can be un-starred like any coin
+if(!store.get('pcFavXau',0)){ if(!PCX.fav.includes('XAUUSDT')) PCX.fav.splice(PCX.fav.indexOf('SOLUSDT')+1||PCX.fav.length,0,'XAUUSDT'); store.set('pcFav',PCX.fav); store.set('pcFavXau',1); }
+if(!store.get('pcFavBot',0)){ XCOINS.forEach(s=>{ if(!PCX.fav.includes(s+'USDT')) PCX.fav.push(s+'USDT'); }); store.set('pcFav',PCX.fav); store.set('pcFavBot',1); } // gold and the bot's other coins join the coin buttons once; they can be un-starred like any coin
 const pcBad=s=>!/USDT$/.test(s)||/(UP|DOWN|BULL|BEAR)USDT$/.test(s)||/^(USDC|FDUSD|TUSD|BUSD|USDP|DAI|EUR|AEUR|EURI|USD1|XUSD|BFUSD|RLUSD)USDT$/.test(s);
 async function pcTickers(force){ if(!force&&PCX.tick&&Date.now()-PCX.at<30000) return PCX.tick;
   try{ const j=await bxFetch('/api/v3/ticker/24hr',8000);
@@ -5605,7 +5622,17 @@ window.__srvBook=()=>{ const B=window.__srvBot(); if(!B) return null; const L=B.
 const K={}; function m30(sym){ const k=K[sym]=K[sym]||{at:0,d:null}; if(Date.now()-k.at>60000&&!k.busy&&!document.hidden){ k.busy=true; fetchK(sym,'30m',300).then(d=>{ if(d.length>SB.BREAKOUT.norm+20) k.d=d; }).catch(()=>{}).finally(()=>{ k.busy=false; k.at=Date.now(); }); } return k.d; }
 /* The same high, low and volatility the bot uses (stepBreakout in bot/spec.mjs), for the 30m candle that is forming now. */
 function levels(cs,s){ const G=SB.breakoutRule(s), atr=[]; let a=null; cs.forEach((c,i)=>{ const p=i?cs[i-1].c:c.o, tr=Math.max(c.h-c.l,Math.abs(c.h-p),Math.abs(c.l-p)); a=a==null?tr:a+(tr-a)/G.atr; atr.push(a); }); const n=atr.slice(-G.norm-1,-1), l=cs.slice(-G.look); return {hi:Math.max(...l.map(c=>c.h)),lo:Math.min(...l.map(c=>c.l)),atr:a,norm:n.reduce((s,v)=>s+v,0)/n.length}; }
-window.__srvCheck=sym=>{ const B=window.__srvBot(); if(!B||B.daytrade) return null; const px=M[sym]&&M[sym].price, open=B.bx&&window.__demoOpen?(window.__demoOpen()||[]).filter(p=>p.s===sym):[], coin=(B.b.symbols||[]).includes(sym), rows=[], pc=v=>v.toFixed(2)+'%';
+/* The coins of the slow 4h trend: the high and low of its last closed 4h candles, as in stepTrend. */
+const H4={}; function h4(sym){ const k=H4[sym]=H4[sym]||{at:0,d:null}; if(Date.now()-k.at>60000&&!k.busy&&!document.hidden){ k.busy=true; fetchK(sym,'4h',SB.TREND.look+2).then(d=>{ if(d.length>=SB.TREND.look) k.d=d.slice(-SB.TREND.look); }).catch(()=>{}).finally(()=>{ k.busy=false; k.at=Date.now(); }); } return k.d; }
+function trendCheck(B,sym){ const m=mOf(sym), k=h4(sym), px=m&&m.price||k&&k[k.length-1].c, hi=k&&Math.max(...k.map(c=>c.h)), lo=k&&Math.min(...k.map(c=>c.l)), on=B.on&&B.s.trend.on, p=B.bx&&window.__demoOpen?(window.__demoOpen()||[]).find(x=>x.s===sym):null, pc=v=>v.toFixed(2)+'%';
+  return {tf:'4h',open:!!p,rows:[
+    [k&&px?(px>hi||px<lo?true:null):null,T('Harga menembus batas 20 hari','Price breaks the 20-day range'),k&&px?px>hi?T(`Sekarang di atas ${pfmt(hi)}. Long kalau candle 4 jam tutup di atasnya.`,`Now above ${pfmt(hi)}. Long if the 4-hour candle closes there.`):px<lo?T(`Sekarang di bawah ${pfmt(lo)}. Short kalau candle 4 jam tutup di bawahnya.`,`Now below ${pfmt(lo)}. Short if the 4-hour candle closes there.`)
+      :T(`Long kalau tutup di atas ${pfmt(hi)} (${pc((hi/px-1)*100)} lagi). Short kalau tutup di bawah ${pfmt(lo)} (${pc((1-lo/px)*100)} lagi).`,`Long on a close above ${pfmt(hi)} (${pc((hi/px-1)*100)} away). Short on a close below ${pfmt(lo)} (${pc((1-lo/px)*100)} away).`):T('Memuat candle 4 jam…','Loading the 4-hour candles…')],
+    [true,T('Jam trading','Trading hours'),T('24 jam, setiap hari.','24 hours, every day.')],
+    [!p,T('Coin siap','Coin is free'),p?T(`Masih ada posisi ${sym}. Bot tidak menambah sampai posisinya ditutup.`,`There is an open ${sym} position. The bot adds nothing until it closes.`):T(`Belum ada posisi ${sym}.`,`No ${sym} position is open.`)],
+    [on,T('Strategi tren 4 jam menyala','The 4-hour trend is on'),on?sends(B):T('Strategi tren atau bot server sedang mati.','The trend strategy or the server bot is off.')]],
+    box:p?`${p.dir>0?'Long':'Short'} ${sym} ${T('terbuka di','open at')} ${pfmt(p.entry)}${p.sl?` · SL ${pfmt(p.sl)}`:''}${p.tp?` · TP ${pfmt(p.tp)}`:''}`:on?`${T('Menunggu candle 4 jam tutup di luar batas.','Waiting for a 4-hour candle to close outside the range.')} ${size(B)}, ${T('rugi di stop maksimal','loss at the stop at most')} ${loss(B)}.`:T('Tidak ada posisi baru.','No new positions.')}; }
+window.__srvCheck=sym=>{ const B=window.__srvBot(); if(B&&SB.TREND.coins.includes(sym)) return trendCheck(B,sym); if(!B||B.daytrade) return null; const px=M[sym]&&M[sym].price, open=B.bx&&window.__demoOpen?(window.__demoOpen()||[]).filter(p=>p.s===sym):[], coin=(B.b.symbols||[]).includes(sym), rows=[], pc=v=>v.toFixed(2)+'%';
   if(B.breakout){ const k=m30(sym), v=k&&levels(k,B.s), nb=B.s.brk.look; let up=null, dn=null; if(v&&px){ up=(v.hi/px-1)*100; dn=(1-v.lo/px)*100; }
     rows.push([v&&px?(up<0||dn<0?true:null):null,T(`Harga menembus batas ${nb} candle`,`Price breaks the ${nb}-candle range`),v&&px?up<0?T(`Sekarang di atas ${pfmt(v.hi)}. Long kalau candle 30 menit tutup di atasnya.`,`Now above ${pfmt(v.hi)}. Long if the 30-minute candle closes there.`):dn<0?T(`Sekarang di bawah ${pfmt(v.lo)}. Short kalau candle 30 menit tutup di bawahnya.`,`Now below ${pfmt(v.lo)}. Short if the 30-minute candle closes there.`)
       :T(`Long kalau tutup di atas ${pfmt(v.hi)} (${pc(up)} lagi). Short kalau tutup di bawah ${pfmt(v.lo)} (${pc(dn)} lagi).`,`Long on a close above ${pfmt(v.hi)} (${pc(up)} away). Short on a close below ${pfmt(v.lo)} (${pc(dn)} away).`):T('Memuat candle 30 menit…','Loading the 30-minute candles…')]);
