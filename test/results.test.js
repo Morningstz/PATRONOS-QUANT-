@@ -16,3 +16,11 @@ test('no fee split when a trade has no fee, nothing without trades or capital', 
   assert.equal(resMath([{ t: d1, pnl: 1, fee: 1 }, { t: d1, pnl: 1 }], 100).fee, null);
   assert.equal(resMath([], 100), null); assert.equal(resMath([{ t: d1, pnl: 100 }], 50), null);
 });
+const pnlHist = new Function(src + ';return pnlHist;')();
+test('P&L history: every period starts where the older one ended, deposits are never profit', () => {
+  const l = [{ t: d2 + 5, sym: 'ETH', pnl: -40, fee: 5, funding: -1 }, { t: d2, sym: 'BTC', pnl: 90, fee: 5 }, { t: d1, sym: 'BTC', pnl: 100, fee: 10 }];
+  const h = pnlHist(l, [{ t: d2, amt: 500 }, { t: d1 - 9 * 864e5, amt: 1000 }], 1650, 'day');
+  assert.deepEqual(h.map(d => [d.from, d.move, d.pnl, d.to]), [[1100, 500, 50, 1650], [1000, 0, 100, 1100], [0, 1000, 0, 1000]]);
+  near(h[0].pct, 50 / 1600 * 100); near(h[1].pct, 10); near(h[0].fee, 9); near(h[0].fund, -1); assert.deepEqual([h[0].n, h[0].won], [2, 1]);
+  const m = pnlHist(l, [], 1150, 'month'); assert.equal(m.length, 1); assert.deepEqual([m[0].from, m[0].pnl, m[0].to], [1000, 150, 1150]);
+});

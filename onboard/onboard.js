@@ -594,7 +594,7 @@ function paint(){ const B=bx(), all=rows(), A=OBA.get()||{}, f=B?H.bf:H.f, pick=
       <span class="th-why">${esc(why(r.why))}</span><span class="th-r ${c}">${r.R!=null?(r.R>=0?'+':'')+r.R.toFixed(2)+'R':''}</span>
       <span class="th-px">${pfmt(r.entry)} → ${pfmt(r.exit)}</span><span class="th-t">${r.openT?hm(r.openT)+' – ':''}${hm(r.t)}${r.openT?' · '+dur(r.t-r.openT):''}</span></button>${H.open===id?'<div class="th-chart"><canvas></canvas><p class="cap"></p></div>':''}</article>`; });
   const needIn=onHost()&&!A.user&&(f==='all'||f==='server');
-  box.innerHTML=`<div class="th-hd"><h3>${T('Riwayat trade','Trade history')}</h3><span class="cap">${wk.length?`${T('7 hari','7 days')}: ${wk.length} ${T('trade',wk.length===1?'trade':'trades')} · ${w} ${T('untung','won')} · ${wk.length-w-fl} ${T('rugi','lost')}${fl?` · ${fl} ${T('impas','break-even')}`:''} · <b class="${net>=0?'up':'down'}">${sgn(net)}</b>`:T('Belum ada trade 7 hari ini','No trades in the last 7 days')}</span></div>
+  box.innerHTML=`<div class="th-hd"><h3>${T('Riwayat trade','Trade history')}</h3>${B?`<button type="button" class="chip-s" data-pnlh>Historical PnL</button>`:''}<span class="cap">${wk.length?`${T('7 hari','7 days')}: ${wk.length} ${T('trade',wk.length===1?'trade':'trades')} · ${w} ${T('untung','won')} · ${wk.length-w-fl} ${T('rugi','lost')}${fl?` · ${fl} ${T('impas','break-even')}`:''} · <b class="${net>=0?'up':'down'}">${sgn(net)}</b>`:T('Belum ada trade 7 hari ini','No trades in the last 7 days')}</span></div>
     <div class="th-f" role="group" aria-label="${T('Pilih sumber trade','Choose the trade source')}">${Object.entries(tabs||name).map(([k,n])=>`<button type="button" class="chip-s" data-thf="${k}" aria-pressed="${f===k}">${n} ${cnt(k)}</button>`).join('')}</div>
     ${B&&list.length?`<p class="cap">${f==='sim'?T('Trade latihan di dalam Patronos, bukan di Binance.','Practice trades inside Patronos, not on Binance.'):T('Dari Binance, sesudah biaya.','From Binance, after fees.')}</p>`:''}
     ${needIn?`<p class="th-in"><span>${T('Masuk akun untuk melihat trade bot server.','Sign in to see the server bot\'s trades.')}</span><button type="button" class="btn amber" data-thin>${T('Masuk akun','Sign in')}</button></p>`:''}
@@ -609,7 +609,7 @@ async function chart(r){ const id=idOf(r), here=()=>box.querySelector('.th-chart
   const el=here(); if(!el||H.open!==id) return; el.querySelector('p').textContent=sh?'':T('Chart tidak bisa dimuat. Cek koneksi lalu coba lagi.','The chart could not be loaded. Check your connection and try again.'); el.querySelector('canvas').hidden=!sh; if(sh) shotDraw(el.querySelector('canvas'),sh,r); }
 box.addEventListener('click',e=>{ const f=e.target.closest('[data-thf]'), t=e.target.closest('[data-th]');
   if(f){ H[bx()?'bf':'f']=f.dataset.thf; H.n=10; H.open=null; paint(); } else if(t){ H.open=H.open===t.dataset.th?null:t.dataset.th; paint(); }
-  else if(e.target.closest('[data-thm]')){ H.n+=20; paint(); } else if(e.target.closest('[data-thin]')){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); } });
+  else if(e.target.closest('[data-thm]')){ H.n+=20; paint(); } else if(e.target.closest('[data-pnlh]')&&window.__pnlOpen) window.__pnlOpen(); else if(e.target.closest('[data-thin]')){ const a=document.querySelector('#obAcctBtn'); if(a) a.click(); } });
 // repaint only when something changed, so an open chart does not flicker
 function tick(){ const l=rows(), B=bx(), A=OBA.get()||{}, k=[acctNow(),B&&B.map(x=>x.id+x.pnl).join(),l.length,l[0]&&l[0].t,!!A.user,T('id','en'),dk(Date.now())].join('|'); if(k!==H.key){ H.key=k; paint(); } }
 addEventListener('patronos:bot',tick); setInterval(()=>{ if(!document.hidden) tick(); },3000); tick();
@@ -625,16 +625,23 @@ async function load(force){ const A=OBA.get()||{}; if(!onHost()||!A.user||D.busy
   try{ const get=q=>fetch('/api/account?market='+q,{headers:{'x-exec-token':exToken||''}}), sp=get('spot&bot=1').then(async r=>({ok:r.ok,...await r.json()})).catch(()=>null), r=await get('futures'), j=await r.json().catch(()=>({})), s=await sp; if(s&&s.bot){ D.s=s; D.sPx=pxNow(); } D.sErr=s&&s.ok?'':(s&&s.error)||T('server tidak menjawab','no answer');
     if(r.ok&&j.balance){ window.__bxLive=!j.testnet; D.d=j; D.px=pxNow(); D.at=Date.now(); D.err=''; bxCards.levSeen(j); keepClosed(); } else D.err=r.status===401?T('Akun ini tidak punya akses ke akun Binance di server.','This account has no access to the Binance account on the server.'):r.status===503?T('Kunci Binance Demo belum ada di server.','There are no Binance Demo keys on the server yet.'):T('Binance menolak: ','Binance refused: ')+(j.error||r.status); }
   catch(e){ D.err=T('Server tidak menjawab. Dicoba lagi otomatis.','The server did not answer. Trying again automatically.'); } finally{ D.busy=false; paint(); } }
+/* Three months of closed trades and deposits, read once and again every 10 minutes while Results is open. */
+async function loadHist(){ if(!onHost()||!(OBA.get()||{}).user||!D.d||D.hBusy||D.h&&Date.now()-D.h.at<6e5) return; D.hBusy=true;
+  try{ const r=await fetch('/api/account?history=1',{headers:{'x-exec-token':exToken||''}}), j=await r.json(); if(r.ok&&j.trades){ D.h={at:Date.now(),live:!j.testnet,trades:j.trades,moves:j.moves.map(m=>({t:m.time,amt:m.amt}))}; D.hErr=''; if(D.d) keepClosed(); } else D.hErr=j.error||r.status; }catch(e){ D.hErr='x'; }
+  D.hBusy=false; const q=document.querySelector('#dlgRes'); if(q&&q.open) resRender(); }
+window.__demoHist=()=>{ loadHist(); return {moves:D.h?D.h.moves:null,err:D.hErr}; };
 /* Closed Binance trades for the history list. Kept on this device too, because Binance is only asked about the last 7 days. */
 function keepClosed(){ const key='bxClosed.'+(D.d.testnet?'demo':'live'), had=store.get(key,[])||[], by=new Map(had.map(x=>[x.id,x]));
   for(const [mk,l] of [['futures',D.d.closed],['spot',D.s&&D.s.closed]]) for(const x of l||[]) by.set(mk+x.symbol+Math.floor(x.time/6e4),{...by.get(mk+x.symbol+Math.floor(x.time/6e4)),id:mk+x.symbol+Math.floor(x.time/6e4),mk,sym:coin(x.symbol),t:x.time,pnl:x.pnl,...(x.entry?{dir:x.dir,entry:x.entry,exit:x.exit,qty:x.qty}:{}),...(x.fee!=null?{fee:x.fee}:{}),...Object.fromEntries(['openT','funding','why','sl','tp'].filter(k=>x[k]!=null).map(k=>[k,x[k]]))});
-  D.c=[...by.values()].sort((a,b)=>b.t-a.t).slice(0,300); if(JSON.stringify(D.c)!==JSON.stringify(had)){ store.set(key,D.c); const r=document.querySelector('#dlgRes'); if(r&&r.open) resRender(); } }
+  // older trades from the 3-month history: they never replace what the last 7 days say in more detail
+  for(const x of D.h&&D.h.live===!D.d.testnet?D.h.trades:[]){ const id='futures'+x.symbol+Math.floor(x.time/6e4); by.set(id,{id,mk:'futures',sym:coin(x.symbol),t:x.time,pnl:x.pnl,fee:x.fee,...(x.funding?{funding:x.funding}:{}),...by.get(id)}); }
+  D.c=[...by.values()].sort((a,b)=>b.t-a.t).slice(0,1500); if(JSON.stringify(D.c)!==JSON.stringify(had)){ store.set(key,D.c); const r=document.querySelector('#dlgRes'); if(r&&r.open) resRender(); } }
 /* One definition for every screen: closed trades after fees, today = since midnight on this phone. */
 const sumSince=t=>(D.c||[]).reduce((s,c)=>c.t>=t?s+c.pnl:s,0), midnight=()=>new Date().setHours(0,0,0,0);
 window.__demoNav=()=>{ const A=OBA.get()||{}, d=D.d; if(!A.user||!d||!d.testnet||!D.s) return null; const ps=(d.positions||[]).map(p=>livePos(p,D.px)), s=spotNow(), fut=d.balance.wallet+ps.reduce((a,p)=>a+p.pnl,0);
   return {closed:D.c||[],today:sumSince(midnight()),pnl:d.pnl,wallet:d.balance.wallet,fut,total:fut+s.balance.wallet+s.bot.reduce((a,p)=>a+p.notional,0),open:ps.length+s.bot.length,lim:d.risk&&d.risk.maxDailyLossPct,kill:!!(d.risk&&d.risk.killSwitch)}; };
 /* Balances without open profit or loss, for the percent in Results: spot coins the bot holds count at their cost. */
-window.__demoBase=()=>{ const d=D.d; if(!(OBA.get()||{}).user||!d||!D.s) return null; const futures=d.balance.wallet, spot=D.s.balance.wallet+D.s.bot.reduce((a,p)=>a+p.entry*p.qty,0); return {futures,spot,total:futures+spot,lev:Math.max(0,...Object.values(d.settings||{}).map(x=>+x.leverage||0))}; };
+window.__demoBase=()=>{ const d=D.d; if(!(OBA.get()||{}).user||!d||!D.s) return null; const futures=d.balance.wallet+(d.openFees||0), spot=D.s.balance.wallet+D.s.bot.reduce((a,p)=>a+p.entry*p.qty,0); return {futures,spot,total:futures+spot,lev:Math.max(0,...Object.values(d.settings||{}).map(x=>+x.leverage||0))}; };
 window.__demoClosed=()=>(OBA.get()||{}).user&&D.d?D.c||[]:null;
 /* What closing now leaves: at the price the order book pays for this size (the mark price can be better than that, above all on Demo),
    after the fees of both sides at the rate the account paid on its latest closed trades. */

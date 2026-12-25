@@ -27,7 +27,7 @@ const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
 const { notify } = require('../lib/notify');
 const order = require('./order');
-const { riskGate, withFills, closedFromIncome, withPrices, exitPrice, firstFills, moreFills, closeDetail } = require('../lib/risk');
+const { riskGate, withFills, closedFromIncome, withPrices, exitPrice, firstFills, moreFills, closeDetail, historyFrom, HISTORY_MS } = require('../lib/risk');
 const { redeem } = require('../lib/ticket');
 const botspot = require('../lib/botspot');
 
@@ -140,6 +140,7 @@ async function handler(req, res, deps = {}) {
       await say(`Spot ${sig.action} ${symbol}: ${out.error || out.note || 'done'}`);
       return send(res, code, out);
     }
+    if (ticket && sig.action === 'check' && sig.history) return send(res, 200, { ok: true, testnet: cfg.testnet, ...historyFrom(await client.income(Date.now() - HISTORY_MS)) });
     if (ticket && sig.action === 'check' && sig.trade) { // the same detail the app shows for one closed trade
       if (!cfg.symbols.includes(sig.trade)) return send(res, 400, { error: 'Unknown trade.' });
       return send(res, 200, { ok: true, testnet: cfg.testnet, ...await closeDetail(client, sig.trade, +sig.t, +sig.open || null) });

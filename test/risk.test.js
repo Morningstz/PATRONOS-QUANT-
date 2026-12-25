@@ -90,3 +90,11 @@ test('trade detail: names the order that closed the position and the stop and ta
   assert.equal(await by('web_x'), 'market'); assert.equal(await by('autoclose-1'), 'liq'); assert.equal(await by('adl_autoclose'), 'adl'); assert.equal(await by('x', 'LIMIT'), 'limit');
   assert.deepEqual(await closeDetail({ allAlgos: async () => { throw new Error('x'); }, allOrders: async () => { throw new Error('x'); }, userTrades: async () => [] }, 'ETHUSDT', t, null), { why: null, sl: null, tp: null });
 });
+
+test('3-month history: trades with fees, deposits apart, and the costs of positions still open', () => {
+  const { historyFrom, openCosts } = require('../lib/risk'), m = 6e4, r = (incomeType, symbol, time, income) => ({ incomeType, symbol, time, income: String(income), asset: 'USDT' });
+  const rows = [r('TRANSFER', '', 1, 5000), r('COMMISSION', 'BTCUSDT', m, -2), r('FUNDING_FEE', 'BTCUSDT', 2 * m, -0.5), r('REALIZED_PNL', 'BTCUSDT', 3 * m, 30), r('COMMISSION', 'BTCUSDT', 3 * m, -2), r('COMMISSION', 'BTCUSDT', 5 * m, -3), r('COMMISSION', 'ETHUSDT', 5 * m, -4)];
+  const h = historyFrom(rows); assert.deepEqual(h.moves, [{ time: 1, amt: 5000, type: 'TRANSFER' }]);
+  assert.deepEqual(h.trades, [{ symbol: 'BTCUSDT', time: 3 * m, pnl: 25.5, funding: -0.5, fee: 4.5 }]);
+  assert.equal(openCosts(rows, ['BTCUSDT', 'ETHUSDT']), 7); assert.equal(openCosts(rows, []), 0); assert.equal(openCosts(null, ['X']), 0);
+});

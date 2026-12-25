@@ -6,7 +6,7 @@ const { send } = require('../lib/http');
 const { allowed } = require('../lib/auth');
 const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
-const { pnlFrom, windowStarts, closedFromIncome, withPrices, withFills, exitPrice, firstFills, moreFills, openTimes, closeDetail } = require('../lib/risk');
+const { pnlFrom, windowStarts, closedFromIncome, withPrices, withFills, exitPrice, firstFills, moreFills, openTimes, closeDetail, historyFrom, openCosts, HISTORY_MS } = require('../lib/risk');
 const { positionsFrom, closedWeek } = require('../lib/botspot');
 
 async function handler(req, res, deps = {}) {
@@ -43,6 +43,10 @@ async function handler(req, res, deps = {}) {
   const bx = deps.client || createClient(cfg);
   // ?trade=ETHUSDT&t=<close>&open=<opening>: why that one position closed. Asked when the owner opens a trade, not on every refresh.
   const q = new URL(req.url || '/', 'http://x').searchParams;
+  // ?history=1: closed trades and deposits of the last 3 months, for the P&L history.
+  if (q.get('history')) {
+    try { return send(res, 200, { testnet: cfg.testnet, ...historyFrom(await bx.income(Date.now() - HISTORY_MS)) }); } catch (e) { return send(res, 502, { error: e.message, code: e.code }); }
+  }
   if (q.get('trade')) {
     const sym = q.get('trade'), t = +q.get('t'), open = +q.get('open') || null;
     if (!cfg.symbols.includes(sym) || !(t > 0) || (open && open > t)) return send(res, 400, { error: 'Unknown trade.' });
@@ -92,7 +96,7 @@ async function handler(req, res, deps = {}) {
       balance: { asset: 'USDT', wallet: +usdt.balance || 0, available: +usdt.availableBalance || 0, unrealized: +usdt.crossUnPnl || 0 },
       // Realized P&L incl. fees and funding (UTC day / week from Monday) and the server's loss limits, as the risk engine sees them.
       pnl: pnl ? { today: +pnl.day.toFixed(2), week: +pnl.week.toFixed(2) } : null,
-      closed,
+      closed, openFees: openCosts(all, open.map(p => p.symbol)),
       risk: cfg.risk ? { killSwitch: cfg.risk.kill, maxDailyLossPct: cfg.risk.dailyLossPct, maxWeeklyLossPct: cfg.risk.weeklyLossPct } : null,
       account: { marginBalance: r2(marginBalance), maintMargin: acc ? r2(+acc.totalMaintMargin) : null, initialMargin: acc ? r2(+acc.totalInitialMargin) : null, marginRatio: r2(crossRatio) },
       positions: open.map(p => {
