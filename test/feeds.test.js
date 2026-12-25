@@ -23,3 +23,9 @@ test('calendar: a busy source gets the last good copy, never older than a day', 
   const kept = await call(busy, t0 + 36e5); assert.equal(kept.statusCode, 200); assert.deepEqual(kept.body, good.body);
   assert.equal((await call(busy, t0 + 25 * 36e5)).statusCode, 502);
 });
+
+test('demo candles: &demo=1 asks Binance Demo only, never the live exchange', async () => {
+  const h = require('../api/klines'), asked = [], res = { setHeader() {}, writeHead(c) { this.statusCode = c; }, end(b) { this.body = b; } };
+  await h({ method: 'GET', url: '/api/klines?market=futures&raw=1&demo=1&symbol=ETHUSDT&interval=5m&limit=10' }, res, { fetch: async u => { asked.push(u); return { ok: true, json: async () => [[1]] }; } });
+  assert.equal(asked.length, 1); assert.match(asked[0], /^https:\/\/demo-fapi\.binance\.com\/fapi\/v1\/klines\?symbol=ETHUSDT/);
+});

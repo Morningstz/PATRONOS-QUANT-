@@ -2,13 +2,15 @@
 /* /api/klines?symbol=BTCUSDT&interval=5m&days=30 — public Binance candles, paged server-side, for backtests and the learning job.
    &market=futures reads the USD-M futures candles instead (gold, XAUUSDT, only exists there): the live exchange first, then Binance Demo.
    With &raw=1 the rows come back exactly as Binance sends them (limit, startTime and endTime are passed on, the forming candle included), for the app's chart.
+   &demo=1 with it reads Binance Demo's own candles: Demo fills can sit away from the real market, and a Demo trade must be drawn on the prices it traded at.
    Returns [[openTime, open, high, low, close, volume, takerBuyVolume], ...] oldest first (closed candles only). No keys involved. */
 const { send } = require('../lib/http');
 
 const MS = { '1m': 6e4, '3m': 18e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 72e5, '4h': 144e5, '1d': 864e5 };
 const BASE = 'https://data-api.binance.vision/api/v3/klines';
 
-const FUTURES = ['https://fapi.binance.com/fapi/v1/klines', 'https://demo-fapi.binance.com/fapi/v1/klines'];
+const DEMO = 'https://demo-fapi.binance.com/fapi/v1/klines';
+const FUTURES = ['https://fapi.binance.com/fapi/v1/klines', DEMO];
 
 async function pages(symbol, interval, bars, fetchImpl = globalThis.fetch, base = BASE) {
   let out = [], end = null;
@@ -37,7 +39,7 @@ async function handler(req, res, deps = {}) {
   if (futures && u.searchParams.get('raw')) {
     const q = new URLSearchParams({ symbol, interval });
     for (const k of ['limit', 'startTime', 'endTime']) { const v = u.searchParams.get(k); if (/^\d{1,13}$/.test(v || '')) q.set(k, v); }
-    for (const base of FUTURES) { try { const r = await (deps.fetch || globalThis.fetch)(`${base}?${q}`); if (r.ok) return send(res, 200, await r.json()); } catch (e) { /* next source */ } }
+    for (const base of u.searchParams.get('demo') ? [DEMO] : FUTURES) { try { const r = await (deps.fetch || globalThis.fetch)(`${base}?${q}`); if (r.ok) return send(res, 200, await r.json()); } catch (e) { /* next source */ } }
     return send(res, 502, { error: 'Binance Futures did not answer.' });
   }
   const bars = Math.min(Math.round(days * 864e5 / MS[interval]), 60000);

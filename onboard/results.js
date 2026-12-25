@@ -64,8 +64,7 @@ function paint(){ const a=RES.acct||acctNow(), list=resRows(), on=!!resBx(a), e=
   more.querySelectorAll('details').forEach((d,i)=>d.open=!!keep[i]); }
 /* Binance trades: the full card per trade in place of the short table row. */
 function cards(list){ const t=q('#resLast'); t.classList.toggle('bx-on',!!list); t.parentElement.classList.toggle('bx-list',!!list); if(!list) return;
-  const btn=new Map([...t.querySelectorAll('[data-shot]')].map(b=>[b.dataset.shot,b.outerHTML]));
-  t.tBodies[0].innerHTML=list.slice(0,100).map(r=>`<tr><td>${bxCards.html(r,btn.get(recId(r)))}</td></tr>`).join(''); }
+  t.tBodies[0].innerHTML=list.slice(0,100).map(r=>`<tr><td>${bxCards.html(r)}</td></tr>`).join(''); }
 /* The tiles, table and verdict in the app's language, with the drop in percent and the average win and loss. */
 function labels(list,m){ const s=resStats(list), V={'Need more trades':T('Belum cukup data','Need more trades'),Working:T('Bekerja','Working'),'Not working':T('Tidak bekerja','Not working'),Unclear:T('Belum jelas','Unclear')};
   const tile=(k,v,cl,sub)=>`<div class="rs-t"><span class="cap">${k}</span><b class="${cl||''}">${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;

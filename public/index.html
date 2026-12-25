@@ -1203,6 +1203,17 @@ label.set-r,button.set-r{cursor:pointer}
 .ph-r .bx-more{margin:0 0 12px;border-top:0}.ph-r ul{list-style:none;margin:12px 0 0;padding:0}
 .ph-r li{display:flex;justify-content:space-between;padding:6px 0;border-top:1px dashed var(--rule);font-size:13px;font-variant-numeric:tabular-nums}
 #pnlHist>.btn{width:100%;justify-content:center;min-height:44px}#pnlHist>p{margin:10px 0 0;line-height:1.5}
+/* Trade chart in the card (trade-chart.js) */
+.bx-ch{margin:12px 0 4px}.bx-ch .seg button{min-height:36px;min-width:44px}
+.bx-ch canvas,#resShotCv{display:block;box-sizing:border-box;width:100%;touch-action:pan-y}.bx-ch canvas{height:360px;margin-top:8px;border:1px solid var(--rule);border-radius:6px}
+#resShotCv{height:360px!important}.bx-ch canvas[hidden]{display:none}
+.th-chart canvas{height:360px;touch-action:pan-y}
+.bx-ct p{margin:10px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.bx-ct ol{list-style:none;margin:10px 0 0;padding:0}
+.bx-ct li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px;font-variant-numeric:tabular-nums}
+.bx-ct li>i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--paper)!important;font-size:11.5px;font-weight:700}
+.bx-ct li>i.am{background:var(--amber)}.bx-ct li>i.up{background:var(--up)}.bx-ct li>i.down{background:var(--down)}
+.bx-ct small{display:block;font-size:12px;color:var(--muted)}
 </style><!--/ob:css-->
 </head>
 <body>
@@ -5882,6 +5893,52 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
 /*/lt:js*/
 /*ob:js*/
 
+/* ---------- The chart of one closed trade: where it opened, where it closed, stop, target, prices and times ----------
+   Draws any trade with candles (own Binance trades, the paper record, saved charts). A stop or target far from the trade is named at the
+   edge instead of squeezing the candles flat. Tap or hover reads one candle. */
+const tradeChart=(()=>{ const T=(id,en)=>window.__obT?window.__obT(id,en):en, two=x=>String(x).padStart(2,'0'), hm=t=>{ const d=new Date(t); return two(d.getHours())+':'+two(d.getMinutes()); }, dm=t=>{ const d=new Date(t); return d.getDate()+'/'+(d.getMonth()+1); };
+const nice=x=>{ const p=10**Math.floor(Math.log10(x)), n=x/p; return (n<1.5?1:n<3.5?2:n<7.5?5:10)*p; };
+/* x: {c:[{t,o,h,l,c}],ms,tf,dir,entry,exit,sl,tp,openT,closeT,pnl,spot}; at: the candle under the finger. */
+function draw(cv,x,at){ const dpr=Math.min(3,devicePixelRatio||1), W=cv.clientWidth||600, H=cv.clientHeight||340; cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
+  const css=getComputedStyle(cv), col=n=>css.getPropertyValue(n).trim()||'#888', bg=col('--paper'), ink=col('--ink'), up=col('--up'), dn=col('--down'), mu=col('--muted'), am=col('--amber'), rule=col('--rule'), cs=x.c, n=cs.length, won=x.pnl>=0, res=won?up:dn;
+  const font=(w,s)=>{ g.font=`${w} ${s}px "Schibsted Grotesk",system-ui,sans-serif`; }, L=4, T0=22, B=24; font(600,11); const R=Math.ceil(Math.max(...[x.entry,x.exit,x.sl,x.tp].filter(Boolean).map(v=>g.measureText(pfmt(v)).width)))+14; cv._r=R;
+  let lo=Math.min(...cs.map(c=>c.l),x.entry,x.exit), hi=Math.max(...cs.map(c=>c.h),x.entry,x.exit); const span=hi-lo||hi*.001, near=v=>v&&v>lo-span*.6&&v<hi+span*.6, slIn=near(x.sl), tpIn=near(x.tp); for(const v of [slIn&&x.sl,tpIn&&x.tp]) if(v){ lo=Math.min(lo,v); hi=Math.max(hi,v); }
+  const top=T0+38, bot=H-B-38, cw=(W-L-R)/n, X=i=>L+cw*(i+.5), Y=v=>top+(hi-v)/(hi-lo)*(bot-top), iT=t=>Math.max(0,Math.min(n-1,Math.floor((t-cs[0].t)/x.ms))), pr=W-R;
+  g.fillStyle=bg; g.fillRect(0,0,W,H); const i0=x.openT?iT(x.openT):null, i1=iT(x.closeT), y0=Y(x.entry), y1=Y(x.exit), rnd=(a,b,w,h,r)=>{ g.beginPath(); g.roundRect(a,b,w,h,r); };
+  // grid and the time the position was open
+  const st=nice((hi-lo)/4), ticks=[]; for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st) ticks.push(v); g.strokeStyle=rule; g.lineWidth=1; for(const v of ticks){ g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(pr,Y(v)); g.stroke(); }
+  if(i0!=null){ g.globalAlpha=.13; g.fillStyle=res; g.fillRect(X(i0),Math.min(y0,y1),Math.max(2,X(i1)-X(i0)),Math.max(2,Math.abs(y1-y0))); g.globalAlpha=1; }
+  g.setLineDash([3,3]); g.strokeStyle=mu; for(const i of [i0,i1]) if(i!=null){ g.beginPath(); g.moveTo(X(i),T0); g.lineTo(X(i),H-B); g.stroke(); } g.setLineDash([]);
+  cs.forEach((c,i)=>{ const cl=c.c>=c.o?up:dn; g.globalAlpha=(i0==null||i>=i0)&&i<=i1?1:.45; g.strokeStyle=g.fillStyle=cl; g.lineWidth=1; g.beginPath(); g.moveTo(X(i),Y(c.h)); g.lineTo(X(i),Y(c.l)); g.stroke(); const a=Y(Math.max(c.o,c.c)), b=Y(Math.min(c.o,c.c)), w=Math.max(1,cw*.68); g.fillRect(X(i)-w/2,a,w,Math.max(1,b-a)); }); g.globalAlpha=1;
+  // price tags on the right; a tag never covers another one
+  const used=[], tags=l=>{ l.sort((a,b)=>b[0]-a[0]); const ys=l.map(([v])=>Y(v)); for(let k=1;k<ys.length;k++) if(ys[k]-ys[k-1]<18){ const m=(ys[k]+ys[k-1])/2; ys[k-1]=m-9; ys[k]=m+9; for(let q=k-1;q>0&&ys[q]-ys[q-1]<18;q--) ys[q-1]=ys[q]-18; }
+    l.forEach(([v,c2],k)=>{ const y=ys[k]; used.push(y); g.fillStyle=c2; rnd(pr+2,y-8.5,R-3,17,3); g.fill(); g.fillStyle=bg; g.textAlign='center'; font(600,11); g.fillText(pfmt(v),pr+R/2,y+4); }); };
+  const hl=(v,c2,d,from)=>{ g.strokeStyle=c2; g.lineWidth=1.3; g.setLineDash(d); g.beginPath(); g.moveTo(from,Y(v)); g.lineTo(pr,Y(v)); g.stroke(); g.setLineDash([]); };
+  if(slIn) hl(x.sl,dn,[6,4],L); if(tpIn) hl(x.tp,up,[6,4],L); hl(x.entry,am,[],i0!=null?X(i0):L); hl(x.exit,res,[2,3],X(i1));
+  if(i0!=null){ g.strokeStyle=res; g.lineWidth=2; g.beginPath(); g.moveTo(X(i0),y0); g.lineTo(X(i1),y1); g.stroke(); }
+  // where it opened and closed: a numbered dot with the price beside it
+  const boxes=[], dot=(i,y,c2,t)=>{ g.fillStyle=c2; g.strokeStyle=bg; g.lineWidth=2; g.beginPath(); g.arc(X(i),y,8,0,7); g.fill(); g.stroke(); g.fillStyle=bg; g.textAlign='center'; font(700,11); g.fillText(t,X(i),y+4); };
+  const pill=(i,y,above,c2,a,b)=>{ font(700,12); const wb=g.measureText(b).width; font(600,11); const w=Math.max(wb,g.measureText(a).width)+16, h=34, px=Math.max(L,Math.min(pr-w,X(i)-w/2)), py=Math.max(T0,Math.min(H-B-h,above?y-h-13:y+13)); g.fillStyle=bg; g.strokeStyle=c2; g.lineWidth=1.5; rnd(px,py,w,h,5); g.fill(); g.stroke(); g.textAlign='left'; g.fillStyle=c2; font(600,11); g.fillText(a,px+8,py+14); g.fillStyle=ink; font(700,12); g.fillText(b,px+8,py+28); boxes.push([px,py,w,h]); };
+  const eUp=x.entry>x.exit||(x.entry===x.exit&&x.dir>0), side=x.spot?T('Beli','Buy'):x.dir>0?T('Buka Long','Open Long'):T('Buka Short','Open Short');
+  if(i0!=null) pill(i0,y0,eUp,am,side,pfmt(x.entry)); pill(i1,y1,!eUp,res,T('Tutup','Close')+' '+(x.pnl!=null?sgn(x.pnl):''),pfmt(x.exit)); if(i0!=null) dot(i0,y0,am,'1'); dot(i1,y1,res,i0!=null?'2':'×');
+  const name=(v,c2,t)=>{ font(600,11); const w=g.measureText(t).width+8, y=Y(v)-4, hit=a=>boxes.some(b=>a<b[0]+b[2]&&a+w>b[0]&&y-12<b[1]+b[3]&&y+3>b[1]), px=[L,pr-w,(L+pr-w)/2].find(a=>!hit(a)); if(px==null) return; g.fillStyle=bg; g.globalAlpha=.8; g.fillRect(px,y-10,w,13); g.globalAlpha=1; g.fillStyle=c2; g.textAlign='left'; g.fillText(t,px+4,y); };
+  if(slIn) name(x.sl,dn,'Stop loss'); if(tpIn) name(x.tp,up,'Take profit');
+  tags([[x.exit,res],[x.entry,am],slIn&&[x.sl,dn],tpIn&&[x.tp,up]].filter(Boolean)); g.fillStyle=mu; g.textAlign='center'; font(500,11); for(const v of ticks) if(!used.some(u=>Math.abs(u-Y(v))<15)) g.fillText(pfmt(v),pr+R/2,Y(v)+4);
+  // a stop or target outside the picture
+  const far=[[!slIn&&x.sl,dn,'Stop loss'],[!tpIn&&x.tp,up,'Take profit']].filter(f=>f[0]); for(const above of [true,false]) far.filter(f=>f[0]>hi===above).forEach(([v,c2,t],k)=>{ font(600,11); g.textAlign='left'; g.fillStyle=c2; g.fillText(`${above?'↑':'↓'} ${t} ${pfmt(v)}`,L+4,above?T0+12+k*14:H-B-6-k*14); });
+  // times
+  g.strokeStyle=rule; g.beginPath(); g.moveTo(0,H-B); g.lineTo(W,H-B); g.stroke(); font(600,11); const day=x.openT&&dm(x.openT)!==dm(x.closeT), lb=t=>(day?dm(t)+' ':'')+hm(t), ts=i0!=null?[[i0,'1',x.openT],[i1,'2',x.closeT]]:[[i1,'×',x.closeT]], ws=ts.map(z=>g.measureText(lb(z[2])).width), px=ts.map((z,k)=>Math.max(L+ws[k]/2,Math.min(pr-ws[k]/2,X(z[0])))); if(px.length>1&&px[1]-px[0]<(ws[0]+ws[1])/2+12){ const m=(px[0]+px[1])/2, d=(ws[0]+ws[1])/4+6; px[0]=Math.max(L+ws[0]/2,m-d); px[1]=px[0]+(ws[0]+ws[1])/2+12; if(px[1]+ws[1]/2>W){ const o=px[1]+ws[1]/2-W; px[0]-=o; px[1]-=o; } }
+  g.textAlign='center'; g.fillStyle=ink; ts.forEach((z,k)=>g.fillText(lb(z[2]),px[k],H-8));
+  // header: the trade, or the candle under the finger
+  g.textAlign='left'; g.fillStyle=mu; font(500,11); const c=at!=null&&cs[at]; if(c){ g.strokeStyle=ink; g.lineWidth=1; g.beginPath(); g.moveTo(X(at),T0); g.lineTo(X(at),H-B); g.stroke(); g.fillStyle=ink; g.fillText(`${dm(c.t)} ${hm(c.t)}  ${T('buka','O')} ${pfmt(c.o)}  ${T('tinggi','H')} ${pfmt(c.h)}  ${T('rendah','L')} ${pfmt(c.l)}  ${T('tutup','C')} ${pfmt(c.c)}`,L+2,14,W-8); } else g.fillText(`${x.sym}USDT · ${x.tf} · ${T('sentuh untuk baca harga','touch to read prices')}`,L+2,14); }
+function live(cv,x){ draw(cv,x); const f=e=>{ const r=cv.getBoundingClientRect(), n=x.c.length; const pr=r.width-(cv._r||60); draw(cv,x,Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left-4)/((pr-4)/n))))); }; cv.onpointerdown=f; cv.onpointermove=f; cv.onpointerleave=cv.onpointercancel=()=>draw(cv,x); }
+/* The most the position was up and down while open. Only candles that lie fully inside the trade count: the rest of the closing candle came later. */
+function range(x,qty){ if(!x.openT||!(qty>0)) return null; const l=x.c.filter(c=>c.t>=x.openT&&c.t+x.ms<=x.closeT); const hi=Math.max(...l.map(c=>c.h),x.entry,x.exit), lo=Math.min(...l.map(c=>c.l),x.entry,x.exit), good=x.dir>0?hi:lo, bad=x.dir>0?lo:hi, v=p=>(p-x.entry)*x.dir*qty; return {good,bad,best:v(good),worst:v(bad)}; }
+/* Saved charts of the paper record use the same picture. */
+const saved=(sh,r)=>{ const k=10**sh.dp; return {c:sh.c.map((a,i)=>({t:sh.t0+i*sh.ms,o:a[0]/k,h:a[1]/k,l:a[2]/k,c:a[3]/k})),ms:sh.ms,tf:sh.tf,sym:sh.sym,dir:sh.dir,entry:sh.entry,exit:sh.exit,sl:sh.sl,tp:sh.tp,openT:sh.openT<sh.closeT?sh.openT:null,closeT:sh.closeT,pnl:r?r.pnl:null}; };
+return {draw,live,range,saved}; })();
+shotDraw=(cv,sh,r)=>tradeChart.live(cv,tradeChart.saved(sh,r));
+
 /* ---------- One Binance trade or position in full: margin, leverage, size, ROI, prices, fees, times ----------
    The same card in Results and in Trade history (bxCard), and the same number grid for open positions (kv).
    Binance does not keep the leverage of a closed trade. It is remembered while the position is open (levSeen); without that the
@@ -5905,17 +5962,34 @@ function more(r,n){ const d=r.why||r.mk==='spot'?r:det[r.id]||{}, wait=busy.has(
     n.spot?null:['Funding',n.fund?sgn(n.fund):'$0.00',c(n.fund)],[T('Bersih','Net'),sgn(r.pnl),c(r.pnl)],[T('Bersih dari ukuran posisi','Net on position size'),p2(n.ofSize),c(n.ofSize)]])}
     ${!n.spot&&!n.sure&&n.l?`<p>${T(`Binance tidak menyimpan leverage trade yang sudah ditutup. ${n.l}x adalah setelan ${esc(r.sym)} di Binance sekarang, jadi margin dan ROI trade ini perkiraan.`,`Binance does not keep the leverage of a closed trade. ${n.l}x is what ${esc(r.sym)} is set to on Binance now, so this trade's margin and ROI are estimates.`)}</p>`:''}
     ${!n.spot&&n.mode==='Cross'&&n.margin&&-r.pnl>n.margin?`<p>${T('Ruginya lebih besar dari margin karena mode Cross memakai seluruh saldo Futures sebagai jaminan. Batas ruginya adalah stop loss, bukan margin.','The loss is bigger than the margin because Cross mode uses the whole Futures balance as collateral. The stop loss limits the loss, not the margin.')}</p>`:''}</div>`; }
-function html(r,chart){ last.set(r.id,[r,chart]); const n=nums(r), on=open.has(r.id), side=r.mk==='spot'?T('Beli','Buy'):r.dir?r.dir>0?'Long':'Short':'', ap=n&&!n.sure?'≈ ':'';
+/* Chart in the card. Demo trades are drawn on Binance Demo's own candles, real ones on the futures market, spot on spot. */
+const MS={'1m':6e4,'5m':3e5,'15m':9e5,'30m':18e5,'1h':36e5,'4h':144e5,'1d':864e5}, charts=new Map(), candles=new Map();
+const tfs=r=>{ const d=r.openT?r.t-r.openT:36e5; return Object.keys(MS).filter(k=>d/MS[k]<=150&&(d/MS[k]>=2||k==='1m')).slice(0,4); }, tfAuto=r=>{ const d=r.openT?r.t-r.openT:36e5, l=tfs(r); return l.find(k=>d/MS[k]<=45)||l[l.length-1]||'1d'; };
+async function load(r,tf){ const key=r.id+tf, ms=MS[tf], from=(r.openT||r.t-30*ms)-18*ms, to=r.t+12*ms, q=`symbol=${r.sym}USDT&interval=${tf}&startTime=${Math.floor(from)}&endTime=${Math.floor(to)}&limit=400`, had=candles.get(key); if(had&&(had.full||Date.now()-had.at<6e4)) return had;
+  const api=async x=>{ const a=await fetch(`/api/klines?market=futures&raw=1${x}&${q}`), j=await a.json(); if(!a.ok||!Array.isArray(j)||j.length<3) throw 0; return j; }, spot=()=>bxFetch('/api/v3/klines?'+q,8000), way=r.mk==='spot'?[[spot]]:window.__bxLive?[[()=>api('')],[spot,1]]:[[()=>api('&demo=1')],[()=>api(''),1],[spot,1]];
+  for(const [f,other] of way) try{ const k=await f(); if(k.length<3) continue; const v={at:Date.now(),full:Date.now()>to,other,c:k.map(a=>({t:+a[0],o:+a[1],h:+a[2],l:+a[3],c:+a[4]}))}; candles.set(key,v); return v; }catch(e){} return null; }
+const cx=(r,tf,v)=>{ const d=r.why||r.mk==='spot'?r:det[r.id]||{}; return {c:v.c,ms:MS[tf],tf,sym:r.sym,dir:r.dir||1,entry:r.entry,exit:r.exit,sl:d.sl,tp:d.tp,openT:r.openT||null,closeT:r.t,pnl:r.pnl,spot:r.mk==='spot'}; };
+async function paintChart(r){ const tf=charts.get(r.id); if(!tf) return; const d0=r.openT?r.t-r.openT:0, fine=Object.keys(MS).find(k=>d0/MS[k]<=300)||tf, [v,fv]=await Promise.all([load(r,tf),r.openT&&fine!==tf?load(r,fine):null]); if(charts.get(r.id)!==tf) return; const d=r.why||r.mk==='spot'?r:det[r.id]||{};
+  document.querySelectorAll('.bx-ch').forEach(e=>{ if(e.dataset.ch!==r.id||!e.clientWidth) return; const cv=e.querySelector('canvas'), p=e.querySelector('.bx-ct'); if(!v){ cv.hidden=true; p.innerHTML=`<p>${T('Candle untuk trade ini tidak bisa dimuat. Cek koneksi, lalu ketuk Chart lagi.','The candles for this trade could not be loaded. Check your connection, then tap Chart again.')}</p>`; return; }
+    cv.hidden=false; const x=cx(r,tf,v), g=tradeChart.range(fv&&!fv.other===!v.other?cx(r,fine,fv):x,r.qty), step=(n,cl,t,px,at0,sub)=>`<li><i class="${cl}">${n}</i><span><b>${t}</b><small>${at0}${sub?' · '+sub:''}</small></span><b>${px}</b></li>`; tradeChart.live(cv,x);
+    p.innerHTML=`<ol>${r.openT?step(1,'am',x.spot?T('Beli','Buy'):x.dir>0?T('Buka Long','Open Long'):T('Buka Short','Open Short'),pfmt(r.entry),at(r.openT)):step('–','am',T('Harga masuk','Entry price'),pfmt(r.entry),T('Jam buka tidak ada di data Binance 7 hari terakhir','Opening time is not in Binance\'s last 7 days'))}${step(r.openT?2:'×',c(r.pnl),`${T('Tutup','Close')} <span class="${c(r.pnl)}">${sgn(r.pnl)}</span>`,pfmt(r.exit),at(r.t),WHY()[d.why])}</ol>
+      ${kv([d.sl?['Stop loss',pfmt(d.sl),'',`${fmt(Math.abs(d.sl/r.exit-1)*100,2)}% ${T('dari harga tutup','from the close')}`]:null,d.tp?['Take profit',pfmt(d.tp),'',`${fmt(Math.abs(d.tp/r.exit-1)*100,2)}% ${T('dari harga tutup','from the close')}`]:null,r.openT?[T('Lama','Held'),dur(r.t-r.openT)]:null,g?[T('Untung tertinggi','Best moment'),'≈ '+sgn(Math.max(0,g.best)),c(g.best),T('di ','at ')+pfmt(g.good)]:null,g?[T('Rugi terdalam','Worst moment'),'≈ '+(g.worst<0?sgn(g.worst):'$0.00'),c(g.worst),T('di ','at ')+pfmt(g.bad)]:null])}
+      ${v.other?`<p>${T('Candle dari pasar asli karena candle Binance Demo tidak terbaca. Harga trade Demo bisa sedikit di luar candle.','These candles are from the real market because Binance Demo candles could not be read. Demo fills can sit slightly off them.')}</p>`:''}`; }); }
+const chartHtml=r=>{ const tf=charts.get(r.id); return !tf?'':`<div class="bx-ch" data-ch="${esc(r.id)}"><div class="seg" role="group" aria-label="${T('Ukuran candle','Candle size')}">${tfs(r).map(k=>`<button type="button" data-bxf="${k}" aria-pressed="${k===tf}" class="${k===tf?'on':''}">${k}</button>`).join('')}</div><canvas role="img" aria-label="${esc(`${r.sym} ${pfmt(r.entry)} → ${pfmt(r.exit)}, ${sgn(r.pnl)}`)}"></canvas><div class="bx-ct"><p>${T('Memuat candle…','Loading candles…')}</p></div></div>`; };
+function html(r){ last.set(r.id,r); if(charts.has(r.id)) setTimeout(()=>paintChart(r),0); const n=nums(r), on=open.has(r.id), side=r.mk==='spot'?T('Beli','Buy'):r.dir?r.dir>0?'Long':'Short':'', ap=n&&!n.sure?'≈ ':'';
   return `<article class="bx-c" data-bxc="${esc(r.id)}"><div class="bx-h"><span><b>${esc(r.sym)}</b> <i class="${r.dir>=0||r.mk==='spot'?'up':'down'}">${side}</i> <i class="bx-mu">${r.mk==='spot'?'Spot':n&&n.l?`${n.mode} ${ap.trim()}${n.l}x`:'Futures'}</i></span><b class="${c(r.pnl)}">${sgn(r.pnl)}</b></div>
     ${n?kv([n.spot?[T('Modal dipakai','Paid'),usd(n.size)]:['Margin',n.margin?ap+usd(n.margin):'—'],[n.spot?T('Hasil jual','Sold for'):T('Ukuran posisi','Position size'),usd(n.spot?r.qty*r.exit:n.size)],[n.spot?T('Hasil','Return'):T('ROI dari margin','ROI on margin'),n.roi!=null?ap+p2(n.roi,n.spot?2:1):'—',c(n.roi)],
       [T('Harga masuk','Entry price'),pfmt(r.entry)],[T('Harga tutup','Close price'),pfmt(r.exit)],[T('Gerak harga','Price move'),p2(n.move),c(n.move)],
       [T('Dibuka','Opened'),r.openT?at(r.openT):'—'],[T('Ditutup','Closed'),at(r.t)],[T('Lama','Held'),r.openT?dur(r.t-r.openT):'—']]):`<p class="bx-mu">${T('Ditutup','Closed')} ${at(r.t)}</p>`}
-    ${on&&n?more(r,n):''}<div class="bx-b">${n?`<button type="button" class="chip-s" data-bxt="${esc(r.id)}" aria-expanded="${on}">${on?T('Sembunyikan','Hide details'):T('Detail lengkap','Full details')}</button>`:''}${chart||''}</div></article>`; }
-const redraw=id=>{ const a=last.get(id); if(a) document.querySelectorAll('[data-bxc]').forEach(e=>{ if(e.dataset.bxc===id){ const had=e.contains(document.activeElement), t=document.createElement('template'); t.innerHTML=html(a[0],e.querySelector('[data-shot]')?a[1]||e.querySelector('[data-shot]').outerHTML:''); const x=t.content.firstElementChild; e.replaceWith(x); const b=x.querySelector('[data-bxt]'); if(had&&b) b.focus({preventScroll:true}); } }); };
+    ${chartHtml(r)}${on&&n?more(r,n):''}<div class="bx-b">${n?`<button type="button" class="chip-s" data-bxt="${esc(r.id)}" aria-expanded="${on}">${on?T('Sembunyikan','Hide details'):T('Detail lengkap','Full details')}</button><button type="button" class="chip-s" data-bxg="${esc(r.id)}" aria-expanded="${charts.has(r.id)}">${charts.has(r.id)?T('Tutup chart','Hide chart'):'Chart'}</button>`:''}</div></article>`; }
+const redraw=id=>{ const r=last.get(id); if(r) document.querySelectorAll('[data-bxc]').forEach(e=>{ if(e.dataset.bxc===id){ const f=e.contains(document.activeElement)&&document.activeElement.dataset, s=f&&(f.bxg?'[data-bxg]':f.bxt?'[data-bxt]':f.bxf?`[data-bxf="${f.bxf}"]`:''), t=document.createElement('template'); t.innerHTML=html(r); const x=t.content.firstElementChild; e.replaceWith(x); const b=s&&x.querySelector(s); if(b) b.focus({preventScroll:true}); } }); };
 /* Why it closed, its stop and its target: asked once per trade, when it is opened. Binance answers for the last 7 days. */
 async function ask(r){ if(r.mk==='spot'||det[r.id]||busy.has(r.id)||!onHost()||Date.now()-r.t>6.5*864e5) return; busy.add(r.id); redraw(r.id);
   try{ const x=await fetch(`/api/account?trade=${encodeURIComponent(r.sym+'USDT')}&t=${r.t}${r.openT?'&open='+r.openT:''}`,{headers:{'x-exec-token':exToken||''}}), j=await x.json(); if(x.ok&&(j.why||j.sl||j.tp)){ det[r.id]={why:j.why,sl:j.sl,tp:j.tp}; store.set('bxDet',det=trim(det,300)); } }catch(e){} busy.delete(r.id); redraw(r.id); }
-document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-bxt]'); if(!b) return; const id=b.dataset.bxt, a=last.get(id); if(!a) return; if(open.has(id)) open.delete(id); else open.add(id); redraw(id); if(open.has(id)) ask(a[0]); });
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-bxt],[data-bxg],[data-bxf]'); if(!b) return; const id=b.closest('[data-bxc]').dataset.bxc, r=last.get(id), d=b.dataset; if(!r) return;
+  if(d.bxf) charts.set(id,d.bxf); else if(d.bxg){ if(charts.has(id)) charts.delete(id); else charts.set(id,tfAuto(r)); } else if(open.has(id)) open.delete(id); else open.add(id);
+  redraw(id); if(open.has(id)||charts.has(id)) ask(r); if(d.bxg&&charts.has(id)){ const x=b.closest('dialog')||document, el=[...x.querySelectorAll('.bx-ch')].find(q=>q.dataset.ch===id); if(el) el.scrollIntoView({block:'nearest'}); } });
+let rz; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>charts.forEach((_,id)=>{ const r=last.get(id); if(r) paintChart(r); }),150); });
 return {html,kv,levSeen,nums,at,dur,p2,mode}; })();
 /* Patronos onboarding + accounts (Dec 2026)
    1. Guided tour for new users (spotlight, skippable, replay from Help), Indonesian or English.
@@ -6817,8 +6891,7 @@ function paint(){ const a=RES.acct||acctNow(), list=resRows(), on=!!resBx(a), e=
   more.querySelectorAll('details').forEach((d,i)=>d.open=!!keep[i]); }
 /* Binance trades: the full card per trade in place of the short table row. */
 function cards(list){ const t=q('#resLast'); t.classList.toggle('bx-on',!!list); t.parentElement.classList.toggle('bx-list',!!list); if(!list) return;
-  const btn=new Map([...t.querySelectorAll('[data-shot]')].map(b=>[b.dataset.shot,b.outerHTML]));
-  t.tBodies[0].innerHTML=list.slice(0,100).map(r=>`<tr><td>${bxCards.html(r,btn.get(recId(r)))}</td></tr>`).join(''); }
+  t.tBodies[0].innerHTML=list.slice(0,100).map(r=>`<tr><td>${bxCards.html(r)}</td></tr>`).join(''); }
 /* The tiles, table and verdict in the app's language, with the drop in percent and the average win and loss. */
 function labels(list,m){ const s=resStats(list), V={'Need more trades':T('Belum cukup data','Need more trades'),Working:T('Bekerja','Working'),'Not working':T('Tidak bekerja','Not working'),Unclear:T('Belum jelas','Unclear')};
   const tile=(k,v,cl,sub)=>`<div class="rs-t"><span class="cap">${k}</span><b class="${cl||''}">${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
