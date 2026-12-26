@@ -4,7 +4,7 @@
 //   2. The 1 day, 4 hour and 1 hour charts are read as information only.
 //   3. Entry on 1 minute: a strong candle breaks the last swing (change of character) to that side and leaves a new FVG at the 50-61.8% pullback;
 //      wait for price in the middle of that gap.
-//   4. Stop outside the candles that made the gap, at least TRIAL.minStop away. It stays there until the end (TRIAL.be false).
+//   4. Stop outside the candles that made the gap, at least minStop away (trialRule: it follows the size). It stays there until the end (TRIAL.be false).
 //   5. Take profit: all of it at 3 or 4 times the stop (strategy.trial.rr). TRIAL.exit 'levels' and be true are the older way, still used for research:
 //      half at the first key level, the rest at the next one, stop to the entry price once a 1 minute candle closes beyond the move.
 // Where the rules come from, and what they earned on old data: research/trial-results.md. Pure: candles + state in, new state + closed trades + events out.

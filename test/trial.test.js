@@ -34,18 +34,19 @@ test('trial: takes longs and shorts; the 1 day and 4 hour rule still works when 
 });
 test('trial: settings, one position per coin, and its own limit of positions', async () => {
   const [, { normSpec, slotFree, applyPreset, TRIAL }] = await load(), s = normSpec({ ...applyPreset({}, 'any'), trial: { on: true, usd: 9999, rr: 3 } }), c = ['BTC', 'ETH', 'SOL', 'XRP'], p = { pos: {} };
-  assert.deepEqual(s.trial, { on: true, usd: 500, rr: 3 }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, rr: 4 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
+  assert.deepEqual(s.trial, { on: true, usd: 500, margin: 200, lev: 100, rr: 3 }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, margin: 200, lev: 100, rr: 4 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
   const k = x => x + TRIAL.suffix;
   assert.equal(slotFree(s, c, { BTC: p }, k('BTC'), true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC', true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC:DT', true), false);
   assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'ETH', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('ETH'), true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p, [k('ETH')]: p }, k('SOL'), true), false);
   assert.equal(slotFree(s, c, { [k('BTC')]: { pos: { noEx: true } } }, 'BTC', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('BTC'), true), true);
 });
-test('trial: margin x 125, a loss of about the margin with fees, and one target at 3 or 4 times the stop', async () => {
-  const [{ stepTrial }, { trialRisk, TRIAL }] = await load(), size = (d, usd = 100) => trialRisk(usd, 100, 100 - 100 * d) / d;
-  assert.ok(Math.abs(size(0.007) - 12500) < 0.01); assert.ok(Math.abs(size(0.004) - 12500) < 0.01); assert.ok(Math.abs(size(0.02) * 0.021 - 100) < 0.01); assert.ok(Math.abs(size(0.007, 50) - 6250) < 0.01); assert.equal(trialRisk(100, 100, 100), 0);
-  for (const rr of [3, 4]) {
-    const r = stepTrial(M1, F, from(60000), { riskOf: (e, sl) => trialRisk(100, e, sl), rr }), f = r.events.filter(e => e.k === 'fill'); assert.ok(f.length > 0 && r.closed.length > 0);
-    for (const e of f) { const d = Math.abs(e.px - e.sl) / e.px; assert.ok(d >= TRIAL.minStop * 0.6); assert.ok(e.riskUsd / d <= 12500.1); assert.ok(e.riskUsd + e.riskUsd / d * TRIAL.fee <= 100.1); assert.ok(Math.abs((e.tp - e.px) * e.dir / Math.abs(e.px - e.sl) - rr) < 1e-6); assert.equal(e.tpPart, undefined); }
+test('trial: margin x leverage, at most the set loss with fees, and one target at 3 or 4 times the stop', async () => {
+  const [{ stepTrial }, { trialRisk, trialRule, TRIAL }] = await load(), Z = m => ({ usd: 100, ...m });
+  assert.deepEqual(TRIAL.sizes.map(z => trialRule(Z(z)).minStop), [0.004, 0.007]); assert.equal(trialRule({ usd: 20, margin: 200, lev: 100 }).minStop, 0.0025); assert.equal(trialRisk(Z(TRIAL.sizes[0]), 100, 100), 0);
+  for (const m of TRIAL.sizes) for (const rr of [3, 4]) {
+    const z = Z(m), G = trialRule(z), pos = z.margin * z.lev, size = d => trialRisk(z, 100, 100 - 100 * d) / d; assert.ok(Math.abs(size(G.minStop) - pos) < 0.05); assert.ok(Math.abs(size(0.02) * 0.021 - 100) < 0.01);
+    const r = stepTrial(M1, F, from(60000), { riskOf: (e, sl) => trialRisk(z, e, sl), rr }, G), f = r.events.filter(e => e.k === 'fill'); assert.ok(f.length > 0 && r.closed.length > 0);
+    for (const e of f) { const d = Math.abs(e.px - e.sl) / e.px; assert.ok(d >= G.minStop * 0.6); assert.ok(e.riskUsd / d <= pos + 0.1); assert.ok(e.riskUsd + e.riskUsd / d * G.fee <= 100.1); assert.ok(Math.abs((e.tp - e.px) * e.dir / Math.abs(e.px - e.sl) - rr) < 1e-6); assert.equal(e.tpPart, undefined); }
     assert.ok(!r.events.some(e => e.k === 'stop' || e.k === 'partial')); for (const t of r.closed) assert.match(t.why, /^(Stop loss|Take profit [34]R)$/);
   }
 });
