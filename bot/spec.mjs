@@ -53,7 +53,7 @@ export const DEFAULT_SPEC = {
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
   px: { on: false, pct: 0.5, usd: 0 },               // the Patronos Day Trade at the New York open next to the 30m breakout (pxSpec below), futures only; loses pct % of the balance, or usd dollars, at the stop
   trend: { on: false, rr: 3 },                       // the slow 4h trend on its own coins next to the 30m breakout (TREND below), futures only, same size setting; rr = target in times the stop, 3 or 4
-  trial: { on: false, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3 }, // Patronos Day Trade Trial in place of the main strategy (TRIAL below, bot/trial.mjs), futures only; margin x lev = the position, usd = the most a trade may lose, fees included (trialRisk); rr = target in times the stop, 3 or 4; losses = stop losses in a New York day before it stops, TRIAL.trades = no limit of its own
+  trial: { on: false, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3, maxOpen: 2 }, // Patronos Day Trade Trial in place of the main strategy (TRIAL below, bot/trial.mjs), futures only; margin x lev = the position, usd = the most a trade may lose, fees included (trialRisk); rr = target in times the stop, 3 or 4; losses = stop losses in a New York day before it stops, TRIAL.trades = no limit of its own; maxOpen = coins with a trial position at the same time, 1 to 4
   goal: { on: false, usd: 500, floor: 50, start: 0 }, // one try to double usd dollars within 30 days (goalState below), next to the main strategy; stops for good at +100%, at floor % of the money, or after 30 days. Binance Demo only
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
@@ -91,7 +91,7 @@ export function normSpec(s) {
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false), maxOpen: Math.round(num(l.maxOpen, 4, 1, 4)), dayPct: free ? num(l.dayPct, 3, 0, 90) : 3, weekPct: free ? num(l.weekPct, 6, 0, 90) : 6 },
     px: { on: free && bool((s.px || {}).on, false), pct: num((s.px || {}).pct, D.px.pct, 0.1, 5), usd: +((s.px || {}).usd) > 0 ? num(s.px.usd, 0, 10, 2000) : 0 },
     trend: { on: free && bool((s.trend || {}).on, false), rr: pick(s.trend, 'rr', [3, 4]) },
-    trial: { on: free && bool((s.trial || {}).on, false), usd: +((s.trial || {}).usd) > 0 ? Math.round(num(s.trial.usd, 0, 5, 500)) : D.trial.usd, margin: Math.round(num((s.trial || {}).margin, D.trial.margin, 5, 1000)), lev: Math.round(num((s.trial || {}).lev, D.trial.lev, 1, 125)), rr: pick(s.trial, 'rr', [4, 3]), losses: Math.round(num((s.trial || {}).losses, D.trial.losses, 1, 10)) },
+    trial: { on: free && bool((s.trial || {}).on, false), usd: +((s.trial || {}).usd) > 0 ? Math.round(num(s.trial.usd, 0, 5, 500)) : D.trial.usd, margin: Math.round(num((s.trial || {}).margin, D.trial.margin, 5, 1000)), lev: Math.round(num((s.trial || {}).lev, D.trial.lev, 1, 125)), rr: pick(s.trial, 'rr', [4, 3]), losses: Math.round(num((s.trial || {}).losses, D.trial.losses, 1, 10)), maxOpen: Math.round(num((s.trial || {}).maxOpen, D.trial.maxOpen, 1, 4)) },
     goal: { on: free && bool((s.goal || {}).on, false), usd: Math.round(num((s.goal || {}).usd, D.goal.usd, 50, 2000)), floor: [50, 0, 30, 70].includes((s.goal || {}).floor) ? s.goal.floor : 50, start: Math.round(num((s.goal || {}).start, 0, 0, 1e13)) },
     gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
@@ -121,7 +121,7 @@ export const trendSpec = spec => { const b = applyPreset({}, 'any'); return norm
 export const stepTrend = (m5, h4, st, spec, ctx) => { spec = normSpec(spec); return stepBreakout(m5, h4, st, trendSpec(spec), ctx, trendRule(spec)); };
 /* Patronos Day Trade Trial: the owner's trial of a top-down day trade from the 1 day to the 1 minute chart, with entries on fair value gaps. The rules
    are in bot/trial.mjs, checked every minute. One bot at a time: while it is on, the main strategy, the slow trend and the Day Trade open nothing new. A coin
-   on which one of them still holds a position stays closed to it. At most maxOpen positions and its own daily limits. State is saved as "<coin>:PT". dir 'none': the side of the 15 minute gap that holds
+   on which one of them still holds a position stays closed to it. At most strategy.trial.maxOpen positions and its own daily limits. State is saved as "<coin>:PT". dir 'none': the side of the 15 minute gap that holds
    decides long or short; 'day' also needs the 1 day and 4 hour charts on that side. exit 'fixed': the whole
    position closes at strategy.trial.rr times the stop and the stop stays where it is (be false); 'levels' is the older two-step exit. The smallest stop follows the
    size (trialRule): the distance at which margin x lev loses exactly usd, fees included. $200 x 100 with a $100 loss = 0.4%, $100 x 125 = 0.7%. sizes = the buttons in the app.
@@ -130,8 +130,8 @@ export const TRIAL = { suffix: ':PT', tag: ' \u00b7 Day Trade Trial', name: 'Pat
   dir: 'none', minStop: 0.004, exit: 'fixed', be: false, sizes: [{ margin: 200, lev: 100 }, { margin: 100, lev: 125 }], wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
 /* Dollars lost at the stop before fees: a position of margin x lev, made smaller when the stop and the fees together would cost more than usd. */
 export const trialRisk = (t, entry, sl) => { const d = Math.abs(entry - sl) / entry; return d > 0 ? +(d * Math.min(t.margin * t.lev, t.usd / (d + TRIAL.fee))).toFixed(4) : 0; };
-/* The trial's rule with the user's own number of stop losses a day, and the smallest stop that fits the size, never closer than 0.25%. */
-export const trialRule = t => ({ ...TRIAL, losses: t.losses || TRIAL.losses, minStop: +Math.max(0.0025, t.usd / (t.margin * t.lev) - TRIAL.fee).toFixed(5) });
+/* The trial's rule with the user's own number of stop losses a day and positions at once, and the smallest stop that fits the size, never closer than 0.25%. */
+export const trialRule = t => ({ ...TRIAL, losses: t.losses || TRIAL.losses, maxOpen: t.maxOpen || TRIAL.maxOpen, minStop: +Math.max(0.0025, t.usd / (t.margin * t.lev) - TRIAL.fee).toFixed(5) });
 /* The one-month try at +100% (strategy.goal): Bot 1's rule with one position at a time, its own money and its own record. Each trade risks what one win
    at 4 times the stop still needs, at most a third of the money (a quarter for the first trade), and never past the floor. State is saved as "<coin>:GO".
    About half of the tries doubled without a floor, a third with a floor at 50% (research/month-attempt.mjs and month-beside-results.md). */
@@ -327,7 +327,7 @@ export const specCtx = spec => (spec.entry.type === 'breakout30' ? '30m' : ctxTf
 export function slotFree(spec, coins, states, sym, onBinance) {
   const pos = s => !!(s && s.pos && !(onBinance && s.pos.noEx)), main = k => !!(states[k] && states[k].order) || pos(states[k]), px = k => pos(states[k + PX.suffix]);
   const goal = k => pos(states[k + GOAL.suffix]), trial = k => pos(states[k + TRIAL.suffix]);
-  if (sym.endsWith(TRIAL.suffix)) { const k = sym.slice(0, -TRIAL.suffix.length); return !main(k) && !px(k) && !goal(k) && Object.keys(states).filter(x => x !== sym && x.endsWith(TRIAL.suffix) && pos(states[x])).length < TRIAL.maxOpen; }
+  if (sym.endsWith(TRIAL.suffix)) { const k = sym.slice(0, -TRIAL.suffix.length); return !main(k) && !px(k) && !goal(k) && Object.keys(states).filter(x => x !== sym && x.endsWith(TRIAL.suffix) && pos(states[x])).length < (spec.trial.maxOpen || TRIAL.maxOpen); }
   if (trial(sym.split(':')[0])) return false; // a coin the trial holds is closed to the others until it closes
   // The one-month try has its own money: it holds one position over all coins and takes no place from maxOpen, but a coin it holds is closed to the others.
   if (sym.endsWith(GOAL.suffix)) { const k = sym.slice(0, -GOAL.suffix.length); return !main(k) && !px(k) && !Object.keys(states).some(x => x.endsWith(GOAL.suffix) && pos(states[x])); }
