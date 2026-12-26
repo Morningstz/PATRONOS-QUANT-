@@ -1,99 +1,77 @@
 # Patronos Day Trade Trial, 8 years of 1 minute candles
 
-BTC, ETH, SOL, XRP · Dec 24 2018 (SOL from Aug 2020) to Dec 24 2026 · totals in R (1R = the loss at the stop) · cost 0.10% of the position per trade.
+BTC, ETH, SOL, XRP · Dec 24 2018 (SOL from Aug 2020) to Dec 24 2026 · margin $100 x 125 = a $12,500 position, smaller when the stop and the fees would cost more than $100 · cost 0.10% of the position per trade · the bot's own limits (2 positions, 3 losses or 10 trades a day). The 5% daily loss stop of the account and slippage at the stop are not in it.
 
-Of 72 versions, after cost: 0 positive in 2018-22, 0 in 2022-26, 0 in both. Before cost: 33, 42, 26.
+Of 60 versions, after fees: 0 positive in 2018-22, 0 in 2022-26. Until Dec 25 2026 the trial risked $100 before fees with stops from 0.25%, so its positions were up to about $40,000 and it lost $7,173 a month on average (commit 4d7e72a).
 
-## The version in the app
+## The version in the app (1:4, and 1:3 as a choice)
 
-| Rule | Trades 2018-22 | Before cost | After cost | Trades 2022-26 | Won / break-even | Cost per trade | Before cost | After cost | Deepest drop |
-|---|---|---|---|---|---|---|---|---|---|
-| any direction · min stop 0.25% · half at key level, rest at next · 24 hours | 14686 | +475 | -5201 | 17497 | 11% / 45% | 0.41R | +965 | -6246 | -6246 |
-
-With the bot's own limits (2 positions, 3 losses or 10 trades a day, over all coins): 2018-22 8326 trades, +171R before cost, -3071R after; 2022-26 9596 trades, +519R before cost, -3443R after, 11% won, 46% closed at entry. 0 of 49 calendar months of 2022-26 ended positive, average -72R a month.
-
-With the size of Patronos Breakout ($200 margin x 125 = $25,000, smaller when the stop would lose more than $200): 2018-22 -$193,713, 2022-26 -$207,455 (-$4,322 a month), before cost +$32,362. Middle loss at the stop $61 plus $25 cost. 0 of 49 months positive.
-
-| Coin | 2018-22 after cost | 2022-26 after cost |
-|---|---|---|
-| BTC | -1732 (4250) | -1541 (4659) |
-| ETH | -1535 (4271) | -1712 (4925) |
-| SOL | -603 (2100) | -1469 (3892) |
-| XRP | -1331 (4065) | -1523 (4021) |
+| Smallest stop, target, stop rule, hours | 2018-22 a month | 2022-26 a month | 2022-26 before fees | Trades | Won / at entry | Middle win / loss | Months up |
+|---|---|---|---|---|---|---|---|
+| 0.70% · 1:4 · stop stays · 24 hours | -$997 | -$1,125 | +$63 | 4660 | 20% / 0% | +$332 / -$99 | 12 of 49 |
+| 0.70% · 1:3 · stop stays · 24 hours | -$1,437 | -$1,131 | +$199 | 5219 | 26% / 0% | +$246 / -$99 | 9 of 49 |
 
 ## All versions
 
-| Rule | Trades 2018-22 | Before cost | After cost | Trades 2022-26 | Won / break-even | Cost per trade | Before cost | After cost | Deepest drop |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 day and 4 hours agree · min stop 0.60% · all at 4R · New York 9:30-11:30 | 315 | -43 | -95 | 406 | 7% / 54% | 0.17R | +2 | -69 | -70 |
-| 1 day and 4 hours agree · min stop 0.60% · half at key level, rest at next · New York 9:30-11:30 | 315 | -38 | -90 | 406 | 10% / 51% | 0.17R | -10 | -81 | -81 |
-| 1 day and 4 hours agree · min stop 0.40% · all at 4R · New York 9:30-11:30 | 310 | -45 | -121 | 385 | 9% / 45% | 0.25R | -1 | -101 | -106 |
-| 1 day and 4 hours agree · min stop 0.40% · half at key level, rest at next · New York 9:30-11:30 | 310 | -47 | -123 | 384 | 14% / 40% | 0.25R | -1 | -100 | -103 |
-| 1 day · min stop 0.60% · all at 4R · New York 9:30-11:30 | 508 | -63 | -148 | 627 | 7% / 56% | 0.17R | -5 | -114 | -115 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.60% · all at 4R · New York 9:30-11:30 | 576 | -48 | -145 | 690 | 7% / 55% | 0.17R | -2 | -122 | -128 |
-| 1 day · min stop 0.60% · half at key level, rest at next · New York 9:30-11:30 | 508 | -64 | -148 | 627 | 9% / 54% | 0.17R | -12 | -120 | -121 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.60% · half at key level, rest at next · New York 9:30-11:30 | 576 | -47 | -144 | 689 | 9% / 53% | 0.17R | -12 | -132 | -134 |
-| 1 day and 4 hours agree · min stop 0.25% · all at 4R · New York 9:30-11:30 | 304 | -57 | -167 | 373 | 11% / 35% | 0.40R | +14 | -134 | -138 |
-| 1 day and 4 hours agree · min stop 0.25% · half at key level, rest at next · New York 9:30-11:30 | 304 | -52 | -162 | 373 | 17% / 28% | 0.40R | +5 | -143 | -144 |
-| any direction · min stop 0.60% · all at 4R · New York 9:30-11:30 | 1003 | +34 | -134 | 1208 | 7% / 57% | 0.17R | +15 | -194 | -197 |
-| any direction · min stop 0.60% · half at key level, rest at next · New York 9:30-11:30 | 1003 | +30 | -138 | 1207 | 10% / 54% | 0.17R | +4 | -204 | -206 |
-| 1 day · min stop 0.40% · all at 4R · New York 9:30-11:30 | 500 | -59 | -182 | 605 | 7% / 46% | 0.25R | -29 | -185 | -185 |
-| 1 day · min stop 0.40% · half at key level, rest at next · New York 9:30-11:30 | 499 | -64 | -187 | 604 | 12% / 42% | 0.25R | -26 | -181 | -181 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.40% · half at key level, rest at next · New York 9:30-11:30 | 562 | -67 | -205 | 665 | 12% / 42% | 0.25R | -19 | -191 | -191 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.40% · all at 4R · New York 9:30-11:30 | 563 | -74 | -213 | 666 | 8% / 45% | 0.25R | -15 | -187 | -188 |
-| 1 day and 4 hours agree · min stop 0.60% · half at key level, rest at next · New York 9:30-16:00 | 981 | -61 | -226 | 1214 | 8% / 60% | 0.17R | +15 | -194 | -199 |
-| 1 day and 4 hours agree · min stop 0.60% · all at 4R · New York 9:30-16:00 | 983 | -87 | -252 | 1218 | 6% / 62% | 0.17R | +23 | -187 | -191 |
-| 1 day · min stop 0.25% · half at key level, rest at next · New York 9:30-11:30 | 493 | -60 | -242 | 584 | 16% / 31% | 0.40R | -1 | -233 | -233 |
-| 1 day · min stop 0.25% · all at 4R · New York 9:30-11:30 | 493 | -68 | -249 | 583 | 10% / 37% | 0.40R | +6 | -226 | -226 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.25% · all at 4R · New York 9:30-11:30 | 547 | -46 | -246 | 636 | 10% / 37% | 0.40R | +7 | -245 | -245 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.25% · half at key level, rest at next · New York 9:30-11:30 | 547 | -47 | -247 | 635 | 15% / 31% | 0.40R | -4 | -257 | -257 |
-| any direction · min stop 0.40% · half at key level, rest at next · New York 9:30-11:30 | 984 | +10 | -232 | 1183 | 13% / 42% | 0.25R | -12 | -318 | -318 |
-| any direction · min stop 0.40% · all at 4R · New York 9:30-11:30 | 986 | +4 | -238 | 1186 | 8% / 47% | 0.25R | -23 | -329 | -329 |
-| 1 day and 4 hours agree · min stop 0.40% · half at key level, rest at next · New York 9:30-16:00 | 967 | -32 | -271 | 1207 | 11% / 47% | 0.26R | +1 | -310 | -311 |
-| 1 day and 4 hours agree · min stop 0.40% · all at 4R · New York 9:30-16:00 | 970 | -51 | -291 | 1213 | 7% / 52% | 0.26R | -8 | -322 | -322 |
-| 1 day · min stop 0.60% · half at key level, rest at next · New York 9:30-16:00 | 1603 | -92 | -361 | 1882 | 8% / 60% | 0.17R | -3 | -327 | -331 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.60% · half at key level, rest at next · New York 9:30-16:00 | 1836 | -29 | -338 | 2184 | 8% / 60% | 0.17R | -1 | -377 | -383 |
-| any direction · min stop 0.25% · all at 4R · New York 9:30-11:30 | 967 | +12 | -340 | 1146 | 11% / 38% | 0.40R | +67 | -387 | -387 |
-| any direction · min stop 0.25% · half at key level, rest at next · New York 9:30-11:30 | 967 | +13 | -339 | 1145 | 18% / 31% | 0.40R | +64 | -389 | -389 |
-| 1 day · min stop 0.60% · all at 4R · New York 9:30-16:00 | 1610 | -117 | -388 | 1887 | 5% / 62% | 0.17R | -19 | -343 | -348 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.60% · all at 4R · New York 9:30-16:00 | 1843 | -51 | -361 | 2190 | 5% / 63% | 0.17R | -17 | -394 | -399 |
-| 1 day and 4 hours agree · min stop 0.25% · half at key level, rest at next · New York 9:30-16:00 | 948 | -12 | -361 | 1178 | 14% / 36% | 0.41R | +0 | -476 | -476 |
-| 1 day and 4 hours agree · min stop 0.25% · all at 4R · New York 9:30-16:00 | 953 | -13 | -365 | 1181 | 8% / 42% | 0.41R | -5 | -482 | -482 |
-| 1 day · min stop 0.40% · half at key level, rest at next · New York 9:30-16:00 | 1584 | -50 | -443 | 1873 | 11% / 47% | 0.26R | -45 | -528 | -528 |
-| 1 day · min stop 0.40% · all at 4R · New York 9:30-16:00 | 1590 | -55 | -449 | 1881 | 6% / 52% | 0.26R | -63 | -548 | -548 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.40% · half at key level, rest at next · New York 9:30-16:00 | 1813 | +20 | -431 | 2183 | 11% / 49% | 0.26R | -25 | -590 | -590 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.40% · all at 4R · New York 9:30-16:00 | 1818 | +4 | -448 | 2193 | 7% / 53% | 0.26R | -9 | -576 | -580 |
-| any direction · min stop 0.60% · half at key level, rest at next · New York 9:30-16:00 | 3149 | +53 | -477 | 3670 | 8% / 60% | 0.17R | +1 | -628 | -628 |
-| any direction · min stop 0.60% · all at 4R · New York 9:30-16:00 | 3166 | +13 | -519 | 3691 | 5% / 63% | 0.17R | -20 | -653 | -653 |
-| 1 day · min stop 0.25% · half at key level, rest at next · New York 9:30-16:00 | 1558 | -40 | -622 | 1826 | 14% / 36% | 0.41R | -9 | -749 | -749 |
-| 1 day · min stop 0.25% · all at 4R · New York 9:30-16:00 | 1565 | -41 | -624 | 1829 | 8% / 42% | 0.41R | -20 | -760 | -760 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.25% · all at 4R · New York 9:30-16:00 | 1773 | +55 | -603 | 2136 | 8% / 43% | 0.41R | +20 | -846 | -846 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.25% · half at key level, rest at next · New York 9:30-16:00 | 1763 | +48 | -606 | 2130 | 13% / 38% | 0.41R | +9 | -855 | -855 |
-| 1 day and 4 hours agree · min stop 0.60% · all at 4R · 24 hours | 5093 | -2 | -862 | 5840 | 5% / 68% | 0.17R | +282 | -718 | -734 |
-| 1 day and 4 hours agree · min stop 0.60% · half at key level, rest at next · 24 hours | 5055 | +4 | -850 | 5771 | 7% / 66% | 0.17R | +225 | -763 | -779 |
-| any direction · min stop 0.40% · half at key level, rest at next · New York 9:30-16:00 | 3142 | +74 | -705 | 3713 | 11% / 48% | 0.26R | -27 | -986 | -986 |
-| any direction · min stop 0.40% · all at 4R · New York 9:30-16:00 | 3159 | +72 | -711 | 3738 | 7% / 52% | 0.26R | -37 | -1002 | -1002 |
-| any direction · min stop 0.25% · all at 4R · New York 9:30-16:00 | 3132 | +140 | -1029 | 3678 | 9% / 43% | 0.41R | +156 | -1334 | -1334 |
-| any direction · min stop 0.25% · half at key level, rest at next · New York 9:30-16:00 | 3115 | +122 | -1041 | 3664 | 14% / 38% | 0.41R | +139 | -1345 | -1345 |
-| 1 day and 4 hours agree · min stop 0.40% · half at key level, rest at next · 24 hours | 5066 | +49 | -1219 | 5954 | 9% / 55% | 0.26R | +290 | -1249 | -1262 |
-| 1 day and 4 hours agree · min stop 0.40% · all at 4R · 24 hours | 5091 | +16 | -1259 | 6002 | 6% / 59% | 0.26R | +295 | -1256 | -1265 |
-| 1 day · min stop 0.60% · all at 4R · 24 hours | 7934 | -73 | -1417 | 9019 | 5% / 68% | 0.17R | +268 | -1274 | -1283 |
-| 1 day · min stop 0.60% · half at key level, rest at next · 24 hours | 7861 | -75 | -1407 | 8920 | 7% / 66% | 0.17R | +236 | -1290 | -1299 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.60% · half at key level, rest at next · 24 hours | 8966 | -23 | -1540 | 10223 | 7% / 66% | 0.17R | +277 | -1472 | -1491 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.60% · all at 4R · 24 hours | 9050 | -13 | -1544 | 10352 | 5% / 68% | 0.17R | +290 | -1481 | -1499 |
-| 1 day and 4 hours agree · min stop 0.25% · half at key level, rest at next · 24 hours | 4954 | +165 | -1729 | 5916 | 12% / 44% | 0.41R | +286 | -2146 | -2147 |
-| 1 day and 4 hours agree · min stop 0.25% · all at 4R · 24 hours | 4987 | +133 | -1774 | 5939 | 7% / 48% | 0.41R | +275 | -2165 | -2165 |
-| 1 day · min stop 0.40% · half at key level, rest at next · 24 hours | 7907 | -30 | -2020 | 9210 | 9% / 55% | 0.26R | +269 | -2110 | -2111 |
-| 1 day · min stop 0.40% · all at 4R · 24 hours | 7953 | -9 | -2011 | 9281 | 6% / 59% | 0.26R | +264 | -2134 | -2134 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.40% · half at key level, rest at next · 24 hours | 9027 | +125 | -2143 | 10544 | 9% / 56% | 0.26R | +373 | -2354 | -2359 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.40% · all at 4R · 24 hours | 9070 | +106 | -2174 | 10628 | 6% / 59% | 0.26R | +402 | -2346 | -2350 |
-| any direction · min stop 0.60% · half at key level, rest at next · 24 hours | 14969 | +118 | -2418 | 16886 | 7% / 66% | 0.17R | +391 | -2495 | -2502 |
-| any direction · min stop 0.60% · all at 4R · 24 hours | 15175 | +115 | -2455 | 17211 | 4% / 68% | 0.17R | +417 | -2525 | -2526 |
-| 1 day · min stop 0.25% · half at key level, rest at next · 24 hours | 7768 | +42 | -2959 | 9172 | 11% / 44% | 0.41R | +384 | -3395 | -3397 |
-| 1 day · min stop 0.25% · all at 4R · 24 hours | 7807 | +46 | -2968 | 9215 | 7% / 48% | 0.41R | +355 | -3442 | -3442 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.25% · half at key level, rest at next · 24 hours | 8821 | +267 | -3126 | 10501 | 11% / 44% | 0.41R | +551 | -3777 | -3777 |
-| most of 1 day, 4 hours, 1 hour · min stop 0.25% · all at 4R · 24 hours | 8871 | +251 | -3162 | 10543 | 7% / 48% | 0.41R | +519 | -3824 | -3824 |
-| any direction · min stop 0.40% · half at key level, rest at next · 24 hours | 15077 | +194 | -3604 | 17564 | 9% / 56% | 0.26R | +625 | -3913 | -3913 |
-| any direction · min stop 0.40% · all at 4R · 24 hours | 15195 | +184 | -3644 | 17773 | 6% / 60% | 0.26R | +705 | -3887 | -3891 |
-| any direction · min stop 0.25% · all at 4R · 24 hours | 14792 | +559 | -5157 | 17611 | 7% / 49% | 0.41R | +972 | -6285 | -6285 |
-| any direction · min stop 0.25% · half at key level, rest at next · 24 hours | 14686 | +475 | -5201 | 17497 | 11% / 45% | 0.41R | +965 | -6246 | -6246 |
+| Smallest stop, target, stop rule, hours | 2018-22 a month | 2022-26 a month | 2022-26 before fees | Trades | Won / at entry | Middle win / loss | Months up |
+|---|---|---|---|---|---|---|---|
+| 0.80% · half at key level, rest at next · stop stays · New York 9:30-11:30 | -$69 | -$205 | +$35 | 1026 | 28% / 0% | +$269 / -$100 | 19 of 49 |
+| 0.70% · 1:4 · stop stays · New York 9:30-11:30 | -$78 | -$204 | +$62 | 1053 | 21% / 0% | +$331 / -$99 | 21 of 49 |
+| 0.80% · 1:4 · stop stays · New York 9:30-11:30 | -$16 | -$267 | -$26 | 1034 | 20% / 0% | +$344 / -$100 | 18 of 49 |
+| 0.80% · 1:3 · stop stays · New York 9:30-11:30 | -$105 | -$239 | +$7 | 1053 | 25% / 0% | +$255 / -$100 | 17 of 49 |
+| 0.60% · 1:4 · stop stays · New York 9:30-11:30 | -$199 | -$208 | +$71 | 1080 | 21% / 0% | +$281 / -$87 | 13 of 49 |
+| 0.70% · 1:4 · stop to entry · New York 9:30-11:30 | -$147 | -$264 | +$29 | 1155 | 7% / 60% | +$328 / -$97 | 16 of 49 |
+| 0.80% · half at key level, rest at next · stop to entry · New York 9:30-11:30 | -$162 | -$256 | +$12 | 1147 | 9% / 60% | +$147 / -$100 | 17 of 49 |
+| 0.80% · 1:3 · stop to entry · New York 9:30-11:30 | -$175 | -$248 | +$22 | 1155 | 8% / 61% | +$255 / -$100 | 18 of 49 |
+| 0.25% · half at key level, rest at next · stop stays · New York 9:30-11:30 | -$202 | -$240 | +$44 | 1094 | 29% / 0% | +$70 / -$44 | 10 of 49 |
+| 0.70% · half at key level, rest at next · stop stays · New York 9:30-11:30 | -$145 | -$304 | -$39 | 1048 | 27% / 0% | +$242 / -$99 | 16 of 49 |
+| 0.70% · half at key level, rest at next · stop to entry · New York 9:30-11:30 | -$186 | -$268 | +$24 | 1151 | 10% / 56% | +$165 / -$97 | 14 of 49 |
+| 0.80% · 1:4 · stop to entry · New York 9:30-11:30 | -$187 | -$269 | +$0 | 1151 | 6% / 63% | +$343 / -$100 | 17 of 49 |
+| 0.70% · 1:3 · stop stays · New York 9:30-11:30 | -$181 | -$278 | -$7 | 1072 | 25% / 0% | +$245 / -$99 | 15 of 49 |
+| 0.25% · 1:4 · stop stays · New York 9:30-11:30 | -$202 | -$259 | +$26 | 1098 | 21% / 0% | +$111 / -$44 | 8 of 49 |
+| 0.70% · 1:3 · stop to entry · New York 9:30-11:30 | -$176 | -$290 | +$5 | 1163 | 8% / 58% | +$243 / -$97 | 11 of 49 |
+| 0.60% · 1:4 · stop to entry · New York 9:30-11:30 | -$207 | -$269 | +$33 | 1168 | 7% / 57% | +$277 / -$85 | 13 of 49 |
+| 0.25% · 1:4 · stop to entry · New York 9:30-11:30 | -$222 | -$254 | +$39 | 1126 | 11% / 38% | +$111 / -$43 | 8 of 49 |
+| 0.25% · 1:3 · stop stays · New York 9:30-11:30 | -$213 | -$265 | +$23 | 1107 | 26% / 0% | +$81 / -$44 | 9 of 49 |
+| 0.25% · half at key level, rest at next · stop to entry · New York 9:30-11:30 | -$228 | -$253 | +$38 | 1123 | 17% / 31% | +$51 / -$43 | 10 of 49 |
+| 0.25% · 1:3 · stop to entry · New York 9:30-11:30 | -$233 | -$249 | +$45 | 1131 | 15% / 33% | +$80 / -$43 | 8 of 49 |
+| 0.60% · half at key level, rest at next · stop stays · New York 9:30-11:30 | -$189 | -$297 | -$19 | 1075 | 27% / 0% | +$203 / -$86 | 12 of 49 |
+| 0.60% · half at key level, rest at next · stop to entry · New York 9:30-11:30 | -$215 | -$281 | +$20 | 1165 | 11% / 54% | +$188 / -$85 | 15 of 49 |
+| 0.60% · 1:3 · stop to entry · New York 9:30-11:30 | -$243 | -$299 | +$4 | 1173 | 9% / 55% | +$204 / -$85 | 9 of 49 |
+| 0.40% · half at key level, rest at next · stop to entry · New York 9:30-11:30 | -$245 | -$301 | -$2 | 1153 | 13% / 42% | +$89 / -$61 | 7 of 49 |
+| 0.40% · half at key level, rest at next · stop stays · New York 9:30-11:30 | -$227 | -$326 | -$38 | 1109 | 27% / 0% | +$124 / -$62 | 11 of 49 |
+| 0.60% · 1:3 · stop stays · New York 9:30-11:30 | -$249 | -$312 | -$31 | 1089 | 25% / 0% | +$208 / -$87 | 13 of 49 |
+| 0.40% · 1:4 · stop to entry · New York 9:30-11:30 | -$245 | -$321 | -$21 | 1158 | 8% / 47% | +$179 / -$61 | 10 of 49 |
+| 0.40% · 1:4 · stop stays · New York 9:30-11:30 | -$225 | -$348 | -$61 | 1106 | 19% / 0% | +$183 / -$62 | 8 of 49 |
+| 0.40% · 1:3 · stop stays · New York 9:30-11:30 | -$216 | -$362 | -$72 | 1120 | 23% / 0% | +$135 / -$62 | 9 of 49 |
+| 0.40% · 1:3 · stop to entry · New York 9:30-11:30 | -$269 | -$340 | -$37 | 1166 | 10% / 44% | +$133 / -$61 | 2 of 49 |
+| 0.80% · 1:4 · stop stays · 24 hours | -$824 | -$833 | +$178 | 4320 | 20% / 0% | +$344 / -$100 | 17 of 49 |
+| 0.80% · 1:3 · stop stays · 24 hours | -$1,087 | -$682 | +$438 | 4794 | 26% / 0% | +$255 / -$100 | 21 of 49 |
+| 0.80% · half at key level, rest at next · stop stays · 24 hours | -$1,058 | -$1,005 | +$19 | 4381 | 28% / 0% | +$278 / -$100 | 11 of 49 |
+| 0.70% · 1:4 · stop stays · 24 hours | -$997 | -$1,125 | +$63 | 4660 | 20% / 0% | +$332 / -$99 | 12 of 49 |
+| 0.70% · half at key level, rest at next · stop stays · 24 hours | -$1,267 | -$1,080 | +$148 | 4818 | 28% / 0% | +$248 / -$99 | 14 of 49 |
+| 0.60% · 1:4 · stop stays · 24 hours | -$1,380 | -$1,062 | +$243 | 5031 | 21% / 0% | +$283 / -$87 | 14 of 49 |
+| 0.60% · half at key level, rest at next · stop stays · 24 hours | -$1,450 | -$1,085 | +$260 | 5185 | 29% / 0% | +$207 / -$87 | 9 of 49 |
+| 0.70% · 1:3 · stop stays · 24 hours | -$1,437 | -$1,131 | +$199 | 5219 | 26% / 0% | +$246 / -$99 | 9 of 49 |
+| 0.25% · 1:4 · stop stays · 24 hours | -$1,301 | -$1,295 | +$226 | 5845 | 21% / 0% | +$109 / -$43 | 1 of 49 |
+| 0.40% · 1:4 · stop stays · 24 hours | -$1,446 | -$1,179 | +$279 | 5604 | 21% / 0% | +$183 / -$62 | 4 of 49 |
+| 0.60% · 1:3 · stop stays · 24 hours | -$1,472 | -$1,192 | +$243 | 5532 | 26% / 0% | +$209 / -$87 | 5 of 49 |
+| 0.40% · half at key level, rest at next · stop stays · 24 hours | -$1,519 | -$1,195 | +$359 | 5972 | 29% / 0% | +$132 / -$62 | 3 of 49 |
+| 0.40% · 1:3 · stop stays · 24 hours | -$1,457 | -$1,271 | +$302 | 6044 | 26% / 0% | +$134 / -$62 | 2 of 49 |
+| 0.25% · 1:3 · stop stays · 24 hours | -$1,408 | -$1,432 | +$176 | 6179 | 26% / 0% | +$79 / -$43 | 1 of 49 |
+| 0.25% · half at key level, rest at next · stop stays · 24 hours | -$1,497 | -$1,468 | +$151 | 6220 | 29% / 0% | +$71 / -$43 | 0 of 49 |
+| 0.25% · 1:3 · stop to entry · 24 hours | -$1,948 | -$2,157 | +$346 | 9617 | 9% / 48% | +$78 / -$43 | 0 of 49 |
+| 0.25% · 1:4 · stop to entry · 24 hours | -$1,973 | -$2,170 | +$330 | 9607 | 7% / 51% | +$107 / -$43 | 0 of 49 |
+| 0.25% · half at key level, rest at next · stop to entry · 24 hours | -$2,013 | -$2,160 | +$338 | 9596 | 11% / 47% | +$58 / -$43 | 0 of 49 |
+| 0.80% · 1:4 · stop to entry · 24 hours | -$2,393 | -$2,278 | +$434 | 11583 | 4% / 74% | +$343 / -$100 | 2 of 49 |
+| 0.80% · half at key level, rest at next · stop to entry · 24 hours | -$2,472 | -$2,275 | +$379 | 11339 | 6% / 72% | +$262 / -$100 | 2 of 49 |
+| 0.40% · 1:3 · stop to entry · 24 hours | -$2,303 | -$2,483 | +$355 | 10907 | 7% / 59% | +$131 / -$61 | 0 of 49 |
+| 0.40% · 1:4 · stop to entry · 24 hours | -$2,405 | -$2,428 | +$398 | 10862 | 5% / 61% | +$178 / -$61 | 0 of 49 |
+| 0.40% · half at key level, rest at next · stop to entry · 24 hours | -$2,407 | -$2,428 | +$378 | 10783 | 9% / 58% | +$104 / -$61 | 0 of 49 |
+| 0.80% · 1:3 · stop to entry · 24 hours | -$2,555 | -$2,383 | +$404 | 11908 | 5% / 73% | +$254 / -$100 | 2 of 49 |
+| 0.70% · half at key level, rest at next · stop to entry · 24 hours | -$2,572 | -$2,546 | +$385 | 11460 | 6% / 69% | +$210 / -$98 | 2 of 49 |
+| 0.60% · half at key level, rest at next · stop to entry · 24 hours | -$2,601 | -$2,557 | +$425 | 11485 | 7% / 66% | +$130 / -$86 | 0 of 49 |
+| 0.60% · 1:4 · stop to entry · 24 hours | -$2,584 | -$2,588 | +$429 | 11621 | 4% / 69% | +$277 / -$86 | 0 of 49 |
+| 0.70% · 1:3 · stop to entry · 24 hours | -$2,586 | -$2,608 | +$429 | 11873 | 5% / 70% | +$242 / -$98 | 1 of 49 |
+| 0.70% · 1:4 · stop to entry · 24 hours | -$2,590 | -$2,604 | +$371 | 11634 | 4% / 72% | +$326 / -$98 | 2 of 49 |
+| 0.60% · 1:3 · stop to entry · 24 hours | -$2,627 | -$2,574 | +$477 | 11753 | 6% / 68% | +$205 / -$86 | 0 of 49 |

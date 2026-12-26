@@ -180,6 +180,7 @@ test('bot ticket: the owner\'s own risk settings size the order on Demo only, up
   assert.equal(await demo({ lossUsd: 40 }), 0.04); assert.equal(await demo({ lossPct: 5 }), 0.05); // $1,000 wallet, stop $1,000 away
   assert.equal(await demo({ lossUsd: 900 }, 400), 0.2); assert.equal(await demo({ lossPct: 80 }, 400), 0.2); assert.equal(await demo({ dayPct: 0 }), 0.02); assert.equal(await demo('x'), 0.02);
   assert.equal(await demo({ lossUsd: 900 }), 0.06); // the price came close to the stop: never more than 1.5 times the bot's own position ($2,000)
+  assert.equal(await demo({ lossUsd: 900, noExtra: true }), 0.04); // the trial: never more than the bot's own position
   const live = await bot(sig({ lossUsd: 40, dayPct: 0 }), { env: { ...LIVE, SIGNAL_DRY_RUN: 'false', MAX_NOTIONAL_USD: '1000000' } }); assert.equal(live.code, 200, JSON.stringify(live.body)); assert.equal(qty(live), 0.02);
   const web = await run({ secret: 'sig', ...sig({ lossUsd: 40 }) }, { env: { BINANCE_DEMO_API_KEY: 'k', BINANCE_DEMO_API_SECRET: 's', SIGNAL_DRY_RUN: 'false' } }); assert.equal(web.code, 200, JSON.stringify(web.body)); assert.equal(qty(web), 0.02); // only the bot's ticket can ask for it
 });

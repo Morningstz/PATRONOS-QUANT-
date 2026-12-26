@@ -7,7 +7,7 @@
        "slPct": 1.2, "tpPct": 3            percent from the mark price
        "riskPct": 0.5 | "marginUsd": 20 | "sizeUsd": 100 | "quantity": 0.002   (default: SIGNAL_RISK_PCT % risk)
        "maxRiskPct": 1                    with marginUsd: most % of the wallet lost at the stop (can only lower MAX_RISK_PCT)
-       "rules": { "lossUsd" | "lossPct", "dayLosses", "dayPct", "weekPct" }   the 24/7 bot on Binance Demo only: the owner's own risk settings (FREE below)
+       "rules": { "lossUsd" | "lossPct", "dayLosses", "dayPct", "weekPct", "noExtra" }   the 24/7 bot on Binance Demo only: the owner's own risk settings (FREE below)
        "tpPart": 50                      with tp on futures: only this % of the position closes there, the stop keeps the rest
        "leverage": 5, "market": "futures"|"spot", "id": "optional alert id for the log" }
    The secret can also come in the x-signal-secret header. It is separate from EXEC_TOKEN because TradingView
@@ -50,11 +50,11 @@ function normSymbol(s) {
    loss stops (0 = none). These bounds stay whatever the menu asks. With real money nothing of this applies: the server's normal limits do. */
 const FREE = { maxRiskPct: 20, maxNotional: 100000 };
 /* The stop costs exactly the asked amount from the price now, so an order that comes when the price is almost at its stop would become huge and lose
-   mostly fees. planned = the bot's own position in dollars at its entry price: the order is never more than 1.5 times that. */
+   mostly fees. planned = the bot's own position in dollars at its entry price: the order is never more than 1.5 times that (rules.noExtra: never more than that). */
 function freeRules(cfg, rules, planned = 0) {
   const n = (v, lo, hi) => (numOrNull(v) == null ? null : Math.max(lo, Math.min(hi, +v))), usd = n(rules.lossUsd, 1, 1e6), pct = usd ? null : n(rules.lossPct, 0.1, FREE.maxRiskPct), day = n(rules.dayPct, 0, 90), week = n(rules.weekPct, 0, 90), lost = n(rules.dayLosses, 1, 19);
   const sizing = usd ? { mode: 'riskUsd', usd } : pct ? { mode: 'risk', pct } : null, set = { risk: { value: { ...cfg.risk, ...(day == null ? {} : { dailyLossPct: day }), ...(week == null ? {} : { weeklyLossPct: week }), ...(lost == null ? {} : { dailyLosses: Math.round(lost) }) } } };
-  if (sizing) Object.assign(set, { ownSizing: { value: sizing }, maxRiskPct: { value: FREE.maxRiskPct }, maxNotional: { value: Math.min(Math.max(cfg.maxNotional, FREE.maxNotional), planned > 0 ? 1.5 * planned : Infinity) } });
+  if (sizing) Object.assign(set, { ownSizing: { value: sizing }, maxRiskPct: { value: FREE.maxRiskPct }, maxNotional: { value: Math.min(Math.max(cfg.maxNotional, FREE.maxNotional), planned > 0 ? (rules.noExtra === true ? 1 : 1.5) * planned : Infinity) } });
   return Object.create(cfg, set);
 }
 const numOrNull = v => (v == null || v === '' || !isFinite(+v) ? null : +v);

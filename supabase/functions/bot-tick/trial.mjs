@@ -4,8 +4,9 @@
 //   2. The 1 day, 4 hour and 1 hour charts are read as information only.
 //   3. Entry on 1 minute: a strong candle breaks the last swing (change of character) to that side and leaves a new FVG at the 50-61.8% pullback;
 //      wait for price in the middle of that gap.
-//   4. Stop outside the candles that made the gap. Stop to the entry price once a 1 minute candle closes beyond the move.
-//   5. Take profit: half at the first key level, the rest at the next one.
+//   4. Stop outside the candles that made the gap, at least TRIAL.minStop away. It stays there until the end (TRIAL.be false).
+//   5. Take profit: all of it at 3 or 4 times the stop (strategy.trial.rr). TRIAL.exit 'levels' and be true are the older way, still used for research:
+//      half at the first key level, the rest at the next one, stop to the entry price once a 1 minute candle closes beyond the move.
 // Where the rules come from, and what they earned on old data: research/trial-results.md. Pure: candles + state in, new state + closed trades + events out.
 import { isPiv, htfContext, nyDay, MODES, pxStrategy } from './engine.mjs';
 import { TRIAL } from './spec.mjs';
@@ -38,7 +39,7 @@ export function trialTargets(m15, i, d, entry, R) {
 const setupAt = (m1, e, cx, G) => pxStrategy(m1.slice(e - 139, e + 1), 139, cx, MODE, { rr: 4, minStop: G.minStop, anyHour: true }).setup;
 
 /* m1: closed 1 minute candles; tf: closed candles {m15, h1, h4, d1}; st: saved state or null;
-   ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sym, now?}. Events as in spec.mjs stepBreakout. */
+   ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sym, rr?, now?}. Events as in spec.mjs stepBreakout. */
 export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
   const closed = [], events = [], note = text => ({ st, closed, events: [{ k: 'note', text }] });
   if (!m1 || m1.length <= G.warm || !tf.m15 || tf.m15.length < 40) return note('not enough candles');
@@ -54,7 +55,7 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       else {
         if (pos.tp2 && !pos.took && hit(pos.tp)) { pos.took = { pct: 50, at: +(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(4) }; pos.be = true; if ((pos.entry - pos.sl) * d > 0) pos.sl = pos.entry; ev('partial', c, { dir: d, px: pos.tp, pct: 50, at: +pos.took.at.toFixed(1), sl: pos.sl, run: true }); }
         const last = pos.tp2 || pos.tp; if ((!pos.tp2 || pos.took) && hit(last)) { px = last; why = `Take profit ${+(Math.abs(last - pos.entry) / pos.R).toFixed(1)}R`; }
-        else if (!pos.be && (c.c - pos.leg) * d > 0) { const be = pos.entry * (1 + d * G.fee); if ((c.c - be) * d > 0) { pos.be = true; pos.sl = be; ev('stop', c, { dir: d, sl: be, why: 'break-even' }); } }
+        else if (G.be !== false && !pos.be && (c.c - pos.leg) * d > 0) { const be = pos.entry * (1 + d * G.fee); if ((c.c - be) * d > 0) { pos.be = true; pos.sl = be; ev('stop', c, { dir: d, sl: be, why: 'break-even' }); } }
       }
       if (px != null) {
         const p = pos.took ? 0.5 : 0, R = +((p * (pos.took ? pos.took.at * pos.R : 0) + (1 - p) * (px - pos.entry) * d - G.fee * pos.entry) / pos.R).toFixed(4) + 0, pnl = +(R * pos.riskUsd).toFixed(2);
@@ -68,7 +69,7 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       const d = order.dir;
       if (d > 0 ? c.l <= order.entry : c.h >= order.entry) {
         const R = (c.c - order.sl) * d; if (!cold && R >= G.minStop * c.c * 0.6) {
-          const [a, b] = order.at, both = G.exit === 'levels', tp = c.c + d * (both ? a : 4) * R;
+          const [a, b] = order.at, both = G.exit === 'levels', tp = c.c + d * a * R;
           pos = { dir: d, entry: c.c, sl: order.sl, sl0: order.sl, R, tp, tp2: both ? c.c + d * b * R : null, leg: order.leg, openT: c.t, riskUsd: ctx.riskOf ? ctx.riskOf(c.c, order.sl) : ctx.riskUsd || 0 };
           ev('fill', c, { dir: d, px: c.c, sl: pos.sl, tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1, ...(both ? { tpPart: 50, tp2: pos.tp2 } : {}) });
         } else ev('cancel', c, { why: cold ? 'no room or paused' : 'price ran to the stop' });
@@ -86,7 +87,7 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
     const day = nyDay(now), td = history.slice(-40).filter(t => now - t.t < 2 * D1 && nyDay(t.t) === day);
     if (td.filter(t => t.R < -0.5).length >= G.losses || td.length >= G.trades) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
     if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
-    order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: trialTargets(tf.m15, i, s.dir, s.entry, s.R) };
+    order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: G.exit === 'levels' ? trialTargets(tf.m15, i, s.dir, s.entry, s.R) : [ctx.rr || 4] };
     ev('order', c, { dir: s.dir, px: s.entry, sl: s.sl });
   }
   return { st: { engine: 'trial', tf: '1m', lastT, order, pos, used: used.slice(-60) }, closed, events };

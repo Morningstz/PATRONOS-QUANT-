@@ -8,7 +8,7 @@ import { TRIAL } from '../bot/spec.mjs';
 import { nyMinutes } from '../bot/engine.mjs';
 const COINS = TRIAL.coins, MID = 1671840000000, ny = {}, nyM = t => { const h = Math.floor(t / 36e5); return (ny[h] ??= nyMinutes(h * 36e5)) + (t / 6e4) % 60; };
 const HOURS = { any: null, ny: t => { const m = nyM(t), w = new Date(t).getUTCDay(); return m >= 570 && m < 960 && w > 0 && w < 6; }, open: t => { const m = nyM(t), w = new Date(t).getUTCDay(); return m >= 570 && m < 690 && w > 0 && w < 6; } };
-export const VARIANTS = []; for (const dir of ['none', 'd1', 'day', 'most']) for (const minStop of [0.0025, 0.004, 0.006]) for (const exit of ['levels', '4R']) for (const hours of Object.keys(HOURS)) VARIANTS.push({ dir, minStop, exit, hours });
+export const VARIANTS = []; for (const minStop of [0.0025, 0.004, 0.006, 0.007, 0.008]) for (const exit of ['levels', '3R', '4R']) for (const be of [true, false]) for (const hours of ['any', 'open']) VARIANTS.push({ minStop, exit, be, hours });
 const load = (s, from, to) => { const b = readFileSync(new URL(`./data/${s}-1m.bin`, import.meta.url)), f = new Float64Array(b.buffer, b.byteOffset, b.length / 8), out = []; for (let i = 0; i < f.length; i += 6) if (f[i] >= from && f[i] < to) out.push({ t: f[i], o: f[i + 1], h: f[i + 2], l: f[i + 3], c: f[i + 4], v: f[i + 5] }); return out; };
 const agg = (cs, ms) => { const out = []; let k = null; for (const c of cs) { const b = Math.floor(c.t / ms) * ms; if (!k || k.t !== b) out.push(k = { t: b, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v }); else { k.h = Math.max(k.h, c.h); k.l = Math.min(k.l, c.l); k.c = c.c; k.v += c.v; } } return out; };
 const WARM = 45 * 864e5;
@@ -16,7 +16,7 @@ if (!isMainThread) { // one coin, one half of the 8 years; the second half start
   const { coin, half, variants } = workerData, m1 = load(coin, half ? MID - WARM : 0, half ? Infinity : MID), m15 = agg(m1, 9e5), tf = { m15, h1: agg(m15, 36e5), h4: agg(m15, 144e5), d1: agg(m15, 864e5) }, res = {}, seen = {}, i0 = half ? m1.findIndex(c => c.t >= MID) : 200;
   for (const v of variants) {
     const M = seen[v.minStop] ??= new Map(), G = { ...TRIAL, ...v, hoursOk: HOURS[v.hours], find: (t, f) => { if (!M.has(t)) M.set(t, f()); return M.get(t); } };
-    const r = stepTrial(m1, tf, { engine: 'trial', lastT: m1[i0].t, order: null, pos: null, used: [] }, { riskUsd: 100 }, G);
+    const r = stepTrial(m1, tf, { engine: 'trial', lastT: m1[i0].t, order: null, pos: null, used: [] }, { riskUsd: 100, rr: v.exit === '3R' ? 3 : 4 }, G);
     res[JSON.stringify(v)] = r.closed.map(t => ({ t: t.t, o: t.opened, R: t.R, c: 0.001 * t.entry / Math.abs(t.entry - t.sl0), w: t.why, d: t.dir, e: t.entry, x: t.exit, s: t.sl0 }));
   }
   parentPort.postMessage({ coin, half, res });
