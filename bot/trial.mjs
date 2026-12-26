@@ -7,6 +7,8 @@
 //   4. Stop outside the candles that made the gap, at least minStop away (trialRule: it follows the size). It stays there until the end (TRIAL.be false).
 //   5. Take profit: all of it at 3 or 4 times the stop (strategy.trial.rr). TRIAL.exit 'levels' and be true are the older way, still used for research:
 //      half at the first key level, the rest at the next one, stop to the entry price once a 1 minute candle closes beyond the move.
+//      TRIAL.exit 'run' (research only, research/trial-manage.mjs): at the target half is closed and the stop goes to entry, or nothing with part 0; the rest runs
+//      until its trailing stop: trail 'gap' = behind the candle that made the newest 1 minute gap, 'rsi' = out when a 15 minute candle closes with RSI(14) past 70 / 30.
 // Where the rules come from, and what they earned on old data: research/trial-results.md. Pure: candles + state in, new state + closed trades + events out.
 import { isPiv, htfContext, nyDay, MODES, pxStrategy } from './engine.mjs';
 import { TRIAL } from './spec.mjs';
@@ -38,6 +40,9 @@ export function trialTargets(m15, i, d, entry, R) {
 /* The 1 minute entry (points 2 to 4 above) on the candle m1[e], or undefined. */
 const setupAt = (m1, e, cx, G) => pxStrategy(m1.slice(e - 139, e + 1), 139, cx, MODE, { rr: 4, minStop: G.minStop, anyHour: true }).setup;
 
+const rsis = new WeakMap(); // RSI(14) per closed 15 minute candle
+function rsi(h, i) { let a = rsis.get(h); if (!a) { a = []; let u = 0, w = 0; for (let k = 1; k < h.length; k++) { const x = h[k].c - h[k - 1].c, n = Math.min(k, 14); u += (Math.max(x, 0) - u) / n; w += (Math.max(-x, 0) - w) / n; a[k] = u + w ? 100 * u / (u + w) : 50; } rsis.set(h, a); } return a[i]; }
+
 /* m1: closed 1 minute candles; tf: closed candles {m15, h1, h4, d1}; st: saved state or null;
    ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sym, rr?, now?}. Events as in spec.mjs stepBreakout. */
 export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
@@ -53,8 +58,14 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       if ((c.o - pos.sl) * d <= 0) px = c.o;
       else if (d > 0 ? c.l <= pos.sl : c.h >= pos.sl) px = pos.sl;
       else {
+        const run = G.exit === 'run';
+        if (run && !pos.run && hit(pos.tp)) { pos.run = true; pos.be = true; if (G.part) pos.took = { pct: 50, at: +(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(4) }; if ((pos.entry - pos.sl) * d > 0) pos.sl = pos.entry; }
+        else if (run && pos.run) {
+          if (G.trail === 'gap') { const p = m1[e - 1], q = m1[e - 2]; if (d > 0 ? c.l > q.h && p.l > pos.sl : c.h < q.l && p.h < pos.sl) pos.sl = d > 0 ? p.l : p.h; }
+          else if (now % M15 === 0) { const i = closedAt(tf.m15, M15, now), x = rsi(tf.m15, i); if (d > 0 ? x >= 70 : x <= 30) { px = c.c; why = 'Trail'; } }
+        }
         if (pos.tp2 && !pos.took && hit(pos.tp)) { pos.took = { pct: 50, at: +(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(4) }; pos.be = true; if ((pos.entry - pos.sl) * d > 0) pos.sl = pos.entry; ev('partial', c, { dir: d, px: pos.tp, pct: 50, at: +pos.took.at.toFixed(1), sl: pos.sl, run: true }); }
-        const last = pos.tp2 || pos.tp; if ((!pos.tp2 || pos.took) && hit(last)) { px = last; why = `Take profit ${+(Math.abs(last - pos.entry) / pos.R).toFixed(1)}R`; }
+        const last = pos.tp2 || pos.tp; if (!run && (!pos.tp2 || pos.took) && hit(last)) { px = last; why = `Take profit ${+(Math.abs(last - pos.entry) / pos.R).toFixed(1)}R`; }
         else if (G.be !== false && !pos.be && (c.c - pos.leg) * d > 0) { const be = pos.entry * (1 + d * G.fee); if ((c.c - be) * d > 0) { pos.be = true; pos.sl = be; ev('stop', c, { dir: d, sl: be, why: 'break-even' }); } }
       }
       if (px != null) {
