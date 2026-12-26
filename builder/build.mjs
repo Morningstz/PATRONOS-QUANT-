@@ -19,6 +19,6 @@ for (const id in SPEC.PRESETS) { const s = SPEC.applyPreset({}, id); known[id] =
 const end = h.includes('<!--mo:js-->') ? h.indexOf('<!--mo:js-->') : h.lastIndexOf('</body>');
 const close = h.lastIndexOf('})();', end);
 if (close < 0 || !/^\}\)\(\);\s*<\/script>\s*$/.test(h.slice(close, end))) throw new Error('desk script end not found');
-h = h.slice(0, close) + `/*sb:js*/\n${engine}const SB_KNOWN=${JSON.stringify(known)};\n${tester}${rd('builder.js').replace('__TRT__', () => JSON.stringify(JSON.parse(readFileSync(new URL('../research/trend-beside.json', import.meta.url), 'utf8'))))}${rd('trial.js').replace('__TRIAL__', () => JSON.stringify(JSON.parse(readFileSync(new URL('../research/trial.json', import.meta.url), 'utf8'))))}/*/sb:js*/\n` + h.slice(close);
+h = h.slice(0, close) + `/*sb:js*/\n${engine}const SB_KNOWN=${JSON.stringify(known)};\n${tester}${rd('builder.js').replace('__TRT__', () => JSON.stringify(JSON.parse(readFileSync(new URL('../research/trend-beside.json', import.meta.url), 'utf8'))))}${rd('trial.js').replace('__TRIAL__', () => JSON.stringify(JSON.parse(readFileSync(new URL('../research/trial.json', import.meta.url), 'utf8'))))}${rd('bot-menu.js')}/*/sb:js*/\n` + h.slice(close);
 writeFileSync(file, h);
 console.log('public/index.html', h.length, 'bytes');

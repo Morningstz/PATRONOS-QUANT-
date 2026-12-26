@@ -45,7 +45,7 @@
       '<div class="ltsec"><h2><span>'+T('Posisi terbuka','Open positions')+'</span><button type="button" data-go="chart">'+T('Lihat di chart','View on chart')+'</button></h2><div id="ltPos" class="livepos"></div></div>'+
       '<div class="ltsec"><h2><span>'+T('Pasar','Markets')+'</span><button type="button" data-go="chart">'+T('Buka chart','Open chart')+'</button></h2><div class="ltgal" id="ltGal"></div></div>';
     bot.innerHTML='<p class="ltk">'+T('Strategi aktif','Active strategy')+'</p><h1 class="lth1" id="ltSName">Patronos Day Trade</h1>'+
-      '<p class="ltlead" id="ltSLead"></p><div class="ltbtns"><button type="button" class="pri" data-click="#sbBtn">'+T('Ubah strategi','Edit strategy')+'</button><button type="button" data-click="#btnRes">'+T('Hasil','Results')+'</button></div>';
+      '<p class="ltlead" id="ltSLead"></p><div class="ltbtns"><button type="button" class="pri" data-click="#sbBtn">'+T('Setelan bot','Bot settings')+'</button><button type="button" data-click="#btnRes">'+T('Hasil','Results')+'</button></div>';
   }
   function session(){
     try{

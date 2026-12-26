@@ -34,7 +34,7 @@ test('trial: takes longs and shorts; the 1 day and 4 hour rule still works when 
 });
 test('trial: settings, one position per coin, and its own limit of positions', async () => {
   const [, { normSpec, slotFree, applyPreset, TRIAL }] = await load(), s = normSpec({ ...applyPreset({}, 'any'), trial: { on: true, usd: 9999, rr: 3 } }), c = ['BTC', 'ETH', 'SOL', 'XRP'], p = { pos: {} };
-  assert.deepEqual(s.trial, { on: true, usd: 500, margin: 200, lev: 100, rr: 3 }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, margin: 200, lev: 100, rr: 4 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
+  assert.deepEqual(s.trial, { on: true, usd: 500, margin: 200, lev: 100, rr: 3, losses: 3 }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
   const k = x => x + TRIAL.suffix;
   assert.equal(slotFree(s, c, { BTC: p }, k('BTC'), true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC', true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC:DT', true), false);
   assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'ETH', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('ETH'), true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p, [k('ETH')]: p }, k('SOL'), true), false);

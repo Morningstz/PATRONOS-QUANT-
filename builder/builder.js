@@ -15,7 +15,7 @@ const d=document.createElement('dialog'); d.id='dlgSB'; d.className='wide'; d.se
 // quietly put the bot back on another rule.
 let FROM=false, AT=null; const onServer=()=>{ const A=ACX(), b=A.user&&A.bot; if(!b||!b.strategy) return null; const s=SB.normSpec(b.strategy), c=['BTC','ETH','SOL','XRP'].filter(k=>(b.symbols||[]).includes(k)); return SB.normSpec({...s,coins:c.length?c:s.coins}); };
 const start=()=>{ const s=onServer(); FROM=!!s; AT=(ACX().bot||{}).updated_at||null; SP=s||load(); const b=ACX().bot||{}; BX=!!b.binance; WK=b.weekly_report!==false; MX=ACX().bot?rowM(b):{lev:125,margin:100,on:true}; LAST=null; render(); };
-const open=()=>{ OPEN={}; start(); d.showModal(); d.scrollTop=0; };
+const open=()=>{ if(window.__botMenu&&window.__botMenu()) return; OPEN={}; start(); d.showModal(); d.scrollTop=0; };
 addEventListener('patronos:bot',()=>{ if(d.open&&!FROM&&onServer()) start(); });
 // after the rest of the desk script (onboarding adds the Account button), whatever the injection order
 setTimeout(()=>{ if(q('#sbBtn')) return; const acct=q('#obAcctBtn'), tools=q('.top .tools'), b=`<button class="btn" id="sbBtn" title="">${T('Strategi saya','My strategy')}</button>`;
@@ -71,8 +71,9 @@ function trTxt(s){ const t=TRT['rr'+s.trend.rr], same=s.size.cap===100&&(MX.marg
 const PACK={}, DONE=new Map(), HOK=new Map();
 async function getPack(look){ if(PACK[look]) return; PACK[look]='wait';
   try{ const r=await fetch('vendor/b30-4y-v1-'+look+'.bin'); if(!r.ok) throw new Error(r.status); const u=new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); PACK[look]=decodeTests(u); }catch(e){ PACK[look]='bad'; }
+  dispatchEvent(new Event('patronos:pack'));
   if(d.open) paint(); }
-async function getExtra(pk){ if(pk.x) return; pk.x='wait'; try{ const r=await fetch('vendor/b30-4y-v1-'+pk.look+'-x.bin'); if(!r.ok) throw new Error(r.status); decodeExtra(pk,new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); pk.x='ok'; }catch(e){ pk.x='bad'; } if(d.open) paint(); }
+async function getExtra(pk){ if(pk.x) return; pk.x='wait'; try{ const r=await fetch('vendor/b30-4y-v1-'+pk.look+'-x.bin'); if(!r.ok) throw new Error(r.status); decodeExtra(pk,new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); pk.x='ok'; }catch(e){ pk.x='bad'; } dispatchEvent(new Event('patronos:pack')); if(d.open) paint(); }
 function hoursOk(s){ const key=JSON.stringify([s.hours,s.sessions,s.custom,s.days]); let m=HOK.get(key); if(!m) HOK.set(key,m=new Map()); return s.hours==='any'&&s.days==='all'?()=>true:t=>{ let v=m.get(t); if(v==null) m.set(t,v=SB.breakoutHours(s,t)); return v; }; }
 function testOf(s,b,load){ if(!s) return null; s=SB.normSpec(s); b=b||{}; const L=s.limits, k=s.brk; if(!B30(s)||s.size.full||L.dayLossR<20) return null;
   const size=(+b.margin_usd||0)*(+b.leverage||0)||12500, id=size===12500&&s.coins.length===4&&L.maxOpen===4&&SB.presetOf(s); if(id&&SB_KNOWN[id]) return SB_KNOWN[id];
@@ -81,7 +82,8 @@ function testOf(s,b,load){ if(!s) return null; s=SB.normSpec(s); b=b||{}; const 
   const pk=PACK[k.look]; if(!pk||typeof pk==='string'){ getPack(k.look); return null; }
   if((s.mng.be||s.mng.part)&&!pk.hit){ getExtra(pk); return null; }
   const t=runTest(pk,s,{size,hoursOk:hoursOk(s),fee:SB.BREAKOUT.fee,maxCost:SB.BREAKOUT.maxCost}); if(DONE.size>60) DONE.clear(); DONE.set(key,t); return t; }
-window.__sbTest=(s,b)=>{ const t=testOf(s,b); return t&&t===TRT.run&&s.trend.on&&s.trend.rr===3?TRT.both:t; };
+/* load: fetch the signals when they are not here yet; undefined while they load, 'patronos:pack' when they are in */
+window.__sbTest=(s,b,load)=>{ const t=testOf(s,b,load); if(load){ const p=PACK[SB.normSpec(s).brk.look]; return t||(p==='wait'||p&&p.x==='wait'?undefined:null); } return t&&t===TRT.run&&s.trend.on&&s.trend.rr===3?TRT.both:t; };
 const r50=v=>Math.round(v/50)*50, dUsd=v=>(v<0?'−$':'+$')+Math.abs(r50(v)).toLocaleString('en-US'), dPct=v=>(v<0?'−':'+')+Math.abs(Math.round(v/50))+'%', tCls=v=>v<0?'dn':'up';
 const goneT=()=>T('saldo $5,000 habis','the $5,000 balance was used up'), resT=t=>t.bust?`<b class="dn">${goneT()}</b>`:`<b class="${tCls(t.usd)}">${dUsd(t.usd)} (${dPct(t.usd)})</b>`;
 const riskyT=t=>t.yearBust?T(`Dari 36 percobaan setahun, ${t.yearBust} kali 90% saldo hilang.`,`Of 36 one-year tries, ${t.yearBust} lost 90% of the balance.`):'';
@@ -228,6 +230,7 @@ function toPick(){ d.close(); const v=q('.ltseg [data-v="pro"]'); if(document.bo
 /* The saved strategy has a setting this page does not know: the page is older than the bot, and saving would drop that setting. */
 const unknown=o=>{ const n=SB.normSpec(o), obj=v=>v&&typeof v==='object'&&!Array.isArray(v); return Object.keys(o).some(k=>!(k in n)||(obj(o[k])&&obj(n[k])&&Object.keys(o[k]).some(x=>!(x in n[k])))); };
 
+window.__sbUnknown=unknown;
 /* a test on screen no longer belongs to changed settings */
 function stale(){ if(!LAST) return; LAST=null; const x=q('#sbRes'); if(x) x.innerHTML=`<p class="cap">${T('Pengaturan berubah. Uji lagi untuk melihat hasilnya.','The settings changed. Test again to see the result.')}</p>`; }
 function wire(){ const v0=id=>(q('#'+id)||{}).value;
@@ -314,7 +317,7 @@ function tgWire(){ const go=q('#sbTgGo'), chk=q('#sbTgChk');
    and "take half" belong to the bot inside the app, which Autopilot in the top bar still switches. */
 let pick={busy:'',msg:'',bad:false}; const pickOf=b=>b&&b.strategy&&!SB.normSpec(b.strategy).trial.on?SB.presetOf(b.strategy):null;
 function pickPaint(){ const x=q('[data-botpick]'); if(!x) return; const A=ACX(), b=A.user&&A.bot, on=pickOf(b), w=nyLocal(570)+'–'+nyLocal(690);
-  x.closest('section').classList.toggle('sb-srv',!!b); x.hidden=!b; if(!b) return;
+  x.closest('section').classList.toggle('sb-srv',!!b); x.hidden=!b||SB.normSpec(b.strategy||{}).entry.type==='breakout30'; if(x.hidden) return; // the breakout and the trial have their own two cards (trial.js)
   const card=(id,name,when,trades,pct)=>{ const me=on===id; return `<button type="button" data-bot="${id}" aria-pressed="${me}" ${pick.busy?'disabled':''}><span class="bp-h"><b>${name}</b><i>${pick.busy===id?T('Menyimpan…','Saving…'):me?(b.enabled?T('Dipakai','In use'):T('Dipilih','Chosen')):T('Pilih','Choose')}</i></span><span>${when}</span><span>${trades}</span><span>${T(`Rugi di stop maksimal ${pct}% saldo per trade`,`Loses at most ${pct}% of the balance at the stop`)}</span></button>`; };
   const h=`<div class="bp-g">${card('ny',T('Bot 1 · Pembukaan New York','Bot 1 · New York open'),T(`Senin sampai Jumat, ${w} waktu kamu`,`Monday to Friday, ${w} your time`),T('Sekitar 4 trade per minggu','About 4 trades a week'),SB.PRESETS.ny.maxPct)}${card('any',T('Bot 2 · 24 jam','Bot 2 · 24 hours'),T('Setiap hari, kapan saja','Every day, at any hour'),T('Sekitar 9 trade per minggu','About 9 trades a week'),SB.PRESETS.any.maxPct)}</div>
     <button type="button" class="chip-s bp-own" data-sbopen>${T('Atur strategi sendiri','Set your own strategy')}</button>

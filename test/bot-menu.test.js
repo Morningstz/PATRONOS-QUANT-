@@ -1,0 +1,31 @@
+'use strict';
+// Bot settings (builder/bot-menu.js): each control changes only its own setting, and everything the menu does not show keeps its saved value.
+const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
+const src = fs.readFileSync(path.join(__dirname, '../builder/bot-menu.js'), 'utf8');
+const load = async () => { const SB = await import('../bot/spec.mjs'), i = src.indexOf('/* London open'), j = src.indexOf('const same=', i), k = src.indexOf('const EXTRA='), m = src.indexOf('const extras=', k);
+  return { SB, ...new Function('SB', 'T', src.slice(i, j) + src.slice(k, m) + '\nreturn { apply, hourOf, PUT };')(SB, (id, en) => en) }; };
+const saved = SB => ({ b: { margin_usd: 200, leverage: 125 }, s: SB.normSpec({ entry: { type: 'breakout30' }, name: 'Patronos Breakout', hours: 'sessions', sessions: ['london', 'newyork'], custom: { on: true, from: 660, to: 870 }, days: 'week', spot: false, fut: { margin: 'CROSSED' },
+  size: { cap: 200 }, trend: { on: true }, trial: { on: true, usd: 100, margin: 200, lev: 100, rr: 4 }, limits: { losses: 20, trades: 50, dayLossR: 50, beFree: true, maxOpen: 4, dayPct: 10, weekPct: 0 } }) });
+const paths = (a, b, p = '') => [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap(k => a[k] && typeof a[k] === 'object' && b[k] && !Array.isArray(a[k]) ? paths(a[k], b[k], p + k + '.') : JSON.stringify(a[k]) === JSON.stringify(b[k]) ? [] : [p + k]);
+
+test('each control changes only its own setting', async () => {
+  const { SB, apply } = await load(), c = saved(SB), was = apply(c, {}), ch = e => paths(was, apply(c, e)).sort();
+  assert.deepEqual(was, { s: c.s, b: c.b });
+  for (const [e, want] of [[{ loss: 100 }, ['s.size.cap']], [{ margin: 100 }, ['b.margin_usd']], [{ lev: 50 }, ['b.leverage']], [{ rr: 3 }, ['s.brk.rr']], [{ open: 2 }, ['s.limits.maxOpen']], [{ losses: 3 }, ['s.limits.losses']], [{ trend: '0' }, ['s.trend.on']],
+    [{ hours: 'any' }, ['s.days', 's.hours']], [{ hours: 'ny' }, ['s.hours']], [{ hours: 'ln' }, []], [{ tsize: '100x125' }, ['s.trial.lev', 's.trial.margin']], [{ trr: '3' }, ['s.trial.rr']], [{ tloss: '5' }, ['s.trial.losses']], [{ day: 5 }, ['s.limits.dayPct']], [{ week: 20 }, ['s.limits.weekPct']], [{ use: 'main' }, ['s.trial.on']]])
+    assert.deepEqual(ch(e), want, JSON.stringify(e));
+});
+test('the hours that are saved show as one of the choices', async () => {
+  const { SB, apply, hourOf } = await load(), c = saved(SB); assert.equal(hourOf(c.s), 'ln');
+  for (const h of ['any', 'ny', 'ln']) assert.equal(hourOf(apply(c, { hours: h }).s), h);
+  assert.equal(hourOf(SB.normSpec({ ...c.s, custom: { on: false } })), 'own');
+});
+test('a strategy hidden from the menu can be switched off while it is on', async () => {
+  const { SB, apply } = await load(), c = saved(SB); c.s = SB.normSpec({ ...c.s, gold: { ...c.s.gold, on: true } });
+  assert.deepEqual(paths(apply(c, {}), apply(c, { x_gold: '0' })), ['s.gold.on']);
+});
+test("the trial's own number of losses a day: 3 when nothing is saved, and the bot follows it", async () => {
+  const { SB } = await load(); assert.equal(SB.normSpec({ entry: { type: 'breakout30' }, trial: { on: true } }).trial.losses, 3);
+  assert.equal(SB.trialRule({ usd: 100, margin: 200, lev: 100 }).losses, 3); assert.equal(SB.trialRule({ usd: 100, margin: 200, lev: 100, losses: 5 }).losses, 5);
+  for (const [v, w] of [[0, 1], [99, 10], ['x', 3]]) assert.equal(SB.normSpec({ entry: { type: 'breakout30' }, trial: { losses: v } }).trial.losses, w);
+});

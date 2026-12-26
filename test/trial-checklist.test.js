@@ -7,7 +7,7 @@ const path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '../onboard/server-bot.js'), 'utf8');
 const i = src.indexOf('const PT={at:0'), j = src.indexOf('window.__srvCheck=sym=>', i);
 assert.ok(i > 0 && j > i);
-async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, side: -1 }, held = [], on = true, sym = 'ETH', today = 0, loaded = true } = {}) {
+async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, side: -1 }, held = [], on = true, sym = 'ETH', today = 0, loaded = true, losses = 3 } = {}) {
   const { TRIAL } = await import('../bot/spec.mjs');
   const { nyDay } = await import('../bot/engine.mjs');
   const rows = Object.entries(states).map(([s, state]) => ({ symbol: s + ':PT', state }));
@@ -15,7 +15,7 @@ async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, side: -
   const A = { sb: { from: () => q }, user: { id: 'u' }, trades };
   const window = { __trialRead: () => read, __trialPlan: () => 'plan', __demoOpen: () => held, __demoNav: () => ({ wallet: 5000 + today, pnl: { today } }), __obAcct: { trades: async () => {} } };
   const f = new Function('window', 'document', 'acc', 'SB', 'T', 'pfmt', 'nyDay', 'sends', 'size', src.slice(i, j) + '\nreturn trialCheck;')(window, { hidden: false }, () => A, { TRIAL }, (id, en) => en, String, nyDay, () => 'Demo', () => '$100');
-  const B = { on, bx: true, trial: true, limits: { dayPct: 5 } }; f(B, sym); await new Promise(r => setTimeout(r, 5));
+  const B = { on, bx: true, trial: true, limits: { dayPct: 5 }, s: { trial: { losses } } }; f(B, sym); await new Promise(r => setTimeout(r, 5));
   const c = f(B, sym); return { ...c, all: c.rows.every(r => r[0] === true), ok: c.rows.map(r => r[0]) };
 }
 const idle = { BTC: { pos: null, order: null }, ETH: { pos: null, order: null } };
@@ -40,6 +40,8 @@ test('each limit of the bot shows as not met', async () => {
   const limit = async o => (await check(o)).ok[4];
   assert.equal(await limit({ states: { ...idle, BTC: { pos }, SOL: { pos } } }), false);
   assert.equal(await limit({ states: idle, trades: [stop, stop, stop] }), false);
+  assert.equal(await limit({ states: idle, trades: [stop, stop, stop], losses: 5 }), true);
+  assert.equal(await limit({ states: idle, trades: [stop], losses: 1 }), false);
   assert.equal(await limit({ states: idle, trades: Array(10).fill({ ...stop, r: 0 }) }), false);
   assert.equal(await limit({ states: idle, today: -260 }), false);
   assert.equal(await limit({ states: idle, trades: [stop, stop], today: -200 }), true);

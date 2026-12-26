@@ -53,7 +53,7 @@ export const DEFAULT_SPEC = {
   gold: { on: false, marginUsd: 100, lev: 20, mode: 'swing' }, // XAUUSDT futures next to the coins, with its own strategy (bot/gold.mjs) and size
   px: { on: false, pct: 0.5, usd: 0 },               // the Patronos Day Trade at the New York open next to the 30m breakout (pxSpec below), futures only; loses pct % of the balance, or usd dollars, at the stop
   trend: { on: false, rr: 3 },                       // the slow 4h trend on its own coins next to the 30m breakout (TREND below), futures only, same size setting; rr = target in times the stop, 3 or 4
-  trial: { on: false, usd: 100, margin: 200, lev: 100, rr: 4 }, // Patronos Day Trade Trial in place of the main strategy (TRIAL below, bot/trial.mjs), futures only; margin x lev = the position, usd = the most a trade may lose, fees included (trialRisk); rr = target in times the stop, 3 or 4
+  trial: { on: false, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3 }, // Patronos Day Trade Trial in place of the main strategy (TRIAL below, bot/trial.mjs), futures only; margin x lev = the position, usd = the most a trade may lose, fees included (trialRisk); rr = target in times the stop, 3 or 4; losses = stop losses in a New York day before it stops, TRIAL.trades = no limit of its own
   goal: { on: false, usd: 500, floor: 50, start: 0 }, // one try to double usd dollars within 30 days (goalState below), next to the main strategy; stops for good at +100%, at floor % of the money, or after 30 days. Binance Demo only
 };
 const num = (v, d, lo, hi) => { v = +v; if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
@@ -91,7 +91,7 @@ export function normSpec(s) {
     limits: { losses: Math.round(num(l.losses, 2, 1, 20)), trades: Math.round(num(l.trades, 3, 1, 50)), dayLossR: num(l.dayLossR, 3, 0.5, 50), beFree: bool(l.beFree, false), maxOpen: Math.round(num(l.maxOpen, 4, 1, 4)), dayPct: free ? num(l.dayPct, 3, 0, 90) : 3, weekPct: free ? num(l.weekPct, 6, 0, 90) : 6 },
     px: { on: free && bool((s.px || {}).on, false), pct: num((s.px || {}).pct, D.px.pct, 0.1, 5), usd: +((s.px || {}).usd) > 0 ? num(s.px.usd, 0, 10, 2000) : 0 },
     trend: { on: free && bool((s.trend || {}).on, false), rr: pick(s.trend, 'rr', [3, 4]) },
-    trial: { on: free && bool((s.trial || {}).on, false), usd: +((s.trial || {}).usd) > 0 ? Math.round(num(s.trial.usd, 0, 5, 500)) : D.trial.usd, margin: Math.round(num((s.trial || {}).margin, D.trial.margin, 5, 1000)), lev: Math.round(num((s.trial || {}).lev, D.trial.lev, 1, 125)), rr: pick(s.trial, 'rr', [4, 3]) },
+    trial: { on: free && bool((s.trial || {}).on, false), usd: +((s.trial || {}).usd) > 0 ? Math.round(num(s.trial.usd, 0, 5, 500)) : D.trial.usd, margin: Math.round(num((s.trial || {}).margin, D.trial.margin, 5, 1000)), lev: Math.round(num((s.trial || {}).lev, D.trial.lev, 1, 125)), rr: pick(s.trial, 'rr', [4, 3]), losses: Math.round(num((s.trial || {}).losses, D.trial.losses, 1, 10)) },
     goal: { on: free && bool((s.goal || {}).on, false), usd: Math.round(num((s.goal || {}).usd, D.goal.usd, 50, 2000)), floor: [50, 0, 30, 70].includes((s.goal || {}).floor) ? s.goal.floor : 50, start: Math.round(num((s.goal || {}).start, 0, 0, 1e13)) },
     gold: { on: bool((s.gold || {}).on, false), marginUsd: num((s.gold || {}).marginUsd, D.gold.marginUsd, 5, 100000), lev: Math.round(num((s.gold || {}).lev, D.gold.lev, 1, 125)), mode: (s.gold || {}).mode === 'daily' ? 'daily' : 'swing' },
   };
@@ -130,8 +130,8 @@ export const TRIAL = { suffix: ':PT', tag: ' \u00b7 Day Trade Trial', name: 'Pat
   dir: 'none', minStop: 0.004, exit: 'fixed', be: false, sizes: [{ margin: 200, lev: 100 }, { margin: 100, lev: 125 }], wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
 /* Dollars lost at the stop before fees: a position of margin x lev, made smaller when the stop and the fees together would cost more than usd. */
 export const trialRisk = (t, entry, sl) => { const d = Math.abs(entry - sl) / entry; return d > 0 ? +(d * Math.min(t.margin * t.lev, t.usd / (d + TRIAL.fee))).toFixed(4) : 0; };
-/* The trial's rule with the smallest stop that fits the size, never closer than 0.25%. */
-export const trialRule = t => ({ ...TRIAL, minStop: +Math.max(0.0025, t.usd / (t.margin * t.lev) - TRIAL.fee).toFixed(5) });
+/* The trial's rule with the user's own number of stop losses a day, and the smallest stop that fits the size, never closer than 0.25%. */
+export const trialRule = t => ({ ...TRIAL, losses: t.losses || TRIAL.losses, minStop: +Math.max(0.0025, t.usd / (t.margin * t.lev) - TRIAL.fee).toFixed(5) });
 /* The one-month try at +100% (strategy.goal): Bot 1's rule with one position at a time, its own money and its own record. Each trade risks what one win
    at 4 times the stop still needs, at most a third of the money (a quarter for the first trade), and never past the floor. State is saved as "<coin>:GO".
    About half of the tries doubled without a floor, a third with a floor at 50% (research/month-attempt.mjs and month-beside-results.md). */
