@@ -36,3 +36,10 @@ test('syncFlat: a trade that never reached Binance, or no trade, is left alone',
   assert.equal(reached({ fut: 'unreachable: timeout' }), true);
   assert.equal(reached({ fut: 'refused: x', spot: '' }), false); assert.equal(reached({ fut: 'dry run' }), false);
 });
+test('liveOn: Binance\'s own entry and price, flat, or unknown', async () => {
+  const { liveOn } = await import('../bot/sync.mjs'), p = { symbol: 'BTCUSDT', amt: 0.4, entry: 49288.7, pnl: -15.8 };
+  const l = liveOn('BTCUSDT', chk([p]), 1); assert.equal(l.entry, 49288.7); assert.ok(Math.abs(l.px - 49249.2) < 1e-6);
+  assert.ok(liveOn('BTCUSDT', chk([{ ...p, amt: -0.4 }]), -1).px > 49288.7); // a losing short: the price is above the entry
+  assert.deepEqual(liveOn('BTCUSDT', chk(), 1), { flat: true }); assert.deepEqual(liveOn('BTCUSDT', chk([{ ...p, amt: -1 }]), 1), { flat: true });
+  for (const c of [null, chk([], { dryRun: true }), chk([], { settings: {} }), chk([{ ...p, pnl: undefined }])]) assert.equal(liveOn('BTCUSDT', c, 1), null);
+});

@@ -14,6 +14,7 @@
 //   agree, the break has to be strong, and only the strongest of the coins is bought and the weakest sold (trialBest). Entry just before the middle of the gap,
 //   stop a few candles wider. Half closes at rr times the stop, the rest at the next 15 minute level behind it, and the stop goes to the entry price once a
 //   1 minute candle closes beyond the move.
+//   Since Dec 27 2026 (12:48 WIB, the owner) the stop goes to the entry only while the trade really is in profit on Binance: ctx.live, see stepTrial.
 // Where the rules come from, and what they earned on old data: research/trial-results.md. Pure: candles + state in, new state + closed trades + events out.
 import { isPiv, htfContext, nyDay, MODES, pxStrategy } from './engine.mjs';
 import { TRIAL } from './spec.mjs';
@@ -67,7 +68,10 @@ const rsis = new WeakMap(); // RSI(14) per closed 15 minute candle
 function rsi(h, i) { let a = rsis.get(h); if (!a) { a = []; let u = 0, w = 0; for (let k = 1; k < h.length; k++) { const x = h[k].c - h[k - 1].c, n = Math.min(k, 14); u += (Math.max(x, 0) - u) / n; w += (Math.max(-x, 0) - w) / n; a[k] = u + w ? 100 * u / (u + w) : 50; } rsis.set(h, a); } return a[i]; }
 
 /* m1: closed 1 minute candles; tf: closed candles {m15, h1, h4, d1}; st: saved state or null;
-   ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sym, rr?, now?, best?(time) for G.full}. Events as in spec.mjs stepBreakout. */
+   ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sym, rr?, now?, best?(time) for G.full, live?}. Events as in spec.mjs stepBreakout. */
+/* live: the open position on Binance (liveOn in bot/sync.mjs), left out for a paper trade. Binance Demo can be 0.1% away from the candles read here, so with it the
+   stop goes to Binance's own entry price plus fees, and only while the price there is already past that. pos.exBe = Binance accepted that stop: from then on
+   Binance closes the trade there, and a candle that touches the entry here closes nothing while the position is still open. */
 export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
   const closed = [], events = [], note = text => ({ st, closed, events: [{ k: 'note', text }] });
   if (!m1 || m1.length <= G.warm || !tf.m15 || tf.m15.length < 40) return note('not enough candles');
@@ -77,9 +81,9 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
   for (let e = G.warm; e < m1.length; e++) {
     const c = m1[e]; if (c.t <= lastT) continue; lastT = c.t; const now = c.t + 6e4;
     if (pos) {
-      const d = pos.dir; let px = null, why = pos.be ? 'Break-even' : 'Stop loss'; const hit = p => (d > 0 ? c.h >= p : c.l <= p);
-      if ((c.o - pos.sl) * d <= 0) px = c.o;
-      else if (d > 0 ? c.l <= pos.sl : c.h >= pos.sl) px = pos.sl;
+      const d = pos.dir; let px = null, why = pos.be ? 'Break-even' : 'Stop loss'; const hit = p => (d > 0 ? c.h >= p : c.l <= p), L = ctx.live, real = L?.entry ? L.entry * (1 + d * G.fee) : null, wait = L !== undefined && pos.be && pos.exBe && !L?.flat;
+      if (!wait && (c.o - pos.sl) * d <= 0) px = c.o;
+      else if (!wait && (d > 0 ? c.l <= pos.sl : c.h >= pos.sl)) px = pos.sl;
       else {
         const run = G.exit === 'run';
         if (run && G.lock && !pos.run) { if ((c.c - pos.tp) * d > 0) { pos.run = pos.be = true; pos.sl = pos.tp; } }
@@ -88,9 +92,9 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
           if (G.trail === 'gap') { const p = m1[e - 1], q = m1[e - 2]; if (d > 0 ? c.l > q.h && p.l > pos.sl : c.h < q.l && p.h < pos.sl) pos.sl = d > 0 ? p.l : p.h; }
           else if (now % M15 === 0) { const i = closedAt(tf.m15, M15, now), x = rsi(tf.m15, i); if (d > 0 ? x >= 70 : x <= 30) { px = c.c; why = 'Trail'; } }
         }
-        if (pos.tp2 && !pos.took && hit(pos.tp)) { pos.took = { pct: 50, at: +(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(4) }; pos.be = true; if ((pos.entry - pos.sl) * d > 0) pos.sl = pos.entry; ev('partial', c, { dir: d, px: pos.tp, pct: 50, at: +pos.took.at.toFixed(1), sl: pos.sl, run: true }); }
+        if (pos.tp2 && !pos.took && hit(pos.tp)) { pos.took = { pct: 50, at: +(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(4) }; pos.be = true; if ((pos.entry - pos.sl) * d > 0) pos.sl = pos.entry; ev('partial', c, { dir: d, px: pos.tp, pct: 50, at: +pos.took.at.toFixed(1), sl: real ?? pos.sl, run: true }); }
         const last = pos.tp2 || pos.tp; if (!run && (!pos.tp2 || pos.took) && hit(last)) { px = last; why = `Take profit ${+(Math.abs(last - pos.entry) / pos.R).toFixed(1)}R`; }
-        else if (G.be !== false && !pos.be && (c.c - pos.leg) * d > 0) { const be = pos.entry * (1 + d * G.fee); if ((c.c - be) * d > 0) { pos.be = true; pos.sl = be; ev('stop', c, { dir: d, sl: be, why: 'break-even' }); } }
+        else if (G.be !== false && !pos.be && (c.c - pos.leg) * d > 0 && (L === undefined || real && e === m1.length - 1 && (L.px - real) * d > 0)) { const be = pos.entry * (1 + d * G.fee); if ((c.c - be) * d > 0) { pos.be = true; pos.sl = be; ev('stop', c, { dir: d, sl: real ?? be, why: 'break-even' }); } }
       }
       if (px != null) {
         const p = pos.took ? 0.5 : 0, R = +((p * (pos.took ? pos.took.at * pos.R : 0) + (1 - p) * (px - pos.entry) * d - G.fee * pos.entry) / pos.R).toFixed(4) + 0, pnl = +(R * pos.riskUsd).toFixed(2);

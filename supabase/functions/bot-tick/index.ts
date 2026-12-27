@@ -19,7 +19,7 @@ import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, exactRisk
 import { stepTrial, trialBest } from './trial.mjs';
 import { stepGold, goldRule, GOLD } from './gold.mjs';
 import { sendPush, pushText } from './push.mjs';
-import { reached, flatOn, syncFlat } from './sync.mjs';
+import { reached, flatOn, syncFlat, liveOn, beResult } from './sync.mjs';
 
 const BINANCE = 'https://data-api.binance.vision/api/v3/klines';
 async function klines(sym: string, interval: string, limit: number) {
@@ -171,6 +171,7 @@ Deno.serve(async (req) => {
         const go = isGoal ? goNow() : null, tf = isPt2 ? { m15: h, h1: candles[`${s}|1h`], h4: candles[`${s}|4h`], d1: candles[`${s}|1d`] } : null;
         if (tf && ![tf.h1, tf.h4, tf.d1].every(Array.isArray)) { notes.push(`${key}: no higher charts`); continue; }
         const ctx = go ? { riskUsd: 0, marginUsd: 0, lev, riskOf: (e: number, sl: number) => goalRisk(spec!.goal, go.left, e, sl), tradesToday: [], canOpen: spec!.goal.on && spec!.goal.start > 0 && !go.done, slotFree: free, sym: s } : isPt2 ? { riskUsd: 0, riskOf: (e: number, sl: number) => trialRisk(spec!.trial, e, sl), rr: spec!.trial.rr, best, tradesToday: historyPt, canOpen: spec!.trial.on, slotFree: free, sym: s } : isPx ? { riskUsd: pxRisk, marginUsd: 0, lev, maxRiskUsd: pxRisk, tradesToday: historyPx, canOpen: equity > 0 && spec!.px.on && !solo, slotFree: free, sym: s } : { riskUsd, marginUsd: isGold ? spec!.gold.marginUsd : Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * (isGold || !spec ? 2 : spec.size.maxPct) / 100, tradesToday: isTr ? [] : history, canOpen: equity > 0 && (isGold || !solo) && (!isTr || spec!.trend.on), slotFree: free, sym: s };
+        if (isPt2 && toEx && prev?.pos && !prev.pos.noEx) (ctx as any).live = liveOn(`${s}USDT`, await openOnBinance(db, cfg.user_id), prev.pos.dir); // the stop only goes to the entry while the trade is in profit there
         let closed: any[], st: any, evs: any[] = [], text: string[] = [];
         if (isGold) {
           const r = stepGold(cs, h, prev, { ...ctx, now: Date.now() }, goldRule(spec!.gold.mode)); st = r.st; closed = r.closed; evs = r.events;
@@ -201,7 +202,7 @@ Deno.serve(async (req) => {
         }
         // only events from the last 15 minutes go out (a long gap would otherwise replay old ones)
         // ghost: the trade never reached Binance, so its later steps must not touch what is open there (the other strategy's, or the user's own)
-        let sent = false, ghost = prev?.pos?.noEx === true;
+        let sent = false, stopOk = false, ghost = prev?.pos?.noEx === true;
         for (const e of evs) {
           if (!(e.t > Date.now() - 15 * 6e4)) { if (e.k === 'fill') ghost = true; continue; }
           await telegram(cfg.telegram_chat, eventText(e, isGold ? goldRule(spec!.gold.mode) : isPt2 ? TRIAL : own, mode));
@@ -210,11 +211,12 @@ Deno.serve(async (req) => {
           if (b) { // longs also go to spot (buy only); the two orders do not wait for each other
             const { marginUsd, leverage: _l, marginType: _m, ...sp } = b as any; if (marginUsd) sp.sizeUsd = +Math.min(marginUsd * lev, spec?.spotUsd ?? 500).toFixed(2);
             [ex.fut, ex.spot] = await Promise.all([toBinance(db, cfg.user_id, b), toSpot && !isGold && !side && e.dir > 0 ? toBinance(db, cfg.user_id, { ...sp, market: 'spot', id: b.id + '-spot' }) : '']);
-            if (e.k === 'fill') { sent = reached(ex); ghost = !sent; }
+            if (e.k === 'fill') { sent = reached(ex); ghost = !sent; } else if (b.action === 'move_stop') stopOk = ex.fut === 'sent';
             text.push(`Binance ${b.action}: ${ex.fut}${ex.spot ? ' · spot: ' + ex.spot : ''}`);
           }
           await phones(db, cfg.user_id, e, ex);
         }
+        if (isPt2 && toEx && !ghost) { const r = beResult(st, evs, stopOk); if (r !== st) { st = r; await db.from('bot_state').update({ state: st }).eq('user_id', cfg.user_id).eq('symbol', key); } }
         if (isGoal && toEx && st?.pos && evs.some((e: any) => e.k === 'fill') && !sent) { // refused by Binance: the try only counts trades that were really placed
           st = { ...st, pos: null }; await db.from('bot_state').update({ state: st }).eq('user_id', cfg.user_id).eq('symbol', key);
         } else if (st?.pos && evs.some((e: any) => e.k === 'fill') && !sent) { // never reached Binance: paper only, so there is nothing to compare

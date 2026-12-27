@@ -68,3 +68,23 @@ test('trial: next to the main strategy neither stands down, but one coin still h
   assert.equal(trialSolo(s(false)), true); assert.equal(trialSolo(s(true)), false); assert.equal(trialSolo(normSpec({ entry: { type: 'breakout30' } })), false);
   assert.equal(slotFree(s(true), c, { 'BTC:PT': p }, 'BTC', true), false); assert.equal(slotFree(s(true), c, { BTC: p }, 'BTC:PT', true), false); assert.equal(slotFree(s(true), c, { BTC: p }, 'ETH:PT', true), true); assert.equal(slotFree(s(true), c, { 'BTC:PT': p }, 'ETH', true), true);
 });
+
+test('trial: the stop goes to the entry only while the trade is in profit on Binance, and Binance closes it there', async () => {
+  const [{ stepTrial }, { trialRule }] = await load(), { beResult } = await import('../bot/sync.mjs'), G = trialRule({ usd: 100, margin: 200, lev: 100 }), n = M1.length;
+  // the real trade of Dec 27 2026: bought at 49,247.33 on the candles, at 49,288.7 on Binance Demo
+  const pos = { dir: 1, entry: 49247.33, sl: 49053.2, sl0: 49053.2, R: 194.13, tp: 50023.7, tp2: 50400, leg: 49300, openT: 1, riskUsd: 80 }, bar = (k, o, h, l, c) => ({ t: M1[n - 1].t + k * 6e4, o, h, l, c, v: 1 });
+  const up = bar(1, 49266, 49306.46, 49266, 49306.45), down = bar(2, 49306, 49306, 49240, 49277), st = (p = pos) => ({ engine: 'trial', tf: '1m', lastT: M1[n - 1].t, order: null, pos: { ...p }, used: [] });
+  const step = (cs, s, live) => stepTrial([...M1.slice(-400), ...cs], F, s, { riskUsd: 80, sym: 'BTC', ...(live === undefined ? {} : { live }) }, G);
+  for (const live of [{ entry: 49288.7, px: 49249.11 }, { entry: 49288.7, px: 49320 }, null, { flat: true }]) { const r = step([up], st(), live); assert.ok(!r.events.some(e => e.k === 'stop')); assert.equal(r.st.pos.sl, 49053.2); }
+  const won = step([up], st(), { entry: 49288.7, px: 49350 }), ev = won.events.find(e => e.k === 'stop'); assert.ok(Math.abs(ev.sl - 49288.7 * 1.001) < 1e-6); assert.ok(ev.sl < 49350);
+  // refused: the old stop counts again, and the next candle does not close the trade
+  const undone = beResult(won.st, won.events, false); assert.equal(undone.pos.be, false); assert.equal(undone.pos.sl, 49053.2); assert.equal(step([up, down], undone, { entry: 49288.7, px: 49260 }).closed.length, 0);
+  // accepted: an open position is left to the stop on Binance; once it is flat the trade is booked
+  const set = beResult(won.st, won.events, true); assert.equal(set.pos.exBe, true);
+  for (const live of [{ entry: 49288.7, px: 49345 }, null]) assert.equal(step([up, down], set, live).closed.length, 0);
+  assert.equal(step([up, down], set, { flat: true }).closed[0].why, 'Break-even');
+  // several candles at once: only the newest one may move the stop, and the first stop still works
+  assert.ok(!step([up, down], st(), { entry: 49288.7, px: 49350 }).events.some(e => e.k === 'stop'));
+  assert.equal(step([bar(1, 49200, 49200, 49000, 49010)], st(), { entry: 49288.7, px: 49050 }).closed[0].why, 'Stop loss');
+  assert.ok(step([up], st()).events.some(e => e.k === 'stop')); // paper only: as before
+});
