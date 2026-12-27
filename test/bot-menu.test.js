@@ -11,7 +11,7 @@ const paths = (a, b, p = '') => [...new Set([...Object.keys(a), ...Object.keys(b
 test('each control changes only its own setting', async () => {
   const { SB, apply } = await load(), c = saved(SB), was = apply(c, {}), ch = e => paths(was, apply(c, e)).sort();
   assert.deepEqual(was, { s: c.s, b: c.b });
-  for (const [e, want] of [[{ loss: 100 }, ['s.size.cap']], [{ margin: 100 }, ['b.margin_usd']], [{ lev: 50 }, ['b.leverage']], [{ rr: 3 }, ['s.brk.rr']], [{ open: 2 }, ['s.limits.maxOpen']], [{ losses: 3 }, ['s.limits.losses']], [{ trend: '0' }, ['s.trend.on']],
+  for (const [e, want] of [[{ loss: 100 }, ['s.size.cap']], [{ margin: 100 }, ['b.margin_usd']], [{ lev: 50 }, ['b.leverage']], [{ rr: 3 }, ['s.brk.rr']], [{ open: 2 }, ['s.limits.maxOpen']], [{ losses: 3 }, ['s.limits.losses']], [{ x_trend: '0' }, ['s.trend.on']],
     [{ hours: 'any' }, ['s.days', 's.hours']], [{ hours: 'ny' }, ['s.hours']], [{ hours: 'ln' }, []], [{ tsize: '100x125' }, ['s.trial.lev', 's.trial.margin']], [{ trr: '3' }, ['s.trial.rr']], [{ tloss: '5' }, ['s.trial.losses']], [{ topen: '4' }, ['s.trial.maxOpen']], [{ day: 5 }, ['s.limits.dayPct']], [{ week: 20 }, ['s.limits.weekPct']], [{ use: 'main' }, ['s.trial.on']], [{ use: 'both' }, ['s.trial.beside', 's.trial.since']], [{ use: 'trial' }, []]])
     assert.deepEqual(ch(e), want, JSON.stringify(e));
 });
