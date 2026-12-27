@@ -74,7 +74,7 @@ body.lite .ltbar{background:linear-gradient(color-mix(in srgb,var(--paper) 96%,t
 .ltsub,.ltgrid3 p{font-size:13px}.ltgrid3 b{font-size:15px}
 .ltbtns button{min-height:48px;font-size:15px}
 /* the tab bar is a glass tube, the amber runs to where you press */
-body.lite .lttabs{left:50%;right:auto;width:min(420px,calc(100vw - 28px));transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:5px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in srgb,var(--panel) 97%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 14px 34px -10px rgb(0 0 0/.55)}
+body.lite .lttabs{left:50%;right:auto;width:min(420px,calc(100vw - 28px));transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:5px;border:1px solid var(--rule);border-radius:999px;background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 14px 34px -10px rgb(0 0 0/.55)}
 .lttabs button{position:relative;z-index:1;max-width:none;min-height:54px;padding:7px 0;gap:2px;justify-content:center;border-radius:999px;font-size:12.5px;transition:color .3s}
 .lttabs button[aria-current=page]{color:var(--on-accent)}
 .cn-blob{position:absolute;z-index:0;left:5px;top:5px;bottom:5px;width:calc((100% - 10px)/4);transform:translateX(calc(var(--t,0)*100%));transition:transform .55s var(--out);pointer-events:none}
@@ -95,9 +95,16 @@ body.lite main.desk.ltenter>[data-lt]{animation:cnIn .55s var(--out) both}
   #ltHome>#ltBrief{grid-row:span 3}#ltHome>.ltsec:last-child{grid-column:1/-1}
 }
 
+@media (max-width:959px){
+  /* the picture runs from edge to edge, so an unfolded phone shows no box around it */
+  body.lite{overflow-x:clip}
+  .lthero{margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50% + 8px);border-radius:0}
+}
+@media (min-width:620px) and (max-width:959px){.lthero,.lthero:has(#ltSplit:not([hidden])){min-height:min(88svh,820px)}.lth-nav{font-size:clamp(96px,15vw,132px)}}
+
 /* ---------- Pro ---------- */
 .cnpro{display:none}
-body:not(.lite) .cnpro{grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;border-radius:16px;min-height:200px;display:flex;flex-direction:column;justify-content:center;padding:22px 34px;cursor:pointer}
+body:not(.lite) .cnpro{grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;border-radius:16px;min-height:300px;display:flex;flex-direction:column;justify-content:center;padding:22px 34px;cursor:pointer}
 .cnpro::after{content:"";position:absolute;inset:0 38% 0 0;z-index:-1;background:linear-gradient(90deg,#050907D0,transparent);pointer-events:none}
 .cnpro p{margin:0}.cnpro .k{font-size:14px;color:var(--muted)}
 .cnpro .n{font:400 clamp(64px,7.4vw,112px)/.95 var(--serif);letter-spacing:-.045em;color:#F4F3EA;margin-top:2px}
@@ -114,7 +121,7 @@ body:not(.lite) .cnpro{grid-column:1/-1;position:relative;isolation:isolate;over
 body:not(.lite) .hstats .hstat:nth-child(-n+2){display:none}
 @media (max-width:1179px){.pl .pljump button{border-radius:999px;min-height:40px}}
 @media (max-width:700px){
-  body:not(.lite) .cnpro{min-height:248px;padding:18px 18px 20px;justify-content:flex-end}.cnpro::after{inset:40% 0 0;background:linear-gradient(transparent,#050907D9 70%)}
+  body:not(.lite) .cnpro{min-height:330px;padding:18px 18px 20px;justify-content:flex-end}.cnpro::after{inset:40% 0 0;background:linear-gradient(transparent,#050907D9 70%)}
   .cnpro .n{font-size:clamp(58px,17.5vw,84px)}
   /* one calm row of buttons to swipe instead of four rows */
   .pl .top-in{display:grid;grid-template-columns:minmax(0,1fr)}.pl .top .tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:2px 12px}.pl .top .tools::-webkit-scrollbar{display:none}.pl .top .tools>*{flex:none}
@@ -129,8 +136,9 @@ html.cn-swap::view-transition-new(root){animation:cnSweep .75s cubic-bezier(.6,0
 
 /* no WebGL: the same scene, painted */
 .cn-flat .cn-orb{display:none}
-.cn-flat .lthero,.cn-flat .cnpro,.cn-flat .cn-stage{background:radial-gradient(circle 150px at 50% 32%,transparent 96%,#5FD79A66 97%,#5FD79A66 99%,transparent),radial-gradient(circle 108px at 50% 32%,#7A3A08 0,#D98718 97%,transparent),#050907}
-.cn-flat .cnpro{background:#07100C}
+.cn-flat .lthero,.cn-flat .cnpro,.cn-flat .cn-stage{background:#050907}
+.cn-still{position:absolute;z-index:-2;left:50%;top:6%;height:52%;width:auto;transform:translateX(-50%);color:#E0932B}
+.cnpro .cn-still{left:auto;right:7%;top:8%;height:84%;transform:none}
 @media (prefers-reduced-motion:reduce){.cn-ch,.cn-blob.go::before,body.lite main.desk.ltenter>[data-lt],.intro.gone{animation:none}.cn-blob,.ltbrand .lv svg+svg{transition:none}.intro.gone{opacity:0;visibility:hidden}.iname .mo-ch{transform:none}.iname,.iact,.itag{opacity:1}}
 /* messages float above the tab bar */
 body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + env(safe-area-inset-bottom,0px))}
