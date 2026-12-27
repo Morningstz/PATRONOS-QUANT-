@@ -34,7 +34,7 @@ test('trial: takes longs and shorts; the 1 day and 4 hour rule still works when 
 });
 test('trial: settings, one position per coin, and its own limit of positions', async () => {
   const [, { normSpec, slotFree, applyPreset, TRIAL }] = await load(), s = normSpec({ ...applyPreset({}, 'any'), trial: { on: true, usd: 9999, rr: 3 } }), c = ['BTC', 'ETH', 'SOL', 'XRP'], p = { pos: {} };
-  assert.deepEqual(s.trial, { on: true, usd: 500, margin: 200, lev: 100, rr: 3, losses: 3, maxOpen: 2, beside: false, since: 0 }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3, maxOpen: 2, beside: false, since: 0 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
+  assert.deepEqual(s.trial, { on: true, usd: 500, margin: 200, lev: 100, rr: 3, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
   const k = x => x + TRIAL.suffix;
   assert.equal(slotFree(s, c, { BTC: p }, k('BTC'), true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC', true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC:DT', true), false);
   assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'ETH', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('ETH'), true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p, [k('ETH')]: p }, k('SOL'), true), false);
@@ -87,4 +87,29 @@ test('trial: the stop goes to the entry only while the trade is in profit on Bin
   assert.ok(!step([up, down], st(), { entry: 49288.7, px: 49350 }).events.some(e => e.k === 'stop'));
   assert.equal(step([bar(1, 49200, 49200, 49000, 49010)], st(), { entry: 49288.7, px: 49050 }).closed[0].why, 'Stop loss');
   assert.ok(step([up], st()).events.some(e => e.k === 'stop')); // paper only: as before
+});
+
+test('trial: the trailing stop starts at 2% in profit, keeps 40% of the best profit, never moves back, and follows the position on Binance', async () => {
+  const [{ stepTrial }, { trialRule, normSpec, TRIAL_TRAIL }] = await load(), { beResult } = await import('../bot/sync.mjs'), G = trialRule(normSpec({ entry: { type: 'breakout30' }, trial: { on: true } }).trial), n = M1.length, T0 = M1[n - 1].t;
+  assert.equal(G.exit, 'trail'); assert.equal(trialRule({ usd: 100, margin: 200, lev: 100 }).exit, 'levels');
+  for (const d of [1, -1]) {
+    const y = v => 100 + d * v, bar = (k, o, best, worst, c) => ({ t: T0 + k * 6e4, o: y(o), h: Math.max(y(best), y(worst)), l: Math.min(y(best), y(worst)), c: y(c), v: 1 });
+    const pos = { dir: d, entry: 100, sl: y(-0.5), sl0: y(-0.5), R: 0.5, tp: null, tp2: null, leg: y(0.3), openT: T0, riskUsd: 80, trail: TRIAL_TRAIL }, st = (p = {}) => ({ engine: 'trial', tf: '1m', lastT: T0, order: null, pos: { ...pos, ...p }, used: [] });
+    const go = (cs, s, live) => stepTrial([...M1.slice(-400), ...cs], F, s, { riskUsd: 80, ...(live === undefined ? {} : { live }) }, G), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ${b}`);
+    assert.equal(go([bar(1, 0, 1.9, 0, 1.8)], st()).events.length, 0); // no early stop to the entry, whatever the 1 minute chart does
+    const a = go([bar(1, 1, 3, 0.9, 2.9)], st()); near(a.st.pos.sl, y(1.2)); assert.equal(a.closed.length, 0);
+    near(go([bar(2, 2.9, 2.9, 1.5, 2)], a.st).st.pos.sl, y(1.2)); // it only moves forward
+    const out = go([bar(2, 2.9, 2.9, 1, 1.1)], a.st).closed[0]; assert.equal(out.why, 'Trailing stop'); near(out.exit, y(1.2)); assert.ok(out.pnl > 0);
+    assert.equal(go([bar(1, 0, 0, -1, -0.8)], st()).closed[0].why, 'Stop loss');
+    // on Binance: counted from its own entry, only when the price there is past it; a refused move keeps the stop before it
+    const live = go([bar(1, 1, 3, 0.9, 2.9)], st(), { entry: y(0.1), px: y(2.9) }), ev = live.events.find(e => e.k === 'stop'); near(ev.sl, y(0.1) * y(1.2) / 100);
+    assert.ok(!go([bar(1, 1, 3, 0.9, 2.9)], st(), { entry: y(0.1), px: y(1) }).events.length); assert.ok(!go([bar(1, 1, 3, 0.9, 2.9)], st(), null).events.length);
+    near(beResult(live.st, live.events, false).pos.sl, y(-0.5)); assert.equal(beResult(live.st, live.events, false).pos.be, false);
+    const held = beResult(live.st, live.events, true), next = go([bar(2, 2.9, 4, 2.8, 3.9)], held, { entry: y(0.1), px: y(3.9) }), back = beResult(next.st, next.events, false); near(back.pos.sl, y(1.2)); assert.equal(back.pos.exBe && back.pos.be, true);
+    assert.equal(go([bar(2, 2.9, 2.9, 1, 1.1)], held, { entry: y(0.1), px: y(1.3) }).closed.length, 0); assert.equal(go([bar(2, 2.9, 2.9, 1, 1.1)], held, { flat: true }).closed[0].why, 'Trailing stop');
+    assert.equal(go([bar(1, 1, 1.1, 0.9, 1)], st({ openT: T0 - 31 * 864e5 })).closed[0].why, 'Time exit');
+    // a position opened with targets keeps them
+    const old = st({ tp: y(2), tp2: y(3), trail: undefined }); assert.ok(go([bar(1, 0.1, 2.1, 0.1, 2.05)], old).events.some(e => e.k === 'partial'));
+  }
+  const r = stepTrial(M1, F, from(60000), { riskUsd: 25, sym: 'BTC', rr: 4, best: () => ['BTC', 'BTC'] }, G), f = r.events.filter(e => e.k === 'fill'); assert.ok(f.length > 0); for (const e of f) { assert.equal(e.tp, null); assert.equal(e.tpPart, undefined); }
 });

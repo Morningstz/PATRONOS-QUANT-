@@ -22,12 +22,12 @@ export function liveOn(sym, fut, dir) {
   const p = fut.open.find((x) => x.symbol === sym && x.amt * dir > 0); if (!p) return { flat: true };
   return p.entry > 0 && isFinite(p.pnl) ? { entry: p.entry, px: p.entry + p.pnl / p.amt } : null;
 }
-/* After the trial's stop messages went out. ok = Binance accepted the last one. A break-even stop it did not take is undone, so the old stop counts again and
+/* After the trial's stop messages went out. ok = Binance accepted the last one. A stop it did not take (break-even or trailing) is undone, so the old stop counts again and
    the next minute tries once more; without this the bot would close the trade at a stop that was never there. */
 export function beResult(st, evs, ok) {
   const p = st?.pos, k = evs.some((e) => e.k === 'partial') ? 'partial' : evs.some((e) => e.k === 'stop') ? 'stop' : null; if (!p || p.noEx || !k) return st;
   if (ok) return { ...st, pos: { ...p, exBe: true } };
-  return k === 'stop' ? { ...st, pos: { ...p, be: false, sl: p.sl0 } } : st;
+  return k === 'stop' ? { ...st, pos: { ...p, ...(p.trail && p.was || { be: false, sl: p.sl0 }) } } : st;
 }
 
 /* One coin's state after the normal step. Drops the paper trade only when Binance is flat now, was flat on an earlier run, and the candle

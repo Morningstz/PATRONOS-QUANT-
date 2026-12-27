@@ -15,6 +15,8 @@
 //   stop a few candles wider. Half closes at rr times the stop, the rest at the next 15 minute level behind it, and the stop goes to the entry price once a
 //   1 minute candle closes beyond the move.
 //   Since Dec 27 2026 (12:48 WIB, the owner) the stop goes to the entry only while the trade really is in profit on Binance: ctx.live, see stepTrial.
+//   With strategy.trial.trail (since Dec 27 2026, 16:34 WIB) none of point 5 applies: TRIAL.exit 'trail' has no target; once the best price was G.trail.from in profit the
+//   stop keeps G.trail.keep of that best profit and follows it. The plan is saved with the position, so one that is already open keeps the way out it was opened with.
 // Where the rules come from, and what they earned on old data: research/trial-results.md. Pure: candles + state in, new state + closed trades + events out.
 import { isPiv, htfContext, nyDay, MODES, pxStrategy } from './engine.mjs';
 import { TRIAL } from './spec.mjs';
@@ -81,10 +83,18 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
   for (let e = G.warm; e < m1.length; e++) {
     const c = m1[e]; if (c.t <= lastT) continue; lastT = c.t; const now = c.t + 6e4;
     if (pos) {
-      const d = pos.dir; let px = null, why = pos.be ? 'Break-even' : 'Stop loss'; const hit = p => (d > 0 ? c.h >= p : c.l <= p), L = ctx.live, real = L?.entry ? L.entry * (1 + d * G.fee) : null, wait = L !== undefined && pos.be && pos.exBe && !L?.flat;
+      const d = pos.dir; let px = null, why = pos.be ? pos.trail ? 'Trailing stop' : 'Break-even' : 'Stop loss'; const hit = p => (d > 0 ? c.h >= p : c.l <= p), L = ctx.live, real = L?.entry ? L.entry * (1 + d * G.fee) : null, wait = L !== undefined && pos.be && pos.exBe && !L?.flat;
       if (!wait && (c.o - pos.sl) * d <= 0) px = c.o;
       else if (!wait && (d > 0 ? c.l <= pos.sl : c.h >= pos.sl)) px = pos.sl;
-      else {
+      else if (pos.trail) {
+        pos.best = Math.max(pos.best || 0, d > 0 ? c.h - pos.entry : pos.entry - c.l); const s = pos.entry + d * pos.best * pos.trail.keep;
+        if (pos.best >= pos.trail.from * pos.entry && (s - pos.sl) * d > 2e-4 * pos.entry && (L === undefined || L?.entry && e === m1.length - 1)) {
+          const at = L ? L.entry * s / pos.entry : s; // the same share of the profit, counted from Binance's own entry
+          if ((c.c - s) * d > 0 && (!L || (L.px - at) * d > 0)) { pos.was = { sl: pos.sl, be: !!pos.be }; pos.be = true; pos.sl = s; ev('stop', c, { dir: d, sl: at, why: 'trailing' }); }
+          else if ((c.c - s) * d <= 0 && !(L && pos.exBe) && (!L || (L.px - real) * d > 0)) { px = c.c; why = 'Trailing stop'; } // already back through it: out now, while that is still a profit
+        }
+        if (px == null && pos.trail.days && now - pos.openT >= pos.trail.days * D1) { px = c.c; why = 'Time exit'; }
+      } else {
         const run = G.exit === 'run';
         if (run && G.lock && !pos.run) { if ((c.c - pos.tp) * d > 0) { pos.run = pos.be = true; pos.sl = pos.tp; } }
         else if (run && !pos.run && hit(pos.tp)) { pos.run = true; pos.be = true; if (G.part) pos.took = { pct: 50, at: +(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(4) }; if ((pos.entry - pos.sl) * d > 0) pos.sl = pos.entry; }
@@ -108,8 +118,8 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       const d = order.dir;
       if (d > 0 ? c.l <= order.entry : c.h >= order.entry) {
         const R = (c.c - order.sl) * d; if (!cold && R >= G.minStop * c.c * 0.6) {
-          const [a, b] = order.at, both = G.exit === 'levels', tp = c.c + d * a * R;
-          pos = { dir: d, entry: c.c, sl: order.sl, sl0: order.sl, R, tp, tp2: both ? c.c + d * b * R : null, leg: order.leg, openT: c.t, riskUsd: ctx.riskOf ? ctx.riskOf(c.c, order.sl) : ctx.riskUsd || 0 };
+          const [a, b] = order.at, both = G.exit === 'levels', trail = G.exit === 'trail', tp = trail ? null : c.c + d * a * R;
+          pos = { dir: d, entry: c.c, sl: order.sl, sl0: order.sl, R, tp, tp2: both ? c.c + d * b * R : null, leg: order.leg, openT: c.t, riskUsd: ctx.riskOf ? ctx.riskOf(c.c, order.sl) : ctx.riskUsd || 0, ...(trail ? { trail: G.trail } : {}) };
           ev('fill', c, { dir: d, px: c.c, sl: pos.sl, tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1, ...(both ? { tpPart: 50, tp2: pos.tp2 } : {}) });
         } else ev('cancel', c, { why: cold ? 'no room or paused' : 'price ran to the stop' });
         order = null; if (pos) continue;
