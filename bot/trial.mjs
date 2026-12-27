@@ -40,7 +40,7 @@ export function trialTargets(m15, i, d, entry, R) {
 
 /* The 1 minute entry (points 2 to 4 above) on the candle m1[e], or undefined. */
 const setupAt = (m1, e, cx, G) => { const r = pxStrategy(m1.slice(e - 139, e + 1), 139, cx, G.mode ? { ...MODE, ...G.mode } : MODE, { rr: 4, minStop: G.minStop, anyHour: true });
-  return G.mode && r.setup ? { ...r.setup, trend: r.htfTrend, cx, swept: r.piv.some(p => p.t === (r.setup.dir > 0 ? 'L' : 'H') && p.k < r.extK && p.k >= r.extK - 60 && (r.ext - p.p) * r.setup.dir < 0) } : r.setup; }; // G.mode: research only
+  return G.mode && r.setup ? { ...r.setup, trend: r.htfTrend, cx, ext: r.ext, big: m1[e - 139 + r.brk.k].h - m1[e - 139 + r.brk.k].l >= 1.5 * r.atr && r.fvg.top - r.fvg.bot >= 0.25 * r.atr, swept: r.piv.some(p => p.t === (r.setup.dir > 0 ? 'L' : 'H') && p.k < r.extK && p.k >= r.extK - 60 && (r.ext - p.p) * r.setup.dir < 0) } : r.setup; }; // G.mode: research only
 
 const rsis = new WeakMap(); // RSI(14) per closed 15 minute candle
 function rsi(h, i) { let a = rsis.get(h); if (!a) { a = []; let u = 0, w = 0; for (let k = 1; k < h.length; k++) { const x = h[k].c - h[k - 1].c, n = Math.min(k, 14); u += (Math.max(x, 0) - u) / n; w += (Math.max(-x, 0) - w) / n; a[k] = u + w ? 100 * u / (u + w) : 50; } rsis.set(h, a); } return a[i]; }
@@ -101,7 +101,7 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
     const day = nyDay(now), td = history.slice(-40).filter(t => now - t.t < 2 * D1 && nyDay(t.t) === day);
     if (td.filter(t => t.R < -0.5).length >= G.losses || td.length >= G.trades) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
     if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
-    order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: G.exit === 'levels' ? trialTargets(tf.m15, i, s.dir, s.entry, s.R) : [ctx.rr || 4] };
+    order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: s.at || (G.exit === 'levels' ? trialTargets(tf.m15, i, s.dir, s.entry, s.R) : [ctx.rr || 4]) };
     ev('order', c, { dir: s.dir, px: s.entry, sl: s.sl });
   }
   return { st: { engine: 'trial', tf: '1m', lastT, order, pos, used: used.slice(-60) }, closed, events };
