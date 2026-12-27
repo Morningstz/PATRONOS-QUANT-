@@ -141,7 +141,7 @@
     desk.insertBefore(bot,q('#pRules')||null); desk.insertBefore(home,desk.firstChild);
     document.body.appendChild(tabs); proSwitch();
     document.addEventListener('click',function(e){
-      var v=e.target.closest('.ltseg [data-v]'); if(v){ setView(v.dataset.v); return; }
+      var v=e.target.closest('.ltseg [data-v]'); if(v){ var go=function(){ setView(v.dataset.v); }; if(window.__cnSwap&&get(KEY,'lite')!==v.dataset.v) window.__cnSwap(v,go); else go(); return; }
       var t=e.target.closest('.lttabs [data-t]'); if(t){ setTab(t.dataset.t); return; }
       var g=e.target.closest('#ltHome [data-go]'); if(g){ setTab(g.dataset.go); return; }
       var a=e.target.closest('#ltHome .ltart'); if(a){ var st=q('#symTabs [data-s="'+a.dataset.sym+'"]')||Array.prototype.find.call(document.querySelectorAll('#symTabs button'),function(x){ return x.textContent.trim().indexOf(a.dataset.sym)===0; }); if(st) st.click(); setTab('chart'); return; }

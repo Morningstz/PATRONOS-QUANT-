@@ -1247,21 +1247,160 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
 .bf-none{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.bf-orb .o1,.bf-orb .o2,#ltBrief.talk .o4 path{animation:none}}
 </style><!--/lt:css-->
+<!--cn:css--><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&display=swap"><style id="cnCss">
+/* Patronos after dark: the look James liked in Patronos Liquid. One green light, amber for whatever you can press,
+   a serif for what is said and the grotesk for what is used. Colors sit on <body>, so the chart canvases, which read
+   them from :root, keep the look they had. */
+body{--serif:"Libre Caslon Display","Libre Caslon Text",Georgia,serif;--out:cubic-bezier(.16,1,.3,1);--cn-night:#050907}
+:root[data-theme="dark"] body{--paper:#050907;--panel:#0A110E;--ink:#EDE9DC;--muted:#98A79D;--rule:#1D2A24;--grid:#101915;--amber:#F0A63C;--on-accent:#160E03;--heroTop:-70px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{--paper:#050907;--panel:#0A110E;--ink:#EDE9DC;--muted:#98A79D;--rule:#1D2A24;--grid:#101915;--amber:#F0A63C;--on-accent:#160E03;--heroTop:-70px}}
+.pl body,body.lite{background-color:var(--paper);background-image:none}
+/* hairline columns and one soft light, both still: nothing to repaint while scrolling */
+.mo-glow{inset:0;opacity:1;animation:none;background:
+  linear-gradient(90deg,color-mix(in srgb,var(--ink) 5%,transparent) 1px,transparent 1px) 12.5% 0/25% 100%,
+  radial-gradient(70vmax 46vmax at 88% -6%,color-mix(in srgb,#1E8A5C 20%,transparent),transparent 72%)}
+.cn-orb{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.cn-ch{display:inline-block;transform-origin:0 100%;animation:cnSwing 1.05s calc(var(--i)*34ms) var(--out) both}
+.cn-w{display:inline-block;white-space:nowrap}
+@keyframes cnSwing{from{opacity:0;transform:translateY(.42em) rotate(13deg)}}
+
+/* ---------- opening ---------- */
+.mo-pre{background:none;display:block;pointer-events:none;clip-path:none;transition:opacity .4s;z-index:101}
+.mo-pre.out{clip-path:none;opacity:0}
+.mo-pre .pct{position:absolute;left:0;right:0;bottom:calc(9vh + env(safe-area-inset-bottom,0px));text-align:center;font:400 clamp(44px,12vw,72px)/1 "Libre Caslon Display",Georgia,serif;letter-spacing:-.03em;color:#EDE9DC}
+.mo-pre .pct small{font-size:.5em;color:#F0A63C;margin-left:3px}
+.intro{background:#050907;color:#EDE9DC;--i-amber:#F0A63C;--i-line:#1D2A24}
+.intro .ibar,.intro .ilogo,.intro .iboot,.intro .ihint,#cvIntro{display:none}
+.cn-stage{position:fixed;inset:0;z-index:0;overflow:hidden}
+.ihero{min-height:100dvh;padding:0 24px calc(7vh + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:flex-end;align-items:center;transition:opacity .28s,transform .5s}
+.ihero>div{width:100%;max-width:760px}
+.iname{font:400 clamp(72px,21vw,168px)/.86 "Libre Caslon Display",Georgia,serif;letter-spacing:-.045em;padding:0;margin:0;color:#F4F3EA;text-shadow:0 4px 50px #050907}
+.iname .mo-ch{transform:translateY(.42em) rotate(13deg);transform-origin:0 100%}
+.iname .mo-ch:hover{color:inherit}
+.itag{font:400 17px/1.45 var(--sans);letter-spacing:0;text-transform:none;color:#B9C5BC;margin-top:16px;padding:0}
+.iact{margin-top:26px;gap:4px 10px;flex-direction:column;align-items:center}
+.itag{animation-delay:.55s}.iact{animation-delay:.8s}
+.ibtn{border:0;border-radius:999px;font:600 15px var(--sans);letter-spacing:0;text-transform:none;min-height:48px;padding:0 22px;color:#B9C5BC}
+.ibtn.go{background:#F0A63C;color:#160E03;min-height:56px;min-width:210px;font-size:17px;font-weight:700}.ibtn.go:hover{background:#FFD592}
+.ibtn:active{scale:.97}
+.idoss{background:#050907;max-width:none;padding:40px max(22px,calc(50vw - 490px)) 80px}
+.isec h3,.igrid i,.ifoot{font-family:var(--sans);letter-spacing:0;text-transform:none;font-size:14px}
+.isec p.lead{font:400 clamp(28px,4vw,44px)/1.1 "Libre Caslon Display",Georgia,serif}
+.igrid div{background:#0A110E}
+/* going in: the words let go, the lens passes through the glass, the desk opens inside the amber */
+html.cn-dive .intro{overflow:hidden}html.cn-dive .ihero{opacity:0;transform:translateY(24px)}
+@property --cnh{syntax:"<percentage>";inherits:false;initial-value:0%}
+.intro.gone{opacity:1;visibility:visible;pointer-events:none;background:#F0A63C;transition:none;animation:cnHole .7s cubic-bezier(.6,0,.2,1) both;
+  -webkit-mask:radial-gradient(circle farthest-corner at 50% 34%,transparent var(--cnh),#000 calc(var(--cnh) + 1.5%));mask:radial-gradient(circle farthest-corner at 50% 34%,transparent var(--cnh),#000 calc(var(--cnh) + 1.5%))}
+@keyframes cnHole{to{--cnh:101%}}
+.intro.gone>*{visibility:hidden}
+
+/* ---------- Lite ---------- */
+body.lite{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+body.lite .ltbar{background:linear-gradient(color-mix(in srgb,var(--paper) 96%,transparent) 55%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none;padding-bottom:18px}
+.ltbrand{font-size:18px}.ltbrand .lv{position:relative;width:24px;height:32px;flex:none}.ltbrand .lv svg{position:absolute;inset:0;width:24px;height:32px;color:var(--ink)}
+.ltbrand .lv svg+svg{color:var(--amber);clip-path:inset(calc(100% - var(--level,50%)) 0 0 0);transition:clip-path 1.4s var(--out)}
+.ltseg,.ltico{background:color-mix(in srgb,var(--paper) 78%,transparent)}
+.ltseg button{min-height:40px;padding:0 14px;font-size:13px}
+/* the picture is always night, in the light theme too: a dark window with round corners */
+.lthero,.cnpro{--ink:#EDE9DC;--muted:#A9B7AE;--rule:#2A3A32;--amber:#F0A63C;--up:#5FD79A;--down:#F0776B;--paper:#050907;color:var(--ink);background:#050907}
+.lthero{margin:var(--heroTop,4px) -12px 0;padding:0 20px 22px;min-height:min(78svh,640px);border-radius:22px;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer}
+.lthero>.cn-orb,.cnpro>.cn-orb{z-index:-2}
+.lthero::after{inset:auto 0 0;height:56%;background:linear-gradient(transparent,#050907D9 62%,#050907)}
+.lth-lbl{font-size:14px;color:var(--muted)}.lth-badge{border-color:var(--rule);background:#050907B0}
+.lth-nav{margin:2px 0 0;font:400 clamp(66px,20.5vw,104px)/.95 var(--serif);letter-spacing:-.045em;color:#F4F3EA;font-variant-numeric:lining-nums;text-shadow:0 2px 40px #050907}
+.lth-day{font-size:16px;margin-top:10px}.lth-day span{font-size:15px}
+.lth-split{font-size:13px}.lth-split span{font-size:12.5px}
+.lth-hint{font-size:13px;line-height:1.45;margin-top:12px;max-width:44ch}
+@keyframes ltflash{from{color:#F0A63C}to{color:#F4F3EA}}
+.lthero:has(#ltSplit:not([hidden])){min-height:min(84svh,700px)}
+.ltcard,#ltBrief,.ltart,body.lite main.desk>section.p{border-radius:16px}
+.ltcard,#ltBrief{padding:20px}
+.bf-top h2{font:400 clamp(30px,8.4vw,38px)/1 var(--serif);letter-spacing:-.025em}
+.lth1{font:400 clamp(46px,13.4vw,72px)/.95 var(--serif);letter-spacing:-.035em;margin-top:10px}
+.ltk{color:var(--muted);font-weight:500;font-size:14px}
+.ltsec>h2{font:400 26px/1.1 var(--serif);letter-spacing:-.02em;color:var(--ink);border:0;padding:0;margin-bottom:14px}
+.ltsec>h2 button{min-height:44px;font-size:14px;font-weight:600}
+.ltsub,.ltgrid3 p{font-size:13px}.ltgrid3 b{font-size:15px}
+.ltbtns button{min-height:48px;font-size:15px}
+/* the tab bar is a glass tube, the amber runs to where you press */
+body.lite .lttabs{left:50%;right:auto;width:min(420px,calc(100vw - 28px));transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:5px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in srgb,var(--panel) 97%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 14px 34px -10px rgb(0 0 0/.55)}
+.lttabs button{position:relative;z-index:1;max-width:none;min-height:54px;padding:7px 0;gap:2px;justify-content:center;border-radius:999px;font-size:12.5px;transition:color .3s}
+.lttabs button[aria-current=page]{color:var(--on-accent)}
+.cn-blob{position:absolute;z-index:0;left:5px;top:5px;bottom:5px;width:calc((100% - 10px)/4);transform:translateX(calc(var(--t,0)*100%));transition:transform .55s var(--out);pointer-events:none}
+.cn-blob::before{content:"";position:absolute;inset:0;border-radius:999px;background:var(--amber)}
+.cn-blob.go::before{animation:cnBlob .55s var(--out)}
+@keyframes cnBlob{0%{transform:none}38%{transform:scale(1.34,.72)}72%{transform:scale(.95,1.05)}100%{transform:none}}
+body.lite main.desk.ltenter>[data-lt]{animation:cnIn .55s var(--out) both}
+@keyframes cnIn{from{opacity:0;transform:translateY(22px) scale(.972)}to{opacity:1;transform:none}}
+@media (min-width:960px){
+  body.lite main.desk{max-width:1120px}
+  body.lite[data-ltab=trade] main.desk,body.lite[data-ltab=bot] main.desk{max-width:720px}
+  #ltHome{display:none}
+  body.lite[data-ltab=home] main.desk>#ltHome{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+  .lthero{grid-column:1/-1;margin:0;min-height:min(66vh,600px);border-radius:22px;justify-content:center;padding:40px 52px}
+  .lthero::after{inset:0 auto 0 0;height:auto;width:58%;background:linear-gradient(90deg,#050907CC,transparent)}
+  .lth-nav{font-size:clamp(88px,9.4vw,140px)}
+  #ltHome>.ltcard,#ltHome>#ltBrief,#ltHome>.ltsec{margin-top:0}
+  #ltHome>#ltBrief{grid-row:span 3}#ltHome>.ltsec:last-child{grid-column:1/-1}
+}
+
+/* ---------- Pro ---------- */
+.cnpro{display:none}
+body:not(.lite) .cnpro{grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;border-radius:16px;min-height:200px;display:flex;flex-direction:column;justify-content:center;padding:22px 34px;cursor:pointer}
+.cnpro::after{content:"";position:absolute;inset:0 38% 0 0;z-index:-1;background:linear-gradient(90deg,#050907D0,transparent);pointer-events:none}
+.cnpro p{margin:0}.cnpro .k{font-size:14px;color:var(--muted)}
+.cnpro .n{font:400 clamp(64px,7.4vw,112px)/.95 var(--serif);letter-spacing:-.045em;color:#F4F3EA;margin-top:2px}
+.cnpro .d{font:500 16px var(--mono);margin-top:10px;display:flex;flex-wrap:wrap;gap:2px 22px;align-items:baseline}.cnpro .d span{font:500 15px var(--sans);color:var(--muted)}
+.cnpro .d i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:8px}.cnpro .d i.on{background:#5FD79A}
+.pl body:not(.lite) .p{border-radius:12px;overflow:hidden;overflow:clip}
+.pl body:not(.lite) .p>header{background:none;border-bottom-color:color-mix(in srgb,var(--rule) 70%,transparent);padding-top:10px;padding-bottom:10px}
+.pl .p h2{font-size:14px}.pl .p h2::before{border-radius:50%}
+.pl .btn,.pl .chip-s,.pl .seg{border-radius:999px}.pl .plmenu>.pop{border-radius:14px}.pl .plmenu>.pop .btn{border-radius:10px}
+.pl .top{background:var(--paper)}.pl .ticker{background:var(--paper)}
+.pl .plrail{background:var(--paper)}.pl .plrail button{border-radius:999px;font-size:13px}.pl .plrail button i{border-radius:50%}
+.pl .mark{background:none}
+/* NAV and Today moved to the big line under the bar */
+body:not(.lite) .hstats .hstat:nth-child(-n+2){display:none}
+@media (max-width:1179px){.pl .pljump button{border-radius:999px;min-height:40px}}
+@media (max-width:700px){
+  body:not(.lite) .cnpro{min-height:248px;padding:18px 18px 20px;justify-content:flex-end}.cnpro::after{inset:40% 0 0;background:linear-gradient(transparent,#050907D9 70%)}
+  .cnpro .n{font-size:clamp(58px,17.5vw,84px)}
+  /* one calm row of buttons to swipe instead of four rows */
+  .pl .top-in{display:grid;grid-template-columns:minmax(0,1fr)}.pl .top .tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:2px 12px}.pl .top .tools::-webkit-scrollbar{display:none}.pl .top .tools>*{flex:none}
+  .pl .top .btn{min-height:40px;padding:0 14px}.pl .hstats{display:none}
+}
+dialog h2{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
+
+/* Lite and Pro trade places through an opening circle */
+html.cn-swap::view-transition-old(root){animation:none;z-index:0}
+html.cn-swap::view-transition-new(root){animation:cnSweep .75s cubic-bezier(.6,0,.2,1) both;z-index:1;mix-blend-mode:normal}
+@keyframes cnSweep{from{clip-path:circle(0 at var(--sx,80%) var(--sy,30px))}to{clip-path:circle(150% at var(--sx,80%) var(--sy,30px))}}
+
+/* no WebGL: the same scene, painted */
+.cn-flat .cn-orb{display:none}
+.cn-flat .lthero,.cn-flat .cnpro,.cn-flat .cn-stage{background:radial-gradient(circle 150px at 50% 32%,transparent 96%,#5FD79A66 97%,#5FD79A66 99%,transparent),radial-gradient(circle 108px at 50% 32%,#7A3A08 0,#D98718 97%,transparent),#050907}
+.cn-flat .cnpro{background:#07100C}
+@media (prefers-reduced-motion:reduce){.cn-ch,.cn-blob.go::before,body.lite main.desk.ltenter>[data-lt],.intro.gone{animation:none}.cn-blob,.ltbrand .lv svg+svg{transition:none}.intro.gone{opacity:0;visibility:hidden}.iname .mo-ch{transform:none}.iname,.iact,.itag{opacity:1}}
+/* messages float above the tab bar */
+body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+.toast{border-radius:14px;font-size:14px;padding:12px 16px}
+</style><!--/cn:css-->
 </head>
 <body>
-<!--mo:pre--><div class="mo-pre" id="moPre" aria-hidden="true"><div class="in"><div class="pct"><span id="moPct">0</span><small>%</small></div><div class="ln"><i id="moLn"></i></div><div class="lb"><span>Patronos</span><span id="moLb">Loading desk</span></div></div></div>
+<!--mo:pre--><div class="mo-pre" id="moPre" aria-hidden="true"><div class="pct"><span id="moPct">0</span><small>%</small></div></div>
 <script>
 (()=>{ const pre=document.getElementById('moPre'); if(!pre) return;
   const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(RM){ pre.remove(); return; }
   document.documentElement.classList.add('mo-loading');
-  const pct=document.getElementById('moPct'), ln=document.getElementById('moLn'), lb=document.getElementById('moLb');
+  const pct=document.getElementById('moPct');
   let v=0, target=70, done=false; const t0=performance.now();
-  const fin=()=>{ target=100; lb.textContent='Ready'; };
+  const fin=()=>{ target=100; };
   if(document.readyState==='complete') fin(); else addEventListener('load',fin);
-  document.fonts&&document.fonts.ready.then(()=>{ if(target<88) target=88; lb.textContent='Fonts ready'; });
+  document.fonts&&document.fonts.ready.then(()=>{ if(target<88) target=88; });
   const step=()=>{ v+=(target-v)*.12; if(target===100&&v>99.4) v=100;
-    pct.textContent=Math.round(v); ln.style.transform='scaleX('+(v/100)+')';
+    pct.textContent=Math.round(v); if(window.__cnLoad) window.__cnLoad(v/100);
     if(v<100) return requestAnimationFrame(step);
     if(done) return; done=true; const wait=Math.max(0,700-(performance.now()-t0));
     setTimeout(()=>{ pre.classList.add('out'); document.documentElement.classList.remove('mo-loading'); dispatchEvent(new Event('mo:loaded')); setTimeout(()=>pre.remove(),950); },wait); };
@@ -1276,7 +1415,7 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
   <section class="ihero">
     <div>
       <div class="ilogo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 326.000000 440.000000"><g transform="translate(0.000000,440.000000) scale(0.100000,-0.100000)" fill="currentColor"><path d="M1618 4259 l-77 -64 0 -387 -1 -388 85 0 85 0 -1 423 c-1 232 -4 435 -8 451 l-6 29 -77 -64z M1353 3936 l-73 -51 0 -287 c0 -159 2 -288 4 -288 3 0 39 18 80 41 l76 41 0 293 c0 162 -3 296 -7 298 -5 2 -41 -19 -80 -47z M1822 3685 l3 -296 73 -40 72 -40 0 290 0 290 -64 45 c-35 26 -69 46 -75 46 -8 0 -11 -80 -9 -295z M1015 3736 c-711 -350 -877 -1289 -320 -1814 81 -76 226 -172 261 -172 44 0 154 77 154 109 0 4 -26 19 -57 35 -236 115 -426 364 -479 625 -23 115 -15 324 16 431 76 265 259 491 487 603 l63 31 0 103 c0 57 -3 103 -8 103 -4 0 -57 -24 -117 -54z M2120 3687 l0 -104 42 -19 c120 -54 263 -177 346 -297 321 -466 199 -1080 -271 -1352 -47 -27 -86 -55 -87 -61 0 -20 77 -82 118 -94 34 -11 44 -10 83 10 117 59 255 185 338 309 361 534 192 1281 -365 1618 -52 31 -183 93 -198 93 -4 0 -6 -47 -6 -103z M1549 3319 c-288 -42 -579 -335 -619 -621 -24 -169 22 -305 163 -491 143 -187 154 -332 36 -461 -98 -107 -244 -132 -434 -72 -117 36 -257 46 -336 22 -251 -72 -367 -372 -229 -590 38 -59 44 -56 24 9 -34 108 3 233 92 314 99 91 200 103 399 47 66 -18 147 -37 180 -40 191 -22 392 82 482 249 27 50 33 55 33 34 1 -90 -79 -240 -172 -324 -92 -85 -160 -112 -433 -174 -227 -52 -373 -189 -407 -381 -37 -212 135 -423 346 -424 88 -1 92 11 17 57 -185 115 -232 321 -104 458 56 60 110 82 261 104 346 51 572 239 649 540 l18 70 6 -605 c5 -575 7 -609 27 -694 27 -111 74 -256 83 -256 3 0 21 48 38 108 65 222 63 204 70 852 4 382 9 579 15 551 56 -289 292 -506 602 -557 163 -26 223 -42 266 -71 195 -133 149 -386 -97 -529 -38 -21 -7 -37 64 -32 128 9 246 89 303 206 48 97 49 234 2 332 -79 163 -194 237 -457 290 -222 46 -357 125 -442 260 -36 57 -75 165 -75 209 0 35 0 35 27 -20 36 -73 133 -169 207 -203 141 -67 257 -68 479 -5 185 53 309 31 401 -71 74 -82 98 -177 72 -280 -20 -76 -17 -82 17 -33 101 146 80 355 -49 493 -116 124 -259 149 -502 86 -156 -40 -232 -45 -308 -19 -142 47 -221 159 -212 301 5 84 35 150 117 262 112 151 151 254 151 400 0 380 -411 753 -771 699z m-374 -895 c139 -65 226 -165 241 -278 l7 -46 -94 49 c-154 81 -205 140 -224 259 -8 50 -4 51 70 16z m975 -4 c0 -79 -72 -193 -145 -230 -16 -8 -61 -32 -99 -53 -38 -20 -71 -36 -73 -33 -9 8 20 104 45 149 34 63 97 118 185 162 85 42 87 43 87 5z M1375 1123 c-22 -31 -80 -92 -130 -137 -234 -211 -283 -275 -307 -403 -37 -201 132 -390 340 -381 75 3 89 19 40 44 -92 47 -159 129 -179 220 -23 102 10 180 134 322 92 106 141 213 151 335 5 70 1 70 -49 0z M1830 1153 c1 -120 59 -253 166 -378 130 -153 159 -257 101 -371 -27 -53 -104 -132 -155 -158 -101 -52 77 -66 188 -14 125 57 185 154 185 298 0 159 -32 208 -291 446 -60 56 -125 125 -144 153 -40 58 -50 63 -50 24z"/></g></svg></div>
-      <h2 class="iname">PATRONOS</h2>
+      <h2 class="iname">Patronos</h2>
       <div class="itag">Systematic crypto trading · paper, futures and spot</div>
       <div class="iboot" id="iBoot" aria-live="polite"></div>
       <div class="iact"><button class="ibtn go" id="iEnter">Open the desk</button><button class="ibtn" id="iDoss">About Patronos</button></div>
@@ -1304,6 +1443,138 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     </div></div>
   </div>
 </div>
+<!--cn:orb--><script id="cnOrb">
+// The vessel: one glass ball with the Patronos mark standing in amber. A single WebGL canvas that moves between
+// the opening, the Lite home and the Pro header, so the phone only ever runs one picture.
+// It reads the account, it never touches it: height of the liquid = result today, ring lamp = bot on, beads on the ring = open positions.
+(function(){
+  'use strict';
+  var RM=matchMedia('(prefers-reduced-motion: reduce)');
+  var FS=[
+  'precision highp float;',
+  'uniform vec2 res,mid; uniform float R,t,lvl,amp,ring,zoom,dim,mood; uniform vec2 tilt,eye; uniform vec3 bead[8]; uniform sampler2D mark;',
+  'float h1(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); }',
+  // everything that stands behind the ball: night, one green light, the ring lamp
+  'const vec2 RC=vec2(.10,.13);',
+  'vec3 back(vec2 p){ vec3 c=vec3(.0012,.0026,.0019);',
+  ' float g=length((p-vec2(.55,.5))*vec2(.72,.9)); c+=vec3(.002,.040,.023)*exp(-g*g*.75)*(.45+.55*ring);',
+  ' float d=abs(length(p-RC-eye*.12)-1.36); float core=smoothstep(.022,.008,d);',
+  ' c+=(vec3(1.05,1.18,1.08)*core+vec3(.30,.95,.60)*exp(-d*15.)*.17+vec3(.08,.72,.40)*exp(-d*3.6)*.045)*ring;',
+  ' c+=vec3(.05,.075,.063)*smoothstep(.02,.012,d)*(1.-ring); return c; }',
+  // the small studio the glass reflects
+  'vec3 studio(vec3 d){ vec3 c=vec3(.006,.012,.01);',
+  ' c+=vec3(2.3,2.4,2.2)*smoothstep(.075,.045,abs(d.x+.66))*smoothstep(-.30,.0,d.y)*smoothstep(.66,.50,d.y)*smoothstep(-.1,.1,d.z);',
+  ' c+=vec3(.05,.62,.36)*smoothstep(.40,.0,length(d.xy-vec2(.88,.30)))*.55;',
+  ' c+=vec3(1.1,.55,.14)*smoothstep(.34,.05,length(d.xy-vec2(.55,-.72)))*.7; return c; }',
+  'float surf(vec2 q){ return lvl+tilt.x*q.x+tilt.y*q.y+amp*(sin(q.x*5.2+t*3.1)*.5+sin(q.y*6.1-t*2.6+q.x*2.)*.35+sin((q.x-q.y)*9.+t*4.3)*.15)+.006*sin(q.x*4.+t*.9)+.005*sin(q.y*5.-t*.7); }',
+  'vec3 sn(vec2 q){ float e=.02,a=surf(q); return normalize(vec3(a-surf(q+vec2(e,0.)),e,a-surf(q+vec2(0.,e)))); }',
+  'float hitS(vec3 o,vec3 d,float T){ float a=o.y-surf(o.xz),lo=0.; float st=T/9.; for(int i=1;i<10;i++){ float x=st*float(i); vec3 p=o+d*x; float b=p.y-surf(p.xz); if(a*b<0.){ return lo+st*a/(a-b); } a=b; lo=x; } return -1.; }',
+  // the mark, a flat bronze casting in the middle of the ball
+  'vec4 emblem(vec3 p,vec3 v){ vec2 u=p.xy/vec2(1.12,1.51)+vec2(.5,.5); if(u.x<0.||u.x>1.||u.y<0.||u.y>1.) return vec4(0.); vec2 m=texture2D(mark,u).rg; if(m.r<.02) return vec4(0.);',
+  ' vec2 e=vec2(.012,0.); float gx=texture2D(mark,u+e.xy).g-texture2D(mark,u-e.xy).g, gy=texture2D(mark,u+e.yx).g-texture2D(mark,u-e.yx).g; vec3 n=normalize(vec3(-gx*2.2,-gy*2.2,.75));',
+  ' vec3 r=reflect(v,n); float k=max(0.,dot(n,normalize(vec3(-.55,.7,.6)))); vec3 c=vec3(.80,.74,.60)*(.05+.58*k*k)+vec3(1.,.95,.82)*pow(max(0.,dot(r,normalize(vec3(-.5,.6,.65)))),9.)*.55; c+=vec3(.05,.45,.27)*pow(max(0.,n.x),2.)*.7;',
+  ' return vec4(c,m.r); }',
+  'const vec3 SIG=vec3(.75,2.3,6.5);',
+  'vec3 amber(vec3 p){ float up=clamp((p.y+1.)*.5/max(.2,(lvl+1.)*.5),0.,1.); vec3 c=mix(vec3(.030,.0045,.0003),vec3(.80,.235,.012),up*up*.92+.03); float s=.5+.5*sin(p.x*5.+t*.5+sin(p.y*4.-t*.35)*1.6); return c*(.78+.26*s); }',
+  'vec3 ball(vec2 p,vec3 v){ vec3 o=vec3(0.,0.,5.2); float b=dot(o,v), D=b*b-(dot(o,o)-1.); if(D<0.) return vec3(-1.);',
+  ' vec3 P=o+v*(-b-sqrt(D)), n=P; float wet=P.y-surf(P.xz); vec3 d=wet<0.?refract(v,n,.80):refract(v,n,.97); float T=-2.*dot(P,d); vec3 Q=P+d*T;',
+  ' vec3 trans=vec3(1.),acc=vec3(0.); vec3 q=P; float left=T; bool liq=wet<0.;',
+  ' for(int k=0;k<2;k++){ float x=hitS(q+d*.004,d,left); float L=x<0.?left:x;',
+  '  float zc=-q.z/d.z; vec4 m=vec4(0.); if(zc>0.&&zc<L) m=emblem(q+d*zc,d);',
+  '  float L1=m.a>.02?zc:L; if(liq){ vec3 a=exp(-SIG*L1); acc+=trans*amber(q+d*L1*.4)*(1.-a); trans*=a; }',
+  '  if(m.a>.02){ vec3 mc=m.rgb*(liq?vec3(1.25,.72,.26):vec3(1.)); acc+=trans*mc*m.a; trans*=1.-m.a; if(liq){ float L2=L-L1; vec3 a=exp(-SIG*L2); acc+=trans*amber(q+d*L)*(1.-a); trans*=a; } }',
+  '  if(x<0.) break; q+=d*L; left-=L; vec3 N=sn(q.xz); if(d.y>0.) N=-N; float f=.03+.97*pow(1.-abs(dot(d,N)),5.); vec3 rr=reflect(d,N);',
+  '  acc+=trans*f*(studio(rr)*.8+vec3(.55,.30,.06)*.35); acc+=trans*vec3(1.,.70,.26)*smoothstep(.10,.0,1.-length(q))*.5; trans*=1.-f;',
+  '  vec3 nd=refract(d,N,liq?1.25:.80); if(dot(nd,nd)<.01){ acc+=trans*vec3(.55,.27,.04); trans=vec3(0.); break; } d=nd; liq=!liq; left=max(.02,-2.*dot(q,d)*.5+sqrt(max(0.,dot(q,d)*dot(q,d)-dot(q,q)+1.))); }',
+  ' vec3 E=q+d*left; acc+=trans*back(E.xy+d.xy*.55);',
+  ' for(int i=0;i<5;i++){ float f=float(i); float a=f*2.4+1., y=fract(t*(.035+.012*f)+f*.37); vec2 c=vec2(sin(a)*.5+.03*sin(t+f),-0.92+y*(lvl+.9)); float r=.010+.006*fract(f*.7), dd=length(p-c); acc+=vec3(1.,.72,.32)*smoothstep(r,r*.55,dd)*.55*smoothstep(0.,.1,y)*smoothstep(1.,.92,y); }',
+  ' float fr=.035+.965*pow(1.-max(0.,-dot(v,n)),5.); vec3 r=reflect(v,n); acc=acc*(1.-fr)+studio(r)*(fr*.9+.075)+vec3(.35,.95,.65)*pow(1.-max(0.,-dot(v,n)),3.)*.34*(.25+.75*ring)+vec3(1.,.55,.14)*pow(1.-max(0.,-dot(v,n)),2.6)*.30*smoothstep(-.1,-.9,p.y);',
+  ' return acc; }',
+  'void main(){ vec2 p=(gl_FragCoord.xy-mid)/R; vec3 v=normalize(vec3(p*.98,-5.2)); vec3 c=back(p*1.0);',
+  ' float fl=exp(-pow(abs(p.y+1.16)*4.6,2.))*exp(-p.x*p.x*1.3); c+=vec3(.85,.34,.04)*fl*.10*(.4+lvl*.5+.5); c*=1.-.75*exp(-pow(abs(p.y+1.10)*11.,2.))*exp(-p.x*p.x*3.);',
+  ' vec3 s=ball(p,v); if(s.x>=0.){ float e=smoothstep(1.02,1.0,length(p)); c=mix(c,s,1.); }',
+  ' for(int i=0;i<8;i++){ if(bead[i].z==0.) continue; vec2 q=p-RC-eye*.12-bead[i].xy; float d=length(q); if(d>.9) continue; vec3 k=bead[i].z>0.?vec3(.30,.95,.52):vec3(1.,.34,.27); c+=k*exp(-d*13.)*.22; if(d>.076) continue; float m=smoothstep(.074,.062,d); vec3 n=vec3(q/.074,sqrt(max(0.,1.-dot(q,q)/.0055))); c=mix(c,k*k*(.10+.75*max(0.,dot(n,normalize(vec3(-.5,.7,.6)))))+pow(max(0.,dot(n,normalize(vec3(-.4,.6,.7)))),30.),m); }',
+  ' for(int i=0;i<14;i++){ float f=float(i); vec2 q=vec2(fract(sin(f*7.3)*91.7+t*.006*(1.+fract(f*.37)))*4.4-2.2,fract(sin(f*3.1)*47.3+t*.010*(1.+fract(f*.61)))*3.4-1.7); float d=length(p-q); c+=mix(vec3(.3,.9,.6),vec3(1.,.66,.26),step(.6,fract(f*.41)))*smoothstep(.020,0.,d)*.16; }',
+  ' c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(1./2.2)); c+=(h1(gl_FragCoord.xy+fract(t)*91.)-.5)*.016; if(zoom>0.) c=mix(c,vec3(.941,.651,.235),smoothstep(.45,.92,zoom)); c=mix(c,vec3(.0196,.0353,.0275),dim); gl_FragColor=vec4(c,1.); }'].join('\n');
+
+  var cv=document.createElement('canvas'), gl=null, U={}, dead=false;
+  cv.className='cn-orb'; cv.setAttribute('aria-hidden','true');
+  var S={host:null,shape:null,on:false,raf:0,last:0,t:Math.random()*40,W:0,H:0,dpr:1,slow:0,skip:0,hot:0,
+    lvl:-1.1,lvlTo:-1.1,ring:0,ringTo:1,amp:.05,tx:0,ty:0,vx:0,vy:0,gx:0,gy:0,ex:0,ey:0,exTo:0,eyTo:0,zoom:0,zoomTo:0,dim:1,dimTo:0,beads:[],spin:.6};
+  function sh(k,src){ var s=gl.createShader(k); gl.shaderSource(s,src); gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)||'shader'); return s; }
+  function setup(){
+    gl=cv.getContext('webgl',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'}); if(!gl) throw new Error('no webgl');
+    var P=gl.createProgram(); gl.attachShader(P,sh(gl.VERTEX_SHADER,'attribute vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }')); gl.attachShader(P,sh(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(P);
+    if(!gl.getProgramParameter(P,gl.LINK_STATUS)) throw new Error('link'); gl.useProgram(P);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(P,0,'a'); var A=gl.getAttribLocation(P,'a'); gl.enableVertexAttribArray(A); gl.vertexAttribPointer(A,2,gl.FLOAT,false,0,0);
+    ['res','mid','R','t','lvl','amp','ring','zoom','dim','mood','tilt','eye','bead','mark'].forEach(function(n){ U[n]=gl.getUniformLocation(P,n); });
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture()); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+    var tex=function(src){ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); };
+    var c=stamp(); tex(c);
+  }
+  // red = the mark itself, green = the same mark softened, which gives it rounded edges in the light
+  function stamp(){
+    var c=document.createElement('canvas'), w=c.width=380, h=c.height=512, g=c.getContext('2d',{willReadFrequently:true}), ps=document.querySelectorAll('.ilogo path');
+    var put=function(blur){ g.setTransform(1,0,0,1,0,0); g.fillStyle='#000'; g.fillRect(0,0,w,h); g.filter=blur?'blur('+blur+'px)':'none'; g.setTransform(.1*1.08,0,0,-.1*1.08,14,493); g.fillStyle='#fff'; ps.forEach(function(p){ g.fill(new Path2D(p.getAttribute('d'))); }); g.filter='none'; g.setTransform(1,0,0,1,0,0); return g.getImageData(0,0,w,h); };
+    var a=put(.7), b=put(7); for(var i=0;i<a.data.length;i+=4) a.data[i+1]=b.data[i]; g.putImageData(a,0,0); return c;
+  }
+  function size(){ if(!S.host||!gl) return; var w=S.host.clientWidth, h=S.host.clientHeight; if(!w||!h) return; var W=Math.round(w*S.dpr), H=Math.round(h*S.dpr); if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; gl.viewport(0,0,W,H); } S.W=W; S.H=H; }
+  function damp(a,b,k,dt){ return a+(b-a)*(1-Math.exp(-k*dt)); }
+  function step(dt){
+    S.t+=dt; S.lvl=damp(S.lvl,S.lvlTo,1.6,dt); S.ring=damp(S.ring,S.ringTo,2.2,dt); S.dim=damp(S.dim,S.dimTo,3.2,dt); S.zoom=damp(S.zoom,S.zoomTo,5,dt);
+    var ax=-(S.tx-S.gx)*46-S.vx*2.1, ay=-(S.ty-S.gy)*46-S.vy*2.1; S.vx+=ax*dt; S.vy+=ay*dt; S.tx+=S.vx*dt; S.ty+=S.vy*dt; S.tx=Math.max(-.5,Math.min(.5,S.tx)); S.ty=Math.max(-.4,Math.min(.4,S.ty));
+    S.amp=damp(S.amp,.004,1.1,dt); S.ex=damp(S.ex,S.exTo,4,dt); S.ey=damp(S.ey,S.eyTo,4,dt); S.spin+=dt*.05;
+  }
+  function draw(){
+    if(!S.W) size(); if(!S.W) return; var sp=S.shape?S.shape(S.W/S.dpr,S.H/S.dpr):{x:.5,y:.5,r:Math.min(S.W,S.H)/S.dpr*.3}, z=1+Math.pow(S.zoom,2.2)*9;
+    gl.uniform2f(U.res,S.W,S.H); gl.uniform2f(U.mid,sp.x*S.W,(1-sp.y)*S.H); gl.uniform1f(U.R,sp.r*S.dpr*z); gl.uniform1f(U.t,S.t); gl.uniform1f(U.lvl,S.lvl); gl.uniform1f(U.amp,S.amp); gl.uniform1f(U.ring,S.ring); gl.uniform1f(U.zoom,S.zoom); gl.uniform1f(U.dim,S.dim); gl.uniform2f(U.tilt,S.tx,S.ty); gl.uniform2f(U.eye,S.ex,S.ey);
+    var b=new Float32Array(24); S.beads.slice(0,8).forEach(function(s,i,l){ var a=S.spin+i*Math.min(.42,6.283/l.length)+2.2; b[i*3]=Math.cos(a)*1.36; b[i*3+1]=Math.sin(a)*1.36; b[i*3+2]=s; }); gl.uniform3fv(U.bead,b);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+  function busy(){ return S.hot>0||Math.abs(S.lvl-S.lvlTo)>.004||S.zoomTo!==S.zoom&&Math.abs(S.zoom-S.zoomTo)>.005||S.dim>.02||Math.abs(S.vx)+Math.abs(S.vy)>.02||S.amp>.01; }
+  function frame(now){
+    if(!S.on) return; S.raf=requestAnimationFrame(frame);
+    // calm water does not need every frame: half the frames while nothing moves, all of them while it does
+    if(!busy()&&(S.skip^=1)) return; var raw=(now-S.last)/1000, dt=Math.min(.05,raw); S.last=now; S.hot=Math.max(0,S.hot-dt); pace(raw); step(dt); draw();
+  }
+  // a phone that cannot keep up gets a softer picture, not a slower one (page loading does not count).
+  // Resizing wipes the canvas, so this runs before the drawing, never after it.
+  function pace(raw){
+    if(S.host.className==='cn-stage') return; S.slow=S.slow*.94+(raw>(busy()?.03:.05)?.06:0); if(S.slow>.6&&S.dpr>.7){ S.dpr=Math.max(.7,S.dpr*.8); S.slow=0; size(); }
+  }
+  function run(){ var want=!!S.host&&S.host.isConnected&&S.seen!==false&&!document.hidden&&!dead&&S.host.clientWidth>0; if(RM.matches){ if(want){ S.lvl=S.lvlTo; S.ring=S.ringTo; S.dim=S.dimTo; S.zoom=S.zoomTo; S.amp=0; size(); draw(); } return; } if(want&&!S.on){ S.on=true; S.last=performance.now(); size(); S.raf=requestAnimationFrame(frame); } else if(!want&&S.on){ S.on=false; cancelAnimationFrame(S.raf); } }
+  var io=new IntersectionObserver(function(es){ var e=es[es.length-1]; if(e.target===S.host){ S.seen=e.isIntersecting; run(); } });
+  var ro=new ResizeObserver(function(){ size(); if(gl&&!dead&&(S.on||RM.matches)) draw(); run(); });
+  var px=0,py=0,pt=0;
+  function push(x,y){ S.vx+=Math.max(-1.6,Math.min(1.6,x)); S.vy+=Math.max(-1.2,Math.min(1.2,y)); S.amp=Math.min(.075,S.amp+.012*(Math.abs(x)+Math.abs(y))); S.hot=2.5; }
+  function move(e){ var n=performance.now(); if(n-pt<200&&S.W) push((e.clientX-px)*-.018,(e.clientY-py)*.010); px=e.clientX; py=e.clientY; pt=n; var r=cv.getBoundingClientRect(); S.exTo=((e.clientX-r.left)/r.width-.5)*-1; S.eyTo=((e.clientY-r.top)/r.height-.5); }
+  addEventListener('deviceorientation',function(e){ if(e.gamma==null||RM.matches) return; var g=Math.max(-1,Math.min(1,e.gamma/45)); S.gx=-g*.26; S.exTo=-g*.5; },{passive:true});
+  document.addEventListener('visibilitychange',run); RM.addEventListener&&RM.addEventListener('change',run);
+  cv.addEventListener('webglcontextlost',function(e){ e.preventDefault(); dead=true; run(); document.documentElement.classList.add('cn-flat'); });
+  try{ setup(); S.dpr=Math.min(devicePixelRatio||1,1.5); }catch(e){ dead=true; document.documentElement.classList.add('cn-flat'); if(window.console) console.warn('orb',e.message); }
+  window.__orb={
+    get dead(){ return dead; },
+    to:function(host,shape){ if(S.host===host) { S.shape=shape; return; } if(S.host){ io.unobserve(S.host); ro.unobserve(S.host); S.host.removeEventListener('pointermove',move); } S.host=host; S.shape=shape; S.seen=undefined; S.W=0; if(!host){ run(); return; } host.insertBefore(cv,host.firstChild); host.addEventListener('pointermove',move,{passive:true}); io.observe(host); ro.observe(host); run(); },
+    set:function(o){ for(var k in o) S[k]=o[k]; if(RM.matches) run(); },
+    get:function(k){ return S[k]; }, splash:function(){ if(!RM.matches){ push((Math.random()<.5?-1:1)*1.5,.9); S.amp=.075; } }, dpr:function(){ return S.dpr; },
+    // for tests: advance by hand and draw
+    step:function(dt){ step(dt); size(); draw(); }, freeze:function(){ S.on=false; cancelAnimationFrame(S.raf); dead=false; run=function(){}; }
+  };
+})();
+// The opening. Runs while the rest of the page is still loading: the ball fills up with the loading bar's number.
+(function(){
+  'use strict';
+  var intro=document.getElementById('intro'), O=window.__orb; if(!intro||!O) return;
+  var st=document.createElement('div'); st.className='cn-stage'; intro.insertBefore(st,intro.firstChild);
+  O.to(st,function(w,h){ return w/h>1?{x:.5,y:.325,r:Math.min(h*.19,w*.2)}:{x:.5,y:.36,r:Math.min(w*.30,h*.18)}; });
+  O.set({lvlTo:-.95,ringTo:0}); window.__cnLoad=function(v){ O.set({lvlTo:-.95+1.05*v,ringTo:v>.98?1:v*.25}); };
+  var calm=matchMedia('(prefers-reduced-motion: reduce)').matches, go=document.getElementById('iEnter'), diving=false; if(calm) window.__cnLoad(1);
+  function dive(){ if(diving) return; diving=true; if(calm||O.dead){ diving='done'; go.click(); return; } document.documentElement.classList.add('cn-dive'); O.splash(); O.set({zoomTo:1.12,lvlTo:.9}); setTimeout(function(){ diving='done'; go.click(); },620); }
+  // the first press flies through the glass, then hands the same press on to the desk's own button
+  go.addEventListener('click',function(e){ if(diving==='done'||intro.classList.contains('gone')) return; e.stopImmediatePropagation(); dive(); },true);
+  addEventListener('keydown',function(e){ if(e.key!=='Enter'||diving==='done'||intro.classList.contains('gone')||(document.activeElement&&document.activeElement.id==='iDoss')) return; e.stopImmediatePropagation(); e.preventDefault(); dive(); },true);
+})();
+</script><!--/cn:orb-->
 <header class="top"><div class="top-in">
   <div class="brand"><div class="mark" aria-hidden="true"><svg class="lg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 326.000000 440.000000"><g transform="translate(0.000000,440.000000) scale(0.100000,-0.100000)" fill="currentColor"><path d="M1618 4259 l-77 -64 0 -387 -1 -388 85 0 85 0 -1 423 c-1 232 -4 435 -8 451 l-6 29 -77 -64z M1353 3936 l-73 -51 0 -287 c0 -159 2 -288 4 -288 3 0 39 18 80 41 l76 41 0 293 c0 162 -3 296 -7 298 -5 2 -41 -19 -80 -47z M1822 3685 l3 -296 73 -40 72 -40 0 290 0 290 -64 45 c-35 26 -69 46 -75 46 -8 0 -11 -80 -9 -295z M1015 3736 c-711 -350 -877 -1289 -320 -1814 81 -76 226 -172 261 -172 44 0 154 77 154 109 0 4 -26 19 -57 35 -236 115 -426 364 -479 625 -23 115 -15 324 16 431 76 265 259 491 487 603 l63 31 0 103 c0 57 -3 103 -8 103 -4 0 -57 -24 -117 -54z M2120 3687 l0 -104 42 -19 c120 -54 263 -177 346 -297 321 -466 199 -1080 -271 -1352 -47 -27 -86 -55 -87 -61 0 -20 77 -82 118 -94 34 -11 44 -10 83 10 117 59 255 185 338 309 361 534 192 1281 -365 1618 -52 31 -183 93 -198 93 -4 0 -6 -47 -6 -103z M1549 3319 c-288 -42 -579 -335 -619 -621 -24 -169 22 -305 163 -491 143 -187 154 -332 36 -461 -98 -107 -244 -132 -434 -72 -117 36 -257 46 -336 22 -251 -72 -367 -372 -229 -590 38 -59 44 -56 24 9 -34 108 3 233 92 314 99 91 200 103 399 47 66 -18 147 -37 180 -40 191 -22 392 82 482 249 27 50 33 55 33 34 1 -90 -79 -240 -172 -324 -92 -85 -160 -112 -433 -174 -227 -52 -373 -189 -407 -381 -37 -212 135 -423 346 -424 88 -1 92 11 17 57 -185 115 -232 321 -104 458 56 60 110 82 261 104 346 51 572 239 649 540 l18 70 6 -605 c5 -575 7 -609 27 -694 27 -111 74 -256 83 -256 3 0 21 48 38 108 65 222 63 204 70 852 4 382 9 579 15 551 56 -289 292 -506 602 -557 163 -26 223 -42 266 -71 195 -133 149 -386 -97 -529 -38 -21 -7 -37 64 -32 128 9 246 89 303 206 48 97 49 234 2 332 -79 163 -194 237 -457 290 -222 46 -357 125 -442 260 -36 57 -75 165 -75 209 0 35 0 35 27 -20 36 -73 133 -169 207 -203 141 -67 257 -68 479 -5 185 53 309 31 401 -71 74 -82 98 -177 72 -280 -20 -76 -17 -82 17 -33 101 146 80 355 -49 493 -116 124 -259 149 -502 86 -156 -40 -232 -45 -308 -19 -142 47 -221 159 -212 301 5 84 35 150 117 262 112 151 151 254 151 400 0 380 -411 753 -771 699z m-374 -895 c139 -65 226 -165 241 -278 l7 -46 -94 49 c-154 81 -205 140 -224 259 -8 50 -4 51 70 16z m975 -4 c0 -79 -72 -193 -145 -230 -16 -8 -61 -32 -99 -53 -38 -20 -71 -36 -73 -33 -9 8 20 104 45 149 34 63 97 118 185 162 85 42 87 43 87 5z M1375 1123 c-22 -31 -80 -92 -130 -137 -234 -211 -283 -275 -307 -403 -37 -201 132 -390 340 -381 75 3 89 19 40 44 -92 47 -159 129 -179 220 -23 102 10 180 134 322 92 106 141 213 151 335 5 70 1 70 -49 0z M1830 1153 c1 -120 59 -253 166 -378 130 -153 159 -257 101 -371 -27 -53 -104 -132 -155 -158 -101 -52 77 -66 188 -14 125 57 185 154 185 298 0 159 -32 208 -291 446 -60 56 -125 125 -144 153 -40 58 -50 63 -50 24z"/></g></svg></div><div><h1>Patronos</h1><small>Quant trading desk</small></div></div>
   <div class="hstats">
@@ -1726,7 +1997,7 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
   const fit=()=>{ const d=Math.min(devicePixelRatio||1,2); W=cv.clientWidth; H=cv.clientHeight; cv.width=W*d; cv.height=H*d; cx.setTransform(d,0,0,d,0,0); }; fit(); addEventListener('resize',fit);
   const pts=[]; const N=900; for(let i=0;i<N;i++){ const y=1-2*(i+.5)/N, r=Math.sqrt(1-y*y), th=i*2.39996; pts.push([Math.cos(th)*r,y,Math.sin(th)*r]); }
   const arcs=Array.from({length:14},()=>({a:Math.floor(Math.random()*N),b:Math.floor(Math.random()*N),t:Math.random()}));
-  const draw=ts=>{ if(!run) return; const t=ts/1000, R=Math.min(W,H)*.42, ox=W/2, oy=H*.5, rot=t*.06;
+  const draw=ts=>{ if(!run||window.__orb) return; const t=ts/1000, R=Math.min(W,H)*.42, ox=W/2, oy=H*.5, rot=t*.06;
     cx.clearRect(0,0,W,H);
     cx.strokeStyle='rgba(227,161,64,.05)'; cx.lineWidth=1; for(let x=0;x<W;x+=48){ cx.beginPath(); cx.moveTo(x,0); cx.lineTo(x,H); cx.stroke(); } for(let y=0;y<H;y+=48){ cx.beginPath(); cx.moveTo(0,y); cx.lineTo(W,y); cx.stroke(); }
     const P=pts.map(([x,y,z])=>{ const X=x*Math.cos(rot)+z*Math.sin(rot), Z=-x*Math.sin(rot)+z*Math.cos(rot); const Y=y*Math.cos(.35)-Z*Math.sin(.35), Z2=y*Math.sin(.35)+Z*Math.cos(.35); return [ox+X*R,oy+Y*R,Z2]; });
@@ -7476,7 +7747,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     el.innerHTML = [...txt].map((c, i) => `<span class="mo-ch" aria-hidden="true" style="animation-delay:${(delay0 + i * step).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
     el.classList.add('mo-split');
   };
-  if (!RM) split(document.querySelector('.iname'), 1.3, 0.07);
+  if (!RM) split(document.querySelector('.iname'), 0.1, 0.05);
   const bh = document.querySelector('.brand h1');
   if (bh && bh.children.length === 0) split(bh, 0, 0);
 
@@ -7871,7 +8142,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     desk.insertBefore(bot,q('#pRules')||null); desk.insertBefore(home,desk.firstChild);
     document.body.appendChild(tabs); proSwitch();
     document.addEventListener('click',function(e){
-      var v=e.target.closest('.ltseg [data-v]'); if(v){ setView(v.dataset.v); return; }
+      var v=e.target.closest('.ltseg [data-v]'); if(v){ var go=function(){ setView(v.dataset.v); }; if(window.__cnSwap&&get(KEY,'lite')!==v.dataset.v) window.__cnSwap(v,go); else go(); return; }
       var t=e.target.closest('.lttabs [data-t]'); if(t){ setTab(t.dataset.t); return; }
       var g=e.target.closest('#ltHome [data-go]'); if(g){ setTab(g.dataset.go); return; }
       var a=e.target.closest('#ltHome .ltart'); if(a){ var st=q('#symTabs [data-s="'+a.dataset.sym+'"]')||Array.prototype.find.call(document.querySelectorAll('#symTabs button'),function(x){ return x.textContent.trim().indexOf(a.dataset.sym)===0; }); if(st) st.click(); setTab('chart'); return; }
@@ -7886,68 +8157,11 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(init,0); }); else setTimeout(init,0);
 })();
 
-// Lite generative layer: a flow field of light behind the balance that follows touch and the market,
-// 3D tilt + glare on the market cards, ripples on taps. All off under reduced motion; paused when hidden.
+// Lite touch layer: 3D tilt + glare on the market cards, ripples on taps, a flash when the balance changes. All off under reduced motion.
+// The picture behind the balance is the glass ball in cine/.
 (function(){
   'use strict';
   var RM=matchMedia('(prefers-reduced-motion: reduce)');
-  var cv,cx,W=0,H=0,dpr=1,parts=[],run=false,raf=0,t=0,px=-1,py=-1,pull=0,flashT=0;
-  var col=function(n,d){ return (getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim())||d; };
-  function hex2(c){ var m=/^#?([0-9a-f]{6})$/i.exec(c); if(!m) return [227,161,64]; var v=parseInt(m[1],16); return [v>>16&255,v>>8&255,v&255]; }
-  function mood(){ // up day = greener flow, down day = warmer/red, flat = amber; bot off = slower
-    var d=(document.getElementById('ltDay')||{}).textContent||'', ab=document.getElementById('autoBtn');
-    var on=!!ab&&(ab.getAttribute('aria-pressed')==='true'||/on$/i.test(ab.textContent.trim()));
-    var c=/^[+]\$?[1-9]/.test(d.trim())?col('up','#7DB86A'):/^[-−]/.test(d.trim())?col('down','#E2665D'):col('amber','#E3A140');
-    return {rgb:hex2(c),speed:on?1:0.45};
-  }
-  function size(){ if(!cv) return; var r=cv.getBoundingClientRect(); dpr=Math.min(devicePixelRatio||1,2); W=r.width; H=r.height; cv.width=Math.max(1,W*dpr); cv.height=Math.max(1,H*dpr); cx.setTransform(dpr,0,0,dpr,0,0); seed(); }
-  function seed(){ parts=[]; var n=Math.round(Math.min(160,Math.max(60,W*H/2200))); for(var i=0;i<n;i++) parts.push({x:Math.random()*W,y:Math.random()*H,a:Math.random()*6.28,l:Math.random()*200}); }
-  // smooth pseudo-noise from a few sines: cheap, no library
-  function field(x,y,tt){ return Math.sin(x*0.011+tt*0.6)*1.3+Math.cos(y*0.013-tt*0.45)*1.1+Math.sin((x+y)*0.006+tt*0.3); }
-  function frame(){
-    if(!run) return; raf=requestAnimationFrame(frame);
-    var m=mood(), c=m.rgb; t+=0.008*m.speed;
-    cx.globalCompositeOperation='source-over'; cx.fillStyle='rgba(0,0,0,0.075)';
-    var bg=col('paper','#000'); if(bg.toLowerCase()!=='#000000'&&bg!=='#000'){ var b=hex2(bg); cx.fillStyle='rgba('+b[0]+','+b[1]+','+b[2]+',0.09)'; }
-    cx.fillRect(0,0,W,H);
-    cx.globalCompositeOperation='lighter'; cx.lineWidth=1.1;
-    var fl=flashT>0?(flashT--,1.8):1;
-    for(var i=0;i<parts.length;i++){
-      var p=parts[i], a=field(p.x,p.y,t), vx=Math.cos(a)*1.1*m.speed*fl, vy=Math.sin(a)*0.8*m.speed*fl;
-      if(px>=0&&pull>0){ var dx=px-p.x, dy=py-p.y, d=Math.sqrt(dx*dx+dy*dy)+1; if(d<160){ var f=pull*(1-d/160)*2.2; vx+=dy/d*f+dx/d*f*0.25; vy+=-dx/d*f+dy/d*f*0.25; } }
-      var nx=p.x+vx, ny=p.y+vy, al=0.16+0.30*Math.min(1,p.l/80);
-      cx.strokeStyle='rgba('+c[0]+','+c[1]+','+c[2]+','+al.toFixed(3)+')';
-      cx.beginPath(); cx.moveTo(p.x,p.y); cx.lineTo(nx,ny); cx.stroke();
-      p.x=nx; p.y=ny; p.l-=1;
-      if(p.l<0||nx<-10||nx>W+10||ny<-10||ny>H+10){ p.x=Math.random()*W; p.y=Math.random()*H; p.l=80+Math.random()*160; }
-    }
-    pull*=0.96;
-  }
-  function still(){ // reduced motion: one calm frame, no movement
-    if(!cx) return; cx.clearRect(0,0,W,H); var c=mood().rgb; cx.lineWidth=1;
-    for(var i=0;i<parts.length;i++){ var p=parts[i], x=p.x, y=p.y; cx.strokeStyle='rgba('+c[0]+','+c[1]+','+c[2]+',0.14)'; cx.beginPath(); cx.moveTo(x,y);
-      for(var k=0;k<14;k++){ var a=field(x,y,0); x+=Math.cos(a)*3; y+=Math.sin(a)*2.2; cx.lineTo(x,y); } cx.stroke(); }
-  }
-  function visible(){ return document.body.classList.contains('lite')&&document.body.getAttribute('data-ltab')==='home'&&!document.hidden; }
-  function sync(){
-    var want=visible()&&!RM.matches;
-    if(want&&!run){ run=true; size(); raf=requestAnimationFrame(frame); }
-    else if(!want&&run){ run=false; cancelAnimationFrame(raf); }
-    if(visible()&&RM.matches){ size(); still(); }
-  }
-  function attach(){
-    cv=document.getElementById('ltFx'); if(!cv) return false; cx=cv.getContext('2d');
-    var hero=cv.parentNode;
-    var mv=function(e){ var r=cv.getBoundingClientRect(), pt=e.touches?e.touches[0]:e; px=pt.clientX-r.left; py=pt.clientY-r.top; pull=Math.min(1.6,pull+0.25); };
-    hero.addEventListener('pointermove',mv,{passive:true}); hero.addEventListener('touchmove',mv,{passive:true});
-    hero.addEventListener('pointerdown',function(e){ mv(e); pull=1.6; },{passive:true});
-    hero.addEventListener('pointerleave',function(){ px=py=-1; });
-    addEventListener('resize',function(){ if(run||RM.matches) size(); if(RM.matches&&visible()) still(); });
-    document.addEventListener('visibilitychange',sync);
-    RM.addEventListener&&RM.addEventListener('change',sync);
-    new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class','data-ltab']});
-    sync(); return true;
-  }
   // card tilt + glare
   document.addEventListener('pointermove',function(e){
     var a=e.target.closest&&e.target.closest('.ltart'); if(!a||RM.matches) return;
@@ -7965,8 +8179,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     sp.className='ltripple'; sp.style.width=sp.style.height=s+'px'; sp.style.left=(e.clientX-r.left-s/2)+'px'; sp.style.top=(e.clientY-r.top-s/2)+'px';
     if(getComputedStyle(b).position==='static') b.style.position='relative'; b.style.overflow='hidden'; b.appendChild(sp); setTimeout(function(){ sp.remove(); },600);
   },{passive:true});
-  window.__ltFx={ flash:function(){ flashT=40; var n=document.getElementById('ltNav'); if(n&&!RM.matches){ n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); } } };
-  var tries=0; (function wait(){ if(attach()) return; if(++tries<40) setTimeout(wait,250); })();
+  window.__ltFx={ flash:function(){ var n=document.getElementById('ltNav'); if(n&&!RM.matches){ n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); } } };
 })();
 
 (function(){
@@ -8202,5 +8415,56 @@ function start() {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
 })();</script><!--/lt:js-->
+<!--cn:js--><script id="cnJs">
+// Puts the ball into Lite and Pro and lets it read the account. Display only: it reads text the desk already shows
+// (balance, today, open positions, bot switch) and never calls an order, a setting or the server.
+(function(){
+  'use strict';
+  var q=function(s,r){ return (r||document).querySelector(s); }, T=function(id,en){ return window.__obT?window.__obT(id,en):en; };
+  var O=window.__orb, RM=matchMedia('(prefers-reduced-motion: reduce)'), html=document.documentElement;
+  var num=function(s){ var m=/([-−]?)[^\d-−]*([\d.,]+)\s*([kKmM]?)/.exec(String(s||'')); if(!m) return NaN; var v=parseFloat(m[2].replace(/,/g,''))*(m[3]?/k/i.test(m[3])?1e3:1e6:1); return m[1]?-v:v; };
+  // half full = nothing won or lost today; +2% of the balance is nearly full, -2% nearly empty
+  var level=function(day,nav){ if(!isFinite(day)||!(nav>0)) return 0; return Math.tanh(day/nav*100/1.6)*.68; };
+  window.__cnLevel=level; window.__cnNum=num;
+  function words(el){ if(!el||RM.matches||el.querySelector('.cn-ch')) return; var t=el.textContent, i=0; if(!t.trim()||t.length>60) return; el.setAttribute('aria-label',t); el.textContent='';
+    t.split(' ').forEach(function(w,k){ if(k) el.appendChild(document.createTextNode(' ')); var s=document.createElement('span'); s.className='cn-w'; s.setAttribute('aria-hidden','true'); Array.from(w).forEach(function(c){ var b=document.createElement('span'); b.className='cn-ch'; b.style.setProperty('--i',i++); b.textContent=c; s.appendChild(b); }); el.appendChild(s); });
+    setTimeout(function(){ if(el.querySelector('.cn-ch')&&el.textContent===t) el.textContent=t; el.removeAttribute('aria-label'); },1150+i*34); }
+  var pro=document.createElement('section'); pro.className='cnpro'; pro.setAttribute('aria-label',T('Ringkasan akun','Account summary'));
+  pro.innerHTML='<p class="k"></p><p class="n">—</p><p class="d"><b>—</b><span class="b"></span></p>';
+  var legend=false;
+  function hint(){ var h=q('.lth-hint'); if(h) h.textContent=legend?T('Cincin menyala: bot aktif. Tiap butir di cincin: satu posisi terbuka, hijau untung, merah rugi.','Ring lit: bot on. Each bead on the ring: one open position, green winning, red losing.'):T('Cairan naik saat hari ini untung dan turun saat rugi. Ketuk bolanya.','The liquid rises when today is up and falls when it is down. Tap the ball.'); }
+  function lite(){ return document.body.classList.contains('lite'); }
+  function read(){
+    var nt=(q('#hEq')||{}).textContent||'', dt=(q('#hDay')||{}).textContent||'', B=null; try{ B=window.__srvBot?window.__srvBot():null; }catch(e){}
+    var ab=q('#autoBtn'), on=B?!!B.on:!!ab&&ab.getAttribute('aria-pressed')==='true', day=num(dt), nav=num(nt), l=level(day,nav);
+    O.set({lvlTo:l,ringTo:on?1:0,beads:Array.from(document.querySelectorAll('#livePos .lp')).slice(0,8).map(function(p){ return p.classList.contains('down')?-1:1; })});
+    document.body.style.setProperty('--level',Math.round((l+1)*50)+'%');
+    if(!lite()){ var n=q('.n',pro), d=q('.d b',pro), dn=null; try{ dn=window.__demoNav&&window.__demoNav(); }catch(e){}
+      q('.k',pro).textContent=T('Saldo akun','Account balance')+' · '+(dn?'Binance Demo':(q('#acctBadge')||{}).textContent||'Paper'); if(n.textContent!==nt&&nt) n.textContent=nt;
+      d.textContent=dt.trim()+' '+T('hari ini','today'); d.style.color=day<0?'var(--down)':day>0?'var(--up)':'var(--muted)';
+      var s=q('.d .b',pro), k=document.querySelectorAll('#livePos .lp').length, t=(on?T('Bot aktif','Bot on'):T('Bot mati','Bot off'))+' · '+(k?k+T(' posisi terbuka',k>1?' open positions':' open position'):T('belum ada posisi','no open positions')); if(s.textContent!==t) s.innerHTML='<i class="'+(on?'on':'')+'"></i>'+t; }
+  }
+  // where the ball stands in each picture
+  var inLite=function(w,h){ return w>880?{x:.745,y:.5,r:Math.min(h*.31,w*.155)}:{x:.5,y:.375,r:Math.min(w*.292,h*.205)}; }, inPro=function(w,h){ return w>680?{x:.80,y:.5,r:h*.31}:{x:.765,y:.35,r:h*.205}; };
+  function home(){ if(document.getElementById('intro')&&window.__pxIntro&&window.__pxIntro()) return; if(lite()){ if(document.body.getAttribute('data-ltab')==='home') O.to(q('.lthero'),inLite); } else O.to(pro,inPro); read(); }
+  function blob(){ var tabs=q('.lttabs'), b=q('.cn-blob'); if(!tabs) return; if(!b){ b=document.createElement('i'); b.className='cn-blob'; b.setAttribute('aria-hidden','true'); tabs.appendChild(b); } var i=Array.prototype.findIndex.call(tabs.querySelectorAll('button'),function(x){ return x.getAttribute('aria-current')==='page'; }); if(i<0||b.dataset.i===String(i)) return; b.dataset.i=i; b.style.setProperty('--t',i); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
+  function speak(){ var t=document.body.getAttribute('data-ltab'); if(!lite()) words(q('.n',pro)); else if(t==='bot') words(q('#ltSName')); else if(t==='home') words(q('#ltNav')); }
+  // Lite <-> Pro: the new view opens as a circle from the button that was pressed
+  window.__cnSwap=function(btn,go){ if(!document.startViewTransition||RM.matches){ go(); return; } var r=btn.getBoundingClientRect(); html.style.setProperty('--sx',(r.left+r.width/2)+'px'); html.style.setProperty('--sy',(r.top+r.height/2)+'px'); html.classList.add('cn-swap');
+    var v=document.startViewTransition(function(){ go(); scrollTo(0,0); home(); }); var end=function(){ html.classList.remove('cn-swap'); }; v.finished.then(end,end); if(v.ready) v.ready.catch(function(){}); };
+  function init(){
+    var hero=q('.lthero'), desk=q('main.desk'), old=q('#ltFx'); if(!hero||!desk||!q('.lttabs')){ if((init.n=(init.n||0)+1)<60) setTimeout(init,100); return; }
+    if(old) old.remove(); desk.insertBefore(pro,desk.firstChild);
+    var br=q('.ltbrand>svg'); if(br){ var w=document.createElement('span'); w.className='lv'; br.replaceWith(w); w.appendChild(br); w.appendChild(br.cloneNode(true)); }
+    var a=q('#iEnter'), b=q('#iDoss'), g=q('.itag'); if(a) a.textContent=T('Masuk','Enter'); if(b) b.textContent=T('Tentang Patronos','About Patronos'); if(g) g.textContent=T('Bot, chart, dan risiko dalam satu tempat.','Bot, charts and risk in one place.');
+    hint(); blob(); home(); read(); setInterval(function(){ if(!document.hidden) read(); },1500);
+    var tap=function(e){ if(e.target.closest('button,a')) return; O.splash(); legend=!legend; hint(); }; hero.addEventListener('click',tap); pro.addEventListener('click',function(){ O.splash(); });
+    var last='', on=function(){ var k=lite()?'l'+document.body.getAttribute('data-ltab'):'p'; if(k===last) return; last=k; blob(); home(); speak(); };
+    new MutationObserver(on).observe(document.body,{attributes:true,attributeFilter:['class','data-ltab']}); last=lite()?'l'+document.body.getAttribute('data-ltab'):'p';
+    var intro=document.getElementById('intro'); if(intro) new MutationObserver(function(m,o){ if(!intro.classList.contains('gone')) return; o.disconnect(); html.classList.remove('cn-dive'); home(); if(!RM.matches) O.set({zoom:.9}); O.set({zoomTo:0}); speak(); }).observe(intro,{attributes:true,attributeFilter:['class']});
+  }
+  init();
+})();
+</script><!--/cn:js-->
 </body>
 </html>

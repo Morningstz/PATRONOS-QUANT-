@@ -1,0 +1,137 @@
+/* Patronos after dark: the look James liked in Patronos Liquid. One green light, amber for whatever you can press,
+   a serif for what is said and the grotesk for what is used. Colors sit on <body>, so the chart canvases, which read
+   them from :root, keep the look they had. */
+body{--serif:"Libre Caslon Display","Libre Caslon Text",Georgia,serif;--out:cubic-bezier(.16,1,.3,1);--cn-night:#050907}
+:root[data-theme="dark"] body{--paper:#050907;--panel:#0A110E;--ink:#EDE9DC;--muted:#98A79D;--rule:#1D2A24;--grid:#101915;--amber:#F0A63C;--on-accent:#160E03;--heroTop:-70px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{--paper:#050907;--panel:#0A110E;--ink:#EDE9DC;--muted:#98A79D;--rule:#1D2A24;--grid:#101915;--amber:#F0A63C;--on-accent:#160E03;--heroTop:-70px}}
+.pl body,body.lite{background-color:var(--paper);background-image:none}
+/* hairline columns and one soft light, both still: nothing to repaint while scrolling */
+.mo-glow{inset:0;opacity:1;animation:none;background:
+  linear-gradient(90deg,color-mix(in srgb,var(--ink) 5%,transparent) 1px,transparent 1px) 12.5% 0/25% 100%,
+  radial-gradient(70vmax 46vmax at 88% -6%,color-mix(in srgb,#1E8A5C 20%,transparent),transparent 72%)}
+.cn-orb{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.cn-ch{display:inline-block;transform-origin:0 100%;animation:cnSwing 1.05s calc(var(--i)*34ms) var(--out) both}
+.cn-w{display:inline-block;white-space:nowrap}
+@keyframes cnSwing{from{opacity:0;transform:translateY(.42em) rotate(13deg)}}
+
+/* ---------- opening ---------- */
+.mo-pre{background:none;display:block;pointer-events:none;clip-path:none;transition:opacity .4s;z-index:101}
+.mo-pre.out{clip-path:none;opacity:0}
+.mo-pre .pct{position:absolute;left:0;right:0;bottom:calc(9vh + env(safe-area-inset-bottom,0px));text-align:center;font:400 clamp(44px,12vw,72px)/1 "Libre Caslon Display",Georgia,serif;letter-spacing:-.03em;color:#EDE9DC}
+.mo-pre .pct small{font-size:.5em;color:#F0A63C;margin-left:3px}
+.intro{background:#050907;color:#EDE9DC;--i-amber:#F0A63C;--i-line:#1D2A24}
+.intro .ibar,.intro .ilogo,.intro .iboot,.intro .ihint,#cvIntro{display:none}
+.cn-stage{position:fixed;inset:0;z-index:0;overflow:hidden}
+.ihero{min-height:100dvh;padding:0 24px calc(7vh + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:flex-end;align-items:center;transition:opacity .28s,transform .5s}
+.ihero>div{width:100%;max-width:760px}
+.iname{font:400 clamp(72px,21vw,168px)/.86 "Libre Caslon Display",Georgia,serif;letter-spacing:-.045em;padding:0;margin:0;color:#F4F3EA;text-shadow:0 4px 50px #050907}
+.iname .mo-ch{transform:translateY(.42em) rotate(13deg);transform-origin:0 100%}
+.iname .mo-ch:hover{color:inherit}
+.itag{font:400 17px/1.45 var(--sans);letter-spacing:0;text-transform:none;color:#B9C5BC;margin-top:16px;padding:0}
+.iact{margin-top:26px;gap:4px 10px;flex-direction:column;align-items:center}
+.itag{animation-delay:.55s}.iact{animation-delay:.8s}
+.ibtn{border:0;border-radius:999px;font:600 15px var(--sans);letter-spacing:0;text-transform:none;min-height:48px;padding:0 22px;color:#B9C5BC}
+.ibtn.go{background:#F0A63C;color:#160E03;min-height:56px;min-width:210px;font-size:17px;font-weight:700}.ibtn.go:hover{background:#FFD592}
+.ibtn:active{scale:.97}
+.idoss{background:#050907;max-width:none;padding:40px max(22px,calc(50vw - 490px)) 80px}
+.isec h3,.igrid i,.ifoot{font-family:var(--sans);letter-spacing:0;text-transform:none;font-size:14px}
+.isec p.lead{font:400 clamp(28px,4vw,44px)/1.1 "Libre Caslon Display",Georgia,serif}
+.igrid div{background:#0A110E}
+/* going in: the words let go, the lens passes through the glass, the desk opens inside the amber */
+html.cn-dive .intro{overflow:hidden}html.cn-dive .ihero{opacity:0;transform:translateY(24px)}
+@property --cnh{syntax:"<percentage>";inherits:false;initial-value:0%}
+.intro.gone{opacity:1;visibility:visible;pointer-events:none;background:#F0A63C;transition:none;animation:cnHole .7s cubic-bezier(.6,0,.2,1) both;
+  -webkit-mask:radial-gradient(circle farthest-corner at 50% 34%,transparent var(--cnh),#000 calc(var(--cnh) + 1.5%));mask:radial-gradient(circle farthest-corner at 50% 34%,transparent var(--cnh),#000 calc(var(--cnh) + 1.5%))}
+@keyframes cnHole{to{--cnh:101%}}
+.intro.gone>*{visibility:hidden}
+
+/* ---------- Lite ---------- */
+body.lite{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+body.lite .ltbar{background:linear-gradient(color-mix(in srgb,var(--paper) 96%,transparent) 55%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none;padding-bottom:18px}
+.ltbrand{font-size:18px}.ltbrand .lv{position:relative;width:24px;height:32px;flex:none}.ltbrand .lv svg{position:absolute;inset:0;width:24px;height:32px;color:var(--ink)}
+.ltbrand .lv svg+svg{color:var(--amber);clip-path:inset(calc(100% - var(--level,50%)) 0 0 0);transition:clip-path 1.4s var(--out)}
+.ltseg,.ltico{background:color-mix(in srgb,var(--paper) 78%,transparent)}
+.ltseg button{min-height:40px;padding:0 14px;font-size:13px}
+/* the picture is always night, in the light theme too: a dark window with round corners */
+.lthero,.cnpro{--ink:#EDE9DC;--muted:#A9B7AE;--rule:#2A3A32;--amber:#F0A63C;--up:#5FD79A;--down:#F0776B;--paper:#050907;color:var(--ink);background:#050907}
+.lthero{margin:var(--heroTop,4px) -12px 0;padding:0 20px 22px;min-height:min(78svh,640px);border-radius:22px;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer}
+.lthero>.cn-orb,.cnpro>.cn-orb{z-index:-2}
+.lthero::after{inset:auto 0 0;height:56%;background:linear-gradient(transparent,#050907D9 62%,#050907)}
+.lth-lbl{font-size:14px;color:var(--muted)}.lth-badge{border-color:var(--rule);background:#050907B0}
+.lth-nav{margin:2px 0 0;font:400 clamp(66px,20.5vw,104px)/.95 var(--serif);letter-spacing:-.045em;color:#F4F3EA;font-variant-numeric:lining-nums;text-shadow:0 2px 40px #050907}
+.lth-day{font-size:16px;margin-top:10px}.lth-day span{font-size:15px}
+.lth-split{font-size:13px}.lth-split span{font-size:12.5px}
+.lth-hint{font-size:13px;line-height:1.45;margin-top:12px;max-width:44ch}
+@keyframes ltflash{from{color:#F0A63C}to{color:#F4F3EA}}
+.lthero:has(#ltSplit:not([hidden])){min-height:min(84svh,700px)}
+.ltcard,#ltBrief,.ltart,body.lite main.desk>section.p{border-radius:16px}
+.ltcard,#ltBrief{padding:20px}
+.bf-top h2{font:400 clamp(30px,8.4vw,38px)/1 var(--serif);letter-spacing:-.025em}
+.lth1{font:400 clamp(46px,13.4vw,72px)/.95 var(--serif);letter-spacing:-.035em;margin-top:10px}
+.ltk{color:var(--muted);font-weight:500;font-size:14px}
+.ltsec>h2{font:400 26px/1.1 var(--serif);letter-spacing:-.02em;color:var(--ink);border:0;padding:0;margin-bottom:14px}
+.ltsec>h2 button{min-height:44px;font-size:14px;font-weight:600}
+.ltsub,.ltgrid3 p{font-size:13px}.ltgrid3 b{font-size:15px}
+.ltbtns button{min-height:48px;font-size:15px}
+/* the tab bar is a glass tube, the amber runs to where you press */
+body.lite .lttabs{left:50%;right:auto;width:min(420px,calc(100vw - 28px));transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:5px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in srgb,var(--panel) 97%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 14px 34px -10px rgb(0 0 0/.55)}
+.lttabs button{position:relative;z-index:1;max-width:none;min-height:54px;padding:7px 0;gap:2px;justify-content:center;border-radius:999px;font-size:12.5px;transition:color .3s}
+.lttabs button[aria-current=page]{color:var(--on-accent)}
+.cn-blob{position:absolute;z-index:0;left:5px;top:5px;bottom:5px;width:calc((100% - 10px)/4);transform:translateX(calc(var(--t,0)*100%));transition:transform .55s var(--out);pointer-events:none}
+.cn-blob::before{content:"";position:absolute;inset:0;border-radius:999px;background:var(--amber)}
+.cn-blob.go::before{animation:cnBlob .55s var(--out)}
+@keyframes cnBlob{0%{transform:none}38%{transform:scale(1.34,.72)}72%{transform:scale(.95,1.05)}100%{transform:none}}
+body.lite main.desk.ltenter>[data-lt]{animation:cnIn .55s var(--out) both}
+@keyframes cnIn{from{opacity:0;transform:translateY(22px) scale(.972)}to{opacity:1;transform:none}}
+@media (min-width:960px){
+  body.lite main.desk{max-width:1120px}
+  body.lite[data-ltab=trade] main.desk,body.lite[data-ltab=bot] main.desk{max-width:720px}
+  #ltHome{display:none}
+  body.lite[data-ltab=home] main.desk>#ltHome{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+  .lthero{grid-column:1/-1;margin:0;min-height:min(66vh,600px);border-radius:22px;justify-content:center;padding:40px 52px}
+  .lthero::after{inset:0 auto 0 0;height:auto;width:58%;background:linear-gradient(90deg,#050907CC,transparent)}
+  .lth-nav{font-size:clamp(88px,9.4vw,140px)}
+  #ltHome>.ltcard,#ltHome>#ltBrief,#ltHome>.ltsec{margin-top:0}
+  #ltHome>#ltBrief{grid-row:span 3}#ltHome>.ltsec:last-child{grid-column:1/-1}
+}
+
+/* ---------- Pro ---------- */
+.cnpro{display:none}
+body:not(.lite) .cnpro{grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;border-radius:16px;min-height:200px;display:flex;flex-direction:column;justify-content:center;padding:22px 34px;cursor:pointer}
+.cnpro::after{content:"";position:absolute;inset:0 38% 0 0;z-index:-1;background:linear-gradient(90deg,#050907D0,transparent);pointer-events:none}
+.cnpro p{margin:0}.cnpro .k{font-size:14px;color:var(--muted)}
+.cnpro .n{font:400 clamp(64px,7.4vw,112px)/.95 var(--serif);letter-spacing:-.045em;color:#F4F3EA;margin-top:2px}
+.cnpro .d{font:500 16px var(--mono);margin-top:10px;display:flex;flex-wrap:wrap;gap:2px 22px;align-items:baseline}.cnpro .d span{font:500 15px var(--sans);color:var(--muted)}
+.cnpro .d i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:8px}.cnpro .d i.on{background:#5FD79A}
+.pl body:not(.lite) .p{border-radius:12px;overflow:hidden;overflow:clip}
+.pl body:not(.lite) .p>header{background:none;border-bottom-color:color-mix(in srgb,var(--rule) 70%,transparent);padding-top:10px;padding-bottom:10px}
+.pl .p h2{font-size:14px}.pl .p h2::before{border-radius:50%}
+.pl .btn,.pl .chip-s,.pl .seg{border-radius:999px}.pl .plmenu>.pop{border-radius:14px}.pl .plmenu>.pop .btn{border-radius:10px}
+.pl .top{background:var(--paper)}.pl .ticker{background:var(--paper)}
+.pl .plrail{background:var(--paper)}.pl .plrail button{border-radius:999px;font-size:13px}.pl .plrail button i{border-radius:50%}
+.pl .mark{background:none}
+/* NAV and Today moved to the big line under the bar */
+body:not(.lite) .hstats .hstat:nth-child(-n+2){display:none}
+@media (max-width:1179px){.pl .pljump button{border-radius:999px;min-height:40px}}
+@media (max-width:700px){
+  body:not(.lite) .cnpro{min-height:248px;padding:18px 18px 20px;justify-content:flex-end}.cnpro::after{inset:40% 0 0;background:linear-gradient(transparent,#050907D9 70%)}
+  .cnpro .n{font-size:clamp(58px,17.5vw,84px)}
+  /* one calm row of buttons to swipe instead of four rows */
+  .pl .top-in{display:grid;grid-template-columns:minmax(0,1fr)}.pl .top .tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:2px 12px}.pl .top .tools::-webkit-scrollbar{display:none}.pl .top .tools>*{flex:none}
+  .pl .top .btn{min-height:40px;padding:0 14px}.pl .hstats{display:none}
+}
+dialog h2{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
+
+/* Lite and Pro trade places through an opening circle */
+html.cn-swap::view-transition-old(root){animation:none;z-index:0}
+html.cn-swap::view-transition-new(root){animation:cnSweep .75s cubic-bezier(.6,0,.2,1) both;z-index:1;mix-blend-mode:normal}
+@keyframes cnSweep{from{clip-path:circle(0 at var(--sx,80%) var(--sy,30px))}to{clip-path:circle(150% at var(--sx,80%) var(--sy,30px))}}
+
+/* no WebGL: the same scene, painted */
+.cn-flat .cn-orb{display:none}
+.cn-flat .lthero,.cn-flat .cnpro,.cn-flat .cn-stage{background:radial-gradient(circle 150px at 50% 32%,transparent 96%,#5FD79A66 97%,#5FD79A66 99%,transparent),radial-gradient(circle 108px at 50% 32%,#7A3A08 0,#D98718 97%,transparent),#050907}
+.cn-flat .cnpro{background:#07100C}
+@media (prefers-reduced-motion:reduce){.cn-ch,.cn-blob.go::before,body.lite main.desk.ltenter>[data-lt],.intro.gone{animation:none}.cn-blob,.ltbrand .lv svg+svg{transition:none}.intro.gone{opacity:0;visibility:hidden}.iname .mo-ch{transform:none}.iname,.iact,.itag{opacity:1}}
+/* messages float above the tab bar */
+body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+.toast{border-radius:14px;font-size:14px;padding:12px 16px}
