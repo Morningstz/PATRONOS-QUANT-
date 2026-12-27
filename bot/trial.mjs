@@ -9,6 +9,7 @@
 //      half at the first key level, the rest at the next one, stop to the entry price once a 1 minute candle closes beyond the move.
 //      TRIAL.exit 'run' (research only, research/trial-manage.mjs): at the target half is closed and the stop goes to entry, or nothing with part 0; the rest runs
 //      until its trailing stop: trail 'gap' = behind the candle that made the newest 1 minute gap, 'rsi' = out when a 15 minute candle closes with RSI(14) past 70 / 30.
+//      lock: nothing is closed at the target; once a candle closes beyond it the stop goes to the target itself.
 // Where the rules come from, and what they earned on old data: research/trial-results.md. Pure: candles + state in, new state + closed trades + events out.
 import { isPiv, htfContext, nyDay, MODES, pxStrategy } from './engine.mjs';
 import { TRIAL } from './spec.mjs';
@@ -38,7 +39,8 @@ export function trialTargets(m15, i, d, entry, R) {
 }
 
 /* The 1 minute entry (points 2 to 4 above) on the candle m1[e], or undefined. */
-const setupAt = (m1, e, cx, G) => pxStrategy(m1.slice(e - 139, e + 1), 139, cx, MODE, { rr: 4, minStop: G.minStop, anyHour: true }).setup;
+const setupAt = (m1, e, cx, G) => { const r = pxStrategy(m1.slice(e - 139, e + 1), 139, cx, G.mode ? { ...MODE, ...G.mode } : MODE, { rr: 4, minStop: G.minStop, anyHour: true });
+  return G.mode && r.setup ? { ...r.setup, trend: r.htfTrend, cx, swept: r.piv.some(p => p.t === (r.setup.dir > 0 ? 'L' : 'H') && p.k < r.extK && p.k >= r.extK - 60 && (r.ext - p.p) * r.setup.dir < 0) } : r.setup; }; // G.mode: research only
 
 const rsis = new WeakMap(); // RSI(14) per closed 15 minute candle
 function rsi(h, i) { let a = rsis.get(h); if (!a) { a = []; let u = 0, w = 0; for (let k = 1; k < h.length; k++) { const x = h[k].c - h[k - 1].c, n = Math.min(k, 14); u += (Math.max(x, 0) - u) / n; w += (Math.max(-x, 0) - w) / n; a[k] = u + w ? 100 * u / (u + w) : 50; } rsis.set(h, a); } return a[i]; }
@@ -59,7 +61,8 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       else if (d > 0 ? c.l <= pos.sl : c.h >= pos.sl) px = pos.sl;
       else {
         const run = G.exit === 'run';
-        if (run && !pos.run && hit(pos.tp)) { pos.run = true; pos.be = true; if (G.part) pos.took = { pct: 50, at: +(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(4) }; if ((pos.entry - pos.sl) * d > 0) pos.sl = pos.entry; }
+        if (run && G.lock && !pos.run) { if ((c.c - pos.tp) * d > 0) { pos.run = pos.be = true; pos.sl = pos.tp; } }
+        else if (run && !pos.run && hit(pos.tp)) { pos.run = true; pos.be = true; if (G.part) pos.took = { pct: 50, at: +(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(4) }; if ((pos.entry - pos.sl) * d > 0) pos.sl = pos.entry; }
         else if (run && pos.run) {
           if (G.trail === 'gap') { const p = m1[e - 1], q = m1[e - 2]; if (d > 0 ? c.l > q.h && p.l > pos.sl : c.h < q.l && p.h < pos.sl) pos.sl = d > 0 ? p.l : p.h; }
           else if (now % M15 === 0) { const i = closedAt(tf.m15, M15, now), x = rsi(tf.m15, i); if (d > 0 ? x >= 70 : x <= 30) { px = c.c; why = 'Trail'; } }
