@@ -12,7 +12,7 @@ test('each control changes only its own setting', async () => {
   const { SB, apply } = await load(), c = saved(SB), was = apply(c, {}), ch = e => paths(was, apply(c, e)).sort();
   assert.deepEqual(was, { s: c.s, b: c.b });
   for (const [e, want] of [[{ loss: 100 }, ['s.size.cap']], [{ margin: 100 }, ['b.margin_usd']], [{ lev: 50 }, ['b.leverage']], [{ rr: 3 }, ['s.brk.rr']], [{ open: 2 }, ['s.limits.maxOpen']], [{ losses: 3 }, ['s.limits.losses']], [{ trend: '0' }, ['s.trend.on']],
-    [{ hours: 'any' }, ['s.days', 's.hours']], [{ hours: 'ny' }, ['s.hours']], [{ hours: 'ln' }, []], [{ tsize: '100x125' }, ['s.trial.lev', 's.trial.margin']], [{ trr: '3' }, ['s.trial.rr']], [{ tloss: '5' }, ['s.trial.losses']], [{ topen: '4' }, ['s.trial.maxOpen']], [{ day: 5 }, ['s.limits.dayPct']], [{ week: 20 }, ['s.limits.weekPct']], [{ use: 'main' }, ['s.trial.on']]])
+    [{ hours: 'any' }, ['s.days', 's.hours']], [{ hours: 'ny' }, ['s.hours']], [{ hours: 'ln' }, []], [{ tsize: '100x125' }, ['s.trial.lev', 's.trial.margin']], [{ trr: '3' }, ['s.trial.rr']], [{ tloss: '5' }, ['s.trial.losses']], [{ topen: '4' }, ['s.trial.maxOpen']], [{ day: 5 }, ['s.limits.dayPct']], [{ week: 20 }, ['s.limits.weekPct']], [{ use: 'main' }, ['s.trial.on']], [{ use: 'both' }, ['s.trial.beside', 's.trial.since']], [{ use: 'trial' }, []]])
     assert.deepEqual(ch(e), want, JSON.stringify(e));
 });
 test('the hours that are saved show as one of the choices', async () => {
@@ -33,4 +33,9 @@ test("the trial's own number of coins at the same time: 2 when nothing is saved,
   const { SB } = await load(), pt = (...c) => Object.fromEntries(c.map(k => [k + ':PT', { pos: { dir: 1 } }])), coins = ['BTC', 'ETH', 'SOL', 'XRP'], s = n => SB.normSpec({ entry: { type: 'breakout30' }, trial: { on: true, maxOpen: n } });
   assert.deepEqual([undefined, 0, 1, 3, 4, 9].map(n => s(n).trial.maxOpen), [2, 1, 1, 3, 4, 4]);
   for (const n of [1, 2, 3, 4]) for (let held = 0; held < 4; held++) assert.equal(SB.slotFree(s(n), coins, pt(...coins.slice(0, held)), 'XRP:PT', true), held < n, `${n} allowed, ${held} open`);
+});
+test('both bots together: the comparison starts when they are switched on, and saving something else does not restart it', async () => {
+  const { SB, apply } = await load(), c = saved(SB), t0 = Date.now(), r = apply(c, { use: 'both' }); assert.equal(r.s.trial.on && r.s.trial.beside, true); assert.ok(r.s.trial.since >= t0);
+  const d = { ...c, s: SB.normSpec({ ...c.s, trial: { ...c.s.trial, on: true, beside: true, since: 5 } }) }; assert.equal(apply(d, { use: 'both', trr: '3' }).s.trial.since, 5);
+  assert.equal(SB.trialSolo(apply(d, { use: 'trial' }).s), true); assert.equal(apply(d, { use: 'main' }).s.trial.on, false);
 });

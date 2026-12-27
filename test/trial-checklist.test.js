@@ -7,7 +7,7 @@ const path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '../onboard/server-bot.js'), 'utf8');
 const i = src.indexOf('const PT={at:0'), j = src.indexOf('window.__srvCheck=sym=>', i);
 assert.ok(i > 0 && j > i);
-async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, side: -1 }, held = [], on = true, sym = 'ETH', today = 0, loaded = true, losses = 3, maxOpen = 2 } = {}) {
+async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, tr: -1, best: ['SOL', 'ETH'], pick: true, at: true }, held = [], on = true, sym = 'ETH', today = 0, loaded = true, losses = 3, maxOpen = 2 } = {}) {
   const { TRIAL } = await import('../bot/spec.mjs');
   const { nyDay } = await import('../bot/engine.mjs');
   const rows = Object.entries(states).map(([s, state]) => ({ symbol: s + ':PT', state }));
@@ -22,22 +22,23 @@ const idle = { BTC: { pos: null, order: null }, ETH: { pos: null, order: null } 
 const pos = { dir: 1, entry: 1590, sl: 1580, tp: 1620 }, order = { dir: 1, entry: 1588, sl: 1580, t0: Date.now() };
 const stop = { r: -1.2, why: 'Stop loss · Day Trade Trial', closed_at: new Date().toISOString() };
 
-test('price in the 15-minute gap without the 1-minute turn is not fully ticked', async () => {
+test('price at a 15-minute level without the 1-minute turn is not fully ticked', async () => {
   const c = await check({ states: idle }); assert.equal(c.all, false); assert.equal(c.open, false);
-  assert.deepEqual(c.ok, [true, false, false, true, true, true]);
+  assert.deepEqual(c.ok, [true, true, true, false, false, true, true, true]);
 });
-test('the 1 day and 4 hour charts may disagree, but price has to be in one gap', async () => {
-  assert.equal((await check({ states: idle, read: { d1: 1, h4: 1, side: 0 } })).ok[0], false);
+test('no 15-minute trend, another coin that is stronger or weaker, and price away from a level each show as not met', async () => {
+  const ok = async x => (await check({ states: idle, read: { d1: 1, h4: 1, tr: 1, best: ['ETH', 'SOL'], pick: true, at: true, ...x } })).ok.slice(0, 3);
+  assert.deepEqual(await ok({}), [true, true, true]); assert.equal((await ok({ tr: 0, pick: false }))[0], false); assert.equal((await ok({ pick: false }))[1], false); assert.equal((await ok({ at: false }))[2], false); assert.equal((await ok({ best: null, pick: false }))[1], null);
 });
 test('a prepared order ticks the turn but still waits for the middle of the new FVG', async () => {
-  const c = await check({ states: { ...idle, ETH: { order } } }); assert.deepEqual(c.ok, [true, true, false, true, true, true]); assert.equal(c.open, false);
+  const c = await check({ states: { ...idle, ETH: { order } } }); assert.deepEqual(c.ok, [true, true, true, true, false, true, true, true]); assert.equal(c.open, false);
 });
 test('everything is ticked once the position is open, also when the chart has moved on', async () => {
-  const c = await check({ states: { ...idle, ETH: { pos } }, read: { d1: 1, h4: -1, side: 0 }, held: [{ s: 'ETH', dir: 1, entry: 1590 }] });
+  const c = await check({ states: { ...idle, ETH: { pos } }, read: { d1: 1, h4: -1, tr: 0, best: null }, held: [{ s: 'ETH', dir: 1, entry: 1590 }] });
   assert.equal(c.all, true); assert.equal(c.open, true);
 });
 test('each limit of the bot shows as not met', async () => {
-  const limit = async o => (await check(o)).ok[4];
+  const limit = async o => (await check(o)).ok[6];
   assert.equal(await limit({ states: { ...idle, BTC: { pos }, SOL: { pos } } }), false);
   assert.equal(await limit({ states: idle, trades: [stop, stop, stop] }), false);
   assert.equal(await limit({ states: idle, trades: [stop, stop, stop], losses: 5 }), true);
@@ -47,18 +48,18 @@ test('each limit of the bot shows as not met', async () => {
   assert.equal(await limit({ states: idle, trades: [stop, stop], today: -200 }), true);
 });
 test('a coin held by another position, a switched off bot and missing bot data are never ticked', async () => {
-  assert.equal((await check({ states: idle, held: [{ s: 'ETH', dir: 1, entry: 1600 }] })).ok[3], false);
-  assert.equal((await check({ states: idle, on: false })).ok[5], false);
-  assert.equal((await check({ loaded: false })).ok[1], null);
+  assert.equal((await check({ states: idle, held: [{ s: 'ETH', dir: 1, entry: 1600 }] })).ok[5], false);
+  assert.equal((await check({ states: idle, on: false })).ok[7], false);
+  assert.equal((await check({ loaded: false })).ok[3], null);
   assert.equal((await check({ sym: 'DOGE' })).all, false);
 });
 
 const mi = src.indexOf('function trialMark(sym)'), mj = src.indexOf('window.__srvCheck=sym=>', mi);
-async function mark(state, { trial = true, on = true, trades = [], sym = 'BTC' } = {}) {
+async function mark(state, { trial = true, both = false, on = true, trades = [], sym = 'BTC' } = {}) {
   const { TRIAL } = await import('../bot/spec.mjs');
-  const f = new Function('window', 'SB', 'PT', 'ptState', 'trialCheck', 'acc', src.slice(mi, mj) + '\nreturn trialMark;');
+  const f = new Function('window', 'SB', 'PT', 'ptState', 'trialCheck', 'acc', 'asTrial', src.slice(mi, mj) + '\nreturn trialMark;');
   const st = { BTC: state };
-  return f({ __srvBot: () => ({ trial, on, bx: true }) }, { TRIAL }, { st }, () => st, () => ({ rows: [[true], [false]] }), () => ({ trades }))(sym);
+  return f({ __srvBot: () => ({ trial, both, on, bx: true }) }, { TRIAL }, { st }, () => st, () => ({ rows: [[true], [false]] }), () => ({ trades }), B => B)(sym);
 }
 test('the chart shows the entry it waits for, with stop, both targets and the time it ends', async () => {
   const m = await mark({ order: { dir: -1, entry: 100, sl: 102, t0: 5, at: [3, 5] } });
@@ -75,4 +76,7 @@ test('the chart shows an open position and the entries and exits of the last day
 test('with the trial off the chart shows nothing of it, unless it still holds a position', async () => {
   assert.equal(await mark({ pos: null }, { trial: false }), null); assert.equal(await mark({}, { sym: 'DOGE' }), null);
   assert.ok((await mark({ pos: { dir: 1, entry: 1, sl: 0.9, tp: 2, tp2: 3, openT: 1 } }, { trial: false })).pos);
+});
+test('with both bots on the chart still shows the trial', async () => {
+  const m = await mark({ order: { dir: 1, entry: 100, sl: 98, t0: 5, at: [4, 6] } }, { trial: false, both: true }); assert.deepEqual(m.order.tps, [108, 112]); assert.equal(m.met, 1);
 });

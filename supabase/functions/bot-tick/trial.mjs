@@ -7,6 +7,13 @@
 //   4. Stop outside the candles that made the gap, at least minStop away (trialRule: it follows the size). It stays there until the end (TRIAL.be false).
 //   5. Take profit: all of it at 3 or 4 times the stop (strategy.trial.rr). TRIAL.exit 'levels' and be true are the older way, still used for research:
 //      half at the first key level, the rest at the next one, stop to the entry price once a 1 minute candle closes beyond the move.
+//      TRIAL.exit 'run' (research only, research/trial-manage.mjs): at the target half is closed and the stop goes to entry, or nothing with part 0; the rest runs
+//      until its trailing stop: trail 'gap' = behind the candle that made the newest 1 minute gap, 'rsi' = out when a 15 minute candle closes with RSI(14) past 70 / 30.
+//      lock: nothing is closed at the target; once a candle closes beyond it the stop goes to the target itself.
+//   Since Dec 27 2026 the bot runs the fuller version (G.full, from trialRule): point 1 also takes a sweep of yesterday's high or low, the 15 minute trend has to
+//   agree, the break has to be strong, and only the strongest of the coins is bought and the weakest sold (trialBest). Entry just before the middle of the gap,
+//   stop a few candles wider. Half closes at rr times the stop, the rest at the next 15 minute level behind it, and the stop goes to the entry price once a
+//   1 minute candle closes beyond the move.
 // Where the rules come from, and what they earned on old data: research/trial-results.md. Pure: candles + state in, new state + closed trades + events out.
 import { isPiv, htfContext, nyDay, MODES, pxStrategy } from './engine.mjs';
 import { TRIAL } from './spec.mjs';
@@ -36,10 +43,31 @@ export function trialTargets(m15, i, d, entry, R) {
 }
 
 /* The 1 minute entry (points 2 to 4 above) on the candle m1[e], or undefined. */
-const setupAt = (m1, e, cx, G) => pxStrategy(m1.slice(e - 139, e + 1), 139, cx, MODE, { rr: 4, minStop: G.minStop, anyHour: true }).setup;
+const setupAt = (m1, e, cx, G) => { const r = pxStrategy(m1.slice(e - 139, e + 1), 139, cx, G.mode ? { ...MODE, ...G.mode } : MODE, { rr: 4, minStop: G.minStop, anyHour: true });
+  return G.mode && r.setup ? { ...r.setup, trend: r.htfTrend, cx, ext: r.ext, big: m1[e - 139 + r.brk.k].h - m1[e - 139 + r.brk.k].l >= 1.5 * r.atr && r.fvg.top - r.fvg.bot >= 0.25 * r.atr, swept: r.piv.some(p => p.t === (r.setup.dir > 0 ? 'L' : 'H') && p.k < r.extK && p.k >= r.extK - 60 && (r.ext - p.p) * r.setup.dir < 0) } : r.setup; }; // G.mode: research only
+
+/* Which coin is the strongest and which the weakest at time t: the place of its last 15 minute close in its own range of the last 3 days.
+   m15s: {coin: closed 15 minute candles}. Returns [strongest, weakest], or null while a coin is missing or short of candles. */
+export function trialBest(m15s, t) {
+  const at = {}, coins = Object.keys(m15s); for (const s of coins) { const h = m15s[s], i = closedAt(h, M15, t); if (i < 287 || t - h[i].t >= 2 * M15) return null; let a = -Infinity, b = Infinity; for (let k = i - 287; k <= i; k++) { a = Math.max(a, h[k].h); b = Math.min(b, h[k].l); } at[s] = (h[i].c - b) / (a - b); }
+  coins.sort((a, b) => at[b] - at[a]); return coins.length > 1 ? [coins[0], coins[coins.length - 1]] : null;
+}
+/* The fuller entry on the candle m1[e]: the setup with its two targets (in times the stop), or undefined. best = trialBest at this moment. */
+const EARLY = { midEntry: false, gapStop: false };
+function fullSetup(m1, e, cx, G, best, sym, rr) {
+  if (!cx.trend || !best || best[cx.trend > 0 ? 0 : 1] !== sym) return; // cheap checks first: only this side can trade now
+  let s = setupAt(m1, e, cx, { ...G, mode: EARLY });
+  if (!s) { s = setupAt(m1, e, cx, { ...G, mode: { ...EARLY, needReact: false } }); const l = s && (s.dir > 0 ? cx.pdl : cx.pdh); if (!s || l == null || (s.ext - l) * s.dir > 0 || (s.entry - l) * s.dir <= 0) return; }
+  if (!s.big || s.dir !== cx.trend) return;
+  const next = [...cx.fvgs.filter(g => g.dir === -s.dir).map(g => g.mid), s.dir > 0 ? cx.pdh : cx.pdl].filter(x => x != null).map(x => (x - s.entry) * s.dir / s.R).filter(x => x >= rr).sort((a, b) => a - b)[0];
+  return { ...s, at: [rr, +Math.max(Math.min(next ?? rr, 15), rr + 0.01).toFixed(4)] };
+}
+
+const rsis = new WeakMap(); // RSI(14) per closed 15 minute candle
+function rsi(h, i) { let a = rsis.get(h); if (!a) { a = []; let u = 0, w = 0; for (let k = 1; k < h.length; k++) { const x = h[k].c - h[k - 1].c, n = Math.min(k, 14); u += (Math.max(x, 0) - u) / n; w += (Math.max(-x, 0) - w) / n; a[k] = u + w ? 100 * u / (u + w) : 50; } rsis.set(h, a); } return a[i]; }
 
 /* m1: closed 1 minute candles; tf: closed candles {m15, h1, h4, d1}; st: saved state or null;
-   ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sym, rr?, now?}. Events as in spec.mjs stepBreakout. */
+   ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sym, rr?, now?, best?(time) for G.full}. Events as in spec.mjs stepBreakout. */
 export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
   const closed = [], events = [], note = text => ({ st, closed, events: [{ k: 'note', text }] });
   if (!m1 || m1.length <= G.warm || !tf.m15 || tf.m15.length < 40) return note('not enough candles');
@@ -53,8 +81,15 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       if ((c.o - pos.sl) * d <= 0) px = c.o;
       else if (d > 0 ? c.l <= pos.sl : c.h >= pos.sl) px = pos.sl;
       else {
+        const run = G.exit === 'run';
+        if (run && G.lock && !pos.run) { if ((c.c - pos.tp) * d > 0) { pos.run = pos.be = true; pos.sl = pos.tp; } }
+        else if (run && !pos.run && hit(pos.tp)) { pos.run = true; pos.be = true; if (G.part) pos.took = { pct: 50, at: +(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(4) }; if ((pos.entry - pos.sl) * d > 0) pos.sl = pos.entry; }
+        else if (run && pos.run) {
+          if (G.trail === 'gap') { const p = m1[e - 1], q = m1[e - 2]; if (d > 0 ? c.l > q.h && p.l > pos.sl : c.h < q.l && p.h < pos.sl) pos.sl = d > 0 ? p.l : p.h; }
+          else if (now % M15 === 0) { const i = closedAt(tf.m15, M15, now), x = rsi(tf.m15, i); if (d > 0 ? x >= 70 : x <= 30) { px = c.c; why = 'Trail'; } }
+        }
         if (pos.tp2 && !pos.took && hit(pos.tp)) { pos.took = { pct: 50, at: +(Math.abs(pos.tp - pos.entry) / pos.R).toFixed(4) }; pos.be = true; if ((pos.entry - pos.sl) * d > 0) pos.sl = pos.entry; ev('partial', c, { dir: d, px: pos.tp, pct: 50, at: +pos.took.at.toFixed(1), sl: pos.sl, run: true }); }
-        const last = pos.tp2 || pos.tp; if ((!pos.tp2 || pos.took) && hit(last)) { px = last; why = `Take profit ${+(Math.abs(last - pos.entry) / pos.R).toFixed(1)}R`; }
+        const last = pos.tp2 || pos.tp; if (!run && (!pos.tp2 || pos.took) && hit(last)) { px = last; why = `Take profit ${+(Math.abs(last - pos.entry) / pos.R).toFixed(1)}R`; }
         else if (G.be !== false && !pos.be && (c.c - pos.leg) * d > 0) { const be = pos.entry * (1 + d * G.fee); if ((c.c - be) * d > 0) { pos.be = true; pos.sl = be; ev('stop', c, { dir: d, sl: be, why: 'break-even' }); } }
       }
       if (px != null) {
@@ -81,13 +116,13 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
     if (!(c.l > q.h || c.h < q.l || p.l > r.h || p.h < r.l || q.l > m1[e - 4].h || q.h < m1[e - 4].l)) continue;
     const i = closedAt(tf.m15, M15, now); if (i < 40) continue; const cx = read(tf.m15, i); if (!cx.fvgs.length) continue;
     if (G.hoursOk && !G.hoursOk(now)) continue;
-    const s = G.find ? G.find(c.t, () => setupAt(m1, e, cx, G)) : setupAt(m1, e, cx, G);
+    const s = G.full ? fullSetup(m1, e, cx, G, ctx.best && ctx.best(now), ctx.sym, ctx.rr || 4) : G.find ? G.find(c.t, () => setupAt(m1, e, cx, G)) : setupAt(m1, e, cx, G);
     if (!s || used.includes(s.key)) continue; used.push(s.key);
     const b = trialBias(tf, now); if (!allowed(G.dir, b, s.dir)) { ev('skip', c, { dir: s.dir, why: 'against the direction of the day' }); continue; }
     const day = nyDay(now), td = history.slice(-40).filter(t => now - t.t < 2 * D1 && nyDay(t.t) === day);
     if (td.filter(t => t.R < -0.5).length >= G.losses || td.length >= G.trades) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
     if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
-    order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: G.exit === 'levels' ? trialTargets(tf.m15, i, s.dir, s.entry, s.R) : [ctx.rr || 4] };
+    order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: s.at || (G.exit === 'levels' ? trialTargets(tf.m15, i, s.dir, s.entry, s.R) : [ctx.rr || 4]) };
     ev('order', c, { dir: s.dir, px: s.entry, sl: s.sl });
   }
   return { st: { engine: 'trial', tf: '1m', lastT, order, pos, used: used.slice(-60) }, closed, events };

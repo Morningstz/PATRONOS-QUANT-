@@ -1,5 +1,5 @@
 /* Bot settings: one menu for the two bots, Patronos Breakout and Patronos Day Trade Trial. Shows only what changes how one of them trades; every other field of
-   bot_config.strategy keeps its saved value. Used when the server bot runs the 30m breakout (the trial takes turns with it). Everyone else keeps the older dialogs
+   bot_config.strategy keeps its saved value. Used when the server bot runs the 30m breakout (one of the two, or both next to each other). Everyone else keeps the older dialogs
    (builder.js, onboard.js botSetup). A save reads the row first and writes only the settings that were tapped here. */
 (function botMenu(){ const q=s=>document.querySelector(s), T=(id,en)=>window.__obT?window.__obT(id,en):en, OBA=()=>window.__obAcct||null, ACX=()=>{ const o=OBA(); return o?o.get()||{}:{}; };
 const esc3=x=>String(x).replace(/[<>&"]/g,''), n0=v=>Math.abs(Math.round(v)).toLocaleString('en-US'), $0=v=>'$'+n0(v), BO='Patronos Breakout';
@@ -13,6 +13,8 @@ const utc0=()=>at('UTC',0), ny0=()=>at('America/New_York',0);
 /* London open to New York close: the two sessions and the gap between them, in UTC so it fits summer and winter */
 const LN={hours:'sessions',sessions:['london','newyork'],custom:{on:true,from:660,to:870},days:'week'};
 const hourOf=s=>s.hours==='any'&&s.days==='all'?'any':s.hours==='ny'?'ny':s.hours==='sessions'&&s.days==='week'&&s.custom.on&&s.custom.from===660&&s.custom.to===870&&[...s.sessions].sort().join()==='london,newyork'?'ln':'own';
+/* which bots trade: 'main' = Breakout, 'trial' = the Day Trade Trial, 'both' = next to each other */
+const runs=s=>!s.trial.on?'main':s.trial.beside?'both':'trial';
 const lossOf=s=>s.size.usd||s.size.cap||0;
 /* What each control writes, on the row {s, b} that was just read. Loss stops also set the older per-day stop in R aside, as the server counts in % of the balance. */
 const lim=(r,x)=>{ r.s.limits={...r.s.limits,dayLossR:50,beFree:true,...x}; };
@@ -23,7 +25,7 @@ const PUT={
   hours:(r,v)=>{ if(v==='any') Object.assign(r.s,{hours:'any',days:'all'}); else if(v==='ny') r.s.hours='ny'; else if(v==='ln') Object.assign(r.s,LN); },
   open:(r,v)=>lim(r,{maxOpen:+v}), losses:(r,v)=>lim(r,{losses:+v}), trend:(r,v)=>{ r.s.trend={...r.s.trend,on:v==='1'}; },
   tsize:(r,v)=>{ const [margin,lev]=v.split('x').map(Number); r.s.trial={...r.s.trial,margin,lev}; }, trr:(r,v)=>{ r.s.trial={...r.s.trial,rr:+v}; }, topen:(r,v)=>{ r.s.trial={...r.s.trial,maxOpen:+v}; }, tloss:(r,v)=>{ r.s.trial={...r.s.trial,losses:+v}; },
-  day:(r,v)=>lim(r,{dayPct:+v}), week:(r,v)=>lim(r,{weekPct:+v}), use:(r,v)=>{ r.s.trial={...r.s.trial,on:v==='trial'}; } };
+  day:(r,v)=>lim(r,{dayPct:+v}), week:(r,v)=>lim(r,{weekPct:+v}), use:(r,v)=>{ const z=r.s.trial, was=runs(r.s); r.s.trial={...z,on:v!=='main',beside:v==='both',since:v==='both'&&was!=='both'?Date.now():z.since}; } };
 function apply(c,e){ const r={s:SB.normSpec(c.s),b:{margin_usd:c.b.margin_usd==null?null:+c.b.margin_usd,leverage:+c.b.leverage||5}}; Object.keys(e).forEach(k=>PUT[k](r,e[k])); r.s=SB.normSpec(r.s); return r; }
 const same=(c,e)=>JSON.stringify(apply(c,e))===JSON.stringify(apply(c,{}));
 window.__botMenuApply=apply;
@@ -46,7 +48,7 @@ function mainSets(r){ const s=r.s, L=s.limits, m=r.b.margin_usd, lv=r.b.leverage
   {id:'trend',name:T('Tren 4 jam di 10 coin lain','4-hour trend on 10 other coins'),v:s.trend.on?'1':'0',o:[['1',T('Menyala','On')],['0',T('Mati','Off')]],cap:T(`${SB.TREND.coins.join(', ')}. 24 jam, dengan ukuran yang sama. Posisinya tidak dihitung di "Berapa coin bersamaan".`,`${SB.TREND.coins.join(', ')}. 24 hours, same size. These do not count in "Coins at the same time".`)} ]; }
 function trialSets(r){ const z=r.s.trial, W=window.__trialWords, no=z.losses>=SB.TRIAL.trades; return [
   {id:'tsize',name:T('Margin per trade × leverage','Margin per trade × leverage'),v:z.margin+'x'+z.lev,own:W.size(z),o:SB.TRIAL.sizes.map(x=>[x.margin+'x'+x.lev,W.size(x)]),cap:W.long(z)},
-  {id:'trr',name:T('Target untung','Profit target'),v:z.rr,o:[[3,'1:3'],[4,'1:4']],cap:T(`Seluruh posisi ditutup di ${z.rr} kali jarak stop.`,`The whole position closes at ${z.rr} times the stop distance.`)},
+  {id:'trr',name:T('Target untung','Profit target'),v:z.rr,o:[[3,'1:3'],[4,'1:4']],cap:T(`Separuh ditutup di ${z.rr} kali jarak stop, sisanya di level 15 menit berikutnya.`,`Half closes at ${z.rr} times the stop distance, the rest at the next 15-minute level.`)},
   {id:'topen',name:COINS_AT(),v:z.maxOpen,o:upTo(SB.TRIAL.coins.length),cap:z.maxOpen>1?T(`Satu posisi per coin. Kalau ${z.maxOpen} posisi kena stop semua, rugi sekitar $${z.usd*z.maxOpen}.`,`One position per coin. If all ${z.maxOpen} hit their stop, the loss is about $${z.usd*z.maxOpen}.`):T('Posisi baru dibuka setelah posisi sebelumnya ditutup.','A new position opens after the one before it is closed.')},
   {id:'tloss',name:T('Berhenti setelah kalah berapa kali sehari','Stop for the day after how many losses'),v:no?SB.TRIAL.trades:z.losses,own:z.losses+'×',o:[1,2,3,5].map(k=>[k,k+'×']).concat([[SB.TRIAL.trades,none()]]),
     cap:(no?T('Jumlah kalah per hari tidak dibatasi.','The number of losses a day is not limited.'):T(`Setelah ${z.losses} kali kena stop, trial berhenti sampai pukul ${ny0()} waktu kamu.`,`After ${z.losses} stop losses the trial stops until ${ny0()} your time.`))+T(` Paling banyak ${SB.TRIAL.trades} trade sehari.`,` At most ${SB.TRIAL.trades} trades a day.`)} ]; }
@@ -62,14 +64,15 @@ function mainTest(r){ const s=r.s, t=window.__sbTest&&window.__sbTest(s,r.b,true
 const EXTRA=[['gold',()=>T('Emas (XAUUSDT)','Gold (XAUUSDT)')],['px',()=>'Day Trade New York'],['goal',()=>T('Mode agresif','Aggressive mode')]]; EXTRA.forEach(([k])=>{ PUT['x_'+k]=(r,v)=>{ r.s[k]={...r.s[k],on:v==='1'}; }; });
 const extras=c=>EXTRA.filter(([k])=>c.s[k].on);
 
-function html(){ const c=cfg(); if(!c) return ''; const r=apply(c,ed), on=c.s.trial.on?'trial':'main', me=tab===on, nm=id=>id==='trial'?SB.TRIAL.name:BO, dirty=!same(c,ed), x=extras(c), live=window.__bxLive;
-  const t=id=>`<button type="button" role="tab" id="bmTab-${id}" aria-controls="bmPanel" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}" data-bmt="${id}"><b>${nm(id)}</b><span${on===id?' class="on"':''}>${on===id?c.b.enabled?T('Dipakai','In use'):T('Dipilih','Chosen'):T('Tidak dipakai','Not in use')}</span></button>`;
+function html(){ const c=cfg(); if(!c) return ''; const r=apply(c,ed), on=runs(c.s), used=id=>on==='both'||on===id, nm=id=>id==='trial'?SB.TRIAL.name:BO, dirty=!same(c,ed), x=extras(c), live=window.__bxLive;
+  const t=id=>`<button type="button" role="tab" id="bmTab-${id}" aria-controls="bmPanel" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}" data-bmt="${id}"><b>${nm(id)}</b><span${used(id)?' class="on"':''}>${used(id)?c.b.enabled?T('Dipakai','In use'):T('Dipilih','Chosen'):T('Tidak dipakai','Not in use')}</span></button>`;
   return `<form method="dialog" class="dl bm"><div class="bm-hd"><h3 id="bmT">${T('Setelan bot','Bot settings')}</h3><button class="btn" value="ok">${T('Tutup','Close')}</button></div>
   <label class="set-r bm-on"><span><b>${T('Bot menyala','Bot is on')}</b><small>${!c.b.binance?T('Simulasi saja, order tidak dikirim ke Binance.','Simulation only, no orders go to Binance.'):live?T('Order dikirim ke Binance dengan uang asli.','Orders go to Binance with real money.'):T('Order dikirim ke Binance Demo (uang latihan).','Orders go to Binance Demo (practice money).')}</small></span><input type="checkbox" role="switch" id="bmOn" ${c.b.enabled?'checked':''} ${busy?'disabled':''}></label>
+  ${group({id:'use',name:T('Bot yang jalan','Which bot runs'),v:runs(r.s),o:[['main','Breakout'],['trial','Day Trade Trial'],['both',T('Keduanya','Both')]],cap:runs(r.s)==='both'?T('Kedua bot membuka posisi sendiri-sendiri dan hasilnya dihitung terpisah. Satu coin hanya bisa dipegang satu bot pada saat yang sama.','Both bots open their own positions and their results are counted separately. One coin can only be held by one bot at a time.'):T(`Hanya ${nm(runs(r.s))} yang membuka posisi baru. Posisi yang sudah terbuka tetap dijaga.`,`Only ${nm(runs(r.s))} opens new positions. Open positions are still looked after.`)})}
+  ${on==='both'?`<div class="bm-cmp">${window.__botCompare()}</div>`:''}
   <div class="bm-tabs" role="tablist" aria-label="Bot">${t('main')}${t('trial')}</div>
   <div id="bmPanel" role="tabpanel" aria-labelledby="bmTab-${tab}">
-  <p class="bm-lead">${tab==='trial'?T('Masuk saat harga kembali ke fair value gap (FVG) 15 menit dan berbalik arah di 1 menit. BTC, ETH, SOL, XRP, 24 jam.','Enters when price returns to a 15-minute fair value gap (FVG) and turns on 1 minute. BTC, ETH, SOL, XRP, 24 hours.'):T('Masuk saat candle 30 menit menembus batas harga sebelumnya.','Enters when a 30-minute candle breaks the earlier price range.')}</p>
-  ${me?'':`<div class="bm-use"><button type="button" class="btn amber" id="bmUse" ${busy?'disabled':''}>${T('Pakai bot ini','Use this bot')}</button><p class="cap">${T(`Sekarang yang dipakai ${nm(on)}. Hanya satu bot yang membuka posisi baru. Posisi yang sudah terbuka tetap dijaga.`,`${nm(on)} is in use now. Only one bot opens new positions. Open positions are still looked after.`)}</p></div>`}
+  <p class="bm-lead">${tab==='trial'?T('Mengikuti tren 15 menit. Masuk saat harga bereaksi di fair value gap (FVG) 15 menit dan berbalik arah di 1 menit, hanya di coin terkuat atau terlemah. BTC, ETH, SOL, XRP, 24 jam.','Follows the 15-minute trend. Enters when price reacts at a 15-minute fair value gap (FVG) and turns on 1 minute, only on the strongest or weakest coin. BTC, ETH, SOL, XRP, 24 hours.'):T('Masuk saat candle 30 menit menembus batas harga sebelumnya.','Enters when a 30-minute candle breaks the earlier price range.')}</p>
   ${(tab==='trial'?trialSets(r):mainSets(r)).map(group).join('')}
   <p class="bm-test">${tab==='trial'?window.__trialWords.test(r.s.trial):mainTest(r)}</p>
   ${tab==='trial'?`<button type="button" class="btn bm-more" id="bmPlan">${T('Rencana per coin dan cara kerja','Plan per coin and how it works')}</button>`:''}</div>
@@ -87,12 +90,12 @@ async function save(extra,row){ if(busy||!cfg()) return; const e={...ed,...extra
     if(row) await OBA().save(row);
     else { const r=apply(c,e), touched=k=>k in e; if(/^Patronos Breakout/.test(r.s.name)) r.s.name=BO;
       await OBA().save({strategy:r.s,any_hour:r.s.hours!=='ny',...(touched('margin')?{margin_usd:r.b.margin_usd}:{}),...(touched('lev')?{leverage:r.b.leverage}:{})}); ed={}; }
-    const now=cfg(), on=now.s.trial.on?'trial':'main'; note=!now.b.enabled?T('Tersimpan. Bot sedang mati, jadi tidak ada posisi baru.','Saved. The bot is off, so nothing new opens.'):!row&&tab!==on&&!(extra||{}).use?T('Tersimpan. Setelan bot ini berlaku saat kamu memakainya.','Saved. This bot\'s settings apply once you use it.'):T('Tersimpan. Berlaku mulai cek berikutnya, paling lama 5 menit.','Saved. Used from the next check, within 5 minutes.'); }
+    const now=cfg(), on=runs(now.s); note=!now.b.enabled?T('Tersimpan. Bot sedang mati, jadi tidak ada posisi baru.','Saved. The bot is off, so nothing new opens.'):!row&&on!=='both'&&tab!==on&&!e.use?T('Tersimpan. Setelan bot ini berlaku saat kamu memakainya.','Saved. This bot\'s settings apply once you use it.'):T('Tersimpan. Berlaku mulai cek berikutnya, paling lama 5 menit.','Saved. Used from the next check, within 5 minutes.'); }
   catch(x){ bad=true; note=T('Belum tersimpan: ','Not saved: ')+esc3(x&&x.message||x); } busy=false; last=''; paint(); }
 d.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||busy) return;
   if(b.dataset.bm){ if(b.dataset.v==='pct'||b.dataset.v==='own'||b.dataset.v==='f'||b.dataset.bm==='margin'&&b.dataset.v==='0') return; ed[b.dataset.bm]=b.dataset.v; note=''; bad=false; paint(); }
   else if(b.dataset.bmt){ tab=b.dataset.bmt; note=''; bad=false; paint(); }
-  else if(b.id==='bmUndo'){ ed={}; note=''; bad=false; paint(); const t=d.querySelector('[data-bmt][aria-selected="true"]'); if(t) t.focus({preventScroll:true}); } else if(b.id==='bmSave') save(); else if(b.id==='bmUse') save({use:tab}); else if(b.id==='bmPlan'){ d.close(); window.__trialOpen(); } });
+  else if(b.id==='bmUndo'){ ed={}; note=''; bad=false; paint(); const t=d.querySelector('[data-bmt][aria-selected="true"]'); if(t) t.focus({preventScroll:true}); } else if(b.id==='bmSave') save(); else if(b.id==='bmPlan'){ d.close(); window.__trialOpen(); } });
 d.addEventListener('keydown',e=>{ if(e.target.dataset.bmt&&/^Arrow(Left|Right)$/.test(e.key)){ e.preventDefault(); tab=tab==='main'?'trial':'main'; note=''; paint(); const t=d.querySelector(`[data-bmt="${tab}"]`); if(t) t.focus({preventScroll:true}); }
   if(e.target.dataset.bmn&&e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
 d.addEventListener('change',e=>{ const t=e.target; if(t.id==='bmOn'){ save(null,{enabled:t.checked}); return; } const k=t.dataset.bmn; if(!k) return; const v=parseFloat(t.value), lo=+t.min, hi=+t.max; bad=false; note='';

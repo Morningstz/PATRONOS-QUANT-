@@ -4,7 +4,7 @@
 //   - strategy.gold.on       -> gold (XAUUSDT futures) as well, with its own strategy and size (gold.mjs); its trades do not use up the coins' daily limit
 //   - strategy.px.on         -> the Day Trade at the New York open next to the 30m breakout, futures only; one position per coin over both (spec.mjs pxSpec)
 //   - strategy.trend.on      -> the slow 4h trend on its own coins (TREND.coins), futures only, with the main strategy's size (spec.mjs stepTrend)
-//   - strategy.trial.on      -> Patronos Day Trade Trial instead of the main strategy, 1 day to 1 minute (trial.mjs): the main strategy, the slow trend and the
+//   - strategy.trial.on      -> Patronos Day Trade Trial instead of the main strategy (next to it with trial.beside), 1 day to 1 minute (trial.mjs): the main strategy, the slow trend and the
 //                                Day Trade open nothing new and only look after their open positions. A second cron job calls {trial: true} in the minutes
 //                                between, which only looks after the trial
 //   - strategy.goal.on       -> a one-month try to double a set amount, with Bot 1's rule, one position and its own record, Binance Demo only (spec.mjs goalState)
@@ -15,8 +15,8 @@
 // one-time ticket. The Vercel server keeps its own rails: Binance Demo unless both live switches are set there.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
-import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, exactRisk, pxSpec, PX, goalSpec, goalState, goalRisk, GOAL, TREND, TRIAL, trialRisk, trialRule, trendSpec, stepTrend, TF_MS } from './spec.mjs';
-import { stepTrial } from './trial.mjs';
+import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, exactRisk, pxSpec, PX, goalSpec, goalState, goalRisk, GOAL, TREND, TRIAL, trialRisk, trialRule, trialSolo, trendSpec, stepTrend, TF_MS } from './spec.mjs';
+import { stepTrial, trialBest } from './trial.mjs';
 import { stepGold, goldRule, GOLD } from './gold.mjs';
 import { sendPush, pushText } from './push.mjs';
 import { reached, flatOn, syncFlat } from './sync.mjs';
@@ -138,7 +138,7 @@ Deno.serve(async (req) => {
       const riskUsd = Math.max(0, equity * Number(cfg.risk_pct) / 100);
       const { data: states } = await db.from('bot_state').select('symbol,state').eq('user_id', cfg.user_id);
       const spec = cfg.strategy ? normSpec(cfg.strategy) : null;
-      const solo = spec?.trial.on === true; // one bot at a time: the trial in place of the main strategy
+      const solo = trialSolo(spec); // the trial in place of the main strategy; with trial.beside both open positions
       const toEx = cfg.binance === true;
       const toSpot = toEx && (spec ? spec.spot : true);
       const set: any = toEx && spec?.fut.follow ? await onBinance(db, cfg.user_id) : {};
@@ -156,6 +156,8 @@ Deno.serve(async (req) => {
       // the Day Trade Trial reads five charts per coin; switched off, it still looks after its open positions
       const ptCoins = spec ? [...new Set([...(spec.trial.on ? TRIAL.coins : []), ...Object.keys(now).filter((k) => k.endsWith(TRIAL.suffix) && now[k]?.pos).map((k) => k.slice(0, -TRIAL.suffix.length))])] : [];
       await Promise.all(ptCoins.flatMap((s) => [['1m', 1000], ['15m', 1000], ['1h', 1000], ['4h', 500], ['1d', 400]].map(async ([tf, n]) => { const k = `${s}|${tf}`; if (Array.isArray(candles[k]) && candles[k].length >= Number(n) - 1) return; try { candles[k] = await klines(s, tf as string, n as number); } catch (e) { candles[k] = { err: String((e as Error).message || e) }; } })));
+      const m15s = Object.fromEntries(TRIAL.coins.map((s) => [s, candles[`${s}|15m`]])), bests = new Map(); // the trial buys only the strongest coin and sells only the weakest
+      const best = (t: number) => { const k = Math.floor(t / 9e5); if (!bests.has(k)) bests.set(k, Object.values(m15s).every(Array.isArray) ? trialBest(m15s as any, t) : null); return bests.get(k); };
       const pxOpen = (k: string) => !!now[k + PX.suffix]?.pos, pxCoins = spec ? [...new Set([...(spec.px.on && !solo ? cfg.symbols as string[] : []), ...Object.keys(now).filter((k) => k.endsWith(PX.suffix)).map((k) => k.slice(0, -PX.suffix.length)).filter(pxOpen)])] : [];
       if (pxCoins.some((s) => !candles[`${s}|5m`] || !candles[`${s}|1h`])) await Promise.all(pxCoins.flatMap((s) => ['5m', '1h'].map(async (tf) => { try { candles[`${s}|${tf}`] ??= await klines(s, tf, tf === '1h' ? 1000 : 401); } catch (e) { candles[`${s}|${tf}`] = { err: String((e as Error).message || e) }; } })));
       for (const key of only ? ptCoins.map((k) => k + TRIAL.suffix) : [...goCoins.map((k) => k + GOAL.suffix), ...cfg.symbols as string[], ...pxCoins.map((k) => k + PX.suffix), ...trCoins.map((k) => k + TREND.suffix), ...(spec?.gold.on ? [GOLD.sym] : []), ...ptCoins.map((k) => k + TRIAL.suffix)]) {
@@ -168,7 +170,7 @@ Deno.serve(async (req) => {
         if (isPx && prev?.order && !(free && spec!.px.on && !solo)) prev = { ...prev, order: null }; // the coin was taken while its limit order was waiting
         const go = isGoal ? goNow() : null, tf = isPt2 ? { m15: h, h1: candles[`${s}|1h`], h4: candles[`${s}|4h`], d1: candles[`${s}|1d`] } : null;
         if (tf && ![tf.h1, tf.h4, tf.d1].every(Array.isArray)) { notes.push(`${key}: no higher charts`); continue; }
-        const ctx = go ? { riskUsd: 0, marginUsd: 0, lev, riskOf: (e: number, sl: number) => goalRisk(spec!.goal, go.left, e, sl), tradesToday: [], canOpen: spec!.goal.on && spec!.goal.start > 0 && !go.done, slotFree: free, sym: s } : isPt2 ? { riskUsd: 0, riskOf: (e: number, sl: number) => trialRisk(spec!.trial, e, sl), rr: spec!.trial.rr, tradesToday: historyPt, canOpen: spec!.trial.on, slotFree: free, sym: s } : isPx ? { riskUsd: pxRisk, marginUsd: 0, lev, maxRiskUsd: pxRisk, tradesToday: historyPx, canOpen: equity > 0 && spec!.px.on && !solo, slotFree: free, sym: s } : { riskUsd, marginUsd: isGold ? spec!.gold.marginUsd : Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * (isGold || !spec ? 2 : spec.size.maxPct) / 100, tradesToday: isTr ? [] : history, canOpen: equity > 0 && (isGold || !solo) && (!isTr || spec!.trend.on), slotFree: free, sym: s };
+        const ctx = go ? { riskUsd: 0, marginUsd: 0, lev, riskOf: (e: number, sl: number) => goalRisk(spec!.goal, go.left, e, sl), tradesToday: [], canOpen: spec!.goal.on && spec!.goal.start > 0 && !go.done, slotFree: free, sym: s } : isPt2 ? { riskUsd: 0, riskOf: (e: number, sl: number) => trialRisk(spec!.trial, e, sl), rr: spec!.trial.rr, best, tradesToday: historyPt, canOpen: spec!.trial.on, slotFree: free, sym: s } : isPx ? { riskUsd: pxRisk, marginUsd: 0, lev, maxRiskUsd: pxRisk, tradesToday: historyPx, canOpen: equity > 0 && spec!.px.on && !solo, slotFree: free, sym: s } : { riskUsd, marginUsd: isGold ? spec!.gold.marginUsd : Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * (isGold || !spec ? 2 : spec.size.maxPct) / 100, tradesToday: isTr ? [] : history, canOpen: equity > 0 && (isGold || !solo) && (!isTr || spec!.trend.on), slotFree: free, sym: s };
         let closed: any[], st: any, evs: any[] = [], text: string[] = [];
         if (isGold) {
           const r = stepGold(cs, h, prev, { ...ctx, now: Date.now() }, goldRule(spec!.gold.mode)); st = r.st; closed = r.closed; evs = r.events;
