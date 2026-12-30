@@ -14,5 +14,6 @@ test('the liquid is half full on a flat day, higher when up, lower when down, an
   assert.ok(level(1e9, 5000) < .7 && level(-1e9, 5000) > -.7);
 });
 test('the page carries the current cine files and they never call the server', () => {
-  for (const f of ['cine.css', 'orb.js', 'stage.js', 'cine.js']) { const s = fs.readFileSync(path.join(__dirname, '../cine', f), 'utf8'); assert.ok(page.includes(s), f); assert.ok(!/\/api\/|XMLHttpRequest|\bfetch\(/.test(s), f); }
+  const slab = 'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, '../cine/concrete.webp')).toString('base64');
+  for (const f of ['cine.css', 'orb.js', 'worlds.js', 'stage.js', 'cine.js']) { const s = fs.readFileSync(path.join(__dirname, '../cine', f), 'utf8').replace('__CONCRETE__', slab); assert.ok(page.includes(s), f); assert.ok(!/\/api\/|XMLHttpRequest|\bfetch\(/.test(s), f); }
 });

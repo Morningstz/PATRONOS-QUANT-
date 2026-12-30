@@ -168,7 +168,7 @@ body.lite main.desk>.cntrips{order:-1}
 .ltsec .cntrips:not([hidden])+.livepos{margin-top:10px}.ltsec .cntrips:not([hidden])+.livepos:empty{display:none}
 main.desk>.cntrips{grid-column:1/-1}body:not(.lite) main.desk>.cntrips[data-lt]{display:none}
 @media (min-width:760px){body:not(.lite) .cntrips{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
-body.lite main.desk>.cntrips[data-lt]:not([hidden]){display:grid!important}
+body.lite:is([data-ltab=chart],[data-ltab=trade]) main.desk>.cntrips[data-lt]:not([hidden]){display:grid!important}body.lite:not([data-ltab=chart],[data-ltab=trade]) main.desk>.cntrips[data-lt]{display:none!important}
 .cntrip{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;width:100%;text-align:left;padding:14px 16px 12px;border:1px solid var(--rule);border-radius:16px;background:var(--panel);color:var(--ink);font:500 14px var(--sans);cursor:pointer;--c:var(--up)}
 .cntrip.down{--c:var(--down)}
 .cntrip .t{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.cntrip .t b{font-size:15px;font-weight:700}.cntrip .t em{font:400 25px/1.1 var(--serif);letter-spacing:-.01em;color:var(--c)}
@@ -265,12 +265,12 @@ dialog[open]{transform:none;border-color:color-mix(in srgb,var(--amber) 26%,var(
    Everything that holds something is a slab: square corners, boards printed in the surface, one low sun from the upper left,
    a thick lower edge that hangs over what comes next. Whatever is chosen or can be pressed is a slit with light behind it. */
 :root{--slab:url(__CONCRETE__)}
-body{--cut:3px;--c0:#211d19;--c1:#171411;--c2:#100e0c;--hi:rgb(255 226 188/.17);--lo:rgb(0 0 0/.55);--edge:#090807;--well:#0b0a08}
+body{--cut:3px;--c0:#211d19;--c1:#171411;--c2:#100e0c;--hi:rgb(255 226 188/.17);--lo:rgb(0 0 0/.55);--edge:#262019;--well:#0b0a08}
 :root[data-theme="dark"] body{--panel:#191613;--rule:#372f26;--grid:#211c17;--muted:#b3a693}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{--panel:#191613;--rule:#372f26;--grid:#211c17;--muted:#b3a693}}
 :root[data-theme="light"] body{--c0:#f3ebdd;--c1:#e9dfce;--c2:#dfd3bf;--hi:rgb(255 255 255/.9);--lo:rgb(96 70 38/.22);--edge:#b9a888;--well:#ddd1bd}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) body{--c0:#f3ebdd;--c1:#e9dfce;--c2:#dfd3bf;--hi:rgb(255 255 255/.9);--lo:rgb(96 70 38/.22);--edge:#b9a888;--well:#ddd1bd}}
-.pl body .desk>.p,body.lite main.desk>section.p:not(#ltHome):not(#ltBot),body.lite .ltcard,body.lite #ltBrief,.cntrip,.bp-g button,.ltgal>*,dialog{border-radius:var(--cut);border-color:transparent;background-color:var(--c1);
+.pl body .desk>.p,body.lite main.desk>section.p:not(#ltHome):not(#ltBot),body.lite .ltcard,body.lite #ltBrief,.cntrip,.bp-g button,.ltgal>*,dialog:not(#bfShow){border-radius:var(--cut);border-color:transparent;background-color:var(--c1);
   background-image:var(--slab),linear-gradient(158deg,var(--c0),var(--c1) 38%,var(--c2));background-size:288px,auto;background-repeat:repeat,no-repeat;
   box-shadow:inset 1px 1px 0 var(--hi),inset -1px 0 0 var(--lo),0 5px 0 -0px var(--edge),16px 26px 30px -20px rgb(0 0 0/.85)}
 body.lite main.desk>section.p:not(#ltHome):not(#ltBot),body.lite .ltcard,.pl body .desk>.p{margin-bottom:5px}
@@ -278,7 +278,7 @@ body.lite main.desk>section.p:not(#ltHome):not(#ltBot),body.lite .ltcard,.pl bod
 .pl body .p h2::before,body.lite .p h2::before{border-radius:1px;width:3px;height:1.05em;transform:none;rotate:none;box-shadow:0 0 10px color-mix(in srgb,var(--amber) 70%,transparent)}
 /* wells: what you type in is cut into the slab */
 body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){border-radius:2px;background-color:var(--well);border-color:transparent;box-shadow:inset 1px 2px 3px var(--lo),inset -1px -1px 0 var(--hi)}
-body :is(button,.btn,.chip-s,.pill,.seg,.ltseg,.ltico,.ltsw,.bs-who,.bf-style,.bf-style label,.bp-g i,.bp-h i,.pt-st i,.sb-st i):not(#_,.bs-seg i){border-radius:var(--cut)}
+body :is(button,.btn,.chip-s,.pill,.seg,.ltseg,.ltico,.ltsw,.bs-who,.bf-style,.bf-style label,.bp-g i,.bp-h i,.bx-pill,.srv-pill,.tone,.switch,.pn,.k,.srv-box,.fo-drop,.th-in,.tdin,.pt-st i,.sb-st i):not(#_,#bfShow *){border-radius:var(--cut)}
 body .seg,body .ltseg,body #foTabs{border-color:transparent;background-color:var(--well);box-shadow:inset 1px 2px 3px var(--lo),inset -1px -1px 0 var(--hi)}body .seg button,body .ltseg button{border-radius:2px}
 /* plain buttons are small blocks standing out of the wall, pressed they go in */
 body :is(.btn:not(.amber):not(.solid),.ltbtns button:not(.pri),.ltico){border-color:transparent;background-color:var(--c0);box-shadow:inset 1px 1px 0 var(--hi),0 3px 0 var(--edge)}
@@ -288,7 +288,7 @@ body :is(.btn,.ltbtns button,.ltico):active{box-shadow:inset 1px 2px 4px var(--l
 /* chosen = lit from below */
 .bp-g button[aria-pressed="true"]{border-color:transparent;background-color:var(--c1);box-shadow:inset 1px 1px 0 var(--hi),inset 0 -3px 0 var(--amber),inset 0 -46px 42px -34px color-mix(in srgb,var(--amber) 46%,transparent),0 5px 0 var(--edge)}
 /* switches: a block that slides in a slot */
-body .ltsw::after{border-radius:2px}
+body .ltsw::after{border-radius:2px}.set-r input[role=switch]:not(#_){border-radius:var(--cut)}.set-r input[role=switch]:not(#_)::after{border-radius:2px}
 /* the menu is a beam; the light stands under the room you are in */
 body.lite .lttabs{border-radius:var(--cut);border-color:transparent;background-color:var(--c1);background-image:var(--slab),linear-gradient(170deg,var(--c0),var(--c2));background-size:288px,auto;box-shadow:inset 1px 1px 0 var(--hi),0 5px 0 var(--edge),0 24px 40px -8px rgb(0 0 0/.8)}
 .lttabs button,.cn-blob::before{border-radius:2px}.lttabs button[aria-current=page]{color:var(--amber)}
@@ -301,5 +301,5 @@ body.lite .lttabs{border-radius:var(--cut);border-color:transparent;background-c
 .mo-glow{background:linear-gradient(112deg,transparent 46%,color-mix(in srgb,#C98A44 8%,transparent) 46.2%,color-mix(in srgb,#C98A44 3%,transparent) 61%,transparent 61.2%),linear-gradient(112deg,transparent 67%,color-mix(in srgb,#C98A44 5%,transparent) 67.2%,transparent 73%),radial-gradient(70vmax 46vmax at 88% -6%,color-mix(in srgb,#A8591C 13%,transparent),transparent 72%)}
 /* a wall is set down, it does not float in */
 @keyframes cnRise{from{opacity:0;transform:perspective(900px) translate3d(0,64px,0) rotateX(-7deg)}70%{transform:perspective(900px) translate3d(0,-2px,0)}to{opacity:1;transform:perspective(900px)}}
-dialog[open]{border-color:transparent;background-image:linear-gradient(90deg,transparent 30%,color-mix(in srgb,var(--amber) 80%,#fff) 50%,transparent 70%),var(--slab),linear-gradient(158deg,var(--c0),var(--c1) 38%,var(--c2));background-size:60% 3px,288px,auto;background-position:240% 0,0 0,0 0;background-repeat:no-repeat,repeat,no-repeat}
+dialog[open]:not(#bfShow){border-color:transparent;background-image:linear-gradient(90deg,transparent 30%,color-mix(in srgb,var(--amber) 80%,#fff) 50%,transparent 70%),var(--slab),linear-gradient(158deg,var(--c0),var(--c1) 38%,var(--c2));background-size:60% 3px,288px,auto;background-position:240% 0,0 0,0 0;background-repeat:no-repeat,repeat,no-repeat}
 @keyframes cnEdge{from{background-position:-150% 0,0 0,0 0}to{background-position:240% 0,0 0,0 0}}
