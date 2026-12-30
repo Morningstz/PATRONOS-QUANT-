@@ -16,7 +16,8 @@
 //   1 minute candle closes beyond the move.
 //   Since Dec 27 2026 (12:48 WIB, the owner) the stop goes to the entry only while the trade really is in profit on Binance: ctx.live, see stepTrial.
 //   With strategy.trial.trail (since Dec 27 2026, 16:34 WIB) none of point 5 applies: TRIAL.exit 'trail' has no target; once the best price was G.trail.from in profit the
-//   stop keeps G.trail.keep of that best profit and follows it. The plan is saved with the position, so one that is already open keeps the way out it was opened with.
+//   stop keeps G.trail.keep of that best profit and follows it. Before that, once it was G.trail.lock[0] in profit, the stop goes to G.trail.lock[1] past the entry (Dec 30 2026).
+//   The plan is saved with the position, so one that is already open keeps the way out it was opened with.
 // Where the rules come from, and what they earned on old data: research/trial-results.md. Pure: candles + state in, new state + closed trades + events out.
 import { isPiv, htfContext, nyDay, MODES, pxStrategy } from './engine.mjs';
 import { TRIAL } from './spec.mjs';
@@ -87,8 +88,8 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       if (!wait && (c.o - pos.sl) * d <= 0) px = c.o;
       else if (!wait && (d > 0 ? c.l <= pos.sl : c.h >= pos.sl)) px = pos.sl;
       else if (pos.trail) {
-        pos.best = Math.max(pos.best || 0, d > 0 ? c.h - pos.entry : pos.entry - c.l); const s = pos.entry + d * pos.best * pos.trail.keep;
-        if (pos.best >= pos.trail.from * pos.entry && (s - pos.sl) * d > 2e-4 * pos.entry && (L === undefined || L?.entry && e === m1.length - 1)) {
+        pos.best = Math.max(pos.best || 0, d > 0 ? c.h - pos.entry : pos.entry - c.l); const on = pos.best >= pos.trail.from * pos.entry, k = pos.trail.lock, s = pos.entry + d * (on ? pos.best * pos.trail.keep : k ? k[1] * pos.entry : 0);
+        if ((on || k && pos.best >= k[0] * pos.entry) && (s - pos.sl) * d > 2e-4 * pos.entry && (L === undefined || L?.entry && e === m1.length - 1)) {
           const at = L ? L.entry * s / pos.entry : s; // the same share of the profit, counted from Binance's own entry
           if ((c.c - s) * d > 0 && (!L || (L.px - at) * d > 0)) { pos.was = { sl: pos.sl, be: !!pos.be }; pos.be = true; pos.sl = s; ev('stop', c, { dir: d, sl: at, why: 'trailing' }); }
           else if ((c.c - s) * d <= 0 && !(L && pos.exBe) && (!L || (L.px - real) * d > 0)) { px = c.c; why = 'Trailing stop'; } // already back through it: out now, while that is still a profit

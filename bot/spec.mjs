@@ -125,16 +125,18 @@ export const stepTrend = (m5, h4, st, spec, ctx) => { spec = normSpec(spec); ret
    decides long or short; 'day' also needs the 1 day and 4 hour charts on that side. exit 'fixed': the whole
    position closes at strategy.trial.rr times the stop and the stop stays where it is (be false); 'levels' closes half there and the rest at the next level. The bot itself runs these with TRIAL_FULL on top (trialRule); TRIAL alone is the first version, kept for research. The smallest stop follows the
    size (trialRule): the distance at which margin x lev loses exactly usd, fees included. $200 x 100 with a $100 loss = 0.4%, $100 x 125 = 0.7%.
-   It never goes above maxStop: a smaller position keeps the 0.7% stop and simply loses less than usd. sizes = the two sizes that were tested; the app takes any margin and leverage.
+   It never goes above maxStop: a smaller position keeps the 0.7% stop and simply loses less than usd. sizes = the sizes that were tested; the app takes any margin and leverage.
    Tests: research/trial-results.md. */
 export const TRIAL = { suffix: ':PT', tag: ' \u00b7 Day Trade Trial', name: 'Patronos Day Trade Trial', coins: ['BTC', 'ETH', 'SOL', 'XRP'], maxOpen: 2,
-  dir: 'none', minStop: 0.004, maxStop: 0.007, exit: 'fixed', be: false, sizes: [{ margin: 200, lev: 100 }, { margin: 100, lev: 125 }], wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
+  dir: 'none', minStop: 0.004, maxStop: 0.007, exit: 'fixed', be: false, sizes: [{ margin: 200, lev: 100 }, { margin: 100, lev: 125 }, { margin: 200, lev: 125 }], wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
 export const TRIAL_FULL = { full: true, exit: 'levels', be: true };
 /* strategy.trial.trail, the owner's choice on a card on Dec 27 2026: no target and no early stop to the entry. Once the price was 2% in profit the stop keeps 40% of the
    best profit so far and follows it. A position still open after 30 days is closed: the
    tests ran with that limit, and the result depends on it (14 days: +$161 / +$134 a month instead of +$263 / +$459, 7 days: about zero).
    The best of 1,584 ways out on 8 years, but it lives from a few large wins: research/trial-trail-results.md. */
-export const TRIAL_TRAIL = { from: 0.02, keep: 0.4, days: 30 };
+/* lock, the owner's choice on a card on Dec 30 2026 after a trade that was 0.98% up closed at its stop: once 0.75% in profit the stop goes to 0.2% past the entry, which is a
+   small profit after fees; the trailing takes over at 2%. It costs some of the result on old data: research/trial-secure-results.md. */
+export const TRIAL_TRAIL = { from: 0.02, keep: 0.4, days: 30, lock: [0.0075, 0.002] };
 export const trialSolo = spec => !!(spec && spec.trial.on && !spec.trial.beside);
 /* Dollars lost at the stop before fees: a position of margin x lev, made smaller when the stop and the fees together would cost more than usd. */
 export const trialRisk = (t, entry, sl) => { const d = Math.abs(entry - sl) / entry; return d > 0 ? +(d * Math.min(t.margin * t.lev, t.usd / (d + TRIAL.fee))).toFixed(4) : 0; };
