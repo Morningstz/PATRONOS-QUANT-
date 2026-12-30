@@ -303,3 +303,26 @@ body.lite .lttabs{border-radius:var(--cut);border-color:transparent;background-c
 @keyframes cnRise{from{opacity:0;transform:perspective(900px) translate3d(0,64px,0) rotateX(-7deg)}70%{transform:perspective(900px) translate3d(0,-2px,0)}to{opacity:1;transform:perspective(900px)}}
 dialog[open]:not(#bfShow){border-color:transparent;background-image:linear-gradient(90deg,transparent 30%,color-mix(in srgb,var(--amber) 80%,#fff) 50%,transparent 70%),var(--slab),linear-gradient(158deg,var(--c0),var(--c1) 38%,var(--c2));background-size:60% 3px,288px,auto;background-position:240% 0,0 0,0 0;background-repeat:no-repeat,repeat,no-repeat}
 @keyframes cnEdge{from{background-position:-150% 0,0 0,0 0}to{background-position:240% 0,0 0,0 0}}
+
+/* ---------- the strategy checklist: a half circle of stones, then the same conditions as a short list ---------- */
+.cnck{--ink:#EFE6D6;--muted:#C4B7A1;position:relative;height:clamp(250px,34vh,330px);margin:0 0 12px;overflow:hidden;border-radius:2px;background:#0b0806;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:inset 1px 2px 4px var(--lo)}
+.cnck canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cnck::after{content:"";position:absolute;inset:46% 0 0;background:linear-gradient(transparent,rgb(8 6 4/.62) 48%,rgb(8 6 4/.9));pointer-events:none}
+.cnck .w{position:absolute;z-index:1;left:16px;right:16px;bottom:13px;display:flex;align-items:flex-end;gap:6px 20px;pointer-events:none}
+.cnck p{margin:0}.cnck .n{display:flex;gap:18px;flex:none;font:300 25px/1 var(--serif);color:var(--muted)}.cnck .n b{display:inline;font:300 50px/.86 var(--serif);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.cnck .n i{display:block;margin-bottom:7px;font:600 12.5px/1.2 var(--sans)}
+.cnck .t{min-width:0;padding-left:16px;border-left:2px solid var(--amber)}.cnck .t span{display:block;font:500 13px/1.3 var(--sans);color:var(--muted)}.cnck .t b{display:block;margin-top:2px;font:600 16px/1.25 var(--sans);text-wrap:balance}
+.cnck.open .t{border-color:#5FD79A}.cnck.flat{height:auto;padding:16px;cursor:default}.cnck.flat canvas,.cnck.flat::after{display:none}.cnck.flat .w{position:static}
+@media (max-width:460px){.cnck .w:has(.n span+span){flex-direction:column;align-items:flex-start}}
+.cnckp{container-type:inline-size}.cnckp .check li{position:relative;grid-template-columns:24px minmax(0,1fr);gap:12px;padding:11px 12px;border:0;border-radius:2px;box-shadow:0 1px 0 color-mix(in srgb,var(--rule) 60%,transparent)}
+.cnckp .check b{font:600 14.5px/1.3 var(--sans)}.cnckp .check small{margin-top:3px;font:400 13px/1.45 var(--sans)}
+.cnckp .check .ic{width:24px;height:24px;border-radius:2px;font-size:13px;box-shadow:inset 1px 1px 0 var(--hi),0 2px 0 var(--edge)}
+.cnckp .check li.ok .ic{border-color:transparent;background:color-mix(in srgb,var(--up) 88%,#000);color:#0b0a08}.cnckp .check li:is(.no,.wait) .ic{border:0;background:var(--well);box-shadow:inset 1px 2px 3px var(--lo),inset -1px -1px 0 var(--hi)}
+.cnckp .check li.cnnow{background:linear-gradient(90deg,color-mix(in srgb,var(--amber) 20%,transparent),color-mix(in srgb,var(--amber) 4%,transparent) 70%),var(--c0);box-shadow:inset 3px 0 0 var(--amber),inset 0 1px 0 var(--hi),0 4px 0 var(--edge),0 14px 26px -14px #000;margin:4px 0 8px}
+.cnckp .check li.cnnow .ic{color:transparent;position:relative}.cnckp .check li.cnnow .ic::after{content:"";position:absolute;inset:5px 10px;border-radius:1px;background:var(--amber);box-shadow:0 0 10px var(--amber);animation:cnWait 1.5s ease-in-out infinite alternate}@keyframes cnWait{from{opacity:.35;transform:scaleY(.5)}}
+.cnckp .check li.cnh{grid-template-columns:1fr;padding:18px 12px 8px}.cnckp .check li.cnh:first-child{padding-top:6px}.cnckp .check li.cnh .ic{display:none}.cnckp .check li.cnh b{font:400 21px/1.2 var(--serif)}
+.cnckp .check li.cnlit{animation:cnLit 1.6s var(--out)}@keyframes cnLit{from{background:color-mix(in srgb,var(--up) 38%,transparent);transform:perspective(700px) rotateX(-24deg)}}
+.cnckp .check li.cnsee{animation:cnSee 1.4s var(--out)}@keyframes cnSee{from{background-color:color-mix(in srgb,var(--amber) 42%,transparent)}}
+.cnckp .orderbox{border:0;border-radius:2px;background:var(--well);padding:12px 14px;font-size:13.5px;line-height:1.5;box-shadow:inset 1px 2px 3px var(--lo),inset -1px -1px 0 var(--hi)}.cnckp .orderbox.open{box-shadow:inset 3px 0 0 var(--up),inset 1px 2px 3px var(--lo)}
+@container (min-width:640px){.cnckp .check{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.cnckp .check li.cnh{grid-column:1/-1}}
+@media (prefers-reduced-motion:reduce){.cnckp .check li,.cnckp .check li .ic::after{animation:none!important}}
