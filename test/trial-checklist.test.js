@@ -57,9 +57,9 @@ test('a coin held by another position, a switched off bot and missing bot data a
 const mi = src.indexOf('function trialMark(sym)'), mj = src.indexOf('window.__srvCheck=sym=>', mi);
 async function mark(state, { trial = true, both = false, on = true, trades = [], sym = 'BTC' } = {}) {
   const { TRIAL } = await import('../bot/spec.mjs');
-  const f = new Function('window', 'SB', 'PT', 'ptState', 'trialCheck', 'acc', 'asTrial', src.slice(mi, mj) + '\nreturn trialMark;');
+  const f = new Function('window', 'SB', 'PT', 'ptState', 'trialCheck', 'acc', 'asTrial', 'T', src.slice(mi, mj) + '\nreturn trialMark;');
   const st = { BTC: state };
-  return f({ __srvBot: () => ({ trial, both, on, bx: true }) }, { TRIAL }, { st }, () => st, () => ({ rows: [[true], [false]] }), () => ({ trades }), B => B)(sym);
+  return f({ __srvBot: () => ({ trial, both, on, bx: true }) }, { TRIAL }, { st }, () => st, () => ({ rows: [[true], [false]] }), () => ({ trades }), B => B, (id, en) => en)(sym);
 }
 test('the chart shows the entry it waits for, with stop, both targets and the time it ends', async () => {
   const m = await mark({ order: { dir: -1, entry: 100, sl: 102, t0: 5, at: [3, 5] } });
@@ -79,4 +79,14 @@ test('with the trial off the chart shows nothing of it, unless it still holds a 
 });
 test('with both bots on the chart still shows the trial', async () => {
   const m = await mark({ order: { dir: 1, entry: 100, sl: 98, t0: 5, at: [4, 6] } }, { trial: false, both: true }); assert.deepEqual(m.order.tps, [108, 112]); assert.equal(m.met, 1);
+});
+
+const wi = src.indexOf('function trialWait('), wj = src.indexOf('/* Both bots on:', wi);
+const say = (read, next, { on = true, often = 2, month = false, ok = true } = {}) => new Function('window', 'T', 'pfmt', src.slice(wi, wj) + '\nreturn trialWait;')({ __trialRead: () => read, __trialNext: () => next }, (id, en) => en, String)({ on, s: { trial: { often, month } } }, 'BTC', [[true], [true], [ok], [true], [on]]);
+test('without an entry price the chart shows the level that has to break first, or why there is none', async () => {
+  const r = { tr: 1, best: ['BTC', 'XRP'], pick: true, mo: -1 }, n = { dir: 1, px: 101, broken: false };
+  assert.deepEqual(say(r, n), { next: n, say: 'Long is prepared above 101' });
+  assert.match(say(r, { ...n, broken: true }).say, /trigger broken/);
+  for (const [x, o] of [[{ tr: 0 }], [{ pick: false, best: ['SOL', 'XRP'] }], [{}, { month: true }], [{}, { often: 1 }], [{}, { on: false }]]) { const v = say({ ...r, ...x }, n, o); assert.equal(v.next, undefined); assert.ok(v.say); }
+  assert.equal(say(r, null).next, undefined); assert.deepEqual(say(r, undefined), {}); assert.deepEqual(say(r, n, { ok: false }), {});
 });

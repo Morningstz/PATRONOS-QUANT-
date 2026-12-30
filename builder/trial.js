@@ -75,6 +75,10 @@ function render(){ d.innerHTML=`<form method="dialog" class="dl pt"><div class="
   const g=q('#ptSet'); if(g) g.onclick=()=>window.__botMenu('trial'); paint(); }
 function show(){ const o=document.querySelector('dialog[open]'); if(o&&o!==d) o.close(); render(); d.showModal(); d.scrollTop=0; scan(); clearInterval(timer); timer=setInterval(()=>{ if(!d.open) return clearInterval(timer); if(!document.hidden) scan(); },15000); }
 window.__trialOpen=show; window.__trialRead=s=>{ scan(); return read[s]; }; window.__trialPlan=plan;
+/* What still has to happen on the 1 minute chart before the bot has an entry price (SB.trialNext), for the line on the charts. Closed candles, read once a minute and only for the coin that is on a chart. */
+const M1={}; window.__trialNext=(s,dir)=>{ const m=M1[s]||(M1[s]={m:0,busy:0,k:null}), n=Math.floor((Date.now()-1500)/6e4);
+  if(m.m!==n&&!m.busy&&!document.hidden){ m.busy=1; fetchK(s,'1m',200).then(a=>{ m.k=a.filter(c=>c.t+6e4<=Date.now()); m.m=n; m.busy=0; m.v={}; }).catch(()=>{ setTimeout(()=>{ m.busy=0; },15000); }); }
+  if(!m.k||!m.k.length||Date.now()-m.k[m.k.length-1].t>3e5) return undefined; return dir in m.v?m.v[dir]:(m.v[dir]=SB.trialNext(m.k,dir)); };
 
 /* Two cards in Strategy settings (Pro) and the Bot tab (Lite). Tapping one opens Bot settings on that bot, where one or both are switched on (bot-menu.js). */
 function cards(pro){ const c=cfg(), on=isOn(), two=isBoth(), use=c&&c.b.enabled?T('Dipakai','In use'):T('Dipilih','Chosen'), pickT=T('Pilih','Choose'), br=c&&c.s.entry.type==='breakout30', nm=c?c.s.name:'Patronos Breakout';

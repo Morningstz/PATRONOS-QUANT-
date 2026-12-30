@@ -19,7 +19,7 @@
 //   stop keeps G.trail.keep of that best profit and follows it. Before that, once it was G.trail.lock[0] in profit, the stop goes to G.trail.lock[1] past the entry (Dec 30 2026).
 //   The plan is saved with the position, so one that is already open keeps the way out it was opened with.
 // Where the rules come from, and what they earned on old data: research/trial-results.md. Pure: candles + state in, new state + closed trades + events out.
-import { isPiv, htfContext, nyDay, MODES, pxStrategy } from './engine.mjs';
+import { isPiv, pivots, htfContext, nyDay, MODES, pxStrategy } from './engine.mjs';
 import { TRIAL } from './spec.mjs';
 
 const MODE = { ...MODES.percoco, fib: [.45, .72], minConf: 0, sweep: false, window: null, midEntry: true, gapStop: true, costMax: 0 };
@@ -67,6 +67,16 @@ function fullSetup(m1, e, cx, G, best, sym, rr, h1) {
   if (!s.big && !G.often || s.dir !== cx.trend) return; // G.often: strategy.trial.often in spec.mjs
   const next = [...cx.fvgs.filter(g => g.dir === -s.dir).map(g => g.mid), s.dir > 0 ? cx.pdh : cx.pdl].filter(x => x != null).map(x => (x - s.entry) * s.dir / s.R).filter(x => x >= rr).sort((a, b) => a - b)[0];
   return { ...s, at: [rr, +Math.max(Math.min(next ?? rr, 15), rr + 0.01).toFixed(4)] };
+}
+
+/* For the chart only, the bot itself does not use it: what the 1 minute chart still has to do before there is an entry price. dir = the side that may trade now (15 minute trend).
+   {dir, px, broken}: px is the last lower high (long) or higher low (short), the same swing pxStrategy looks for. A candle closing beyond it is the turn; broken = that
+   happened within the last 3 candles and only the new gap is missing. null = the swings do not form such a level now. m1: closed 1 minute candles. */
+export function trialNext(m1, dir) {
+  const e = m1.length - 1; if (e < 130 || !dir) return null;
+  const P = pivots(m1, e - 130, e).filter(p => p.t === (dir > 0 ? 'H' : 'L')), level = b => { const a = P.filter(p => p.k <= b - 3), x = a[a.length - 1], y = a[a.length - 2]; return x && y && (y.p - x.p) * dir > 0 ? x.p : null; };
+  for (let b = e; b >= e - 2; b--) { const v = level(b); if (v != null && (m1[b].c - v) * dir > 0 && (m1[b - 1].c - v) * dir <= 0) return { dir, px: v, broken: true }; }
+  const v = level(e + 1); return v != null && (m1[e].c - v) * dir <= 0 ? { dir, px: v, broken: false } : null;
 }
 
 const rsis = new WeakMap(); // RSI(14) per closed 15 minute candle

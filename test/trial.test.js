@@ -152,3 +152,10 @@ test('trial: SOL and XRP can have their own leverage, with their own stop and si
   for (const [c, lev, stop, size] of [['BTC', 125, 0.005, 25000], ['ETH', 125, 0.005, 25000], ['SOL', 50, 0.007, 10000], ['XRP', 50, 0.007, 10000]]) { assert.equal(trialOf(z, c).lev, lev); assert.equal(trialRule(trialOf(z, c)).minStop, stop); assert.ok(Math.abs(pos(c, stop) - size) < 0.5, c + pos(c, stop)); }
   assert.ok(Math.abs(pos('BTC', 0.009) * 0.01 - 150) < 0.1); assert.equal(trialOf({ ...z, altLev: 0, month: false, chase: 0 }, 'SOL').lev, 125);
 });
+
+test('trial: every prepared entry comes after the level the chart shows has broken', async () => {
+  const [{ stepTrial, trialNext }, { TRIAL, TRIAL_FULL }] = await load(), G = { ...TRIAL, ...TRIAL_FULL, minStop: 0.0025, often: 2 }, all = [1, -1].flatMap(up => stepTrial(M1, F, from(60000), { riskUsd: 25, sym: 'BTC', best: () => (up > 0 ? ['BTC', 'X'] : ['X', 'BTC']) }, G).events.filter(e => e.k === 'order'));
+  assert.ok(all.length > 20); let shown = 0;
+  for (const o of all) { const e = o.t / 6e4, at = k => trialNext(M1.slice(k - 139, k + 1), o.dir), n = at(e); assert.ok(n && n.broken && n.dir === o.dir); let k = e; while (k > e - 5 && at(k)?.broken) k--; const b = at(k); if (b && !b.broken) { shown++; assert.ok((M1[k].c - b.px) * o.dir <= 0); } }
+  assert.ok(shown > all.length / 2, `${shown} of ${all.length}`); assert.equal(trialNext(M1.slice(0, 100), 1), null); assert.equal(trialNext(M1, 0), null);
+});
