@@ -89,12 +89,12 @@ test('trial: the stop goes to the entry only while the trade is in profit on Bin
   assert.ok(step([up], st()).events.some(e => e.k === 'stop')); // paper only: as before
 });
 
-test('trial: a stop to +0.2% at 0.75% in profit, then the trailing stop starts at 2%, keeps 40% of the best profit, never moves back, and follows the position on Binance', async () => {
+test('trial: a stop to +0.2% at 0.75% in profit, then the trailing stop, keeps 40% of the best profit, never moves back, and follows the position on Binance', async () => {
   const [{ stepTrial }, { trialRule, normSpec, TRIAL_TRAIL }] = await load(), { beResult } = await import('../bot/sync.mjs'), G = trialRule(normSpec({ entry: { type: 'breakout30' }, trial: { on: true } }).trial), n = M1.length, T0 = M1[n - 1].t;
-  assert.equal(G.exit, 'trail'); assert.equal(trialRule({ usd: 100, margin: 200, lev: 100 }).exit, 'levels');
+  assert.deepEqual(TRIAL_TRAIL, { from: 0.06, keep: 0.3, days: 30, lock: [0.0075, 0.002] }); assert.equal(G.trail, TRIAL_TRAIL); assert.equal(G.exit, 'trail'); assert.equal(trialRule({ usd: 100, margin: 200, lev: 100 }).exit, 'levels');
   for (const d of [1, -1]) {
     const y = v => 100 + d * v, bar = (k, o, best, worst, c) => ({ t: T0 + k * 6e4, o: y(o), h: Math.max(y(best), y(worst)), l: Math.min(y(best), y(worst)), c: y(c), v: 1 });
-    const pos = { dir: d, entry: 100, sl: y(-0.5), sl0: y(-0.5), R: 0.5, tp: null, tp2: null, leg: y(0.3), openT: T0, riskUsd: 80, trail: TRIAL_TRAIL }, st = (p = {}) => ({ engine: 'trial', tf: '1m', lastT: T0, order: null, pos: { ...pos, ...p }, used: [] });
+    const pos = { dir: d, entry: 100, sl: y(-0.5), sl0: y(-0.5), R: 0.5, tp: null, tp2: null, leg: y(0.3), openT: T0, riskUsd: 80, trail: { from: 0.02, keep: 0.4, days: 30, lock: [0.0075, 0.002] } }, st = (p = {}) => ({ engine: 'trial', tf: '1m', lastT: T0, order: null, pos: { ...pos, ...p }, used: [] });
     const go = (cs, s, live) => stepTrial([...M1.slice(-400), ...cs], F, s, { riskUsd: 80, ...(live === undefined ? {} : { live }) }, G), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ${b}`);
     assert.equal(go([bar(1, 0, 0.7, 0, 0.6)], st()).events.length, 0); // nothing moves before 0.75%
     const k = go([bar(1, 0, 0.98, 0, 0.9)], st()); near(k.st.pos.sl, y(0.2)); assert.equal(k.events.filter(e => e.k === 'stop').length, 1);
@@ -102,6 +102,7 @@ test('trial: a stop to +0.2% at 0.75% in profit, then the trailing stop starts a
     const small = go([bar(2, 0.9, 0.9, -1, -0.9)], k.st).closed[0]; near(small.exit, y(0.2)); assert.ok(small.pnl > 0); near(go([bar(2, 0.9, 3, 0.8, 2.9)], k.st).st.pos.sl, y(1.2));
     assert.ok(!go([bar(1, 0, 0.98, 0, 0.9)], st(), { entry: y(0.1), px: y(-0.1) }).events.length); // on Binance it is losing: the stop stays
     near(go([bar(1, 0, 0.98, 0, 0.9)], st(), { entry: y(0.1), px: y(0.9) }).events.find(e => e.k === 'stop').sl, y(0.1) * y(0.2) / 100);
+    near(go([bar(1, 4, 5.9, 4, 5.8)], st({ trail: TRIAL_TRAIL })).st.pos.sl, y(0.2)); near(go([bar(1, 4, 6.5, 4, 6.4)], st({ trail: TRIAL_TRAIL })).st.pos.sl, y(1.95)); // the live numbers: 30% from 6%
     near(go([bar(1, 0, 0.98, 0, 0.9)], st({ trail: { from: 0.02, keep: 0.4, days: 30 } })).st.pos.sl, y(-0.5)); // opened under the older plan
     const a = go([bar(1, 1, 3, 0.9, 2.9)], st()); near(a.st.pos.sl, y(1.2)); assert.equal(a.closed.length, 0);
     near(go([bar(2, 2.9, 2.9, 1.5, 2)], a.st).st.pos.sl, y(1.2)); // it only moves forward

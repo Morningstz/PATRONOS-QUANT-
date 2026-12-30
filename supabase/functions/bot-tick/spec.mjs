@@ -135,8 +135,9 @@ export const TRIAL_FULL = { full: true, exit: 'levels', be: true };
    tests ran with that limit, and the result depends on it (14 days: +$161 / +$134 a month instead of +$263 / +$459, 7 days: about zero).
    The best of 1,584 ways out on 8 years, but it lives from a few large wins: research/trial-trail-results.md. */
 /* lock, the owner's choice on a card on Dec 30 2026 after a trade that was 0.98% up closed at its stop: once 0.75% in profit the stop goes to 0.2% past the entry, which is a
-   small profit after fees; the trailing takes over at 2%. It costs some of the result on old data: research/trial-secure-results.md. */
-export const TRIAL_TRAIL = { from: 0.02, keep: 0.4, days: 30, lock: [0.0075, 0.002] };
+   small profit after fees: research/trial-secure-results.md. Later that day the owner chose on a card to start the trailing at 6% and keep 30% (it was 2% and 40%, the numbers
+   above): with this lock +$181 / +$507 a month instead of -$158 / +$191 at $200 x 125, research/trial-sweep-results.md. */
+export const TRIAL_TRAIL = { from: 0.06, keep: 0.3, days: 30, lock: [0.0075, 0.002] };
 export const trialSolo = spec => !!(spec && spec.trial.on && !spec.trial.beside);
 /* Dollars lost at the stop before fees: a position of margin x lev, made smaller when the stop and the fees together would cost more than usd. */
 export const trialRisk = (t, entry, sl) => { const d = Math.abs(entry - sl) / entry; return d > 0 ? +(d * Math.min(t.margin * t.lev, t.usd / (d + TRIAL.fee))).toFixed(4) : 0; };
