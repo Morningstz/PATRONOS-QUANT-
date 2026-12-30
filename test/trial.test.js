@@ -34,7 +34,7 @@ test('trial: takes longs and shorts; the 1 day and 4 hour rule still works when 
 });
 test('trial: settings, one position per coin, and its own limit of positions', async () => {
   const [, { normSpec, slotFree, applyPreset, TRIAL }] = await load(), s = normSpec({ ...applyPreset({}, 'any'), trial: { on: true, usd: 9999, rr: 3 } }), c = ['BTC', 'ETH', 'SOL', 'XRP'], p = { pos: {} };
-  assert.deepEqual(s.trial, { on: true, usd: 500, margin: 200, lev: 100, rr: 3, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0 }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
+  assert.deepEqual(s.trial, { on: true, usd: 500, margin: 200, lev: 100, rr: 3, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0, month: false }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0, month: false }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
   const k = x => x + TRIAL.suffix;
   assert.equal(slotFree(s, c, { BTC: p }, k('BTC'), true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC', true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC:DT', true), false);
   assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'ETH', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('ETH'), true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p, [k('ETH')]: p }, k('SOL'), true), false);
@@ -128,8 +128,17 @@ test('trial: strategy.trial.often drops the strong break (1) and also the 15 min
   for (const e of orders(2)) assert.equal(htfContext(F.m15, F.m15.findIndex(c => c.t + 9e5 > e.t + 6e4) - 1).trend, e.dir);
   assert.equal(orders(2, () => ['ETH', 'SOL']).length, 0);
 });
+test('trial: strategy.trial.month only trades the way the coin went in the last 30 days', async () => {
+  const [{ trialMonth, stepTrial }, { trialRule, normSpec }] = await load(), H = 36e5, h = f => Array.from({ length: 900 }, (_, i) => ({ t: i * H, o: 1, h: 1, l: 1, c: f(i), v: 1 })), t = 900 * H;
+  assert.equal(trialMonth(h(i => 100 + i), t), 1); assert.equal(trialMonth(h(i => 2000 - i), t), -1); assert.equal(trialMonth(h(i => (i < 179 ? 500 : i === 179 ? 100 : 101)), t), 1); // compared with exactly 30 days before
+  assert.equal(trialMonth(h(i => i).slice(300), t), 0); assert.equal(trialMonth([], t), 0); assert.equal(trialMonth(h(i => i), t + 5 * H), 0); // too short, empty, stale
+  const z = m => normSpec({ entry: { type: 'breakout30' }, trial: { on: true, often: 2, month: m } }).trial; assert.equal(z(true).month, true); assert.equal(z(undefined).month, false);
+  const end = M1[M1.length - 1].t, h1 = up => Array.from({ length: 1200 }, (_, i) => ({ t: Math.floor(end / H) * H - (1199 - i) * H, o: 1, h: 1, l: 1, c: up ? 100 + i : 5000 - i, v: 1 }));
+  const dirs = (m, up) => stepTrial(M1, { ...F, h1: h1(up) }, from(60000), { riskUsd: 25, sym: 'BTC', rr: 4, best: () => ['BTC', 'BTC'] }, { ...trialRule(z(m)), losses: 1e9, trades: 1e9 }).events.filter(e => e.k === 'order').map(e => e.dir);
+  const off = dirs(false, true), up = dirs(true, true), dn = dirs(true, false); assert.ok(off.includes(1) && off.includes(-1)); assert.ok(up.length && up.every(d => d === 1)); assert.ok(dn.length && dn.every(d => d === -1));
+});
 test('trial: SOL and XRP can have their own leverage, with their own stop and size', async () => {
   const [, { trialOf, trialRule, trialRisk, normSpec }] = await load(), z = normSpec({ entry: { type: 'breakout30' }, trial: { on: true, usd: 150, margin: 200, lev: 125, altLev: 50 } }).trial, pos = (c, d) => trialRisk(trialOf(z, c), 100, 100 * (1 - d)) / d;
   for (const [c, lev, stop, size] of [['BTC', 125, 0.005, 25000], ['ETH', 125, 0.005, 25000], ['SOL', 50, 0.007, 10000], ['XRP', 50, 0.007, 10000]]) { assert.equal(trialOf(z, c).lev, lev); assert.equal(trialRule(trialOf(z, c)).minStop, stop); assert.ok(Math.abs(pos(c, stop) - size) < 0.5, c + pos(c, stop)); }
-  assert.ok(Math.abs(pos('BTC', 0.009) * 0.01 - 150) < 0.1); assert.equal(trialOf({ ...z, altLev: 0 }, 'SOL').lev, 125);
+  assert.ok(Math.abs(pos('BTC', 0.009) * 0.01 - 150) < 0.1); assert.equal(trialOf({ ...z, altLev: 0, month: false }, 'SOL').lev, 125);
 });

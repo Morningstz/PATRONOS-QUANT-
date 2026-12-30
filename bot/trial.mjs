@@ -56,10 +56,12 @@ export function trialBest(m15s, t) {
   const at = {}, coins = Object.keys(m15s); for (const s of coins) { const h = m15s[s], i = closedAt(h, M15, t); if (i < 287 || t - h[i].t >= 2 * M15) return null; let a = -Infinity, b = Infinity; for (let k = i - 287; k <= i; k++) { a = Math.max(a, h[k].h); b = Math.min(b, h[k].l); } at[s] = (h[i].c - b) / (a - b); }
   coins.sort((a, b) => at[b] - at[a]); return coins.length > 1 ? [coins[0], coins[coins.length - 1]] : null;
 }
+/* Which way the coin itself went in the last 30 days at time t: 1 up, -1 down, 0 not known (too few 1 hour candles). For strategy.trial.month. */
+export function trialMonth(h1, t) { const i = closedAt(h1, H1, t), k = closedAt(h1, H1, t - 30 * D1); return i < 0 || k < 0 || t - h1[i].t >= 3 * H1 ? 0 : Math.sign(h1[i].c - h1[k].c); }
 /* The fuller entry on the candle m1[e]: the setup with its two targets (in times the stop), or undefined. best = trialBest at this moment. */
 const EARLY = { midEntry: false, gapStop: false };
-function fullSetup(m1, e, cx, G, best, sym, rr) {
-  if (!cx.trend || !best || best[cx.trend > 0 ? 0 : 1] !== sym) return; // cheap checks first: only this side can trade now
+function fullSetup(m1, e, cx, G, best, sym, rr, h1) {
+  if (!cx.trend || !best || best[cx.trend > 0 ? 0 : 1] !== sym || G.month && trialMonth(h1, m1[e].t + 6e4) !== cx.trend) return; // cheap checks first: only this side can trade now
   let s = setupAt(m1, e, cx, { ...G, mode: EARLY });
   if (!s) { s = setupAt(m1, e, cx, { ...G, mode: { ...EARLY, needReact: false } }); const l = s && (s.dir > 0 ? cx.pdl : cx.pdh); if (!s || !(G.often > 1) && (l == null || (s.ext - l) * s.dir > 0 || (s.entry - l) * s.dir <= 0)) return; }
   if (!s.big && !G.often || s.dir !== cx.trend) return; // G.often: strategy.trial.often in spec.mjs
@@ -131,7 +133,7 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
     if (!(c.l > q.h || c.h < q.l || p.l > r.h || p.h < r.l || q.l > m1[e - 4].h || q.h < m1[e - 4].l)) continue;
     const i = closedAt(tf.m15, M15, now); if (i < 40) continue; const cx = read(tf.m15, i); if (!cx.fvgs.length) continue;
     if (G.hoursOk && !G.hoursOk(now)) continue;
-    const s = G.full ? fullSetup(m1, e, cx, G, ctx.best && ctx.best(now), ctx.sym, ctx.rr || 4) : G.find ? G.find(c.t, () => setupAt(m1, e, cx, G)) : setupAt(m1, e, cx, G);
+    const s = G.full ? fullSetup(m1, e, cx, G, ctx.best && ctx.best(now), ctx.sym, ctx.rr || 4, tf.h1) : G.find ? G.find(c.t, () => setupAt(m1, e, cx, G)) : setupAt(m1, e, cx, G);
     if (!s || used.includes(s.key)) continue; used.push(s.key);
     const b = trialBias(tf, now); if (!allowed(G.dir, b, s.dir)) { ev('skip', c, { dir: s.dir, why: 'against the direction of the day' }); continue; }
     const day = nyDay(now), td = history.slice(-40).filter(t => now - t.t < 2 * D1 && nyDay(t.t) === day);

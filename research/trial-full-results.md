@@ -84,3 +84,19 @@ At most $100 lost unless the row says otherwise, fees 0.10% a trade. Per month o
 | $200 x 125 / 50, at most $150 lost, trailing stop, weak breaks too, no 15m level, 4 coins, 10 losses a day | 2022-26 | +$1,366 | +$2,685 | 3922 | 9% / 28% | 21 of 49 | $20,898 | -$5,867 | 19 |
 | $200 x 125 / 50, at most $150 lost, trailing stop, weak breaks too, no 15m level, 1 coin, 10 losses a day | 2018-22 | +$1,286 | +$2,097 | 2322 | 8% / 30% | 20 of 49 | $15,262 | -$7,651 | 15 |
 | $200 x 125 / 50, at most $150 lost, trailing stop, weak breaks too, no 15m level, 1 coin, 10 losses a day | 2022-26 | +$632 | +$1,172 | 1551 | 10% / 28% | 22 of 49 | $14,554 | -$3,382 | 14 |
+| $200 x 100, trailing stop, weak breaks too, no 15m level, 30-day direction, 4 coins, 10 losses a day | 2018-22 | +$1,907 | +$3,040 | 2985 | 9% / 21% | 19 of 48 | $17,321 | -$5,372 | 16 |
+| $200 x 100, trailing stop, weak breaks too, no 15m level, 30-day direction, 4 coins, 10 losses a day | 2022-26 | +$1,039 | +$2,126 | 2732 | 9% / 19% | 17 of 49 | $20,815 | -$3,790 | 21 |
+| $200 x 100, trailing stop, weak breaks too, no 15m level, 30-day direction, 1 coin, 10 losses a day | 2018-22 | +$1,493 | +$2,233 | 1940 | 8% / 21% | 19 of 48 | $16,619 | -$5,007 | 16 |
+| $200 x 100, trailing stop, weak breaks too, no 15m level, 30-day direction, 1 coin, 10 losses a day | 2022-26 | +$233 | +$831 | 1500 | 10% / 18% | 18 of 49 | $19,186 | -$3,296 | 20 |
+| $100 x 125, trailing stop, weak breaks too, no 15m level, 30-day direction, 4 coins, 10 losses a day | 2018-22 | +$1,697 | +$2,348 | 2626 | 9% / 32% | 19 of 48 | $10,253 | -$4,199 | 12 |
+| $100 x 125, trailing stop, weak breaks too, no 15m level, 30-day direction, 4 coins, 10 losses a day | 2022-26 | +$703 | +$1,298 | 2346 | 10% / 29% | 20 of 49 | $15,502 | -$3,005 | 13 |
+| $100 x 125, trailing stop, weak breaks too, no 15m level, 30-day direction, 1 coin, 10 losses a day | 2018-22 | +$1,354 | +$1,761 | 1641 | 9% / 33% | 16 of 48 | $9,248 | -$2,939 | 10 |
+| $100 x 125, trailing stop, weak breaks too, no 15m level, 30-day direction, 1 coin, 10 losses a day | 2022-26 | +$297 | +$579 | 1113 | 10% / 27% | 23 of 49 | $10,457 | -$2,284 | 12 |
+| $200 x 125, trailing stop, weak breaks too, no 15m level, 30-day direction, 4 coins, 10 losses a day | 2018-22 | +$2,155 | +$3,598 | 3146 | 16% / 10% | 19 of 48 | $23,779 | -$6,417 | 29 |
+| $200 x 125, trailing stop, weak breaks too, no 15m level, 30-day direction, 4 coins, 10 losses a day | 2022-26 | +$814 | +$2,269 | 2983 | 19% / 6% | 16 of 49 | $31,084 | -$5,939 | 24 |
+| $200 x 125, trailing stop, weak breaks too, no 15m level, 30-day direction, 1 coin, 10 losses a day | 2018-22 | +$1,788 | +$2,775 | 2143 | 16% / 10% | 19 of 48 | $21,531 | -$5,829 | 29 |
+| $200 x 125, trailing stop, weak breaks too, no 15m level, 30-day direction, 1 coin, 10 losses a day | 2022-26 | +$75 | +$942 | 1768 | 18% / 5% | 16 of 49 | $33,273 | -$4,940 | 21 |
+| $200 x 125 / 50, at most $150 lost, trailing stop, weak breaks too, no 15m level, 30-day direction, 4 coins, 10 losses a day | 2018-22 | +$2,844 | +$3,807 | 2714 | 9% / 29% | 22 of 48 | $13,170 | -$5,482 | 13 |
+| $200 x 125 / 50, at most $150 lost, trailing stop, weak breaks too, no 15m level, 30-day direction, 4 coins, 10 losses a day | 2022-26 | +$1,480 | +$2,319 | 2441 | 9% / 26% | 20 of 49 | $17,027 | -$4,275 | 15 |
+| $200 x 125 / 50, at most $150 lost, trailing stop, weak breaks too, no 15m level, 30-day direction, 1 coin, 10 losses a day | 2018-22 | +$2,139 | +$2,739 | 1682 | 9% / 29% | 21 of 48 | $12,543 | -$5,218 | 12 |
+| $200 x 125 / 50, at most $150 lost, trailing stop, weak breaks too, no 15m level, 30-day direction, 1 coin, 10 losses a day | 2022-26 | +$657 | +$1,072 | 1182 | 10% / 25% | 21 of 49 | $15,502 | -$3,721 | 13 |
