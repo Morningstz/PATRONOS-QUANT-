@@ -1,0 +1,16 @@
+# Breakout that learns, and +100% in one week (Dec 31 2026)
+
+James: $5,000, +100% in one week, all indicators, trailing stop that reads patterns, a bot that learns from its mistakes, coins with potential.
+Data: Binance spot 15m candles, 40 coins incl. fallen ones (LUNA, FTT, FTM, MATIC, EOS, WAVES), Dec 2018 to Dec 2026. Costs 0.10% round trip, longs pay 0.03% a day. Stop checked before target. Not modelled: order book depth beyond the extra-cost runs, liquidation fees, shorts' funding.
+
+Run: `python3 fetch.py; python3 scan.py; python3 pool.py; python3 week.py; python3 learn.py; python3 model.py; python3 final.py; python3 exits.py 'target 1:4'` (needs numpy pandas numba scikit-learn; `EXIT` picks the way out in model.py).
+
+1. scan: 28 entries x 16 exits x 3 time frames = 1,344 versions. 458 positive in all four checks (two coin groups, 2019-22 and 2023-26). Best entries: momentum burst, 20-candle breakout with 2.5x volume, 120-candle breakout. Reversal entries (RSI, stochastic) worst. Best exits wide: 5 ATR, 20-candle swing, steps at 3R/6R/8R. A trail that tightens on reversal candles, 1.5 ATR trails and 1:1.5 targets lose. 4h > 1h > 30m.
+2. week: 7,680 versions, 416 weeks. Top 100 chosen on 2019-22 hit +100% in 44% of those weeks, 31% of 2023-26 weeks; halved 51%, 90% lost 19%, average week -6.7%. Random entries at the same bets: 18% on average (33% risk). So most of the hit rate is bet size.
+3. learn: walk-forward, only closed trades. No help: coins that won lately, skipping a coin after two losses, best way out lately, scoreboard of 390 rules (4 to 52 weeks).
+4. model (gradient boosting on 17 facts at entry + time frame + rule, refit every 13 weeks, top fifth kept, target 1:4): 2023-26 +0.254R a trade against +0.030R for all signals; every year positive; coins never trained on +0.230R; shuffled labels +0.008R; +0.175R at 0.30% cost. BUT 81% of the profit came from the best 10 weeks, and signals of related rules overlap.
+5. final, one account, up to 6 positions, 30 largest coins, 2023-26: +100% in a week at 20% risk 30% of weeks, halved 39%, 90% lost 13%, average +0.2% (-4.4% with 0.10% extra cost). 10% risk: 25 / 30 / 1%, +3.9% (-1.5%). 5%: 12 / 14 / 0%, +3.2% (-0.2%).
+   Left alone a year at 1% risk: median $8,086, 10% of starts lost money ($6,560 with extra cost, 13%). In 2021-22: median $4,878, 58% lost; there the bot without the model did better ($6,768). Starts overlap, so this is about 4 independent years, not 39.
+6. exits with the model, 2023-26, R a trade: steps 0.312, target 1:4 0.254, swing 0.135, 5 ATR 0.106, target 1:2 0.086, pattern trail 0.046.
+
+The model's design was run once and not tuned; the way out and coin count were compared on the same years, so expect less live.
