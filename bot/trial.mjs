@@ -79,6 +79,18 @@ export function trialNext(m1, dir) {
   const v = level(e + 1); return v != null && (m1[e].c - v) * dir <= 0 ? { dir, px: v, broken: false } : null;
 }
 
+/* For the chart only: the 1 minute gaps (FVG) on the side that may trade, newest last, as {top, bot, t, bot1}. m1: closed 1 minute candles, oldest first.
+   With at = the time an order was prepared: only the gap that order waits in (bot1 true). Without it: the gap left by a turn in the last 3 candles (bot1 true, the bot is
+   judging it), else up to two gaps of the last hour that no candle has closed through (bot1 false, for information). */
+export function trialGaps(m1, dir, at) {
+  let e = m1.length - 1; if (at) while (e >= 0 && m1[e].t + 6e4 > at) e--; if (e < 139 || !dir) return [];
+  const w = m1.slice(e - 139, e + 1), r = pxStrategy(w, 139, { trend: dir, fvgs: [] }, { ...MODE, ...EARLY, needReact: false }, { rr: 4, anyHour: true }), f = r && r.brk && r.brk.dir === dir && r.fvg;
+  if (f) return [{ top: f.top, bot: f.bot, t: w[f.k - 1].t, bot1: true }]; if (at) return [];
+  const out = [], atr = r ? r.atr : 0;
+  for (let k = 139; k >= 80 && out.length < 2; k--) { const [top, bot] = dir > 0 ? [w[k].l, w[k - 2].h] : [w[k - 2].l, w[k].h]; if (top - bot < 0.08 * atr || top <= bot) continue; if (!w.slice(k + 1).some(c => (dir > 0 ? c.c < bot : c.c > top))) out.unshift({ top, bot, t: w[k - 1].t, bot1: false }); }
+  return out;
+}
+
 const rsis = new WeakMap(); // RSI(14) per closed 15 minute candle
 function rsi(h, i) { let a = rsis.get(h); if (!a) { a = []; let u = 0, w = 0; for (let k = 1; k < h.length; k++) { const x = h[k].c - h[k - 1].c, n = Math.min(k, 14); u += (Math.max(x, 0) - u) / n; w += (Math.max(-x, 0) - w) / n; a[k] = u + w ? 100 * u / (u + w) : 50; } rsis.set(h, a); } return a[i]; }
 

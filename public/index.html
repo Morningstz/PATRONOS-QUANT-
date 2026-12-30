@@ -4045,6 +4045,11 @@ reg('cvSetup',(o,t)=>{
   if(tl){ const open=tl===tm.pos, side=tl.dir>0?'LONG':'SHORT', T=(id,en)=>window.__obT?window.__obT(id,en):en, what=open?(tl.sim?`SIM ${side}`:side):T(`BUKA ${side} DI SINI`,`${side} OPENS HERE`), R=Math.abs(tl.entry-tl.sl)||1, x0=Math.max(pad.l,Math.min(X(Math.floor((tl.t-view[0].t)/ms)),xr-(xr-pad.l)*.45)), ye=Yc(tl.entry), far=tl.tps[tl.tps.length-1], zone=(v,c2)=>{ const y=Yc(v); ctx.fillStyle=A(c2,.07); ctx.fillRect(x0,Math.min(ye,y),xr-x0,Math.abs(y-ye)); };
     zone(tl.sl,C.down); if(far) zone(far,C.up); const dash=open?[]:[4,4], hm=v=>new Date(v).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
     [[tl.entry,POS_OR,what,`${what} · ENTRY ${pfmt(tl.entry)}${open?'':T(` · sampai ${hm(tl.until)}`,` · until ${hm(tl.until)}`)}`,dash,open?1.5:2.6],...tl.tps.map((v,i)=>[v,C.up,`TP${tl.tps.length>1?i+1:''}`,`TAKE PROFIT ${pfmt(v)}${tl.be?'':` · +${(Math.abs(v-tl.entry)/R).toFixed(1)}R`}`,[7,4]]),[tl.sl,C.down,tl.be?'BE':'SL',`${tl.be?'STOP · BREAK-EVEN':'STOP LOSS'} ${pfmt(tl.sl)}`,[7,4]]].forEach(([v,c2,sh,l,d,lw])=>{ if(!(v>lo&&v<hi)) return edge(v,c2,sh); lvl(v,c2,sh,l,d,x0,lw); }); }
+  /* the trial's 1 minute gaps: a strong box for the one the bot uses, pale ones for information */
+  if(tm&&tm.gaps&&posLinesOn()&&CH.off===0&&!exP.length) tm.gaps.forEach(g=>{ if(g.top<lo||g.bot>hi) return; const x1=Math.max(pad.l,Math.min(X(Math.floor((g.t-view[0].t)/ms))-cw/2,xr-46)), m1=(Yc(g.top)+Yc(g.bot))/2, hh=Math.max(6,Yc(g.bot)-Yc(g.top)), y1=m1-hh/2, col=g.bot1?POS_OR:'#B57EDC', l=g.bot1?'FVG 1m ✓':'FVG 1m';
+    ctx.save(); ctx.fillStyle=A(col,g.bot1?.42:.28); ctx.fillRect(x1,y1,xr-x1,hh); ctx.strokeStyle=col; ctx.lineWidth=g.bot1?2:1.2; ctx.strokeRect(x1,y1,xr-x1,hh);
+    ctx.font='700 9.5px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+10, tx=Math.max(pad.l+2,x1-tw-4); let ty=m1-6.5, j=0; while(lUsed.some(u=>tx<u.x2+3&&tx+tw>u.x1-3&&Math.abs(u.y-ty-15)<15)&&j++<8) ty+=15; lUsed.push({y:ty+15,x1:tx,x2:tx+tw});
+    ctx.fillStyle=col; rr(ctx,tx,ty,tw,13,3); ctx.fill(); text(ctx,l,tx+5,ty+9.8,'#fff',9.5,'left',700); ctx.restore(); });
   if(tn){ const T=(id,en)=>window.__obT?window.__obT(id,en):en, side=tn.dir>0?'LONG':'SHORT', sh=T(`PEMICU ${side}`,`${side} TRIGGER`)+(tn.broken?' ✓':''), l=`${sh} ${pfmt(tn.px)}`; if(tn.px>lo&&tn.px<hi) lvl(tn.px,C.flow,sh,l,[2,5],pad.l+(xr-pad.l)*.4,1.8); else edge(tn.px,C.flow,sh); }
   exP.forEach(p=>{ const {pnl}=exLivePnl(p), long=p.amt>0, tag=p.tag, side=p.spot?'SPOT BUY':`${long?'LONG':'SHORT'} ${p.leverage}×`, roe=p.margin?pnl/p.margin*100:0;
     const rows=[[p.entry,POS_OR,`${side} ${sgn(pnl)}`,`${tag} ${side} · ${qfmt(Math.abs(p.amt))} · ENTRY ${pfmt(p.entry)} · ${sgn(pnl)} (${roe>=0?'+':''}${roe.toFixed(1)}%)`,[]]];
@@ -4867,6 +4872,7 @@ function pcMarkers(){ if(!PC.main||!PC.bars.length) return; const base=PC.sym.re
     ex.forEach(p=>{ const {pnl}=exLivePnl(p); L(p.entry,POS_OR,`${p.spot?'SPOT':`${p.amt>0?'LONG':'SHORT'} ${p.leverage}×`} ${sgn(pnl)}`,0,1.5); p.stops.forEach(x=>{ const tp=/TAKE/.test(x.type), tr=/TRAIL/.test(x.type); L(x.trigger,tp?'#26A269':'#E0453D',tr?'TRAIL':tp?(x.n?'TP'+x.n:'TP'):'SL',2,1); }); L(p.liq,'#B57EDC','LIQ',3,1); });
     const T=(id,en)=>window.__obT?window.__obT(id,en):en, tl=tm&&!ex.length?tm.pos||tm.order:null, open=tl&&tl===tm.pos;
     if(tl){ L(tl.entry,POS_OR,open?`${tl.sim?'SIM ':''}${tl.dir>0?'LONG':'SHORT'}`:T(`BUKA ${tl.dir>0?'LONG':'SHORT'}`,`${tl.dir>0?'LONG':'SHORT'} OPENS`),open?0:2,open?1.5:2); tl.tps.forEach((v,i)=>L(v,'#26A269',`TP${tl.tps.length>1?i+1:''}`,2,1)); L(tl.sl,'#E0453D',tl.be?'BE':'SL',2,1); }
+    if(tm&&tm.gaps&&!ex.length) tm.gaps.slice(-1).forEach(g=>{ const c=g.bot1?POS_OR:'#B57EDC'; L(g.top,c,`FVG 1m${g.bot1?' ✓':''} ▼`,1,1); L(g.bot,c,`FVG 1m${g.bot1?' ✓':''} ▲`,1,1); });
     const tn=tm&&!tl&&!ex.length?tm.next:null; if(tn) L(tn.px,'#5B8DEF',T(`PEMICU ${tn.dir>0?'LONG':'SHORT'}`,`${tn.dir>0?'LONG':'SHORT'} TRIGGER`)+(tn.broken?' ✓':''),1,1);
     const mm=M[base], pl=!tm&&!pp.length&&!oo.length&&!ex.length&&mm&&mm.an&&mm.an.setup;
     if(pl){ L(pl.entry,POS_OR,`PLAN ${pl.dir>0?'BUY':'SELL'}`,2,1); L(pl.tp,'#26A269',`PLAN TP`,2,1); L(pl.sl,'#E0453D','PLAN SL',2,1); } } }
@@ -6300,6 +6306,18 @@ function trialNext(m1, dir) {
   const v = level(e + 1); return v != null && (m1[e].c - v) * dir <= 0 ? { dir, px: v, broken: false } : null;
 }
 
+/* For the chart only: the 1 minute gaps (FVG) on the side that may trade, newest last, as {top, bot, t, bot1}. m1: closed 1 minute candles, oldest first.
+   With at = the time an order was prepared: only the gap that order waits in (bot1 true). Without it: the gap left by a turn in the last 3 candles (bot1 true, the bot is
+   judging it), else up to two gaps of the last hour that no candle has closed through (bot1 false, for information). */
+function trialGaps(m1, dir, at) {
+  let e = m1.length - 1; if (at) while (e >= 0 && m1[e].t + 6e4 > at) e--; if (e < 139 || !dir) return [];
+  const w = m1.slice(e - 139, e + 1), r = pxStrategy(w, 139, { trend: dir, fvgs: [] }, { ...MODE, ...EARLY, needReact: false }, { rr: 4, anyHour: true }), f = r && r.brk && r.brk.dir === dir && r.fvg;
+  if (f) return [{ top: f.top, bot: f.bot, t: w[f.k - 1].t, bot1: true }]; if (at) return [];
+  const out = [], atr = r ? r.atr : 0;
+  for (let k = 139; k >= 80 && out.length < 2; k--) { const [top, bot] = dir > 0 ? [w[k].l, w[k - 2].h] : [w[k - 2].l, w[k].h]; if (top - bot < 0.08 * atr || top <= bot) continue; if (!w.slice(k + 1).some(c => (dir > 0 ? c.c < bot : c.c > top))) out.unshift({ top, bot, t: w[k - 1].t, bot1: false }); }
+  return out;
+}
+
 const rsis = new WeakMap(); // RSI(14) per closed 15 minute candle
 function rsi(h, i) { let a = rsis.get(h); if (!a) { a = []; let u = 0, w = 0; for (let k = 1; k < h.length; k++) { const x = h[k].c - h[k - 1].c, n = Math.min(k, 14); u += (Math.max(x, 0) - u) / n; w += (Math.max(-x, 0) - w) / n; a[k] = u + w ? 100 * u / (u + w) : 50; } rsis.set(h, a); } return a[i]; }
 
@@ -6378,7 +6396,7 @@ function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
   return { st: { engine: 'trial', tf: '1m', lastT, order, pos, used: used.slice(-60) }, closed, events };
 }
 
-return {ENTRY_TYPES,SESSIONS,inHours,DEFAULT_SPEC,normSpec,PRESETS,applyPreset,PX,pxSpec,TREND,trendRule,trendSpec,stepTrend,TRIAL,TRIAL_FULL,TRIAL_TRAIL,TRIAL_CHASE,trialOf,trialSolo,trialRisk,trialRule,GOAL,goalSpec,goalState,goalRisk,presetOf,hoursText,describeSpec,emaSeries,adxSeries,aggregateTf,prepContext,regimeAt,mtfAt,RETEST,btcTrend,confidence,exactRisk,sizeMult,riskDollars,mainRisk,SPEC_OPT,ctxTf,TF_MS,specCtx,slotFree,specEngine,stepSpec,BREAKOUT,breakoutRule,breakoutSignals,swingStops,breakoutHours,stepBreakout,backtestSpec,summarize,weeklyText,eventText,walkForward,trialBias,trialTargets,trialBest,trialMonth,trialNext,stepTrial};
+return {ENTRY_TYPES,SESSIONS,inHours,DEFAULT_SPEC,normSpec,PRESETS,applyPreset,PX,pxSpec,TREND,trendRule,trendSpec,stepTrend,TRIAL,TRIAL_FULL,TRIAL_TRAIL,TRIAL_CHASE,trialOf,trialSolo,trialRisk,trialRule,GOAL,goalSpec,goalState,goalRisk,presetOf,hoursText,describeSpec,emaSeries,adxSeries,aggregateTf,prepContext,regimeAt,mtfAt,RETEST,btcTrend,confidence,exactRisk,sizeMult,riskDollars,mainRisk,SPEC_OPT,ctxTf,TF_MS,specCtx,slotFree,specEngine,stepSpec,BREAKOUT,breakoutRule,breakoutSignals,swingStops,breakoutHours,stepBreakout,backtestSpec,summarize,weeklyText,eventText,walkForward,trialBias,trialTargets,trialBest,trialMonth,trialNext,trialGaps,stepTrial};
 })();
 const SDCA=(()=>{
 // SPOT DCA BOT ETH DAN BTC: long-term spot bot, buy low in steps and sell part high. Daily and weekly candles only, no leverage, no stop.
@@ -6881,9 +6899,11 @@ function render(){ d.innerHTML=`<form method="dialog" class="dl pt"><div class="
 function show(){ const o=document.querySelector('dialog[open]'); if(o&&o!==d) o.close(); render(); d.showModal(); d.scrollTop=0; scan(); clearInterval(timer); timer=setInterval(()=>{ if(!d.open) return clearInterval(timer); if(!document.hidden) scan(); },15000); }
 window.__trialOpen=show; window.__trialRead=s=>{ scan(); return read[s]; }; window.__trialPlan=plan;
 /* What still has to happen on the 1 minute chart before the bot has an entry price (SB.trialNext), for the line on the charts. Closed candles, read once a minute and only for the coin that is on a chart. */
-const M1={}; window.__trialNext=(s,dir)=>{ const m=M1[s]||(M1[s]={m:0,busy:0,k:null}), n=Math.floor((Date.now()-1500)/6e4);
-  if(m.m!==n&&!m.busy&&!document.hidden){ m.busy=1; fetchK(s,'1m',200).then(a=>{ m.k=a.filter(c=>c.t+6e4<=Date.now()); m.m=n; m.busy=0; m.v={}; }).catch(()=>{ setTimeout(()=>{ m.busy=0; },15000); }); }
-  if(!m.k||!m.k.length||Date.now()-m.k[m.k.length-1].t>3e5) return undefined; return dir in m.v?m.v[dir]:(m.v[dir]=SB.trialNext(m.k,dir)); };
+const M1={}, m1Of=s=>{ const m=M1[s]||(M1[s]={m:0,busy:0,k:null}), n=Math.floor((Date.now()-1500)/6e4);
+  if(m.m!==n&&!m.busy&&!document.hidden){ m.busy=1; fetchK(s,'1m',220).then(a=>{ m.k=a.filter(c=>c.t+6e4<=Date.now()); m.m=n; m.busy=0; m.v={}; }).catch(()=>{ setTimeout(()=>{ m.busy=0; },15000); }); }
+  return m.k&&m.k.length&&Date.now()-m.k[m.k.length-1].t<=3e5?m:null; }, once=(m,k,f)=>k in m.v?m.v[k]:(m.v[k]=f());
+window.__trialNext=(s,dir)=>{ const m=m1Of(s); return m?once(m,dir,()=>SB.trialNext(m.k,dir)):undefined; };
+window.__trialGaps=(s,dir,at)=>{ const m=m1Of(s); return m?once(m,'g'+dir+(at||''),()=>SB.trialGaps(m.k,dir,at)):[]; };
 
 /* Two cards in Strategy settings (Pro) and the Bot tab (Lite). Tapping one opens Bot settings on that bot, where one or both are switched on (bot-menu.js). */
 function cards(pro){ const c=cfg(), on=isOn(), two=isBoth(), use=c&&c.b.enabled?T('Dipakai','In use'):T('Dipilih','Chosen'), pickT=T('Pilih','Choose'), br=c&&c.s.entry.type==='breakout30', nm=c?c.s.name:'Patronos Breakout';
@@ -8190,21 +8210,21 @@ function trialCheck(B,sym){ const G={...SB.TRIAL,losses:B.s.trial.losses,maxOpen
   return {tf:'1m',open:!!p,rows,box:pos&&B.bx&&pos.noEx?T(`${side(pos.dir)} ${sym} hanya tercatat di simulasi karena order tidak masuk ke Binance.`,`${side(pos.dir)} ${sym} is only in the simulation, because the order did not reach Binance.`):p?`${side(p.dir)} ${sym} ${T('terbuka di','open at')} ${pfmt(p.entry)}${p.sl?` · SL ${pfmt(p.sl)}`:''}${p.tp?` · TP ${pfmt(p.tp)}`:''}`
     :!B.on?T('Bot server mati. Tidak ada posisi baru.','The server bot is off. No new positions.'):T(`${met} dari ${rows.length} syarat terpenuhi. Bot membuka posisi setelah semuanya tercentang. Dicek setiap menit, ${size(B).replace(/^Margin/,'margin')}.`,`${met} of ${rows.length} conditions met. The bot opens the position once all are ticked. Checked every minute, ${size(B)}.`)}; }
 /* What the charts draw for the trial: how many conditions are met, the entry it waits for (order), the open position, and the last day's entries and exits. Without an order,
-   next = the 1 minute level that has to break before there is an entry price (trialNext in bot/trial.mjs), and say = in a few words what the bot waits for on this coin.
+   next = the 1 minute level that has to break before there is an entry price (trialNext in bot/trial.mjs), and say = in a few words what the bot waits for on this coin. gaps = the 1 minute FVGs to mark (trialGaps).
    Prices are the bot's own; an open position's lines come from Binance when it is there. null while the trial is off and holds nothing. */
 const TM={}; window.__trialMark=sym=>{ const m=TM[sym]; if(m&&Date.now()-m.at<1000) return m.v; const v=trialMark(sym); TM[sym]={at:Date.now(),v}; return v; };
 function trialMark(sym){ const G=SB.TRIAL, B=window.__srvBot(); const act=B&&(B.trial||B.both); if(!B||!G.coins.includes(sym)||!act&&!(PT.st&&PT.st[sym]&&PT.st[sym].pos)) return null;
   const st=(ptState()||{})[sym]||{}, pos=st.pos||null, w=!pos&&act&&B.on&&st.order||null, rows=act?trialCheck(asTrial(B),sym).rows:[], day=Date.now()-864e5, R=w?Math.abs(w.entry-w.sl):0;
   const past=(acc().trades||[]).filter(x=>x.symbol===sym&&String(x.why||'').endsWith(G.tag)&&x.opened_at&&Date.parse(x.closed_at)>day);
-  return {...(pos||w||!act?{}:trialWait(asTrial(B),sym,rows)),met:rows.filter(x=>x[0]===true).length,of:rows.length,pos:pos&&{dir:pos.dir,entry:pos.entry,sl:pos.sl,be:!!pos.be,tps:[pos.took?null:pos.tp,pos.tp2].filter(Boolean),t:pos.openT,sim:!!(B.bx&&pos.noEx)},
+  return {...(w&&window.__trialGaps?{gaps:window.__trialGaps(sym,w.dir,w.t0)}:pos||w||!act?{}:trialWait(asTrial(B),sym,rows)),met:rows.filter(x=>x[0]===true).length,of:rows.length,pos:pos&&{dir:pos.dir,entry:pos.entry,sl:pos.sl,be:!!pos.be,tps:[pos.took?null:pos.tp,pos.tp2].filter(Boolean),t:pos.openT,sim:!!(B.bx&&pos.noEx)},
     order:w&&{dir:w.dir,entry:w.entry,sl:w.sl,tps:(B.s&&B.s.trial.trail?[]:w.at||[]).map(k=>w.entry+w.dir*k*R),t:w.t0,until:w.t0+G.wait*6e4},
     marks:[...past.flatMap(x=>[{k:'in',t:Date.parse(x.opened_at),px:+x.entry,dir:x.dir},{k:'out',t:Date.parse(x.closed_at),px:+x.exit,dir:x.dir,pnl:+x.pnl}]),...(pos?[{k:'in',t:pos.openT,px:pos.entry,dir:pos.dir,now:true}]:[])].sort((a,b)=>a.t-b.t)}; }
 function trialWait(B,sym,rows){ if(!B.on) return {say:T('Bot mati, tidak ada garis masuk','Bot is off, no entry line')}; if(rows.length<4||!rows.slice(-3).every(x=>x[0]===true)) return {};
   const r=window.__trialRead?window.__trialRead(sym):null, t=B.s.trial; if(!r||r.err) return {}; if(!r.tr) return {say:T('Tren 15 menit belum jelas, belum ada garis masuk','15-minute trend not clear, no entry line yet')};
   const up=r.tr>0, side=up?'Long':'Short'; if(!r.best) return {}; if(!r.pick) return {say:up?T(`Long hanya di coin terkuat: ${r.best[0]}`,`Long only on the strongest coin: ${r.best[0]}`):T(`Short hanya di coin terlemah: ${r.best[1]}`,`Short only on the weakest coin: ${r.best[1]}`)};
   if(t.month&&r.mo!==r.tr) return {say:T('Berlawanan dengan arah 30 hari','Against the 30-day direction')}; if(!(t.often>1)&&!r.at) return {say:T('Menunggu harga di level 15 menit','Waiting for a 15-minute level')};
-  const n=window.__trialNext?window.__trialNext(sym,r.tr):undefined; if(n===undefined) return {}; if(!n) return {say:T(`${side}: menunggu titik balik 1 menit`,`${side}: waiting for a 1-minute swing`)};
-  return n.broken?{next:n,say:T(`${side}: pemicu tembus, tunggu harga masuk`,`${side}: trigger broken, entry price next`)}:{next:n,say:up?T(`Long disiapkan kalau tembus ${pfmt(n.px)}`,`Long is prepared above ${pfmt(n.px)}`):T(`Short disiapkan kalau tembus ${pfmt(n.px)}`,`Short is prepared below ${pfmt(n.px)}`)}; }
+  const n=window.__trialNext?window.__trialNext(sym,r.tr):undefined, gaps=window.__trialGaps?window.__trialGaps(sym,r.tr):[]; if(n===undefined) return {}; if(!n) return {gaps,say:T(`${side}: menunggu titik balik 1 menit`,`${side}: waiting for a 1-minute swing`)};
+  return n.broken?{gaps,next:n,say:T(`${side}: pemicu tembus, tunggu harga masuk`,`${side}: trigger broken, entry price next`)}:{gaps,next:n,say:up?T(`Long disiapkan kalau tembus ${pfmt(n.px)}`,`Long is prepared above ${pfmt(n.px)}`):T(`Short disiapkan kalau tembus ${pfmt(n.px)}`,`Short is prepared below ${pfmt(n.px)}`)}; }
 /* Both bots on: the breakout's conditions first, then the trial's, each under its own name. */
 window.__srvCheck=sym=>{ const B=window.__srvBot(), a=mainCheck(B,sym); if(!a||!B.both||!SB.TRIAL.coins.includes(sym)) return a; const b=trialCheck(asTrial(B),sym);
   return {tf:a.tf+' + 1m',open:a.open||b.open,rows:[[null,'Patronos Breakout',a.box],...a.rows,[null,SB.TRIAL.name,b.box],...b.rows],box:T('Dua bot jalan bersamaan. Yang lebih dulu lengkap syaratnya memegang coin ini.','Two bots run together. The first one with all its conditions met holds this coin.')}; };

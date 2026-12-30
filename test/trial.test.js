@@ -159,3 +159,11 @@ test('trial: every prepared entry comes after the level the chart shows has brok
   for (const o of all) { const e = o.t / 6e4, at = k => trialNext(M1.slice(k - 139, k + 1), o.dir), n = at(e); assert.ok(n && n.broken && n.dir === o.dir); let k = e; while (k > e - 5 && at(k)?.broken) k--; const b = at(k); if (b && !b.broken) { shown++; assert.ok((M1[k].c - b.px) * o.dir <= 0); } }
   assert.ok(shown > all.length / 2, `${shown} of ${all.length}`); assert.equal(trialNext(M1.slice(0, 100), 1), null); assert.equal(trialNext(M1, 0), null);
 });
+
+test('trial: the marked gap is the one the prepared entry lies in', async () => {
+  const [{ stepTrial, trialGaps }, { TRIAL, TRIAL_FULL }] = await load(), G = { ...TRIAL, ...TRIAL_FULL, minStop: 0.0025, often: 2 }, all = stepTrial(M1, F, from(60000), { riskUsd: 25, sym: 'BTC', best: () => ['BTC', 'X'] }, G).events.filter(e => e.k === 'order');
+  assert.ok(all.length > 10);
+  for (const o of all) { const e = o.t / 6e4, g = trialGaps(M1.slice(e - 180, e + 10), o.dir, o.t + 6e4); assert.equal(g.length, 1); assert.ok(g[0].bot1 && o.px > g[0].bot && o.px < g[0].top); }
+  for (let e = 60000; e < 60400; e++) for (const g of trialGaps(M1.slice(e - 180, e + 1), 1)) { assert.ok(g.top > g.bot); if (!g.bot1) assert.ok(!M1.slice(g.t / 6e4 + 2, e + 1).some(c => c.c < g.bot)); }
+  assert.deepEqual(trialGaps(M1.slice(0, 50), 1), []);
+});

@@ -85,7 +85,7 @@ const wi = src.indexOf('function trialWait('), wj = src.indexOf('/* Both bots on
 const say = (read, next, { on = true, often = 2, month = false, ok = true } = {}) => new Function('window', 'T', 'pfmt', src.slice(wi, wj) + '\nreturn trialWait;')({ __trialRead: () => read, __trialNext: () => next }, (id, en) => en, String)({ on, s: { trial: { often, month } } }, 'BTC', [[true], [true], [ok], [true], [on]]);
 test('without an entry price the chart shows the level that has to break first, or why there is none', async () => {
   const r = { tr: 1, best: ['BTC', 'XRP'], pick: true, mo: -1 }, n = { dir: 1, px: 101, broken: false };
-  assert.deepEqual(say(r, n), { next: n, say: 'Long is prepared above 101' });
+  assert.deepEqual(say(r, n), { gaps: [], next: n, say: 'Long is prepared above 101' });
   assert.match(say(r, { ...n, broken: true }).say, /trigger broken/);
   for (const [x, o] of [[{ tr: 0 }], [{ pick: false, best: ['SOL', 'XRP'] }], [{}, { month: true }], [{}, { often: 1 }], [{}, { on: false }]]) { const v = say({ ...r, ...x }, n, o); assert.equal(v.next, undefined); assert.ok(v.say); }
   assert.equal(say(r, null).next, undefined); assert.deepEqual(say(r, undefined), {}); assert.deepEqual(say(r, n, { ok: false }), {});
