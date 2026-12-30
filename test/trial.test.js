@@ -139,8 +139,8 @@ test('trial: strategy.trial.month only trades the way the coin went in the last 
 });
 test('trial: strategy.trial.chase moves the stop in steps of the first risk and never back', async () => {
   const [{ stepTrial }, { trialRule, normSpec, TRIAL_CHASE }] = await load(), z = c => normSpec({ entry: { type: 'breakout30' }, trial: { on: true, chase: c } }).trial, n = M1.length, T0 = M1[n - 1].t;
-  assert.deepEqual([undefined, 0, 1, 2, 9].map(c => z(c).chase), [0, 0, 1, 2, 2]); assert.equal(trialRule(z(1)).trail, TRIAL_CHASE[1]); assert.equal(trialRule(z(2)).trail, TRIAL_CHASE[2]); assert.ok(trialRule(z(0)).trail.lock);
-  for (const d of [1, -1]) for (const [chase, best, want] of [[1, 2.9, -1], [1, 3.1, 0.4], [1, 5.9, 0.4], [1, 6.1, 3], [1, 8.1, 4], [1, 20, 6], [2, 3.9, -1], [2, 4.1, 3], [2, 9, 3], [2, 20, 6]]) {
+  assert.deepEqual([undefined, 0, 1, 2, 3, 9].map(c => z(c).chase), [0, 0, 1, 2, 3, 3]); assert.equal(trialRule(z(1)).trail, TRIAL_CHASE[1]); assert.equal(trialRule(z(2)).trail, TRIAL_CHASE[2]); assert.ok(trialRule(z(0)).trail.lock);
+  for (const d of [1, -1]) for (const [chase, best, want] of [[1, 2.9, -1], [1, 3.1, 0.4], [1, 5.9, 0.4], [1, 6.1, 3], [1, 8.1, 4], [1, 20, 6], [2, 3.9, -1], [2, 4.1, 3], [2, 9, 3], [2, 20, 6], [3, 1.4, -1], [3, 1.6, 0.4], [3, 5.9, 0.4], [3, 6.1, 3], [3, 8.1, 4], [3, 20, 6]]) {
     const E = 100, R = 0.5, y = v => E + d * v * R, c = { t: T0 + 6e4, o: y(best - 0.3), h: Math.max(y(best), y(best - 0.4)), l: Math.min(y(best), y(best - 0.4)), c: y(best - 0.1), v: 1 };
     const pos = { dir: d, entry: E, sl: y(-1), sl0: y(-1), R, tp: null, tp2: null, leg: E, openT: T0, riskUsd: 100, trail: TRIAL_CHASE[chase] }, go = (bars, p) => stepTrial([...M1.slice(1), ...bars], F, { engine: 'trial', lastT: T0, order: null, pos: p, used: [] }, { riskUsd: 100, sym: 'BTC' }, trialRule(z(chase)));
     const r = go([c], pos); assert.ok(Math.abs((r.st.pos.sl - E) * d / R - want) < 1e-6, `${d} ${chase} ${best}: ${(r.st.pos.sl - E) * d / R}`);
