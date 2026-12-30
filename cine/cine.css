@@ -326,3 +326,6 @@ dialog[open]:not(#bfShow){border-color:transparent;background-image:linear-gradi
 .cnckp .orderbox{border:0;border-radius:2px;background:var(--well);padding:12px 14px;font-size:13.5px;line-height:1.5;box-shadow:inset 1px 2px 3px var(--lo),inset -1px -1px 0 var(--hi)}.cnckp .orderbox.open{box-shadow:inset 3px 0 0 var(--up),inset 1px 2px 3px var(--lo)}
 @container (min-width:640px){.cnckp .check{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.cnckp .check li.cnh{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){.cnckp .check li,.cnckp .check li .ic::after{animation:none!important}}
+
+/* without the picture the words on the price dune stand under each other */
+.cn-flat .cnmk .c{position:static}
