@@ -84,7 +84,10 @@ body.lite .lttabs{left:50%;right:auto;width:min(420px,calc(100vw - 28px));transf
 .cn-blob.go::before{animation:cnBlob .55s var(--out)}
 @keyframes cnBlob{0%{transform:none}38%{transform:scale(1.34,.72)}72%{transform:scale(.95,1.05)}100%{transform:none}}
 body.lite main.desk.ltenter>[data-lt]{animation:cnIn .55s var(--out) both}
-@keyframes cnIn{from{opacity:0;transform:translateY(22px) scale(.972)}to{opacity:1;transform:none}}
+@keyframes cnIn{from{opacity:0;transform:translate3d(calc(var(--dir,1)*44px),0,0) scale(.985)}to{opacity:1;transform:none}}
+body.lite main.desk.ltenter>[data-lt]~[data-lt]{animation-delay:.05s}
+body.lite main.desk.ltenter.cn-stay>.cnmk{animation:none}
+body.lite main.desk.ltenter>.cnmk{animation:cnFade .5s both}@keyframes cnFade{from{opacity:0}}
 @media (min-width:960px){
   body.lite main.desk{max-width:1120px}
   body.lite[data-ltab=trade] main.desk,body.lite[data-ltab=bot] main.desk{max-width:720px}
@@ -149,3 +152,73 @@ body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + e
 .toast{border-radius:14px;font-size:14px;padding:12px 16px}
 body.lite main.desk .p>header{background:none;border-bottom-color:color-mix(in srgb,var(--rule) 70%,transparent)}
 .lthero.why,.lthero.why:has(#ltSplit:not([hidden])){min-height:min(98svh,790px)}
+
+/* ---------- the trading screens ---------- */
+.cnmk{display:none}
+.cnmk{--ink:#EFE6D6;--muted:#B8AB95;--up:#5FD79A;--down:#F0776B;position:relative;isolation:isolate;overflow:hidden;color:var(--ink);background:#080706}
+.cnmk>.cn-orb{z-index:-2}
+body.lite main.desk>.cnmk{order:-2;height:clamp(250px,33svh,310px);margin:var(--heroTop,4px) calc(50% - 50vw) -8px;padding:calc(16px - var(--heroTop,4px)) calc(50vw - 50% + 8px) 0;flex:none}
+body.lite main.desk>.cntrips{order:-1}
+.cnmk::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(62% 62% at 12% 42%,#080706B8,transparent)}
+.cnmk p{margin:0}.cnmk .k{font-size:15px;color:var(--muted)}.cnmk .k b{color:var(--ink);font-weight:700}
+.cnmk .n{font:300 clamp(42px,12vw,72px)/1.04 var(--serif);letter-spacing:-.03em;color:#F6EFE2;font-variant-numeric:lining-nums;text-shadow:0 2px 30px #080706}
+.cnmk .d{font:500 15px var(--mono);margin-top:4px}.cnmk .d.up{color:var(--up)}.cnmk .d.down{color:var(--down)}
+.cnmk .c{position:absolute;left:28px;bottom:12px;font-size:12.5px;color:#C9BDA8}
+.cntrips{display:grid;gap:10px}.cntrips[hidden]{display:none!important}
+.ltsec .cntrips:not([hidden])+.livepos{margin-top:10px}.ltsec .cntrips:not([hidden])+.livepos:empty{display:none}
+main.desk>.cntrips{grid-column:1/-1}body:not(.lite) main.desk>.cntrips[data-lt]{display:none}
+@media (min-width:760px){body:not(.lite) .cntrips{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
+body.lite main.desk>.cntrips[data-lt]:not([hidden]){display:grid!important}
+.cntrip{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;width:100%;text-align:left;padding:14px 16px 12px;border:1px solid var(--rule);border-radius:16px;background:var(--panel);color:var(--ink);font:500 14px var(--sans);cursor:pointer;--c:var(--up)}
+.cntrip.down{--c:var(--down)}
+.cntrip .t{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.cntrip .t b{font-size:15px;font-weight:700}.cntrip .t em{font:400 25px/1.1 var(--serif);letter-spacing:-.01em;color:var(--c)}
+.cntrip .w{font-size:13.5px;color:var(--muted);margin-left:8px}
+.cntrip .rail{position:relative;height:26px;margin:2px 7px 0;container-type:inline-size}
+.cntrip .rail::before{content:"";position:absolute;left:-7px;right:-7px;top:12px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--down),var(--rule) 14%,var(--rule) 86%,var(--up))}
+.cntrip .rail i{position:absolute;display:block}
+.cntrip .trail{left:0;top:11px;width:100%;height:4px;border-radius:4px;background:var(--c);transform-origin:0 50%;transform:translateX(calc(var(--a)*100cqw)) scaleX(var(--b));transition:transform 1s var(--out);opacity:.75}
+.cntrip .ent{left:-1px;top:7px;width:2px;height:12px;background:var(--ink);transform:translateX(calc(var(--e)*100cqw))}
+.cntrip .me{left:-8px;top:5px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 34% 30%,color-mix(in srgb,var(--c) 45%,#fff),var(--c) 58%,color-mix(in srgb,var(--c) 45%,#000));transform:translateX(calc(var(--p)*100cqw));transition:transform 1s var(--out)}
+.cntrip .me::after{content:"";position:absolute;inset:-9px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c) 55%,transparent),transparent 68%);animation:cnGlow 2.6s ease-in-out infinite alternate}
+@keyframes cnGlow{from{opacity:.35;transform:scale(.8)}to{opacity:.9;transform:scale(1.1)}}
+.cntrip .ends{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+/* numbers roll to their new value */
+.cn-r{display:inline-block;position:relative;overflow:clip;vertical-align:bottom;height:1lh}
+.cn-r>i{display:inline-block;font-style:normal;animation:cnRoll .55s calc(var(--k)*28ms) var(--out) both;--f:90%}.cn-r.dn>i{--f:-90%}
+.cn-r::before{content:attr(data-o);position:absolute;left:0;top:0;animation:cnRollO .55s calc(var(--k)*28ms) var(--out) both;--f:-90%}.cn-r.dn::before{--f:90%}
+@keyframes cnRoll{from{transform:translateY(var(--f));opacity:0}}@keyframes cnRollO{to{transform:translateY(var(--f));opacity:0}}
+/* a trade closed in profit: the frame narrows to a film picture, the amount stands in it, and it opens again. A tap closes it, and it never covers the order form */
+.cnmo{position:fixed;inset:0;z-index:95;pointer-events:none;visibility:hidden;color:#EFE6D6}
+.cnmo.win,.cnmo.loss{visibility:visible}
+.cnmo p{margin:0;font:500 17px var(--sans)}.cnmo b{display:block;font:300 clamp(64px,19vw,150px)/1.05 var(--serif);letter-spacing:-.035em;color:#5FD79A}
+.cnmo.good{visibility:visible}.cnmo.win{pointer-events:auto;cursor:pointer;display:grid;place-items:center;text-align:center;background:radial-gradient(closest-side,#080706F2,#080706C9 60%,#08070699);animation:cnMo 3.6s both}
+.cnmo.win::before,.cnmo.win::after{content:"";position:absolute;left:0;right:0;height:17vh;background:#080706;animation:cnBar 3.6s var(--out) both}.cnmo.win::before{top:0;--o:0 0}.cnmo.win::after{bottom:0;--o:0 100%}.cnmo.win::before,.cnmo.win::after{transform-origin:var(--o)}
+.cnmo.win .in{animation:cnAmt 3.6s var(--out) both}
+.cnmo:is(.loss,.good) .in{position:absolute;left:50%;top:calc(78px + env(safe-area-inset-top,0px));width:max-content;max-width:calc(100vw - 32px);display:flex;gap:12px;align-items:baseline;padding:12px 20px;border-radius:999px;border:1px solid #2B241A;background:#12100C;animation:cnQuiet 4.2s var(--out) both}
+.cnmo:is(.loss,.good) p{font-size:15px}.cnmo:is(.loss,.good) b{font:500 16px var(--mono);letter-spacing:0}.cnmo.loss b{color:#F0776B}
+@keyframes cnMo{0%,100%{opacity:0}10%,86%{opacity:1}}
+@keyframes cnBar{0%,100%{transform:scaleY(0)}16%,84%{transform:none}}
+@keyframes cnAmt{from{transform:translateY(26px) scale(.94)}24%,to{transform:none}}
+@keyframes cnQuiet{0%,100%{opacity:0;transform:translate(-50%,-14px)}10%,90%{opacity:1;transform:translate(-50%,0)}}
+/* windows glide in and out; the frosted glass behind them cost more than it gave */
+dialog{opacity:0;translate:0 26px;transition:opacity .26s,translate .42s var(--out),overlay .42s allow-discrete,display .42s allow-discrete}
+dialog[open]{opacity:1;translate:0 0;animation:none}dialog:not([open]){pointer-events:none}
+@starting-style{dialog[open]{opacity:0;translate:0 26px}}
+dialog::backdrop{background:#080706C7;backdrop-filter:none;-webkit-backdrop-filter:none;opacity:0;transition:opacity .3s,overlay .42s allow-discrete,display .42s allow-discrete}
+dialog[open]::backdrop{opacity:1}@starting-style{dialog[open]::backdrop{opacity:0}}
+body.lite button:active:not(:disabled){scale:.97}body.lite button{transition-property:color,background-color,border-color,opacity,transform,scale;transition-duration:.2s}
+@media (max-width:959px){
+  /* one row to swipe instead of three, so the chart itself stands higher */
+  body.lite #symTabs,body.lite #posPick,body.lite .chartbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+  body.lite #symTabs>*,body.lite #posPick>*,body.lite .chartbar>*{flex:none}body.lite .cbtns{display:flex;flex-wrap:nowrap;gap:6px}
+  body.lite #symTabs::-webkit-scrollbar,body.lite #posPick::-webkit-scrollbar,body.lite .chartbar::-webkit-scrollbar{display:none}
+  body.lite #symTabs button{min-height:40px;border-radius:999px;padding:4px 13px}
+  body.lite[data-ltab=chart] main.desk{max-width:900px}
+  /* the candles come first, the cards with the details of each position follow under them */
+  body.lite[data-ltab=chart] main.desk>section.hero[data-lt~=chart]{display:flex!important;flex-direction:column}
+  body.lite .hero>#posPick{order:1;margin-top:10px}body.lite .hero>#livePos{order:2}body.lite .hero>.legend{order:3}body.lite .hero>*{min-width:0;flex:none}
+}
+@media (min-width:960px){body.lite main.desk>.cnmk{margin:0;padding:34px 44px 0;border-radius:22px;height:320px}.cnmk .c{left:44px}}
+.cn-flat .cnmk{height:auto!important;padding-bottom:40px}
+@media (prefers-reduced-motion:reduce){.cntrip .me,.cntrip .trail,dialog,dialog::backdrop{transition:none}.cntrip .me::after,.cnmo.win,.cnmo.win .in,.cnmo:is(.loss,.good) .in,body.lite main.desk.ltenter>.cnmk{animation:none}.cnmo.win::before,.cnmo.win::after{display:none}.cnmo:is(.loss,.good) .in{transform:translateX(-50%)}}
+.cn-flat .cnmk .cn-still{display:none}

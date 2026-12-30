@@ -33,20 +33,40 @@
   '  if(x.y*n.y<0.){ vec3 q=mix(x,n,x.y/(x.y-n.y)); if(hit<.5) a=q.xz; else if(hit<1.5) b=q.xz; hit+=1.; } x=n; }',
   ' if(end<.5){ if(hit<.5) a=normalize(vec2(p.x,.01))*40.; if(hit<1.5) b=normalize(vec2(p.x,.01))*40.; } A=vec4(a,b); B=vec4(normalize(v),end); }'].join('\n');
   // the sky: stars, the black hole with its disc, planets for the open positions
-  var BACK=['uniform vec3 bead[8]; uniform sampler2D la,lb; out vec4 o;',
+  var SKY=['uniform sampler2D la,lb; out vec4 o;',
   'vec3 disc(vec2 q,out float al){ float r=length(q); al=0.; if(r<2.6||r>10.) return vec3(0.); float w=1.6/pow(r,1.2), n=0.; for(int k=0;k<2;k++){ float ph=fract(t*.05+float(k)*.5), a=w*(ph-.5)*22., c=cos(a), s=sin(a); vec2 m=mat2(c,-s,s,c)*q; float z=vn(m*.55+float(k)*17.); n+=(.55*vn(vec2(r*5.5+z*2.6,float(k)*7.+z))+.45*vn(m*1.7+z))*(1.-abs(ph*2.-1.)); }',
   ' float lit=smoothstep(arc*11.5,arc*11.5-3.,r)*ring; float body=smoothstep(2.6,3.3,r)*pow(smoothstep(10.,3.6,r),1.35); al=clamp(body*(.35+1.1*n),0.,1.)*mix(.30,1.,lit); float T=pow(3.1/r,1.15); vec3 c=mix(vec3(.72,.19,.028),vec3(1.35,.98,.58),clamp(T*1.7-.62,0.,1.)); float dop=1.-.32*q.x/r;',
   ' return c*body*(.05+2.0*n*n)*(.10+1.45*T*T)*dop*dop*lit*(1.+heat*.8)+vec3(.030,.021,.014)*body*(.3+n)*(1.-lit); }',
-  'float stars(vec3 d){ vec2 g=vec2(atan(d.x,-d.z)*46.,d.y*46.), i=floor(g); float k=h1(i+3.1); if(k<.86) return 0.; vec2 c=.25+.5*vec2(h1(i+7.),h1(i+13.)); return smoothstep(.10+.09*k,.0,length(fract(g)-c))*pow((k-.86)/.14,3.)*(.75+.25*sin(t*(1.+k*2.)+k*90.)); }',
-  'void main(){ vec2 p=(gl_FragCoord.xy-mid)/R; vec2 q=p-ringC(); float l=length(q); vec2 uv=q*1.10/vec2(5.6,2.8)+.5; vec3 c=vec3(.0032,.0027,.0023); vec3 dir=normalize(vec3(q*.197,-1.)); float in2=0.; vec3 dc=vec3(0.); float cap=0.;',
+  'float stars(vec3 d){ vec2 g=vec2(atan(d.x,-d.z)*46.,d.y*46.), i=floor(g); float k=h1(i+3.1); if(k<.86) return 0.; vec2 c=.25+.5*vec2(h1(i+7.),h1(i+13.)); return smoothstep(.10+.09*k,.0,length(fract(g)-c))*pow((k-.86)/.14,3.)*(.75+.25*sin(t*(1.+k*2.)+k*90.)); }'].join('\n');
+  var BACK=['uniform vec3 bead[8];','void main(){ vec2 p=(gl_FragCoord.xy-mid)/R; vec2 q=p-ringC(); float l=length(q); vec2 uv=q*1.10/vec2(5.6,2.8)+.5; vec3 c=vec3(.0032,.0027,.0023); vec3 dir=normalize(vec3(q*.197,-1.)); float in2=0.; vec3 dc=vec3(0.); float cap=0.;',
   ' if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){ vec2 k=smoothstep(vec2(0.),vec2(.10),uv)*smoothstep(vec2(1.),vec2(.90),uv); in2=k.x*k.y; vec4 A=texture(la,uv), B=texture(lb,uv); float a1,a2; vec3 e1=disc(A.xy,a1), e2=disc(A.zw,a2); dc=(e1+e2*(1.-a1))*in2; cap=max(B.w,1.-(1.-a1)*(1.-a2))*in2; }',
-  ' float veil=vn(p*.9+vec2(t*.006,3.))*vn(p*2.1-vec2(t*.008,0.)); c+=vec3(.030,.016,.008)*veil*(.4+.6*ring); c+=vec3(.90,.86,.78)*stars(dir)*1.1; c*=1.-cap; c+=dc;',
+  ' float veil=vn(p*.9+vec2(t*.006,3.))*vn(p*2.1-vec2(t*.008,0.)); c+=vec3(.030,.016,.008)*veil*(.4+.6*ring); c+=vec3(.90,.86,.78)*stars(dir)*1.1; dc*=mix(1.,smoothstep(.60,.67,l),smoothstep(.07,.16,abs(q.y))); c*=1.-cap; c+=dc;',
   // light that spills into the air: round the hole, along the disc, and over the horizon
   ' c+=vec3(.55,.24,.07)*(exp(-abs(l-.72)*5.5)*.10+exp(-abs(q.y)*13.)*exp(-abs(q.x)*.62)*.17+exp(-l*l*.55)*.045)*ring*arc*(1.+heat*.5)*(1.-.92*smoothstep(.62,.50,l)*step(0.,q.y+.06)); c+=vec3(.36,.15,.045)*exp(-abs(p.y-HZ)*3.2)*exp(-p.x*p.x*.09)*.26*(.18+.82*ring*arc);',
   ' for(int i=0;i<8;i++){ if(bead[i].z==0.) continue; vec2 g=q-bead[i].xy; float d=length(g); if(d>.6) continue; vec3 k=bead[i].z>0.?vec3(.20,.85,.42):vec3(1.,.25,.18); c+=k*exp(-d*13.)*.40; if(d>.080) continue; float m=smoothstep(.066+1.2/R,.066-1.2/R,d); vec3 n=vec3(g/.066,sqrt(max(0.,1.-dot(g,g)/.00436))); float day=max(0.,dot(n,normalize(vec3(-bead[i].xy,.55)))); vec3 b=k*(.07+1.1*day)*(.75+.5*vn(g*60.+float(i)*9.))+k*pow(1.-n.z,2.)*1.2; c=mix(c,b,m); }',
   // going in: space runs past the camera in lines of light
   ' if(zoom>0.){ float an=atan(p.y-.36,p.x)/6.2832+.5, s=floor(an*190.), sd=h1(vec2(s,3.)), lr=log(length(p-vec2(0.,.36))*R/res.y+.02); float st=fract(lr*.42*(.6+sd)-t*(1.2+sd*1.6)+sd*9.); float w=smoothstep(.5,.1,abs(fract(an*190.)-.5)); c=mix(c,mix(vec3(1.1,.52,.16),vec3(1.2,1.1,.95),step(.6,sd))*pow(st,5.)*w*step(.35,h1(vec2(s,8.)))*1.6*smoothstep(-3.6,-1.2,lr),smoothstep(.12,.55,zoom)); }',
   ' o=fin(c,1.); }'].join('\n');
+  // the price as a dune: its crest is the real closing prices, oldest on the left, and the black hole stands where the price is now.
+  // Beyond that point the ridge is dark: nobody knows that part yet.
+  var RIDGE=['uniform float hs[64]; uniform float tip,act,tone,has;',
+  'float cr(float u){ float f=clamp(u,0.,1.)*63.; int i=int(min(f,62.)); float k=f-float(i); float a=hs[max(i-1,0)],b=hs[i],c=hs[i+1],d=hs[min(i+2,63)]; float m=mix(b,c,k*k*(3.-2.*k)); return mix(m,.5*(2.*b+(c-a)*k+(2.*a-5.*b+4.*c-d)*k*k+(3.*b-a-3.*c+d)*k*k*k),.5); }',
+  'float crest(float x){ float u=x/tip; float h=cr(u); float un=smoothstep(1.,1.22,u); h=mix(h,.16+.30*vn(vec2(x*4.,2.)),un); return .20+.36*h; }',
+  'void main(){ vec2 uv=gl_FragCoord.xy/res; float H=res.y, y=uv.y, x=uv.x, e=2./res.x; float c0=crest(x), sl=(crest(x+.012)-crest(x-.012))*H/(.024*res.x); float on=.30+.70*ring; vec2 T=vec2(tip,.20+.36*hs[63]);',
+  ' vec2 q=(uv-vec2(tip,T.y+.07))*vec2(res.x/H,1.)/.30; vec3 c=vec3(.0032,.0027,.0023); float cap=0.; vec3 dc=vec3(0.); vec2 w=q*1.10/vec2(5.6,2.8)+.5;',
+  ' if(w.x>0.&&w.x<1.&&w.y>0.&&w.y<1.){ vec2 k=smoothstep(vec2(0.),vec2(.10),w)*smoothstep(vec2(1.),vec2(.90),w); vec4 A=texture(la,w), B=texture(lb,w); float a1,a2; vec3 e1=disc(A.xy,a1), e2=disc(A.zw,a2); dc=(e1+e2*(1.-a1))*k.x*k.y; cap=max(B.w,1.-(1.-a1)*(1.-a2))*k.x*k.y; }',
+  ' c+=vec3(.9,.86,.78)*stars(normalize(vec3(q*.22,-1.))); float lq=length(q); dc*=mix(1.,smoothstep(.60,.67,lq),smoothstep(.07,.16,abs(q.y))); c*=1.-cap; c+=dc; c+=vec3(.55,.24,.07)*(exp(-abs(q.y)*7.)*exp(-abs(q.x)*.5)*.16+exp(-lq*lq*.35)*.06)*on;',
+  // two far ridges in the haze
+  ' float a0=.19+.13*vn(vec2(x*3.1+t*.004,9.))+.05*vn(vec2(x*9.,4.)); float g0=exp(-abs(x-tip)*2.2); c=mix(c,vec3(.060,.027,.010)*(.25+1.5*g0)*on,smoothstep(-1.5/H,1.5/H,a0+.10-y)); c=mix(c,vec3(.032,.015,.006)*(.25+1.2*g0)*on,smoothstep(-1.5/H,1.5/H,a0+.02-y));',
+  // the ridge itself, lit from where the price stands
+  ' float d=(c0-y)*H; float hide=smoothstep(1.,1.14,x/tip); if(d>-1.5){ float dd=d/H; vec2 toL=(T+vec2(0.,.10)-uv)*vec2(res.x/H,1.); float ld=length(toL); vec2 n=normalize(vec2(-sl,1.)); float nl=max(0.,dot(n,toL/ld)*.75+.32); float rip=.5+.5*sin(dd*(120.-70.*smoothstep(0.,.3,dd))+vn(vec2(x*5.,dd*3.))*5.+vn(vec2(x*17.,dd*8.))*1.6+x*9.); float gr=.84+.32*h1(floor(gl_FragCoord.xy*.6));',
+  '  float fall=1./(1.+ld*ld*1.5); vec3 s=vec3(.62,.335,.155)*gr*(nl*(.10+.62*fall)*exp(-dd*4.2)*(.70+.42*rip)+.012)*on; s+=vec3(1.05,.60,.25)*exp(-d/(H*.012))*(.16+1.15*fall)*nl*on; float run=x/tip-(1.-act)*1.15; s+=vec3(1.4,.85,.42)*exp(-d/(H*.010))*exp(-run*run*90.)*act*1.5; s*=1.-.86*hide; c=mix(c,s,smoothstep(-1.2,1.2,d)); }',
+  // sand lifting off the crest
+  ' float up=max(0.,-d/H); c+=vec3(.50,.25,.09)*vn(vec2(x*7.-t*.55,y*16.+t*.1))*vn(vec2(x*23.-t*1.3,y*34.))*exp(-up*17.)*smoothstep(0.,4.,-d)*.55*on*(1.-hide)*(1.+act*1.2);',
+  // the traveller: white while there is no trade, green or red while there is one
+  ' vec2 m=(uv-T-vec2(0.,.012))*vec2(res.x/H,1.); float md=length(m); vec3 col=mix(vec3(1.25,1.02,.74),tone>0.?vec3(.22,.95,.48):vec3(1.,.26,.18),has); c+=col*(exp(-md*30.)*.55+exp(-md*8.)*.05)*(1.+act*.9); c=mix(c,col*1.7,smoothstep(1.,-1.,(md-.017-.004*act)*H)); o=fin(c,1.); }'].join('\n');
+  // the far picture is painted small and laid under the figure; the same small picture dresses the sand in front of its feet
+  var COMP='uniform sampler2D bg; out vec4 o; void main(){ o=vec4(texture(bg,gl_FragCoord.xy/res).rgb,1.); }';
   // the desert: one sheet of points, close together near us and far apart at the horizon
   var SAND=['float dune(vec2 p){ vec2 w=p+vec2(vn(p*.19),vn(p*.21+7.))*3.4; float a=w.x*.20+w.y*.34, s=fract(a), k=s<.66?smoothstep(0.,.66,s):1.-smoothstep(.66,1.,s); float b=w.x*.52-w.y*.38+4., s2=fract(b), k2=s2<.7?smoothstep(0.,.7,s2):1.-smoothstep(.7,1.,s2); return k*(.45+.75*vn(p*.11+3.))+k2*.24*vn(p*.23)+.10*vn(p*.8); }',
   'float ground(vec2 q){ float d=F-q.y; float far=smoothstep(2.5,13.,d), open=smoothstep(.55,2.6,length(q*vec2(.75,1.))); return -.70+(dune(vec2(q.x,q.y-trav)+vec2(11.,0.))-.30)*mix(.34,1.45,far)*mix(.22,1.,open)+.085*(1.-open)*vn(q*4.2+5.)*smoothstep(-.9,.1,q.y)-.10*smoothstep(3.,1.2,d); }'].join('\n');
@@ -102,7 +122,7 @@
   cv.className='cn-orb'; cv.setAttribute('aria-hidden','true');
   var S={host:null,shape:null,on:false,raf:0,last:0,t:Math.random()*40,W:0,H:0,dpr:1,skip:0,hot:0,fade:1,
     lvl:-1.1,lvlTo:-1.1,ring:0,ringTo:1,arc:0,arcTo:1,amp:.05,tx:0,ty:0,vx:0,vy:0,gx:0,ex:0,ey:0,exTo:0,eyTo:0,zoom:0,zoomTo:0,dim:1,dimTo:0,beads:[],
-    scr:0,scrTo:0,agi:1,heat:0,burst:0,bv:0,form:0,formTo:1,trav:0,travTo:0,turn:0,turnTo:0,body:0,bodyTo:0,blink:3,lid:0};
+    scr:0,scrTo:0,agi:1,heat:0,mode:'',q:.66,k:1,fresh:0,act:0,tone:0,has:0,h:new Float32Array(64),hTo:new Float32Array(64),burst:0,bv:0,form:0,formTo:1,trav:0,travTo:0,turn:0,turnTo:0,body:0,bodyTo:0,blink:3,lid:0};
 
   /* ---------- casting the mark: outline -> smooth relief -> closed 3D body ---------- */
   function cast(){
@@ -142,13 +162,19 @@
   function setup(){
     gl=cv.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'}); if(!gl) throw new Error('no webgl2');
     var rnd=(function(s){ return function(){ s=(s*16807)%2147483647; return s/2147483647; }; })(77), i, f=new Float32Array([-1,-1,1,-1,-1,1,1,1]), m=cast();
-    lens(f); G.back=prog(QUAD,COMMON+LAST+BACK); G.backV=vao(G.back,[{data:f,stride:2,at:[['a',2,0]]}]);
+    lens(f); G.back=prog(QUAD,COMMON+LAST+SKY+BACK); G.backV=vao(G.back,[{data:f,stride:2,at:[['a',2,0]]}]);
+    G.rid=prog(QUAD,COMMON+LAST+SKY+RIDGE); G.ridV=vao(G.rid,[{data:f,stride:2,at:[['a',2,0]]}]); G.cmp=prog(QUAD,COMMON+COMP); G.cmpV=vao(G.cmp,[{data:f,stride:2,at:[['a',2,0]]}]);
     G.fig=prog(COMMON+MOVE+FIGV,COMMON+LAST+FIGF); G.figV=vao(G.fig,[{data:m.v,stride:7,at:[['a',4,0],['n',3,4]]}],m.i); G.figN=m.i.length;
     G.eye=prog(COMMON+MOVE+EYEV,COMMON+LAST+EYEF); G.eyeV=vao(G.eye,[{data:new Float32Array([-1,-1,0,1,-1,0,-1,1,0,1,1,0]),stride:3,at:[['a',3,0]]}]);
     var gx=120,gy=270,tv=[],ti=[],y,x; for(y=0;y<=gy;y++) for(x=0;x<=gx;x++) tv.push(x/gx*2-1,y/gy); for(y=0;y<gy;y++) for(x=0;x<gx;x++){ i=y*(gx+1)+x; ti.push(i,i+1,i+gx+1,i+1,i+gx+2,i+gx+1); }
-    G.ter=prog(COMMON+MOVE+SAND+TERV,COMMON+LAST+SAND+TERF); G.terV=vao(G.ter,[{data:new Float32Array(tv),stride:2,at:[['a',2,0]]}],new Uint32Array(ti)); G.terN=ti.length;
+    G.ter=prog(COMMON+MOVE+SAND+TERV,COMMON+LAST+SAND+TERF); G.terV=vao(G.ter,[{data:new Float32Array(tv),stride:2,at:[['a',2,0]]}],new Uint32Array(ti)); G.terN=ti.length; G.near=prog(COMMON+MOVE+SAND+TERV,COMMON+COMP); G.nearV=vao(G.near,[{data:new Float32Array(tv),stride:2,at:[['a',2,0]]}],new Uint32Array(ti)); G.nearN=Math.round(gy*.47)*gx*6;
     var du=[]; for(i=0;i<110;i++) du.push(rnd(),rnd(),i<102?rnd()*.7:.75+rnd()*.25,rnd()); G.du=prog(COMMON+MOVE+DUV,COMMON+DUF); G.duV=vao(G.du,[{data:new Float32Array(du),stride:4,at:[['i',4,0]]}]);
   }
+  function small(){ var w=Math.max(2,Math.round(S.W*S.q)), h=Math.max(2,Math.round(S.H*S.q)); if(G.sw===w&&G.sh===h) return;
+    ['smF','smR'].forEach(function(k){ if(G[k]) gl.deleteFramebuffer(G[k]); }); ['smC','smD'].forEach(function(k){ if(G[k]) gl.deleteRenderbuffer(G[k]); }); if(G.smT) gl.deleteTexture(G.smT);
+    G.sw=w; G.sh=h; G.smF=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,G.smF); G.smC=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,G.smC); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,gl.RGBA8,w,h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,G.smC);
+    G.smD=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,G.smD); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,gl.DEPTH_COMPONENT24,w,h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,G.smD);
+    G.smR=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,G.smR); G.smT=gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,G.smT); gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h); [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(function(p){ gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE); }); [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER].forEach(function(p){ gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR); }); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,G.smT,0); gl.bindFramebuffer(gl.FRAMEBUFFER,null); S.fresh=0; }
   function size(){ if(!S.host||!gl) return; var w=S.host.clientWidth, h=S.host.clientHeight; if(!w||!h) return; var W=Math.round(w*S.dpr), H=Math.round(h*S.dpr); if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; } S.W=W; S.H=H; }
   function damp(a,b,k,dt){ return a+(b-a)*(1-Math.exp(-k*dt)); }
   function step(dt){
@@ -156,17 +182,24 @@
     var ax=-(S.tx-S.gx)*46-S.vx*2.1, ay=-S.ty*46-S.vy*2.1; S.vx+=ax*dt; S.vy+=ay*dt; S.tx+=S.vx*dt; S.ty+=S.vy*dt; S.tx=Math.max(-.5,Math.min(.5,S.tx)); S.ty=Math.max(-.4,Math.min(.4,S.ty));
     S.amp=damp(S.amp,.004,1.1,dt); S.ex=damp(S.ex,S.exTo,3.4,dt); S.ey=damp(S.ey,S.eyTo,3.4,dt); S.agi=damp(S.agi,.35+.65*S.ringTo,.8,dt); S.heat=damp(S.heat,0,.9,dt);
     S.bv+=(-S.burst*9-S.bv*3.2)*dt; S.burst=Math.max(0,S.burst+S.bv*dt); S.turn=damp(S.turn,S.turnTo,1.7,dt); S.body=damp(S.body,S.bodyTo,2.1,dt);
+    if(S.mode==='ridge'){ S.act=damp(S.act,0,1.5,dt); for(var j=0;j<64;j++) S.h[j]=damp(S.h[j],S.hTo[j],2.6+j*.07,dt); }
     S.blink-=dt; if(S.blink<-.16) S.blink=2.2+Math.random()*4.5; var shut=S.blink<0?Math.abs(S.blink+.08)/.08:1; S.lid=S.ring*Math.min(1,shut);
   }
-  function use(P){ var u=P.u, sp=S.sp, z=S.z; gl.useProgram(P.p); gl.uniform2f(u.res,S.W,S.H); gl.uniform2f(u.mid,sp.x*S.W,(1-sp.y)*S.H-(z-1)*.30*sp.r*S.dpr); gl.uniform1f(u.R,sp.r*S.dpr*z); gl.uniform1f(u.t,S.t); gl.uniform1f(u.lvl,S.lvl); gl.uniform1f(u.amp,S.amp); gl.uniform1f(u.ring,S.ring); gl.uniform1f(u.arc,S.arc); gl.uniform1f(u.zoom,S.zoom); gl.uniform1f(u.dim,S.dim); gl.uniform1f(u.scr,S.scr); gl.uniform1f(u.fade,S.fade); gl.uniform2f(u.tilt,S.tx,S.ty); gl.uniform2f(u.eye,S.ex,S.ey);
+  function use(P){ var u=P.u, sp=S.sp, z=S.z, k=S.k, W=S.W*k, H=S.H*k, D=S.dpr*k; gl.useProgram(P.p); gl.uniform2f(u.res,W,H); gl.uniform2f(u.mid,sp.x*W,(1-sp.y)*H-(z-1)*.30*sp.r*D); gl.uniform1f(u.R,sp.r*D*z); gl.uniform1f(u.t,S.t); gl.uniform1f(u.lvl,S.lvl); gl.uniform1f(u.amp,S.amp); gl.uniform1f(u.ring,S.ring); gl.uniform1f(u.arc,S.arc); gl.uniform1f(u.zoom,S.zoom); gl.uniform1f(u.dim,S.dim); gl.uniform1f(u.scr,S.scr); gl.uniform1f(u.fade,S.fade); gl.uniform2f(u.tilt,S.tx,S.ty); gl.uniform2f(u.eye,S.ex,S.ey);
     gl.uniform1f(u.yaw,S.body-S.ex*.95+.17*Math.sin(S.t*.33)+S.scr*.85); gl.uniform1f(u.pitch,S.ey*.42+.035*Math.sin(S.t*.41)+S.scr*.16); gl.uniform1f(u.turn,S.turn); gl.uniform1f(u.agi,S.agi); gl.uniform1f(u.form,S.form); gl.uniform1f(u.heat,S.heat); gl.uniform1f(u.burst,S.burst); gl.uniform1f(u.trav,S.trav+S.t*.012-S.scr*1.2-S.zoom*3.); gl.uniform1f(u.span,S.W/(sp.r*S.dpr*Math.max(1,z*.6))*1.15+.6); return u; }
   function draw(){
     if(!S.W) size(); if(!S.W||!gl) return; S.sp=S.shape?S.shape(S.W/S.dpr,S.H/S.dpr):{x:.5,y:.5,r:Math.min(S.W,S.H)/S.dpr*.4}; S.z=(1+Math.pow(S.zoom,2.2)*9)*(1+S.scr*.22); var u,i;
-    gl.viewport(0,0,S.W,S.H); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    u=use(G.back); var b=new Float32Array(24); S.beads.slice(0,8).forEach(function(s,i){ var a=.42+i*.30+S.t*.004, q=i>7?1:1.02+.07*(i%2); b[i*3]=Math.cos(a)*q; b[i*3+1]=Math.sin(a)*q; b[i*3+2]=s; }); gl.uniform3fv(u.bead,b); gl.uniform1i(u.la,0); gl.uniform1i(u.lb,1); gl.bindVertexArray(G.backV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    if(S.mode==='ridge'){ gl.viewport(0,0,S.W,S.H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); u=use(G.rid); gl.uniform1fv(u.hs,S.h); gl.uniform1f(u.tip,S.sp.x); gl.uniform1f(u.act,S.act); gl.uniform1f(u.tone,S.tone); gl.uniform1f(u.has,S.has); gl.uniform1i(u.la,0); gl.uniform1i(u.lb,1); gl.bindVertexArray(G.ridV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); gl.bindVertexArray(null); return; }
+    small(); gl.depthMask(true);
+    // while nothing much moves the far picture is good for two frames, so the figure itself can move at full speed
+    if(S.fresh<1||busy()){ S.fresh=2; S.k=S.q; gl.bindFramebuffer(gl.FRAMEBUFFER,G.smF); gl.viewport(0,0,G.sw,G.sh); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+      u=use(G.back); var b=new Float32Array(24); S.beads.slice(0,8).forEach(function(s,i){ var a=.42+i*.30+S.t*.004, q=i>7?1:1.02+.07*(i%2); b[i*3]=Math.cos(a)*q; b[i*3+1]=Math.sin(a)*q; b[i*3+2]=s; }); gl.uniform3fv(u.bead,b); gl.uniform1i(u.la,0); gl.uniform1i(u.lb,1); gl.bindVertexArray(G.backV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      if(S.zoom<.5){ gl.enable(gl.DEPTH_TEST); use(G.ter); gl.bindVertexArray(G.terV); gl.drawElements(gl.TRIANGLES,G.terN,gl.UNSIGNED_INT,0); }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,G.smF); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,G.smR); gl.blitFramebuffer(0,0,G.sw,G.sh,0,0,G.sw,G.sh,gl.COLOR_BUFFER_BIT,gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER,G.smF); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.FRAMEBUFFER,null); S.k=1; }
+    S.fresh--; gl.viewport(0,0,S.W,S.H); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); u=use(G.cmp); gl.uniform1i(u.bg,2); gl.bindVertexArray(G.cmpV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     gl.enable(gl.DEPTH_TEST);
     u=use(G.fig); gl.bindVertexArray(G.figV); gl.drawElements(gl.TRIANGLES,G.figN,gl.UNSIGNED_INT,0);
-    if(S.zoom<.5){ use(G.ter); gl.bindVertexArray(G.terV); gl.drawElements(gl.TRIANGLES,G.terN,gl.UNSIGNED_INT,0); }
+    if(S.zoom<.5){ u=use(G.near); gl.uniform1i(u.bg,2); gl.bindVertexArray(G.nearV); gl.drawElements(gl.TRIANGLES,G.nearN,gl.UNSIGNED_INT,0); }
     for(var pass=0;pass<2;pass++){ if(pass){ gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(Math.cos(S.body-S.ex*.95+S.scr*.85)<.2) break; } u=use(G.eye); gl.bindVertexArray(G.eyeV); gl.uniform1f(u.glow,pass); gl.uniform1f(u.lid,S.lid); gl.uniform2f(u.look,-S.ex*2,-S.ey*2);
       for(i=-1;i<2;i+=2){ gl.uniform4f(u.ei,i*.165,.035,pass?.24:.092,pass?.12:.004); gl.uniform1f(u.sx,i); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); } }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,110); gl.bindVertexArray(null);
@@ -174,7 +207,7 @@
   function busy(){ return S.hot>0||Math.abs(S.lvl-S.lvlTo)>.004||Math.abs(S.zoom-S.zoomTo)>.005||S.dim>.02||S.form<1||Math.abs(S.trav-S.travTo)>.02||Math.abs(S.scr-S.scrTo)>.003||Math.abs(S.ex-S.exTo)>.01||S.burst>.01; }
   function frame(now){
     if(!S.on) return; S.raf=requestAnimationFrame(frame);
-    var raw=(now-S.last)/1000; if(!busy()&&raw<.030) return; // calm: about 30 pictures a second are enough, all of them while something moves
+    var raw=(now-S.last)/1000; if(raw<(S.mode==='ridge'&&!busy()&&S.act<.02?.030:.010)) return; // never more than the screen of a normal phone shows; the quiet ridge needs only half of that
     var dt=Math.min(.05,raw); S.last=now; S.hot=Math.max(0,S.hot-dt); pace(raw); step(dt); draw();
   }
   // A phone that cannot keep up gets a slightly softer picture. A phone in battery saving mode also draws fewer frames, but
@@ -185,7 +218,7 @@
     if(L.base){ if(avg>L.base*.86){ S.dpr=L.old; L.tried=9; size(); } L.base=0; return; }
     if(avg>.040&&S.dpr>1.1){ L.base=avg; L.old=S.dpr; L.tried++; S.dpr=Math.max(1.1,S.dpr*.75); size(); }
   }
-  function run(){ var want=!!S.host&&S.host.isConnected&&S.seen!==false&&!document.hidden&&!dead&&S.host.clientWidth>0; if(RM.matches){ if(want){ S.lvl=S.lvlTo; S.ring=S.ringTo; S.dim=S.dimTo; S.zoom=S.zoomTo; S.arc=S.arcTo; S.form=1; S.trav=S.travTo; S.lid=S.ring; S.amp=0; size(); draw(); } return; } if(want&&!S.on){ S.on=true; S.last=performance.now(); size(); S.raf=requestAnimationFrame(frame); } else if(!want&&S.on){ S.on=false; cancelAnimationFrame(S.raf); } }
+  function run(){ var want=!!S.host&&S.host.isConnected&&S.seen!==false&&!document.hidden&&!dead&&S.host.clientWidth>0; if(RM.matches){ if(want){ S.lvl=S.lvlTo; S.ring=S.ringTo; S.dim=S.dimTo; S.zoom=S.zoomTo; S.arc=S.arcTo; S.form=1; S.h.set(S.hTo); S.fresh=0; S.trav=S.travTo; S.lid=S.ring; S.amp=0; size(); draw(); } return; } if(want&&!S.on){ S.on=true; S.last=performance.now(); size(); S.raf=requestAnimationFrame(frame); } else if(!want&&S.on){ S.on=false; cancelAnimationFrame(S.raf); } }
   var io=new IntersectionObserver(function(es){ var e=es[es.length-1]; if(e.target===S.host){ S.seen=e.isIntersecting; run(); } });
   var ro=new ResizeObserver(function(){ size(); if(gl&&!dead&&(S.on||RM.matches)) draw(); run(); });
   var px=0,py=0,pt=0;
@@ -197,8 +230,10 @@
   try{ setup(); S.dpr=Math.min(devicePixelRatio||1,2); }catch(e){ dead=true; document.documentElement.classList.add('cn-flat'); if(window.console) console.warn('orb',e.message); }
   window.__orb={
     get dead(){ return dead; },
-    to:function(host,shape){ if(S.host===host) { S.shape=shape; return; } if(S.host){ io.unobserve(S.host); ro.unobserve(S.host); S.host.removeEventListener('pointermove',move); } S.host=host; S.shape=shape; S.seen=undefined; S.W=0; if(!host){ run(); return; } host.insertBefore(cv,host.firstChild); if(dead){ var pic=document.querySelector('.ilogo svg'); if(pic&&!host.querySelector('.cn-still')){ pic=pic.cloneNode(true); pic.setAttribute('class','cn-still'); pic.setAttribute('aria-hidden','true'); host.insertBefore(pic,cv); } } host.addEventListener('pointermove',move,{passive:true}); io.observe(host); ro.observe(host); run(); },
+    to:function(host,shape,mode){ if(S.host===host) { S.shape=shape; return; } S.mode=mode||''; S.fresh=0; S.last=performance.now(); if(mode==='ridge') S.h.fill(0); if(S.host){ io.unobserve(S.host); ro.unobserve(S.host); S.host.removeEventListener('pointermove',move); } S.host=host; S.shape=shape; S.seen=undefined; S.W=0; if(!host){ run(); return; } host.insertBefore(cv,host.firstChild); if(dead){ var pic=document.querySelector('.ilogo svg'); if(pic&&!host.querySelector('.cn-still')){ pic=pic.cloneNode(true); pic.setAttribute('class','cn-still'); pic.setAttribute('aria-hidden','true'); host.insertBefore(pic,cv); } } host.addEventListener('pointermove',move,{passive:true}); io.observe(host); ro.observe(host); run(); },
     set:function(o){ for(var k in o) S[k]=o[k]; if(RM.matches) run(); },
+    // the price dune: 64 heights from 0 to 1; a new price sends one spark along the crest
+    ridge:function(h,o){ for(var i=0;i<64;i++) S.hTo[i]=h[i]; for(var k in o) S[k]=o[k]; if(o&&o.snap) S.h.set(S.hTo); if(RM.matches) run(); },
     get:function(k){ return S[k]; }, splash:function(){ if(!RM.matches){ push((Math.random()<.5?-1:1)*1.5,.9); S.amp=.06; S.agi=2.3; S.heat=1; S.bv=3.4; S.turnTo+=6.2832; S.blink=0; } },
     // the whole figure turns once, for the moments that deserve it
     spin:function(){ if(!RM.matches){ S.bodyTo+=6.2832; S.agi=2; S.hot=3; } }, dpr:function(){ return S.dpr; },

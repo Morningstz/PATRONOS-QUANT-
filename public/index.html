@@ -1380,7 +1380,10 @@ body.lite .lttabs{left:50%;right:auto;width:min(420px,calc(100vw - 28px));transf
 .cn-blob.go::before{animation:cnBlob .55s var(--out)}
 @keyframes cnBlob{0%{transform:none}38%{transform:scale(1.34,.72)}72%{transform:scale(.95,1.05)}100%{transform:none}}
 body.lite main.desk.ltenter>[data-lt]{animation:cnIn .55s var(--out) both}
-@keyframes cnIn{from{opacity:0;transform:translateY(22px) scale(.972)}to{opacity:1;transform:none}}
+@keyframes cnIn{from{opacity:0;transform:translate3d(calc(var(--dir,1)*44px),0,0) scale(.985)}to{opacity:1;transform:none}}
+body.lite main.desk.ltenter>[data-lt]~[data-lt]{animation-delay:.05s}
+body.lite main.desk.ltenter.cn-stay>.cnmk{animation:none}
+body.lite main.desk.ltenter>.cnmk{animation:cnFade .5s both}@keyframes cnFade{from{opacity:0}}
 @media (min-width:960px){
   body.lite main.desk{max-width:1120px}
   body.lite[data-ltab=trade] main.desk,body.lite[data-ltab=bot] main.desk{max-width:720px}
@@ -1445,6 +1448,76 @@ body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + e
 .toast{border-radius:14px;font-size:14px;padding:12px 16px}
 body.lite main.desk .p>header{background:none;border-bottom-color:color-mix(in srgb,var(--rule) 70%,transparent)}
 .lthero.why,.lthero.why:has(#ltSplit:not([hidden])){min-height:min(98svh,790px)}
+
+/* ---------- the trading screens ---------- */
+.cnmk{display:none}
+.cnmk{--ink:#EFE6D6;--muted:#B8AB95;--up:#5FD79A;--down:#F0776B;position:relative;isolation:isolate;overflow:hidden;color:var(--ink);background:#080706}
+.cnmk>.cn-orb{z-index:-2}
+body.lite main.desk>.cnmk{order:-2;height:clamp(250px,33svh,310px);margin:var(--heroTop,4px) calc(50% - 50vw) -8px;padding:calc(16px - var(--heroTop,4px)) calc(50vw - 50% + 8px) 0;flex:none}
+body.lite main.desk>.cntrips{order:-1}
+.cnmk::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(62% 62% at 12% 42%,#080706B8,transparent)}
+.cnmk p{margin:0}.cnmk .k{font-size:15px;color:var(--muted)}.cnmk .k b{color:var(--ink);font-weight:700}
+.cnmk .n{font:300 clamp(42px,12vw,72px)/1.04 var(--serif);letter-spacing:-.03em;color:#F6EFE2;font-variant-numeric:lining-nums;text-shadow:0 2px 30px #080706}
+.cnmk .d{font:500 15px var(--mono);margin-top:4px}.cnmk .d.up{color:var(--up)}.cnmk .d.down{color:var(--down)}
+.cnmk .c{position:absolute;left:28px;bottom:12px;font-size:12.5px;color:#C9BDA8}
+.cntrips{display:grid;gap:10px}.cntrips[hidden]{display:none!important}
+.ltsec .cntrips:not([hidden])+.livepos{margin-top:10px}.ltsec .cntrips:not([hidden])+.livepos:empty{display:none}
+main.desk>.cntrips{grid-column:1/-1}body:not(.lite) main.desk>.cntrips[data-lt]{display:none}
+@media (min-width:760px){body:not(.lite) .cntrips{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
+body.lite main.desk>.cntrips[data-lt]:not([hidden]){display:grid!important}
+.cntrip{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;width:100%;text-align:left;padding:14px 16px 12px;border:1px solid var(--rule);border-radius:16px;background:var(--panel);color:var(--ink);font:500 14px var(--sans);cursor:pointer;--c:var(--up)}
+.cntrip.down{--c:var(--down)}
+.cntrip .t{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.cntrip .t b{font-size:15px;font-weight:700}.cntrip .t em{font:400 25px/1.1 var(--serif);letter-spacing:-.01em;color:var(--c)}
+.cntrip .w{font-size:13.5px;color:var(--muted);margin-left:8px}
+.cntrip .rail{position:relative;height:26px;margin:2px 7px 0;container-type:inline-size}
+.cntrip .rail::before{content:"";position:absolute;left:-7px;right:-7px;top:12px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--down),var(--rule) 14%,var(--rule) 86%,var(--up))}
+.cntrip .rail i{position:absolute;display:block}
+.cntrip .trail{left:0;top:11px;width:100%;height:4px;border-radius:4px;background:var(--c);transform-origin:0 50%;transform:translateX(calc(var(--a)*100cqw)) scaleX(var(--b));transition:transform 1s var(--out);opacity:.75}
+.cntrip .ent{left:-1px;top:7px;width:2px;height:12px;background:var(--ink);transform:translateX(calc(var(--e)*100cqw))}
+.cntrip .me{left:-8px;top:5px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 34% 30%,color-mix(in srgb,var(--c) 45%,#fff),var(--c) 58%,color-mix(in srgb,var(--c) 45%,#000));transform:translateX(calc(var(--p)*100cqw));transition:transform 1s var(--out)}
+.cntrip .me::after{content:"";position:absolute;inset:-9px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c) 55%,transparent),transparent 68%);animation:cnGlow 2.6s ease-in-out infinite alternate}
+@keyframes cnGlow{from{opacity:.35;transform:scale(.8)}to{opacity:.9;transform:scale(1.1)}}
+.cntrip .ends{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+/* numbers roll to their new value */
+.cn-r{display:inline-block;position:relative;overflow:clip;vertical-align:bottom;height:1lh}
+.cn-r>i{display:inline-block;font-style:normal;animation:cnRoll .55s calc(var(--k)*28ms) var(--out) both;--f:90%}.cn-r.dn>i{--f:-90%}
+.cn-r::before{content:attr(data-o);position:absolute;left:0;top:0;animation:cnRollO .55s calc(var(--k)*28ms) var(--out) both;--f:-90%}.cn-r.dn::before{--f:90%}
+@keyframes cnRoll{from{transform:translateY(var(--f));opacity:0}}@keyframes cnRollO{to{transform:translateY(var(--f));opacity:0}}
+/* a trade closed in profit: the frame narrows to a film picture, the amount stands in it, and it opens again. A tap closes it, and it never covers the order form */
+.cnmo{position:fixed;inset:0;z-index:95;pointer-events:none;visibility:hidden;color:#EFE6D6}
+.cnmo.win,.cnmo.loss{visibility:visible}
+.cnmo p{margin:0;font:500 17px var(--sans)}.cnmo b{display:block;font:300 clamp(64px,19vw,150px)/1.05 var(--serif);letter-spacing:-.035em;color:#5FD79A}
+.cnmo.good{visibility:visible}.cnmo.win{pointer-events:auto;cursor:pointer;display:grid;place-items:center;text-align:center;background:radial-gradient(closest-side,#080706F2,#080706C9 60%,#08070699);animation:cnMo 3.6s both}
+.cnmo.win::before,.cnmo.win::after{content:"";position:absolute;left:0;right:0;height:17vh;background:#080706;animation:cnBar 3.6s var(--out) both}.cnmo.win::before{top:0;--o:0 0}.cnmo.win::after{bottom:0;--o:0 100%}.cnmo.win::before,.cnmo.win::after{transform-origin:var(--o)}
+.cnmo.win .in{animation:cnAmt 3.6s var(--out) both}
+.cnmo:is(.loss,.good) .in{position:absolute;left:50%;top:calc(78px + env(safe-area-inset-top,0px));width:max-content;max-width:calc(100vw - 32px);display:flex;gap:12px;align-items:baseline;padding:12px 20px;border-radius:999px;border:1px solid #2B241A;background:#12100C;animation:cnQuiet 4.2s var(--out) both}
+.cnmo:is(.loss,.good) p{font-size:15px}.cnmo:is(.loss,.good) b{font:500 16px var(--mono);letter-spacing:0}.cnmo.loss b{color:#F0776B}
+@keyframes cnMo{0%,100%{opacity:0}10%,86%{opacity:1}}
+@keyframes cnBar{0%,100%{transform:scaleY(0)}16%,84%{transform:none}}
+@keyframes cnAmt{from{transform:translateY(26px) scale(.94)}24%,to{transform:none}}
+@keyframes cnQuiet{0%,100%{opacity:0;transform:translate(-50%,-14px)}10%,90%{opacity:1;transform:translate(-50%,0)}}
+/* windows glide in and out; the frosted glass behind them cost more than it gave */
+dialog{opacity:0;translate:0 26px;transition:opacity .26s,translate .42s var(--out),overlay .42s allow-discrete,display .42s allow-discrete}
+dialog[open]{opacity:1;translate:0 0;animation:none}dialog:not([open]){pointer-events:none}
+@starting-style{dialog[open]{opacity:0;translate:0 26px}}
+dialog::backdrop{background:#080706C7;backdrop-filter:none;-webkit-backdrop-filter:none;opacity:0;transition:opacity .3s,overlay .42s allow-discrete,display .42s allow-discrete}
+dialog[open]::backdrop{opacity:1}@starting-style{dialog[open]::backdrop{opacity:0}}
+body.lite button:active:not(:disabled){scale:.97}body.lite button{transition-property:color,background-color,border-color,opacity,transform,scale;transition-duration:.2s}
+@media (max-width:959px){
+  /* one row to swipe instead of three, so the chart itself stands higher */
+  body.lite #symTabs,body.lite #posPick,body.lite .chartbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+  body.lite #symTabs>*,body.lite #posPick>*,body.lite .chartbar>*{flex:none}body.lite .cbtns{display:flex;flex-wrap:nowrap;gap:6px}
+  body.lite #symTabs::-webkit-scrollbar,body.lite #posPick::-webkit-scrollbar,body.lite .chartbar::-webkit-scrollbar{display:none}
+  body.lite #symTabs button{min-height:40px;border-radius:999px;padding:4px 13px}
+  body.lite[data-ltab=chart] main.desk{max-width:900px}
+  /* the candles come first, the cards with the details of each position follow under them */
+  body.lite[data-ltab=chart] main.desk>section.hero[data-lt~=chart]{display:flex!important;flex-direction:column}
+  body.lite .hero>#posPick{order:1;margin-top:10px}body.lite .hero>#livePos{order:2}body.lite .hero>.legend{order:3}body.lite .hero>*{min-width:0;flex:none}
+}
+@media (min-width:960px){body.lite main.desk>.cnmk{margin:0;padding:34px 44px 0;border-radius:22px;height:320px}.cnmk .c{left:44px}}
+.cn-flat .cnmk{height:auto!important;padding-bottom:40px}
+@media (prefers-reduced-motion:reduce){.cntrip .me,.cntrip .trail,dialog,dialog::backdrop{transition:none}.cntrip .me::after,.cnmo.win,.cnmo.win .in,.cnmo:is(.loss,.good) .in,body.lite main.desk.ltenter>.cnmk{animation:none}.cnmo.win::before,.cnmo.win::after{display:none}.cnmo:is(.loss,.good) .in{transform:translateX(-50%)}}
+.cn-flat .cnmk .cn-still{display:none}
 </style><!--/cn:css-->
 </head>
 <body>
@@ -1539,20 +1612,40 @@ body.lite main.desk .p>header{background:none;border-bottom-color:color-mix(in s
   '  if(x.y*n.y<0.){ vec3 q=mix(x,n,x.y/(x.y-n.y)); if(hit<.5) a=q.xz; else if(hit<1.5) b=q.xz; hit+=1.; } x=n; }',
   ' if(end<.5){ if(hit<.5) a=normalize(vec2(p.x,.01))*40.; if(hit<1.5) b=normalize(vec2(p.x,.01))*40.; } A=vec4(a,b); B=vec4(normalize(v),end); }'].join('\n');
   // the sky: stars, the black hole with its disc, planets for the open positions
-  var BACK=['uniform vec3 bead[8]; uniform sampler2D la,lb; out vec4 o;',
+  var SKY=['uniform sampler2D la,lb; out vec4 o;',
   'vec3 disc(vec2 q,out float al){ float r=length(q); al=0.; if(r<2.6||r>10.) return vec3(0.); float w=1.6/pow(r,1.2), n=0.; for(int k=0;k<2;k++){ float ph=fract(t*.05+float(k)*.5), a=w*(ph-.5)*22., c=cos(a), s=sin(a); vec2 m=mat2(c,-s,s,c)*q; float z=vn(m*.55+float(k)*17.); n+=(.55*vn(vec2(r*5.5+z*2.6,float(k)*7.+z))+.45*vn(m*1.7+z))*(1.-abs(ph*2.-1.)); }',
   ' float lit=smoothstep(arc*11.5,arc*11.5-3.,r)*ring; float body=smoothstep(2.6,3.3,r)*pow(smoothstep(10.,3.6,r),1.35); al=clamp(body*(.35+1.1*n),0.,1.)*mix(.30,1.,lit); float T=pow(3.1/r,1.15); vec3 c=mix(vec3(.72,.19,.028),vec3(1.35,.98,.58),clamp(T*1.7-.62,0.,1.)); float dop=1.-.32*q.x/r;',
   ' return c*body*(.05+2.0*n*n)*(.10+1.45*T*T)*dop*dop*lit*(1.+heat*.8)+vec3(.030,.021,.014)*body*(.3+n)*(1.-lit); }',
-  'float stars(vec3 d){ vec2 g=vec2(atan(d.x,-d.z)*46.,d.y*46.), i=floor(g); float k=h1(i+3.1); if(k<.86) return 0.; vec2 c=.25+.5*vec2(h1(i+7.),h1(i+13.)); return smoothstep(.10+.09*k,.0,length(fract(g)-c))*pow((k-.86)/.14,3.)*(.75+.25*sin(t*(1.+k*2.)+k*90.)); }',
-  'void main(){ vec2 p=(gl_FragCoord.xy-mid)/R; vec2 q=p-ringC(); float l=length(q); vec2 uv=q*1.10/vec2(5.6,2.8)+.5; vec3 c=vec3(.0032,.0027,.0023); vec3 dir=normalize(vec3(q*.197,-1.)); float in2=0.; vec3 dc=vec3(0.); float cap=0.;',
+  'float stars(vec3 d){ vec2 g=vec2(atan(d.x,-d.z)*46.,d.y*46.), i=floor(g); float k=h1(i+3.1); if(k<.86) return 0.; vec2 c=.25+.5*vec2(h1(i+7.),h1(i+13.)); return smoothstep(.10+.09*k,.0,length(fract(g)-c))*pow((k-.86)/.14,3.)*(.75+.25*sin(t*(1.+k*2.)+k*90.)); }'].join('\n');
+  var BACK=['uniform vec3 bead[8];','void main(){ vec2 p=(gl_FragCoord.xy-mid)/R; vec2 q=p-ringC(); float l=length(q); vec2 uv=q*1.10/vec2(5.6,2.8)+.5; vec3 c=vec3(.0032,.0027,.0023); vec3 dir=normalize(vec3(q*.197,-1.)); float in2=0.; vec3 dc=vec3(0.); float cap=0.;',
   ' if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){ vec2 k=smoothstep(vec2(0.),vec2(.10),uv)*smoothstep(vec2(1.),vec2(.90),uv); in2=k.x*k.y; vec4 A=texture(la,uv), B=texture(lb,uv); float a1,a2; vec3 e1=disc(A.xy,a1), e2=disc(A.zw,a2); dc=(e1+e2*(1.-a1))*in2; cap=max(B.w,1.-(1.-a1)*(1.-a2))*in2; }',
-  ' float veil=vn(p*.9+vec2(t*.006,3.))*vn(p*2.1-vec2(t*.008,0.)); c+=vec3(.030,.016,.008)*veil*(.4+.6*ring); c+=vec3(.90,.86,.78)*stars(dir)*1.1; c*=1.-cap; c+=dc;',
+  ' float veil=vn(p*.9+vec2(t*.006,3.))*vn(p*2.1-vec2(t*.008,0.)); c+=vec3(.030,.016,.008)*veil*(.4+.6*ring); c+=vec3(.90,.86,.78)*stars(dir)*1.1; dc*=mix(1.,smoothstep(.60,.67,l),smoothstep(.07,.16,abs(q.y))); c*=1.-cap; c+=dc;',
   // light that spills into the air: round the hole, along the disc, and over the horizon
   ' c+=vec3(.55,.24,.07)*(exp(-abs(l-.72)*5.5)*.10+exp(-abs(q.y)*13.)*exp(-abs(q.x)*.62)*.17+exp(-l*l*.55)*.045)*ring*arc*(1.+heat*.5)*(1.-.92*smoothstep(.62,.50,l)*step(0.,q.y+.06)); c+=vec3(.36,.15,.045)*exp(-abs(p.y-HZ)*3.2)*exp(-p.x*p.x*.09)*.26*(.18+.82*ring*arc);',
   ' for(int i=0;i<8;i++){ if(bead[i].z==0.) continue; vec2 g=q-bead[i].xy; float d=length(g); if(d>.6) continue; vec3 k=bead[i].z>0.?vec3(.20,.85,.42):vec3(1.,.25,.18); c+=k*exp(-d*13.)*.40; if(d>.080) continue; float m=smoothstep(.066+1.2/R,.066-1.2/R,d); vec3 n=vec3(g/.066,sqrt(max(0.,1.-dot(g,g)/.00436))); float day=max(0.,dot(n,normalize(vec3(-bead[i].xy,.55)))); vec3 b=k*(.07+1.1*day)*(.75+.5*vn(g*60.+float(i)*9.))+k*pow(1.-n.z,2.)*1.2; c=mix(c,b,m); }',
   // going in: space runs past the camera in lines of light
   ' if(zoom>0.){ float an=atan(p.y-.36,p.x)/6.2832+.5, s=floor(an*190.), sd=h1(vec2(s,3.)), lr=log(length(p-vec2(0.,.36))*R/res.y+.02); float st=fract(lr*.42*(.6+sd)-t*(1.2+sd*1.6)+sd*9.); float w=smoothstep(.5,.1,abs(fract(an*190.)-.5)); c=mix(c,mix(vec3(1.1,.52,.16),vec3(1.2,1.1,.95),step(.6,sd))*pow(st,5.)*w*step(.35,h1(vec2(s,8.)))*1.6*smoothstep(-3.6,-1.2,lr),smoothstep(.12,.55,zoom)); }',
   ' o=fin(c,1.); }'].join('\n');
+  // the price as a dune: its crest is the real closing prices, oldest on the left, and the black hole stands where the price is now.
+  // Beyond that point the ridge is dark: nobody knows that part yet.
+  var RIDGE=['uniform float hs[64]; uniform float tip,act,tone,has;',
+  'float cr(float u){ float f=clamp(u,0.,1.)*63.; int i=int(min(f,62.)); float k=f-float(i); float a=hs[max(i-1,0)],b=hs[i],c=hs[i+1],d=hs[min(i+2,63)]; float m=mix(b,c,k*k*(3.-2.*k)); return mix(m,.5*(2.*b+(c-a)*k+(2.*a-5.*b+4.*c-d)*k*k+(3.*b-a-3.*c+d)*k*k*k),.5); }',
+  'float crest(float x){ float u=x/tip; float h=cr(u); float un=smoothstep(1.,1.22,u); h=mix(h,.16+.30*vn(vec2(x*4.,2.)),un); return .20+.36*h; }',
+  'void main(){ vec2 uv=gl_FragCoord.xy/res; float H=res.y, y=uv.y, x=uv.x, e=2./res.x; float c0=crest(x), sl=(crest(x+.012)-crest(x-.012))*H/(.024*res.x); float on=.30+.70*ring; vec2 T=vec2(tip,.20+.36*hs[63]);',
+  ' vec2 q=(uv-vec2(tip,T.y+.07))*vec2(res.x/H,1.)/.30; vec3 c=vec3(.0032,.0027,.0023); float cap=0.; vec3 dc=vec3(0.); vec2 w=q*1.10/vec2(5.6,2.8)+.5;',
+  ' if(w.x>0.&&w.x<1.&&w.y>0.&&w.y<1.){ vec2 k=smoothstep(vec2(0.),vec2(.10),w)*smoothstep(vec2(1.),vec2(.90),w); vec4 A=texture(la,w), B=texture(lb,w); float a1,a2; vec3 e1=disc(A.xy,a1), e2=disc(A.zw,a2); dc=(e1+e2*(1.-a1))*k.x*k.y; cap=max(B.w,1.-(1.-a1)*(1.-a2))*k.x*k.y; }',
+  ' c+=vec3(.9,.86,.78)*stars(normalize(vec3(q*.22,-1.))); float lq=length(q); dc*=mix(1.,smoothstep(.60,.67,lq),smoothstep(.07,.16,abs(q.y))); c*=1.-cap; c+=dc; c+=vec3(.55,.24,.07)*(exp(-abs(q.y)*7.)*exp(-abs(q.x)*.5)*.16+exp(-lq*lq*.35)*.06)*on;',
+  // two far ridges in the haze
+  ' float a0=.19+.13*vn(vec2(x*3.1+t*.004,9.))+.05*vn(vec2(x*9.,4.)); float g0=exp(-abs(x-tip)*2.2); c=mix(c,vec3(.060,.027,.010)*(.25+1.5*g0)*on,smoothstep(-1.5/H,1.5/H,a0+.10-y)); c=mix(c,vec3(.032,.015,.006)*(.25+1.2*g0)*on,smoothstep(-1.5/H,1.5/H,a0+.02-y));',
+  // the ridge itself, lit from where the price stands
+  ' float d=(c0-y)*H; float hide=smoothstep(1.,1.14,x/tip); if(d>-1.5){ float dd=d/H; vec2 toL=(T+vec2(0.,.10)-uv)*vec2(res.x/H,1.); float ld=length(toL); vec2 n=normalize(vec2(-sl,1.)); float nl=max(0.,dot(n,toL/ld)*.75+.32); float rip=.5+.5*sin(dd*(120.-70.*smoothstep(0.,.3,dd))+vn(vec2(x*5.,dd*3.))*5.+vn(vec2(x*17.,dd*8.))*1.6+x*9.); float gr=.84+.32*h1(floor(gl_FragCoord.xy*.6));',
+  '  float fall=1./(1.+ld*ld*1.5); vec3 s=vec3(.62,.335,.155)*gr*(nl*(.10+.62*fall)*exp(-dd*4.2)*(.70+.42*rip)+.012)*on; s+=vec3(1.05,.60,.25)*exp(-d/(H*.012))*(.16+1.15*fall)*nl*on; float run=x/tip-(1.-act)*1.15; s+=vec3(1.4,.85,.42)*exp(-d/(H*.010))*exp(-run*run*90.)*act*1.5; s*=1.-.86*hide; c=mix(c,s,smoothstep(-1.2,1.2,d)); }',
+  // sand lifting off the crest
+  ' float up=max(0.,-d/H); c+=vec3(.50,.25,.09)*vn(vec2(x*7.-t*.55,y*16.+t*.1))*vn(vec2(x*23.-t*1.3,y*34.))*exp(-up*17.)*smoothstep(0.,4.,-d)*.55*on*(1.-hide)*(1.+act*1.2);',
+  // the traveller: white while there is no trade, green or red while there is one
+  ' vec2 m=(uv-T-vec2(0.,.012))*vec2(res.x/H,1.); float md=length(m); vec3 col=mix(vec3(1.25,1.02,.74),tone>0.?vec3(.22,.95,.48):vec3(1.,.26,.18),has); c+=col*(exp(-md*30.)*.55+exp(-md*8.)*.05)*(1.+act*.9); c=mix(c,col*1.7,smoothstep(1.,-1.,(md-.017-.004*act)*H)); o=fin(c,1.); }'].join('\n');
+  // the far picture is painted small and laid under the figure; the same small picture dresses the sand in front of its feet
+  var COMP='uniform sampler2D bg; out vec4 o; void main(){ o=vec4(texture(bg,gl_FragCoord.xy/res).rgb,1.); }';
   // the desert: one sheet of points, close together near us and far apart at the horizon
   var SAND=['float dune(vec2 p){ vec2 w=p+vec2(vn(p*.19),vn(p*.21+7.))*3.4; float a=w.x*.20+w.y*.34, s=fract(a), k=s<.66?smoothstep(0.,.66,s):1.-smoothstep(.66,1.,s); float b=w.x*.52-w.y*.38+4., s2=fract(b), k2=s2<.7?smoothstep(0.,.7,s2):1.-smoothstep(.7,1.,s2); return k*(.45+.75*vn(p*.11+3.))+k2*.24*vn(p*.23)+.10*vn(p*.8); }',
   'float ground(vec2 q){ float d=F-q.y; float far=smoothstep(2.5,13.,d), open=smoothstep(.55,2.6,length(q*vec2(.75,1.))); return -.70+(dune(vec2(q.x,q.y-trav)+vec2(11.,0.))-.30)*mix(.34,1.45,far)*mix(.22,1.,open)+.085*(1.-open)*vn(q*4.2+5.)*smoothstep(-.9,.1,q.y)-.10*smoothstep(3.,1.2,d); }'].join('\n');
@@ -1608,7 +1701,7 @@ body.lite main.desk .p>header{background:none;border-bottom-color:color-mix(in s
   cv.className='cn-orb'; cv.setAttribute('aria-hidden','true');
   var S={host:null,shape:null,on:false,raf:0,last:0,t:Math.random()*40,W:0,H:0,dpr:1,skip:0,hot:0,fade:1,
     lvl:-1.1,lvlTo:-1.1,ring:0,ringTo:1,arc:0,arcTo:1,amp:.05,tx:0,ty:0,vx:0,vy:0,gx:0,ex:0,ey:0,exTo:0,eyTo:0,zoom:0,zoomTo:0,dim:1,dimTo:0,beads:[],
-    scr:0,scrTo:0,agi:1,heat:0,burst:0,bv:0,form:0,formTo:1,trav:0,travTo:0,turn:0,turnTo:0,body:0,bodyTo:0,blink:3,lid:0};
+    scr:0,scrTo:0,agi:1,heat:0,mode:'',q:.66,k:1,fresh:0,act:0,tone:0,has:0,h:new Float32Array(64),hTo:new Float32Array(64),burst:0,bv:0,form:0,formTo:1,trav:0,travTo:0,turn:0,turnTo:0,body:0,bodyTo:0,blink:3,lid:0};
 
   /* ---------- casting the mark: outline -> smooth relief -> closed 3D body ---------- */
   function cast(){
@@ -1648,13 +1741,19 @@ body.lite main.desk .p>header{background:none;border-bottom-color:color-mix(in s
   function setup(){
     gl=cv.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'}); if(!gl) throw new Error('no webgl2');
     var rnd=(function(s){ return function(){ s=(s*16807)%2147483647; return s/2147483647; }; })(77), i, f=new Float32Array([-1,-1,1,-1,-1,1,1,1]), m=cast();
-    lens(f); G.back=prog(QUAD,COMMON+LAST+BACK); G.backV=vao(G.back,[{data:f,stride:2,at:[['a',2,0]]}]);
+    lens(f); G.back=prog(QUAD,COMMON+LAST+SKY+BACK); G.backV=vao(G.back,[{data:f,stride:2,at:[['a',2,0]]}]);
+    G.rid=prog(QUAD,COMMON+LAST+SKY+RIDGE); G.ridV=vao(G.rid,[{data:f,stride:2,at:[['a',2,0]]}]); G.cmp=prog(QUAD,COMMON+COMP); G.cmpV=vao(G.cmp,[{data:f,stride:2,at:[['a',2,0]]}]);
     G.fig=prog(COMMON+MOVE+FIGV,COMMON+LAST+FIGF); G.figV=vao(G.fig,[{data:m.v,stride:7,at:[['a',4,0],['n',3,4]]}],m.i); G.figN=m.i.length;
     G.eye=prog(COMMON+MOVE+EYEV,COMMON+LAST+EYEF); G.eyeV=vao(G.eye,[{data:new Float32Array([-1,-1,0,1,-1,0,-1,1,0,1,1,0]),stride:3,at:[['a',3,0]]}]);
     var gx=120,gy=270,tv=[],ti=[],y,x; for(y=0;y<=gy;y++) for(x=0;x<=gx;x++) tv.push(x/gx*2-1,y/gy); for(y=0;y<gy;y++) for(x=0;x<gx;x++){ i=y*(gx+1)+x; ti.push(i,i+1,i+gx+1,i+1,i+gx+2,i+gx+1); }
-    G.ter=prog(COMMON+MOVE+SAND+TERV,COMMON+LAST+SAND+TERF); G.terV=vao(G.ter,[{data:new Float32Array(tv),stride:2,at:[['a',2,0]]}],new Uint32Array(ti)); G.terN=ti.length;
+    G.ter=prog(COMMON+MOVE+SAND+TERV,COMMON+LAST+SAND+TERF); G.terV=vao(G.ter,[{data:new Float32Array(tv),stride:2,at:[['a',2,0]]}],new Uint32Array(ti)); G.terN=ti.length; G.near=prog(COMMON+MOVE+SAND+TERV,COMMON+COMP); G.nearV=vao(G.near,[{data:new Float32Array(tv),stride:2,at:[['a',2,0]]}],new Uint32Array(ti)); G.nearN=Math.round(gy*.47)*gx*6;
     var du=[]; for(i=0;i<110;i++) du.push(rnd(),rnd(),i<102?rnd()*.7:.75+rnd()*.25,rnd()); G.du=prog(COMMON+MOVE+DUV,COMMON+DUF); G.duV=vao(G.du,[{data:new Float32Array(du),stride:4,at:[['i',4,0]]}]);
   }
+  function small(){ var w=Math.max(2,Math.round(S.W*S.q)), h=Math.max(2,Math.round(S.H*S.q)); if(G.sw===w&&G.sh===h) return;
+    ['smF','smR'].forEach(function(k){ if(G[k]) gl.deleteFramebuffer(G[k]); }); ['smC','smD'].forEach(function(k){ if(G[k]) gl.deleteRenderbuffer(G[k]); }); if(G.smT) gl.deleteTexture(G.smT);
+    G.sw=w; G.sh=h; G.smF=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,G.smF); G.smC=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,G.smC); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,gl.RGBA8,w,h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,G.smC);
+    G.smD=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,G.smD); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,gl.DEPTH_COMPONENT24,w,h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,G.smD);
+    G.smR=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,G.smR); G.smT=gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,G.smT); gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h); [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(function(p){ gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE); }); [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER].forEach(function(p){ gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR); }); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,G.smT,0); gl.bindFramebuffer(gl.FRAMEBUFFER,null); S.fresh=0; }
   function size(){ if(!S.host||!gl) return; var w=S.host.clientWidth, h=S.host.clientHeight; if(!w||!h) return; var W=Math.round(w*S.dpr), H=Math.round(h*S.dpr); if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; } S.W=W; S.H=H; }
   function damp(a,b,k,dt){ return a+(b-a)*(1-Math.exp(-k*dt)); }
   function step(dt){
@@ -1662,17 +1761,24 @@ body.lite main.desk .p>header{background:none;border-bottom-color:color-mix(in s
     var ax=-(S.tx-S.gx)*46-S.vx*2.1, ay=-S.ty*46-S.vy*2.1; S.vx+=ax*dt; S.vy+=ay*dt; S.tx+=S.vx*dt; S.ty+=S.vy*dt; S.tx=Math.max(-.5,Math.min(.5,S.tx)); S.ty=Math.max(-.4,Math.min(.4,S.ty));
     S.amp=damp(S.amp,.004,1.1,dt); S.ex=damp(S.ex,S.exTo,3.4,dt); S.ey=damp(S.ey,S.eyTo,3.4,dt); S.agi=damp(S.agi,.35+.65*S.ringTo,.8,dt); S.heat=damp(S.heat,0,.9,dt);
     S.bv+=(-S.burst*9-S.bv*3.2)*dt; S.burst=Math.max(0,S.burst+S.bv*dt); S.turn=damp(S.turn,S.turnTo,1.7,dt); S.body=damp(S.body,S.bodyTo,2.1,dt);
+    if(S.mode==='ridge'){ S.act=damp(S.act,0,1.5,dt); for(var j=0;j<64;j++) S.h[j]=damp(S.h[j],S.hTo[j],2.6+j*.07,dt); }
     S.blink-=dt; if(S.blink<-.16) S.blink=2.2+Math.random()*4.5; var shut=S.blink<0?Math.abs(S.blink+.08)/.08:1; S.lid=S.ring*Math.min(1,shut);
   }
-  function use(P){ var u=P.u, sp=S.sp, z=S.z; gl.useProgram(P.p); gl.uniform2f(u.res,S.W,S.H); gl.uniform2f(u.mid,sp.x*S.W,(1-sp.y)*S.H-(z-1)*.30*sp.r*S.dpr); gl.uniform1f(u.R,sp.r*S.dpr*z); gl.uniform1f(u.t,S.t); gl.uniform1f(u.lvl,S.lvl); gl.uniform1f(u.amp,S.amp); gl.uniform1f(u.ring,S.ring); gl.uniform1f(u.arc,S.arc); gl.uniform1f(u.zoom,S.zoom); gl.uniform1f(u.dim,S.dim); gl.uniform1f(u.scr,S.scr); gl.uniform1f(u.fade,S.fade); gl.uniform2f(u.tilt,S.tx,S.ty); gl.uniform2f(u.eye,S.ex,S.ey);
+  function use(P){ var u=P.u, sp=S.sp, z=S.z, k=S.k, W=S.W*k, H=S.H*k, D=S.dpr*k; gl.useProgram(P.p); gl.uniform2f(u.res,W,H); gl.uniform2f(u.mid,sp.x*W,(1-sp.y)*H-(z-1)*.30*sp.r*D); gl.uniform1f(u.R,sp.r*D*z); gl.uniform1f(u.t,S.t); gl.uniform1f(u.lvl,S.lvl); gl.uniform1f(u.amp,S.amp); gl.uniform1f(u.ring,S.ring); gl.uniform1f(u.arc,S.arc); gl.uniform1f(u.zoom,S.zoom); gl.uniform1f(u.dim,S.dim); gl.uniform1f(u.scr,S.scr); gl.uniform1f(u.fade,S.fade); gl.uniform2f(u.tilt,S.tx,S.ty); gl.uniform2f(u.eye,S.ex,S.ey);
     gl.uniform1f(u.yaw,S.body-S.ex*.95+.17*Math.sin(S.t*.33)+S.scr*.85); gl.uniform1f(u.pitch,S.ey*.42+.035*Math.sin(S.t*.41)+S.scr*.16); gl.uniform1f(u.turn,S.turn); gl.uniform1f(u.agi,S.agi); gl.uniform1f(u.form,S.form); gl.uniform1f(u.heat,S.heat); gl.uniform1f(u.burst,S.burst); gl.uniform1f(u.trav,S.trav+S.t*.012-S.scr*1.2-S.zoom*3.); gl.uniform1f(u.span,S.W/(sp.r*S.dpr*Math.max(1,z*.6))*1.15+.6); return u; }
   function draw(){
     if(!S.W) size(); if(!S.W||!gl) return; S.sp=S.shape?S.shape(S.W/S.dpr,S.H/S.dpr):{x:.5,y:.5,r:Math.min(S.W,S.H)/S.dpr*.4}; S.z=(1+Math.pow(S.zoom,2.2)*9)*(1+S.scr*.22); var u,i;
-    gl.viewport(0,0,S.W,S.H); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    u=use(G.back); var b=new Float32Array(24); S.beads.slice(0,8).forEach(function(s,i){ var a=.42+i*.30+S.t*.004, q=i>7?1:1.02+.07*(i%2); b[i*3]=Math.cos(a)*q; b[i*3+1]=Math.sin(a)*q; b[i*3+2]=s; }); gl.uniform3fv(u.bead,b); gl.uniform1i(u.la,0); gl.uniform1i(u.lb,1); gl.bindVertexArray(G.backV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    if(S.mode==='ridge'){ gl.viewport(0,0,S.W,S.H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); u=use(G.rid); gl.uniform1fv(u.hs,S.h); gl.uniform1f(u.tip,S.sp.x); gl.uniform1f(u.act,S.act); gl.uniform1f(u.tone,S.tone); gl.uniform1f(u.has,S.has); gl.uniform1i(u.la,0); gl.uniform1i(u.lb,1); gl.bindVertexArray(G.ridV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); gl.bindVertexArray(null); return; }
+    small(); gl.depthMask(true);
+    // while nothing much moves the far picture is good for two frames, so the figure itself can move at full speed
+    if(S.fresh<1||busy()){ S.fresh=2; S.k=S.q; gl.bindFramebuffer(gl.FRAMEBUFFER,G.smF); gl.viewport(0,0,G.sw,G.sh); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+      u=use(G.back); var b=new Float32Array(24); S.beads.slice(0,8).forEach(function(s,i){ var a=.42+i*.30+S.t*.004, q=i>7?1:1.02+.07*(i%2); b[i*3]=Math.cos(a)*q; b[i*3+1]=Math.sin(a)*q; b[i*3+2]=s; }); gl.uniform3fv(u.bead,b); gl.uniform1i(u.la,0); gl.uniform1i(u.lb,1); gl.bindVertexArray(G.backV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      if(S.zoom<.5){ gl.enable(gl.DEPTH_TEST); use(G.ter); gl.bindVertexArray(G.terV); gl.drawElements(gl.TRIANGLES,G.terN,gl.UNSIGNED_INT,0); }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,G.smF); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,G.smR); gl.blitFramebuffer(0,0,G.sw,G.sh,0,0,G.sw,G.sh,gl.COLOR_BUFFER_BIT,gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER,G.smF); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.FRAMEBUFFER,null); S.k=1; }
+    S.fresh--; gl.viewport(0,0,S.W,S.H); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); u=use(G.cmp); gl.uniform1i(u.bg,2); gl.bindVertexArray(G.cmpV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     gl.enable(gl.DEPTH_TEST);
     u=use(G.fig); gl.bindVertexArray(G.figV); gl.drawElements(gl.TRIANGLES,G.figN,gl.UNSIGNED_INT,0);
-    if(S.zoom<.5){ use(G.ter); gl.bindVertexArray(G.terV); gl.drawElements(gl.TRIANGLES,G.terN,gl.UNSIGNED_INT,0); }
+    if(S.zoom<.5){ u=use(G.near); gl.uniform1i(u.bg,2); gl.bindVertexArray(G.nearV); gl.drawElements(gl.TRIANGLES,G.nearN,gl.UNSIGNED_INT,0); }
     for(var pass=0;pass<2;pass++){ if(pass){ gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(Math.cos(S.body-S.ex*.95+S.scr*.85)<.2) break; } u=use(G.eye); gl.bindVertexArray(G.eyeV); gl.uniform1f(u.glow,pass); gl.uniform1f(u.lid,S.lid); gl.uniform2f(u.look,-S.ex*2,-S.ey*2);
       for(i=-1;i<2;i+=2){ gl.uniform4f(u.ei,i*.165,.035,pass?.24:.092,pass?.12:.004); gl.uniform1f(u.sx,i); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); } }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,110); gl.bindVertexArray(null);
@@ -1680,7 +1786,7 @@ body.lite main.desk .p>header{background:none;border-bottom-color:color-mix(in s
   function busy(){ return S.hot>0||Math.abs(S.lvl-S.lvlTo)>.004||Math.abs(S.zoom-S.zoomTo)>.005||S.dim>.02||S.form<1||Math.abs(S.trav-S.travTo)>.02||Math.abs(S.scr-S.scrTo)>.003||Math.abs(S.ex-S.exTo)>.01||S.burst>.01; }
   function frame(now){
     if(!S.on) return; S.raf=requestAnimationFrame(frame);
-    var raw=(now-S.last)/1000; if(!busy()&&raw<.030) return; // calm: about 30 pictures a second are enough, all of them while something moves
+    var raw=(now-S.last)/1000; if(raw<(S.mode==='ridge'&&!busy()&&S.act<.02?.030:.010)) return; // never more than the screen of a normal phone shows; the quiet ridge needs only half of that
     var dt=Math.min(.05,raw); S.last=now; S.hot=Math.max(0,S.hot-dt); pace(raw); step(dt); draw();
   }
   // A phone that cannot keep up gets a slightly softer picture. A phone in battery saving mode also draws fewer frames, but
@@ -1691,7 +1797,7 @@ body.lite main.desk .p>header{background:none;border-bottom-color:color-mix(in s
     if(L.base){ if(avg>L.base*.86){ S.dpr=L.old; L.tried=9; size(); } L.base=0; return; }
     if(avg>.040&&S.dpr>1.1){ L.base=avg; L.old=S.dpr; L.tried++; S.dpr=Math.max(1.1,S.dpr*.75); size(); }
   }
-  function run(){ var want=!!S.host&&S.host.isConnected&&S.seen!==false&&!document.hidden&&!dead&&S.host.clientWidth>0; if(RM.matches){ if(want){ S.lvl=S.lvlTo; S.ring=S.ringTo; S.dim=S.dimTo; S.zoom=S.zoomTo; S.arc=S.arcTo; S.form=1; S.trav=S.travTo; S.lid=S.ring; S.amp=0; size(); draw(); } return; } if(want&&!S.on){ S.on=true; S.last=performance.now(); size(); S.raf=requestAnimationFrame(frame); } else if(!want&&S.on){ S.on=false; cancelAnimationFrame(S.raf); } }
+  function run(){ var want=!!S.host&&S.host.isConnected&&S.seen!==false&&!document.hidden&&!dead&&S.host.clientWidth>0; if(RM.matches){ if(want){ S.lvl=S.lvlTo; S.ring=S.ringTo; S.dim=S.dimTo; S.zoom=S.zoomTo; S.arc=S.arcTo; S.form=1; S.h.set(S.hTo); S.fresh=0; S.trav=S.travTo; S.lid=S.ring; S.amp=0; size(); draw(); } return; } if(want&&!S.on){ S.on=true; S.last=performance.now(); size(); S.raf=requestAnimationFrame(frame); } else if(!want&&S.on){ S.on=false; cancelAnimationFrame(S.raf); } }
   var io=new IntersectionObserver(function(es){ var e=es[es.length-1]; if(e.target===S.host){ S.seen=e.isIntersecting; run(); } });
   var ro=new ResizeObserver(function(){ size(); if(gl&&!dead&&(S.on||RM.matches)) draw(); run(); });
   var px=0,py=0,pt=0;
@@ -1703,8 +1809,10 @@ body.lite main.desk .p>header{background:none;border-bottom-color:color-mix(in s
   try{ setup(); S.dpr=Math.min(devicePixelRatio||1,2); }catch(e){ dead=true; document.documentElement.classList.add('cn-flat'); if(window.console) console.warn('orb',e.message); }
   window.__orb={
     get dead(){ return dead; },
-    to:function(host,shape){ if(S.host===host) { S.shape=shape; return; } if(S.host){ io.unobserve(S.host); ro.unobserve(S.host); S.host.removeEventListener('pointermove',move); } S.host=host; S.shape=shape; S.seen=undefined; S.W=0; if(!host){ run(); return; } host.insertBefore(cv,host.firstChild); if(dead){ var pic=document.querySelector('.ilogo svg'); if(pic&&!host.querySelector('.cn-still')){ pic=pic.cloneNode(true); pic.setAttribute('class','cn-still'); pic.setAttribute('aria-hidden','true'); host.insertBefore(pic,cv); } } host.addEventListener('pointermove',move,{passive:true}); io.observe(host); ro.observe(host); run(); },
+    to:function(host,shape,mode){ if(S.host===host) { S.shape=shape; return; } S.mode=mode||''; S.fresh=0; S.last=performance.now(); if(mode==='ridge') S.h.fill(0); if(S.host){ io.unobserve(S.host); ro.unobserve(S.host); S.host.removeEventListener('pointermove',move); } S.host=host; S.shape=shape; S.seen=undefined; S.W=0; if(!host){ run(); return; } host.insertBefore(cv,host.firstChild); if(dead){ var pic=document.querySelector('.ilogo svg'); if(pic&&!host.querySelector('.cn-still')){ pic=pic.cloneNode(true); pic.setAttribute('class','cn-still'); pic.setAttribute('aria-hidden','true'); host.insertBefore(pic,cv); } } host.addEventListener('pointermove',move,{passive:true}); io.observe(host); ro.observe(host); run(); },
     set:function(o){ for(var k in o) S[k]=o[k]; if(RM.matches) run(); },
+    // the price dune: 64 heights from 0 to 1; a new price sends one spark along the crest
+    ridge:function(h,o){ for(var i=0;i<64;i++) S.hTo[i]=h[i]; for(var k in o) S[k]=o[k]; if(o&&o.snap) S.h.set(S.hTo); if(RM.matches) run(); },
     get:function(k){ return S[k]; }, splash:function(){ if(!RM.matches){ push((Math.random()<.5?-1:1)*1.5,.9); S.amp=.06; S.agi=2.3; S.heat=1; S.bv=3.4; S.turnTo+=6.2832; S.blink=0; } },
     // the whole figure turns once, for the moments that deserve it
     spin:function(){ if(!RM.matches){ S.bodyTo+=6.2832; S.agi=2; S.hot=3; } }, dpr:function(){ return S.dpr; },
@@ -2482,7 +2590,7 @@ const store={ get(k,d){ try{ const v=localStorage.getItem('patronos.'+k); return
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rnd=(a=0,b=1)=>a+Math.random()*(b-a);
 const gauss=()=>{ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
-const fmt=(n,d=2)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmt=(F=>(n,d=2)=>(F[d]||(F[d]=new Intl.NumberFormat('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}))).format(Number(n)))({}); // one formatter per number of decimals: building one for every number made the charts slow
 const usd=(n,d=2)=>(n<0?'−$':'$')+fmt(Math.abs(n),d);
 const sgn=(n,d=2)=>(n>=0?'+$':'−$')+fmt(Math.abs(n),d);
 const pfmt=p=>p>=1000?fmt(p,1):p>=10?fmt(p,2):fmt(p,4);
@@ -8313,6 +8421,11 @@ window.__folio={state:()=>F};
 /*/fo:js*/
 /*lt:js*/
 try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48).map(c=>c.c):null; }, hours:()=>S.nyOnly!==false?'ny':S.hoursMode==='sessions'?'sess:'+(window.__sessText?window.__sessText():''):'any', ext:()=>({news:EXT.news,cal:EXT.cal}), toast:t=>toast(t) }; }catch(e){}
+/* Read-only window for cine/trade.js: prices, positions and closed trades as this desk shows them. */
+try{ window.__cnDesk={ sym:()=>cSym(), tsym:()=>TD.sym, tf:()=>CH.tf, ms:tf=>TFMS[tf], bars:(s,tf)=>chartBars(s,tf), px:s=>{ const m=mOf(s); return m?m.price:0; },
+  paper:()=>positions.filter(p=>M[p.sym]&&M[p.sym].price).map(p=>({s:p.sym,dir:p.dir,entry:p.entry,sl:p.sl,tp:p.tp,px:M[p.sym].price,pnl:pnlOf(p)})),
+  live:()=>exLivePos().map(p=>{ const l=exLivePnl(p), st=r=>+((p.stops||[]).find(x=>r.test(x.type||''))||{}).trigger; return {s:p.symbol.replace(/USDT$/,''),dir:p.amt>0?1:-1,entry:+p.entry,sl:st(/^STOP/),tp:st(/^TAKE/),px:+l.px,pnl:+l.pnl}; }),
+  closed:()=>REC[acctNow()].filter(r=>r.src==='live'&&r.strat!=='Quant sleeve').map(r=>({id:r.t+r.sym+r.entry,sym:r.sym,t:r.t,pnl:r.pnl})), follow:s=>followPos(s,false), pfmt, sgn }; }catch(e){}
 /*/lt:js*/
 })();
 
@@ -8688,7 +8801,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     });
     return out;
   }
-  var lastGal='';
+  var lastGal='', lastPos=null;
   function refresh(){
     if(!document.body.classList.contains('lite')) return;
     var nav=q('#ltNav'); if(!nav) return;
@@ -8710,9 +8823,10 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     var lp=q('#livePos'), tgt=q('#ltPos');
     if(lp){ var c=lp.cloneNode(true); c.removeAttribute('id'); Array.prototype.forEach.call(c.querySelectorAll('[id]'),function(x){ x.removeAttribute('id'); });
       Array.prototype.forEach.call(c.querySelectorAll('button'),function(x){ x.setAttribute('tabindex','-1'); x.setAttribute('aria-hidden','true'); });
-      tgt.innerHTML=''; while(c.firstChild) tgt.appendChild(c.firstChild);
+      if(window.__cnHas) Array.prototype.forEach.call(c.querySelectorAll('.lp[data-lsym]'),function(x){ if(window.__cnHas(x.dataset.lsym)) x.remove(); });
+      if(c.innerHTML!==lastPos){ lastPos=c.innerHTML; tgt.innerHTML=lastPos; } // only when something changed, so nothing flickers
       var n=lp.querySelectorAll('.lp').length; var sp0=dn&&dn.open>n?dn.open-n:0; q('#ltOpen').textContent=n+(sp0?' + '+sp0+' Spot':'');
-      if(!n&&!tgt.textContent.trim()) tgt.innerHTML='<div class="lpnone">'+T('Belum ada posisi.','No open positions.')+'</div>'; }
+      if(!n&&!tgt.textContent.trim()) lastPos=null, tgt.innerHTML='<div class="lpnone">'+T('Belum ada posisi.','No open positions.')+'</div>'; }
     var ms=markets(), html=ms.map(function(m){ var col=m.up?getComputedStyle(document.documentElement).getPropertyValue('--up').trim()||'#7DB86A':getComputedStyle(document.documentElement).getPropertyValue('--down').trim()||'#E2665D';
       return '<button type="button" class="ltart" data-sym="'+m.s.replace(/[^A-Z0-9]/gi,'')+'"><div class="fr">'+spark(m.s,col)+'</div><div class="cap2"><b>'+m.s.replace(/[^A-Z0-9]/gi,'')+'<span> / USDT</span></b><div class="pr"><span>'+m.p.replace(/[<>&"]/g,'')+'</span><span style="color:'+col+'">'+m.ch.replace(/[<>&"]/g,'')+'</span></div></div></button>'; }).join('');
     if(html!==lastGal){ lastGal=html; q('#ltGal').innerHTML=html; }
@@ -9021,6 +9135,70 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 })();</script><!--/lt:js-->
 <!--cn:js--><script id="cnJs">
+// Life on the trading screens. Display only: it reads prices, open positions and closed trades the desk already shows and
+// never calls an order, a setting or the server.
+//  1. The dune: over Chart and Trade the ridge IS the last 64 closing prices of the coin on screen.
+//  2. The journey: every open position with a stop and a target is a traveller between the two.
+//  3. The moment: a trade that closes in profit while the app is open gets three seconds of cinema, but only a quiet line
+//     while an order is being filled in. A loss always gets the quiet line.
+//  4. Numbers roll instead of jumping.
+(function(){
+  'use strict';
+  var q=function(s,r){ return (r||document).querySelector(s); }, T=function(id,en){ return window.__obT?window.__obT(id,en):en; };
+  var O=window.__orb, RM=matchMedia('(prefers-reduced-motion: reduce)'), safe=function(f,d){ try{ var v=f(); return v==null?d:v; }catch(e){ return d; } };
+  var D=function(){ return window.__cnDesk; };
+  var esc=function(s){ return String(s).replace(/[&<>"]/g,function(c){ return '&#'+c.charCodeAt(0)+';'; }); };
+
+  /* ---------- rolling numbers ---------- */
+  function roll(el){ var t=el.textContent, o=el.__t; if(o===t) return; el.__t=t; if(RM.matches||o==null||o==='—'||document.hidden||t.length>18||!el.offsetParent) return;
+    var N=window.__cnNum, dn=N&&N(t)<N(o), h='', k=0; for(var i=t.length-1;i>=0;i--){ var c=t[i], b=o[o.length-t.length+i]||''; h=(c!==b&&/\d/.test(c)?'<span class="cn-r'+(dn?' dn':'')+'" data-o="'+esc(/\d/.test(b)?b:'')+'" style="--k:'+(k++)+'"><i>'+c+'</i></span>':esc(c))+h; } el.innerHTML=h; }
+  window.__cnRoll=function(el){ if(!el||el.__mo) return; el.__t=el.textContent; (el.__mo=new MutationObserver(function(){ roll(el); })).observe(el,{childList:true,characterData:true,subtree:true}); };
+
+  /* ---------- the journey of a position ---------- */
+  var base=function(s){ return String(s||'').replace(/USDT$/,''); };
+  function trips(){ var out=[]; safe(function(){ out=D().paper().concat(D().live()); });
+    return out.filter(function(p){ return p.sl>0&&p.tp>0&&p.sl!==p.tp&&p.px>0&&p.entry>0; }).map(function(p){ var w=p.tp-p.sl, c=function(v){ return Math.max(0,Math.min(1,v)); }; p.p=c((p.px-p.sl)/w); p.e=(p.entry-p.sl)/w; p.safe=p.e<=0;
+      var go=p.p>=p.e||p.safe; p.word=go?Math.round((p.p-Math.max(0,p.e))/(1-Math.max(0,p.e))*100)+'% '+T('menuju target','of the way to the target'):Math.round((p.e-p.p)/p.e*100)+'% '+T('menuju stop','of the way to the stop'); if(p.safe) p.word+=T(' · untung sudah terkunci',' · profit locked in'); p.e=c(p.e); p.key=p.s+p.dir+p.entry; return p; }); }
+  function paint(box,list,name){ var have={}; Array.from(box.children).forEach(function(x){ have[x.dataset.k]=x; }); list.forEach(function(p){ var x=have[p.key]; delete have[p.key];
+      if(!x){ x=document.createElement('button'); x.type='button'; x.className='cntrip'; x.dataset.k=p.key; x.dataset.s=p.s; x.innerHTML='<span class="t"><span><b></b><span class="w"></span></span><em></em></span><span class="rail"><i class="trail"></i><i class="ent"></i><i class="me"></i></span><span class="ends"><span></span><span></span></span>'; box.appendChild(x); if(window.__cnRoll) window.__cnRoll(q('em',x)); }
+      var set=function(s,v){ var e=q(s,x); if(e.textContent!==v) e.textContent=v; }, f=function(v){ return safe(function(){ return D().pfmt(v); },String(v)); }; x.classList.toggle('up',p.pnl>=0); x.classList.toggle('down',p.pnl<0);
+      set('.t b',p.s+' '+(p.dir>0?'Long':'Short')); set('.t em',safe(function(){ return D().sgn(p.pnl); },'')); set('.w',p.word); set('.ends span','Stop '+f(p.sl)); set('.ends span+span','Target '+f(p.tp));
+      x.style.setProperty('--p',p.p.toFixed(4)); x.style.setProperty('--e',p.e.toFixed(4)); x.style.setProperty('--a',Math.min(p.p,p.e).toFixed(4)); x.style.setProperty('--b',Math.abs(p.p-p.e).toFixed(4)); }); for(var k in have) have[k].remove(); box.hidden=!list.length; }
+  // Lite home leaves out the plain card of a position that has a journey
+  window.__cnHas=function(s){ return trips().some(function(p){ return p.s===s; }); };
+
+  /* ---------- the dune of prices ---------- */
+  var mk=document.createElement('section'); mk.className='cnmk'; mk.setAttribute('data-lt','chart trade'); mk.setAttribute('aria-label',T('Harga sekarang','Price now'));
+  mk.innerHTML='<p class="k"><b></b><span></span></p><p class="n">—</p><p class="d"></p><p class="c"></p>'; var mine=document.createElement('div'); mine.className='cntrips'; mine.setAttribute('data-lt','chart trade'); mine.hidden=true;
+  var homeT=document.createElement('div'); homeT.className='cntrips'; homeT.hidden=true;
+  var tab=function(){ return document.body.classList.contains('lite')?document.body.getAttribute('data-ltab'):'pro'; };
+  var last={};
+  function dune(){ var t=tab(); if(t!=='chart'&&t!=='trade') return; var s=t==='trade'?safe(function(){ return base(D().tsym()); },'BTC'):safe(function(){ return D().sym(); },'BTC'), tf=safe(function(){ return D().tf(); },'5m'), bars=safe(function(){ return D().bars(s,tf); },[]), v=bars.slice(-64).map(function(b){ return b.c; }), px=safe(function(){ return D().px(s); },0)||v[v.length-1];
+    var set=function(sel,x){ var e=q(sel,mk); if(e.textContent!==x) e.textContent=x; }; set('.k b',s); set('.k span',' / USDT'); if(!(px>0)||v.length<3){ set('.n','—'); set('.d',''); set('.c',''); return; } v[v.length-1]=px;
+    var fresh=last.s!==s||last.tf!==tf, n=q('.n',mk), pt=safe(function(){ return D().pfmt(px); },String(px)); if(n.textContent!==pt){ if(last.s!==s) n.__t=null; n.textContent=pt; }
+    var ch=(px/v[0]-1)*100, h=v.length*safe(function(){ return D().ms(tf); },3e5)/36e5, dur=h>=48?Math.round(h/24)+T(' hari',' days'):h>=1.5?Math.round(h)+T(' jam',' hours'):Math.round(h*60)+T(' menit',' minutes');
+    set('.d',(ch>=0?'+':'−')+Math.abs(ch).toFixed(2)+'% '+T('dalam ','in ')+dur); q('.d',mk).className='d '+(ch>=0?'up':'down'); set('.c',T('Bentuk bukit ini adalah harga ','The shape of this dune is the price of the last ')+dur+T(' terakhir',''));
+    var lo=Math.min.apply(null,v), hi=Math.max.apply(null,v), H=[], L=v.length-1; for(var i=0;i<64;i++){ var f=i/63*L, a=Math.floor(f), b=Math.min(L,a+1); H.push(hi>lo?((v[a]+(v[b]-v[a])*(f-a))-lo)/(hi-lo):.5); }
+    // wind rounds a dune: neighbours are blended a little, but the last height stays exactly the price now
+    var now=H[63]; H=H.map(function(x,i){ var s=0,w=0; for(var j=-4;j<=4;j++){ if(i+j<0||i+j>63) continue; var g=Math.exp(-j*j/5); s+=H[i+j]*g; w+=g; } return s/w; }); var off=now-H[63]; H=H.map(function(x,i){ return x+off*Math.exp(-(63-i)*(63-i)/20); });
+    var tr=trips().filter(function(p){ return p.s===s; }), o={tone:tr.length&&tr[0].pnl<0?-1:1,has:tr.length?1:0}; if(!fresh&&last.px!==px&&performance.now()-(last.at||0)>1400){ o.act=1; last.at=performance.now(); } O.ridge(H,o); last.s=s; last.tf=tf; last.px=px; paint(mine,tr); }
+  function tick(){ if(document.hidden) return; dune(); var t=tab(); if(t==='home') paint(homeT,trips()); else if(t==='pro'&&proT) paint(proT,trips().slice(0,3)); }
+
+  /* ---------- the moment a trade closes ---------- */
+  var T0=Date.now(), seen=null, src='', mo=null, timer=0;
+  function closed(){ var c=safe(function(){ return window.__demoClosed&&window.__demoClosed(); },null); return c?{src:'bx',l:c}:{src:'own',l:safe(function(){ return D().closed(); },[])}; }
+  function watch(){ if(document.hidden||(window.__pxIntro&&window.__pxIntro())) return; var c=closed(), ids=c.l.map(function(x){ return x.id; }); if(!seen||src!==c.src){ src=c.src; seen=new Set(ids); return; } var f=c.l.filter(function(x){ return !seen.has(x.id)&&x.t>=T0-6e4&&isFinite(x.pnl); }); ids.forEach(function(i){ seen.add(i); }); if(f.length) moment(f); }
+  function moment(f){ var sum=f.reduce(function(a,x){ return a+x.pnl; },0), win=sum>0, who=f.length>1?f.length+T(' trade ditutup',' trades closed'):f[0].sym+T(' ditutup',' closed'); if(!mo){ mo=document.createElement('div'); mo.className='cnmo'; mo.setAttribute('role','status'); document.body.appendChild(mo); mo.addEventListener('click',function(){ mo.className='cnmo'; mo.innerHTML=''; }); }
+    clearTimeout(timer); mo.className='cnmo'; var m=safe(function(){ return D().sgn(sum); },sum.toFixed(2)); mo.innerHTML='<div class="in"><p>'+esc(who)+(win?T(' dengan untung',' in profit'):'')+'</p><b>'+esc(m)+'</b></div>'; void mo.offsetWidth; var big=win&&tab()!=='trade'&&!q('dialog[open]')&&!/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||''); mo.classList.add(big?'win':win?'good':'loss'); if(win) O.set({heat:1,act:1,hot:3}); timer=setTimeout(function(){ mo.className='cnmo'; mo.innerHTML=''; },big?3600:4200); }
+
+  var proT=null;
+  window.__cnTrade={host:mk,tick:tick,
+    // the camera stands lower and closer here than on the home screen; the price is where the light is
+    shape:function(w){ return {x:w>620?.80:.77,y:.5,r:100}; },
+    mount:function(desk,pro){ desk.insertBefore(mine,desk.firstChild); desk.insertBefore(mk,desk.firstChild); var p=q('#ltPos'); if(p) p.before(homeT); proT=document.createElement('div'); proT.className='cntrips'; proT.hidden=true; pro.after(proT);
+      document.addEventListener('click',function(e){ var b=e.target.closest('.cntrip'); if(!b) return; safe(function(){ D().follow(b.dataset.s); }); if(tab()==='home'||tab()==='trade'){ var c=q('.lttabs [data-t=chart]'); if(c) c.click(); } });
+      setInterval(tick,500); setInterval(watch,1500); tick(); }};
+})();
 // Puts the sculpture into Lite and Pro and lets it read the account. Display only: it reads text the desk already shows
 // (balance, today, open positions, bot switch) and never calls an order, a setting or the server.
 (function(){
@@ -9045,7 +9223,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     var ab=q('#autoBtn'), on=B?!!B.on:!!ab&&ab.getAttribute('aria-pressed')==='true', day=num(dt), nav=num(nt), l=level(day,nav);
     if(isFinite(day)){ if(read.day!=null&&day>read.day) O.set({heat:1,hot:2.5}); read.day=day; }
     O.set({lvlTo:l,arcTo:1,formTo:1,ringTo:on?1:0,beads:Array.from(document.querySelectorAll('#livePos .lp')).slice(0,8).map(function(p){ return p.classList.contains('down')?-1:1; })});
-    document.body.style.setProperty('--level',Math.round((l+1)*50)+'%');
+    var lv=Math.round((l+1)*50)+'%'; if(lv!==read.lv){ read.lv=lv; var bl=q('.ltbrand .lv'); if(bl) bl.style.setProperty('--level',lv); }
     var np=document.querySelectorAll('#livePos .lp').length, st=(on?T('Bot aktif','Bot on'):T('Bot mati','Bot off'))+' · '+(np?np+T(' posisi terbuka',np>1?' open positions':' open position'):T('belum ada posisi','no open positions')), se=q('.cn-st'); if(se&&se.textContent!==st) se.innerHTML='<i class="'+(on?'on':'')+'"></i>'+st;
     if(!lite()){ var n=q('.n',pro), d=q('.d b',pro), dn=null; try{ dn=window.__demoNav&&window.__demoNav(); }catch(e){}
       q('.k',pro).textContent=T('Saldo akun','Account balance')+' · '+(dn?'Binance Demo':(q('#acctBadge')||{}).textContent||'Paper'); if(n.textContent!==nt&&nt) n.textContent=nt;
@@ -9054,8 +9232,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   }
   // where the figure stands in each picture
   var inLite=function(w,h){ return w>880?{x:.72,y:.56,r:Math.min(h*.40,w*.22)}:w>620?{x:.60,y:.44,r:Math.min(w*.34,h*.31)}:{x:.5,y:.41,r:Math.min(w*.41,h*.265)}; }, inPro=function(w,h){ return w>680?{x:w>900?.77:.74,y:.60,r:h*.40}:{x:.66,y:.45,r:h*.29}; };
-  function frame(){ var h=O.get('host'), dark=getComputedStyle(document.body).getPropertyValue('--heroTop').trim().charAt(0)==='-'; O.set({fade:h&&h.classList.contains('lthero')&&innerWidth<960&&dark?1:0}); }
-  function home(){ if(document.getElementById('intro')&&window.__pxIntro&&window.__pxIntro()) return; if(lite()){ if(document.body.getAttribute('data-ltab')==='home') O.to(q('.lthero'),inLite); } else O.to(pro,inPro); frame(); read(); }
+  function frame(){ var h=O.get('host'), M=window.__cnTrade.host, dark=getComputedStyle(document.body).getPropertyValue('--heroTop').trim().charAt(0)==='-'; O.set({fade:h&&(h===M||h.classList.contains('lthero'))&&innerWidth<960&&dark?1:0}); }
+  function home(){ if(document.getElementById('intro')&&window.__pxIntro&&window.__pxIntro()) return; var tb=document.body.getAttribute('data-ltab'); if(lite()){ if(tb==='home'){ if(O.get('host')===window.__cnTrade.host&&!RM.matches) O.set({zoom:.34,zoomTo:0}); O.to(q('.lthero'),inLite); } else if(tb==='chart'||tb==='trade'){ O.to(window.__cnTrade.host,window.__cnTrade.shape,'ridge'); window.__cnTrade.tick(); } } else O.to(pro,inPro); frame(); read(); }
   function blob(){ var tabs=q('.lttabs'), b=q('.cn-blob'); if(!tabs) return; if(!b){ b=document.createElement('i'); b.className='cn-blob'; b.setAttribute('aria-hidden','true'); tabs.appendChild(b); } var i=Array.prototype.findIndex.call(tabs.querySelectorAll('button'),function(x){ return x.getAttribute('aria-current')==='page'; }); if(i<0||b.dataset.i===String(i)) return; b.dataset.i=i; b.style.setProperty('--t',i); b.style.setProperty('--n',tabs.querySelectorAll('button').length); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
   function speak(){ var t=document.body.getAttribute('data-ltab'); if(!lite()) words(q('.n',pro)); else if(t==='bot') words(q('#ltSName')); else if(t==='home') words(q('#ltNav')); }
   // Lite <-> Pro: the new view opens as a circle from the button that was pressed
@@ -9065,13 +9243,16 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     var hero=q('.lthero'), desk=q('main.desk'), old=q('#ltFx'); if(!hero||!desk||!q('.lttabs')){ if((init.n=(init.n||0)+1)<60) setTimeout(init,100); return; }
     if(old) old.remove(); desk.insertBefore(pro,desk.firstChild);
     var br=q('.ltbrand>svg'); if(br){ var w=document.createElement('span'); w.className='lv'; br.replaceWith(w); w.appendChild(br); w.appendChild(br.cloneNode(true)); }
+    window.__cnTrade.mount(desk,pro); [q('#ltNav'),q('.n',pro),q('.cnmk .n')].forEach(window.__cnRoll);
     var a=q('#iEnter'), b=q('#iDoss'), g=q('.itag'); if(a) a.textContent=T('Masuk','Enter'); if(b) b.textContent=T('Tentang Patronos','About Patronos'); if(g) g.textContent=T('Bot, chart, dan risiko dalam satu tempat.','Bot, charts and risk in one place.');
     addEventListener('resize',frame);
     addEventListener('scroll',function(){ var s=O.get('host'); if(s&&!RM.matches) O.set({scrTo:Math.max(0,Math.min(1,scrollY/(s.clientHeight||600)))}); },{passive:true});
     var hh=q('.lth-hint',hero), w1=document.createElement('p'), w2=document.createElement('button'); w1.className='cn-st'; w2.className='cn-why'; w2.type='button'; q('.lth-day',hero).after(w1); hh.before(w2); hero.appendChild(hh); hero.appendChild(w2); w2.addEventListener('click',function(){ legend=!legend; hint(); });
     hint(); blob(); home(); read(); setInterval(function(){ if(!document.hidden) read(); },1500);
     var tap=function(e){ if(e.target.closest('button,a')) return; O.splash(); }; hero.addEventListener('click',tap); pro.addEventListener('click',function(){ O.splash(); });
-    var last='', on=function(){ var k=lite()?'l'+document.body.getAttribute('data-ltab'):'p'; if(k===last) return; last=k; blob(); home(); speak(); };
+    var last='', order=['lhome','lchart','ltrade','lbot','ladvisory'], on=function(){ var k=lite()?'l'+document.body.getAttribute('data-ltab'):'p'; if(k===last) return;
+      // the camera moves the way you went: a screen further right comes in from the right. Chart and Trade share one dune, which stays
+      var two=function(x){ return x==='lchart'||x==='ltrade'; }; desk.style.setProperty('--dir',order.indexOf(k)<order.indexOf(last)?-1:1); desk.classList.toggle('cn-stay',two(k)&&two(last)); last=k; if(k==='lchart'){ var s=q('#symTabs [aria-pressed=true]'); if(s) s.parentNode.scrollLeft=s.offsetLeft-s.parentNode.offsetLeft-20; } blob(); home(); speak(); };
     new MutationObserver(on).observe(document.body,{attributes:true,attributeFilter:['class','data-ltab']}); last=lite()?'l'+document.body.getAttribute('data-ltab'):'p';
     var intro=document.getElementById('intro'); if(intro) new MutationObserver(function(m,o){ if(!intro.classList.contains('gone')) return; o.disconnect(); html.classList.remove('cn-dive'); home(); if(!RM.matches) O.set({zoom:.9}); O.set({zoomTo:0}); speak(); }).observe(intro,{attributes:true,attributeFilter:['class']});
   }
