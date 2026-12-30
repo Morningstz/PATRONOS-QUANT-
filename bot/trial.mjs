@@ -61,8 +61,8 @@ const EARLY = { midEntry: false, gapStop: false };
 function fullSetup(m1, e, cx, G, best, sym, rr) {
   if (!cx.trend || !best || best[cx.trend > 0 ? 0 : 1] !== sym) return; // cheap checks first: only this side can trade now
   let s = setupAt(m1, e, cx, { ...G, mode: EARLY });
-  if (!s) { s = setupAt(m1, e, cx, { ...G, mode: { ...EARLY, needReact: false } }); const l = s && (s.dir > 0 ? cx.pdl : cx.pdh); if (!s || l == null || (s.ext - l) * s.dir > 0 || (s.entry - l) * s.dir <= 0) return; }
-  if (!s.big || s.dir !== cx.trend) return;
+  if (!s) { s = setupAt(m1, e, cx, { ...G, mode: { ...EARLY, needReact: false } }); const l = s && (s.dir > 0 ? cx.pdl : cx.pdh); if (!s || !(G.often > 1) && (l == null || (s.ext - l) * s.dir > 0 || (s.entry - l) * s.dir <= 0)) return; }
+  if (!s.big && !G.often || s.dir !== cx.trend) return; // G.often: strategy.trial.often in spec.mjs
   const next = [...cx.fvgs.filter(g => g.dir === -s.dir).map(g => g.mid), s.dir > 0 ? cx.pdh : cx.pdl].filter(x => x != null).map(x => (x - s.entry) * s.dir / s.R).filter(x => x >= rr).sort((a, b) => a - b)[0];
   return { ...s, at: [rr, +Math.max(Math.min(next ?? rr, 15), rr + 0.01).toFixed(4)] };
 }

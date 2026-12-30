@@ -120,3 +120,11 @@ test('trial: a stop to +0.2% at 0.75% in profit, then the trailing stop, keeps 4
   }
   const r = stepTrial(M1, F, from(60000), { riskUsd: 25, sym: 'BTC', rr: 4, best: () => ['BTC', 'BTC'] }, G), f = r.events.filter(e => e.k === 'fill'); assert.ok(f.length > 0); for (const e of f) { assert.equal(e.tp, null); assert.equal(e.tpPart, undefined); }
 });
+test('trial: strategy.trial.often drops the strong break (1) and also the 15 minute level (2), never the trend or the coin', async () => {
+  const [{ stepTrial }, { trialRule, normSpec }] = await load(), { htfContext } = await import('../bot/engine.mjs'), z = often => normSpec({ entry: { type: 'breakout30' }, trial: { on: true, often } }).trial;
+  assert.deepEqual([undefined, 0, 1, 2, 7, 'x'].map(o => z(o).often), [0, 0, 1, 2, 2, 0]);
+  const orders = (o, best = () => ['BTC', 'BTC']) => stepTrial(M1, F, from(60000), { riskUsd: 25, sym: 'BTC', rr: 4, best }, { ...trialRule(z(o)), losses: 1e9, trades: 1e9 }).events.filter(e => e.k === 'order'), n = [0, 1, 2].map(o => orders(o).length);
+  assert.ok(n[0] > 0 && n[1] > n[0] && n[2] > n[1], n.join(' '));
+  for (const e of orders(2)) assert.equal(htfContext(F.m15, F.m15.findIndex(c => c.t + 9e5 > e.t + 6e4) - 1).trend, e.dir);
+  assert.equal(orders(2, () => ['ETH', 'SOL']).length, 0);
+});

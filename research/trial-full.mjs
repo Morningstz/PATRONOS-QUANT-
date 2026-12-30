@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { stepTrial, trialBest } from '../bot/trial.mjs';
 import { TRIAL, trialRisk, trialRule } from '../bot/spec.mjs';
 import { nyDay } from '../bot/engine.mjs';
-const MID = 1671840000000, WARM = 45 * 864e5, COINS = TRIAL.coins, SETS = TRIAL.sizes.flatMap(z => [4, 3].map(rr => ({ usd: 100, ...z, rr }))).concat(TRIAL.sizes.map(z => ({ usd: 100, ...z, rr: 4, trail: true })));
+const MID = 1671840000000, WARM = 45 * 864e5, COINS = TRIAL.coins, SETS = TRIAL.sizes.flatMap(z => [4, 3].map(rr => ({ usd: 100, ...z, rr }))).concat([0, 1, 2].flatMap(often => TRIAL.sizes.map(z => ({ usd: 100, ...z, rr: 4, trail: true, often }))));
 const read = (s, from, to) => { const b = readFileSync(new URL(`./data/${s}-1m.bin`, import.meta.url)), f = new Float64Array(b.buffer, b.byteOffset, b.length / 8), out = []; for (let i = 0; i < f.length; i += 6) if (f[i] >= from && f[i] < to) out.push({ t: f[i], o: f[i + 1], h: f[i + 2], l: f[i + 3], c: f[i + 4], v: f[i + 5] }); return out; };
 const agg = (cs, ms) => { const out = []; let k = null; for (const c of cs) { const b = Math.floor(c.t / ms) * ms; if (!k || k.t !== b) out.push(k = { t: b, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v }); else { k.h = Math.max(k.h, c.h); k.l = Math.min(k.l, c.l); k.c = c.c; k.v += c.v; } } return out; };
 if (!isMainThread) {
@@ -38,8 +38,8 @@ if (!isMainThread) {
     return { n: v.length, net: Math.round(net / 48), gross: Math.round(gross / 48), fee: +mid(v.map(x => x.fee)).toFixed(1), won: pc(x => x.R > 0.3), be: pc(x => Math.abs(x.R) <= 0.3), win: Math.round(mid(v.filter(x => x.R > 0.3).map(x => x.v))), loss: Math.round(mid(v.filter(x => x.R < -0.3).map(x => x.v))), up: months.filter(x => x > 0).length, months: months.length, dd: Math.round(dd), row: worst, low: Math.round(Math.min(...months)) }; };
   const $ = v => (v < 0 ? '-$' : '+$') + Math.abs(v).toLocaleString('en-US'), out = {};
   const md = ['# The Day Trade Trial with all of the transcript rules, 24 hours', '', 'At most $100 lost, fees 0.10% a trade. Per month over 48 months.', '', '| Size, first target, limits | Years | A month | Before fees | Trades | Won / at entry | Months up | Deepest drop | Worst month | Losses in a row |', '|---|---|---|---|---|---|---|---|---|---|'];
-  SETS.forEach((z, i) => { for (const [mo, lo] of [[TRIAL.maxOpen, TRIAL.losses], [1, 10]]) {
-    const ts = limited(all[i], mo, lo), a = st(ts.filter(t => t.t < MID), z), b = st(ts.filter(t => t.t >= MID), z); if (lo === TRIAL.losses) out[`${z.margin}x${z.lev}-${z.trail ? 'trail' : z.rr}`] = { last4: b, first4: a };
-    for (const [y, x] of [['2018-22', a], ['2022-26', b]]) md.push(`| $${z.margin} x ${z.lev}, ${z.trail ? 'trailing stop' : '1:' + z.rr}, ${mo} coin${mo > 1 ? 's' : ''}, ${lo} losses a day | ${y} | ${$(x.net)} | ${$(x.gross)} | ${x.n} | ${x.won}% / ${x.be}% | ${x.up} of ${x.months} | $${x.dd.toLocaleString('en-US')} | ${$(x.low)} | ${x.row} |`); } });
+  SETS.forEach((z, i) => { for (const [mo, lo] of z.often ? [[TRIAL.maxOpen, 10], [1, 10]] : [[TRIAL.maxOpen, TRIAL.losses], [1, 10]]) {
+    const ts = limited(all[i], mo, lo), a = st(ts.filter(t => t.t < MID), z), b = st(ts.filter(t => t.t >= MID), z); if (mo === TRIAL.maxOpen) out[`${z.margin}x${z.lev}-${z.trail ? 'trail' : z.rr}${z.often ? '-o' + z.often : ''}`] = { last4: b, first4: a, ...(z.often ? { losses: lo } : {}) };
+    for (const [y, x] of [['2018-22', a], ['2022-26', b]]) md.push(`| $${z.margin} x ${z.lev}, ${z.trail ? 'trailing stop' : '1:' + z.rr}${['', ', weak breaks too', ', weak breaks too, no 15m level'][z.often || 0]}, ${mo} coin${mo > 1 ? 's' : ''}, ${lo} losses a day | ${y} | ${$(x.net)} | ${$(x.gross)} | ${x.n} | ${x.won}% / ${x.be}% | ${x.up} of ${x.months} | $${x.dd.toLocaleString('en-US')} | ${$(x.low)} | ${x.row} |`); } });
   writeFileSync(new URL('./trial-full-results.md', import.meta.url), md.join('\n') + '\n'); writeFileSync(new URL('./trial.json', import.meta.url), JSON.stringify(out) + '\n'); console.log(md.join('\n'));
 }
