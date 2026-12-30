@@ -7,6 +7,7 @@
 //   - strategy.trial.on      -> Patronos Day Trade Trial instead of the main strategy (next to it with trial.beside), 1 day to 1 minute (trial.mjs): the main strategy, the slow trend and the
 //                                Day Trade open nothing new and only look after their open positions. A second cron job calls {trial: true} in the minutes
 //                                between, which only looks after the trial
+//                                Its entry is a limit order that waits on Binance with its stop next to it (limit.mjs here, lib/limit.js on Vercel)
 //   - strategy.goal.on       -> a one-month try to double a set amount, with Bot 1's rule, one position and its own record, Binance Demo only (spec.mjs goalState)
 //   - a position closed by hand on Binance also ends the bot's own paper trade on that coin (sync.mjs)
 //   - user_state 'spotDca'   -> SPOT DCA BOT ETH DAN BTC, long-term spot buying and selling on Binance Demo (dca.mjs, runDca), also while the bots above are off
@@ -18,6 +19,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
 import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, exactRisk, pxSpec, PX, goalSpec, goalState, goalRisk, GOAL, TREND, TRIAL, trialRisk, trialRule, trialOf, trialSolo, trendSpec, stepTrend, TF_MS } from './spec.mjs';
 import { stepTrial, trialBest } from './trial.mjs';
+import { limitBefore, limitAfter } from './limit.mjs';
 import { stepGold, goldRule, GOLD } from './gold.mjs';
 import { sendPush, pushText } from './push.mjs';
 import { DCA, normDca, dcaView, dcaDecide, dcaNext, dayOf } from './dca.mjs';
@@ -60,6 +62,8 @@ async function toBinance(db: any, user: string, msg: Record<string, unknown>) {
     const j = await r.json().catch(() => ({})); return r.ok ? (j.dryRun ? 'dry run' : j.closed === false ? 'nothing to close' : 'sent') : `refused: ${j.error || r.status}`; }
   catch (e) { return 'unreachable: ' + String((e as Error).message || e); }
 }
+/* The same for the trial's waiting limit order, with the whole answer (limit.mjs reads it). null = no answer. */
+const limitSend = (db: any, user: string) => async (msg: Record<string, unknown>) => { try { const r = await post(db, user, msg); return r ? { code: r.status, body: await r.json().catch(() => ({})) } : { code: 403, body: { error: 'this account may not use the Binance keys' } }; } catch (_) { return null; } };
 /* Leverage and margin mode per coin as set on Binance now ({} when it cannot be read: the bot then uses its own setting). */
 async function onBinance(db: any, user: string) {
   try { const r = await post(db, user, { action: 'check' }); return (r?.ok && (await r.json()).settings) || {}; } catch (_) { return {}; }
@@ -146,8 +150,15 @@ Deno.serve(async (req) => {
   const dcaRun = ask?.trial === true ? null : runDca(db).catch((e) => [{ dca: String(e?.message || e) }]); // next to the main run, which never waits for it before trading
   const { data: rows, error } = await db.from('bot_config').select('*').eq('enabled', true).limit(500);
   if (error) { await dcaRun; return json({ error: error.message }, 500); }
+  // a waiting limit order of an account that was switched off is taken away; when it filled in the meantime, the position stays with its stop
+  const { data: lims } = await db.from('bot_state').select('user_id,symbol,state').like('symbol', '%' + TRIAL.suffix).not('state->lim', 'is', null);
+  for (const x of lims || []) if (!rows?.some((c: any) => c.user_id === x.user_id && c.strategy)) try {
+    const { data: o } = await db.from('bot_config').select('strategy').eq('user_id', x.user_id).limit(1);
+    const q = await limitBefore(x.state, limitSend(db, x.user_id), trialRule(normSpec(o?.[0]?.strategy).trial), Date.now(), true); if (q.st === x.state) continue;
+    await db.from('bot_state').update({ state: q.st, updated_at: new Date().toISOString() }).eq('user_id', x.user_id).eq('symbol', x.symbol); for (const e of q.events) await phones(db, x.user_id, e, { fut: 'sent' });
+  } catch (e) { console.log('limit left', String((e as Error)?.message || e)); }
   const only = ask?.trial === true; let cfgs = rows; // the minutes between: only accounts that run the trial or still hold one of its positions
-  if (only) { const { data: h } = await db.from('bot_state').select('user_id').like('symbol', '%' + TRIAL.suffix).not('state->pos', 'is', null).neq('state->>pos', 'null'); cfgs = (rows || []).filter((c: any) => normSpec(c.strategy).trial.on || h?.some((x: any) => x.user_id === c.user_id)); }
+  if (only) { const { data: h } = await db.from('bot_state').select('user_id').like('symbol', '%' + TRIAL.suffix).not('state->pos', 'is', null).neq('state->>pos', 'null'); cfgs = (rows || []).filter((c: any) => normSpec(c.strategy).trial.on || [...(h || []), ...(lims || [])].some((x: any) => x.user_id === c.user_id)); }
   if (!cfgs?.length) return json({ ok: true, users: 0, dca: await dcaRun });
 
   // candles once per coin and timeframe: 1m/5m/15m entries, 15m, 30m or 1h context (1000 bars: EMA 200 and 4h trend need history)
@@ -188,7 +199,7 @@ Deno.serve(async (req) => {
       const trCoins = spec ? [...new Set([...(spec.trend.on && !solo ? TREND.coins : []), ...Object.keys(now).filter((k) => k.endsWith(TREND.suffix) && now[k]?.pos).map((k) => k.slice(0, -TREND.suffix.length))])] : [];
       await Promise.all(trCoins.flatMap((s) => ['5m', '4h'].map(async (tf) => { try { candles[`${s}|${tf}`] ??= await klines(s, tf, tf === '4h' ? 500 : 401); } catch (e) { candles[`${s}|${tf}`] = { err: String((e as Error).message || e) }; } })));
       // the Day Trade Trial reads five charts per coin; switched off, it still looks after its open positions
-      const ptCoins = spec ? [...new Set([...(spec.trial.on ? TRIAL.coins : []), ...Object.keys(now).filter((k) => k.endsWith(TRIAL.suffix) && now[k]?.pos).map((k) => k.slice(0, -TRIAL.suffix.length))])] : [];
+      const ptCoins = spec ? [...new Set([...(spec.trial.on ? TRIAL.coins : []), ...Object.keys(now).filter((k) => k.endsWith(TRIAL.suffix) && (now[k]?.pos || now[k]?.lim)).map((k) => k.slice(0, -TRIAL.suffix.length))])] : [];
       await Promise.all(ptCoins.flatMap((s) => [['1m', 1000], ['15m', 1000], ['1h', 1000], ['4h', 500], ['1d', 400]].map(async ([tf, n]) => { const k = `${s}|${tf}`; if (Array.isArray(candles[k]) && candles[k].length >= Number(n) - 1) return; try { candles[k] = await klines(s, tf as string, n as number); } catch (e) { candles[k] = { err: String((e as Error).message || e) }; } })));
       const m15s = Object.fromEntries(TRIAL.coins.map((s) => [s, candles[`${s}|15m`]])), bests = new Map(); // the trial buys only the strongest coin and sells only the weakest
       const best = (t: number) => { const k = Math.floor(t / 9e5); if (!bests.has(k)) bests.set(k, Object.values(m15s).every(Array.isArray) ? trialBest(m15s as any, t) : null); return bests.get(k); };
@@ -199,7 +210,8 @@ Deno.serve(async (req) => {
         const etf = isPt2 ? '1m' : own ? own.tf : '5m', cs = isGold ? gold.m5 : candles[`${s}|${etf}`], h = isGold ? gold.h2 : candles[`${s}|${isPt2 ? '15m' : isTr ? '4h' : own ? specCtx(own) : '1h'}`];
         if (!Array.isArray(cs) || !Array.isArray(h)) { notes.push(`${key}: ${(cs as any)?.err || (h as any)?.err || 'no data'}`); continue; }
         const lev = isGold ? spec!.gold.lev : isPt2 ? trialOf(spec!.trial, s).lev : set[`${s}USDT`]?.leverage || Number(cfg.leverage) || 5, marginType = set[`${s}USDT`]?.marginType || spec?.fut.margin || 'ISOLATED';
-        let prev = states?.find((x) => x.symbol === key)?.state || null;
+        let prev = states?.find((x) => x.symbol === key)?.state || null; const early: any[] = [], said: string[] = [], ptRule = isPt2 ? trialRule(trialOf(spec!.trial, s)) : null, sendLim = limitSend(db, cfg.user_id);
+        if (isPt2 && prev?.lim) { const q = await limitBefore(prev, sendLim, ptRule!, Date.now(), !toEx); prev = q.st; early.push(...q.events.map((e: any) => ({ ...e, by: extra }))); if (q.text) said.push(q.text); }
         const free = isGold || isTr || !spec || slotFree(spec, cfg.symbols, now, key, toEx), pxRisk = isPx ? spec!.px.usd || equity * spec!.px.pct / 100 : 0;
         if (isPx && prev?.order && !(free && spec!.px.on && !solo)) prev = { ...prev, order: null }; // the coin was taken while its limit order was waiting
         const go = isGoal ? goNow() : null, tf = isPt2 ? { m15: h, h1: candles[`${s}|1h`], h4: candles[`${s}|4h`], d1: candles[`${s}|1d`] } : null;
@@ -211,8 +223,8 @@ Deno.serve(async (req) => {
           const r = stepGold(cs, h, prev, { ...ctx, now: Date.now() }, goldRule(spec!.gold.mode)); st = r.st; closed = r.closed; evs = r.events;
           text = evs.map((e: any) => e.k === 'note' ? e.text : `${e.k}${e.why ? ' (' + e.why + ')' : ''}`);
         } else if (isPt2) {
-          const r = stepTrial(cs, tf!, prev, { ...ctx, now: Date.now() }, trialRule(trialOf(spec!.trial, s))); st = r.st;
-          closed = r.closed.map((t: any) => ({ ...t, why: t.why + TRIAL.tag })); evs = r.events.map((e: any) => ({ ...e, by: extra }));
+          const r = stepTrial(cs, tf!, prev, { ...ctx, now: Date.now() }, ptRule!); st = r.st;
+          closed = r.closed.map((t: any) => ({ ...t, why: t.why + TRIAL.tag })); evs = [...early, ...r.events.map((e: any) => ({ ...e, by: extra }))];
           text = evs.filter((e: any) => e.k !== 'skip').map((e: any) => e.k === 'note' ? e.text : `${e.k}${e.why ? ' (' + e.why + ')' : ''}`);
         } else if (own) {
           // switching engines (or strategies of a different timeframe) starts the coin fresh
@@ -226,7 +238,13 @@ Deno.serve(async (req) => {
           const r = stepSymbol(cs, h, prev, ctx, { ...DEFAULT_OPT, anyHour: cfg.any_hour === true }); st = r.st; closed = r.closed; text = r.events;
           evs = closed.map((t: any) => ({ k: 'close', t: t.t, sym: s, dir: t.dir, px: t.exit, R: t.R, pnl: t.pnl, why: t.why }));
         }
-        await db.from('bot_state').upsert({ user_id: cfg.user_id, symbol: key, state: st, updated_at: new Date().toISOString() });
+        const keep = (x: any) => db.from('bot_state').upsert({ user_id: cfg.user_id, symbol: key, state: x, updated_at: new Date().toISOString() });
+        await keep(st);
+        if (isPt2 && (st.lim || toEx && st.order && !st.order.lim && !st.order.late)) { // the waiting order on Binance follows the plan
+          const t2 = trialOf(spec!.trial, s), how = (o: any) => { const risk = trialRisk(t2, o.entry, o.sl), dist = Math.abs(o.entry - o.sl) / o.entry; return { marginUsd: +(risk / dist / lev).toFixed(4), leverage: lev, marginType, maxRiskPct: spec!.size.maxPct, ...ownRules(spec, false, 0, risk, true) }; };
+          const q = await limitAfter(st, s, sendLim, keep, toEx ? how : null, ptRule!, Date.now()); if (q.st !== st) { st = q.st; await keep(st); } evs.push(...q.events.map((e: any) => ({ ...e, by: extra }))); said.push(...q.text);
+        }
+        text.push(...said);
         if (closed.length) {
           await db.from('bot_trades').upsert(closed.map((t: any) => ({ user_id: cfg.user_id, symbol: s, dir: t.dir, entry: t.entry, exit: t.exit, r: t.R, pnl: t.pnl, why: t.why, conf: t.conf ?? null, mult: t.mult ?? null,
             opened_at: t.opened ? new Date(t.opened).toISOString() : null, closed_at: new Date(t.t).toISOString() })), { onConflict: 'user_id,symbol,closed_at', ignoreDuplicates: true });
@@ -238,9 +256,9 @@ Deno.serve(async (req) => {
         // ghost: the trade never reached Binance, so its later steps must not touch what is open there (the other strategy's, or the user's own)
         let sent = false, stopOk = false, ghost = prev?.pos?.noEx === true;
         for (const e of evs) {
-          if (!(e.t > Date.now() - 15 * 6e4)) { if (e.k === 'fill') ghost = true; continue; }
+          if (!(e.t > Date.now() - 15 * 6e4) && !e.onEx) { if (e.k === 'fill') ghost = true; continue; }
           await telegram(cfg.telegram_chat, eventText(e, isGold ? goldRule(spec!.gold.mode) : isPt2 ? TRIAL : own, mode));
-          const ex: any = {}, b: any = toEx && (e.k === 'fill' || !ghost) ? signalFor(e, s, lev, marginType, isGold || !spec ? 2 : isPx ? (spec.px.usd ? 2 : Math.min(2, spec.px.pct)) : spec.size.maxPct, isGold ? {} : ownRules(spec, isPx, isGoal ? e.riskUsd || 1 : 0, e.riskUsd, isPt2, historyPt.filter((x) => x.R < -0.3 && x.t >= Math.floor(Date.now() / 864e5) * 864e5).length)) : null;
+          const ex: any = e.onEx ? { fut: 'sent' } : {}, b: any = toEx && !e.onEx && (e.k === 'fill' || !ghost) ? signalFor(e, s, lev, marginType, isGold || !spec ? 2 : isPx ? (spec.px.usd ? 2 : Math.min(2, spec.px.pct)) : spec.size.maxPct, isGold ? {} : ownRules(spec, isPx, isGoal ? e.riskUsd || 1 : 0, e.riskUsd, isPt2, historyPt.filter((x) => x.R < -0.3 && x.t >= Math.floor(Date.now() / 864e5) * 864e5).length)) : null;
           if (b && side) b.id += isGoal ? '-go' : isTr ? '-tr' : isPt2 ? '-pt' : '-dt';
           if (b) { // longs also go to spot (buy only); the two orders do not wait for each other
             const { marginUsd, leverage: _l, marginType: _m, ...sp } = b as any; if (marginUsd) sp.sizeUsd = +Math.min(marginUsd * lev, spec?.spotUsd ?? 500).toFixed(2);
@@ -248,6 +266,7 @@ Deno.serve(async (req) => {
             if (e.k === 'fill') { sent = reached(ex); ghost = !sent; } else if (b.action === 'move_stop') stopOk = ex.fut === 'sent';
             text.push(`Binance ${b.action}: ${ex.fut}${ex.spot ? ' · spot: ' + ex.spot : ''}`);
           }
+          if (e.onEx) sent = true, ghost = false; // Binance filled the waiting order itself
           await phones(db, cfg.user_id, e, ex);
         }
         if (isPt2 && toEx && !ghost) { const r = beResult(st, evs, stopOk); if (r !== st) { st = r; await db.from('bot_state').update({ state: st }).eq('user_id', cfg.user_id).eq('symbol', key); } }

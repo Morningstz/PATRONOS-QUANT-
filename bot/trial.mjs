@@ -11,8 +11,8 @@
 //      until its trailing stop: trail 'gap' = behind the candle that made the newest 1 minute gap, 'rsi' = out when a 15 minute candle closes with RSI(14) past 70 / 30.
 //      lock: nothing is closed at the target; once a candle closes beyond it the stop goes to the target itself.
 //   Since Dec 27 2026 the bot runs the fuller version (G.full, from trialRule): point 1 also takes a sweep of yesterday's high or low, the 15 minute trend has to
-//   agree, the break has to be strong, and only the strongest of the coins is bought and the weakest sold (trialBest). Entry just before the middle of the gap,
-//   stop a few candles wider. Half closes at rr times the stop, the rest at the next 15 minute level behind it, and the stop goes to the entry price once a
+//   agree, the break has to be strong, and only the strongest of the coins is bought and the weakest sold (trialBest). Entry at the exact middle of the gap
+//   with a limit order that waits on Binance with its stop next to it (since Dec 30 2026, bot/limit.mjs), stop a few candles wider. Half closes at rr times the stop, the rest at the next 15 minute level behind it, and the stop goes to the entry price once a
 //   1 minute candle closes beyond the move.
 //   Since Dec 27 2026 (12:48 WIB, the owner) the stop goes to the entry only while the trade really is in profit on Binance: ctx.live, see stepTrial.
 //   With strategy.trial.trail (since Dec 27 2026, 16:34 WIB) none of point 5 applies: TRIAL.exit 'trail' has no target; once the best price was G.trail.from in profit the
@@ -59,7 +59,7 @@ export function trialBest(m15s, t) {
 /* Which way the coin itself went in the last 30 days at time t: 1 up, -1 down, 0 not known (too few 1 hour candles). For strategy.trial.month. */
 export function trialMonth(h1, t) { const i = closedAt(h1, H1, t), k = closedAt(h1, H1, t - 30 * D1); return i < 0 || k < 0 || t - h1[i].t >= 3 * H1 ? 0 : Math.sign(h1[i].c - h1[k].c); }
 /* The fuller entry on the candle m1[e]: the setup with its two targets (in times the stop), or undefined. best = trialBest at this moment. */
-const EARLY = { midEntry: false, gapStop: false };
+const EARLY = { midEntry: true, gapStop: false }; // midEntry: exactly the middle of the gap (Dec 30 2026, the owner's choice on a card: "Limit tepat di 50% FVG"); until then 10% of the gap before it
 function fullSetup(m1, e, cx, G, best, sym, rr, h1) {
   if (!cx.trend || !best || best[cx.trend > 0 ? 0 : 1] !== sym || G.month && trialMonth(h1, m1[e].t + 6e4) !== cx.trend) return; // cheap checks first: only this side can trade now
   let s = setupAt(m1, e, cx, { ...G, mode: EARLY });
@@ -91,6 +91,12 @@ export function trialGaps(m1, dir, at) {
   return out;
 }
 
+/* The position a filled order becomes: px = the fill price, riskUsd = what the first stop costs. */
+export function openPos(order, px, t, riskUsd, G) {
+  const d = order.dir, R = (px - order.sl) * d, [a, b] = order.at, both = G.exit === 'levels', trail = G.exit === 'trail';
+  return { dir: d, entry: px, sl: order.sl, sl0: order.sl, R, tp: trail ? null : px + d * a * R, tp2: both ? px + d * b * R : null, leg: order.leg, openT: t, riskUsd, ...(trail ? { trail: G.trail } : {}) };
+}
+
 const rsis = new WeakMap(); // RSI(14) per closed 15 minute candle
 function rsi(h, i) { let a = rsis.get(h); if (!a) { a = []; let u = 0, w = 0; for (let k = 1; k < h.length; k++) { const x = h[k].c - h[k - 1].c, n = Math.min(k, 14); u += (Math.max(x, 0) - u) / n; w += (Math.max(-x, 0) - w) / n; a[k] = u + w ? 100 * u / (u + w) : 50; } rsis.set(h, a); } return a[i]; }
 
@@ -105,6 +111,11 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
   if (!st || st.engine !== 'trial' || !st.lastT) return { ...note('started'), st: { engine: 'trial', tf: '1m', lastT: m1[m1.length - 1].t, order: null, pos: null, used: [] } };
   let { lastT, order } = st, pos = st.pos ? { ...st.pos } : null; const used = [...(st.used || [])], history = [...(ctx.tradesToday || [])];
   const ev = (k, c, o) => events.push({ k, t: c.t, sym: ctx.sym, ...o });
+  const shut = (c, px, why) => {
+    const d = pos.dir, p = pos.took ? 0.5 : 0, R = +((p * (pos.took ? pos.took.at * pos.R : 0) + (1 - p) * (px - pos.entry) * d - G.fee * pos.entry) / pos.R).toFixed(4) + 0, pnl = +(R * pos.riskUsd).toFixed(2);
+    closed.push({ t: c.t, dir: d, entry: pos.entry, exit: px, sl0: pos.sl0, tp: pos.tp2 || pos.tp, R, pnl, why, opened: pos.openT, conf: 0.5, mult: 1 }); history.push({ t: c.t, R, why });
+    ev('close', c, { dir: d, px, R, pnl, why }); pos = null;
+  };
   for (let e = G.warm; e < m1.length; e++) {
     const c = m1[e]; if (c.t <= lastT) continue; lastT = c.t; const now = c.t + 6e4;
     if (pos) {
@@ -112,7 +123,7 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       if (!wait && (c.o - pos.sl) * d <= 0) px = c.o;
       else if (!wait && (d > 0 ? c.l <= pos.sl : c.h >= pos.sl)) px = pos.sl;
       else if (pos.trail) {
-        pos.best = Math.max(pos.best || 0, d > 0 ? c.h - pos.entry : pos.entry - c.l); const W = pos.trail, on = pos.best >= W.from * (W.r ? pos.R : pos.entry), k = W.lock;
+        const first = pos.lim && c.t <= pos.openT; pos.best = Math.max(pos.best || 0, first ? (c.c - pos.entry) * d : d > 0 ? c.h - pos.entry : pos.entry - c.l); /* first: that candle's far end can be from before the limit order filled */ const W = pos.trail, on = pos.best >= W.from * (W.r ? pos.R : pos.entry), k = W.lock;
         const step = (W.steps || []).filter(q => pos.best >= q[0] * pos.R).pop(), up = step ? step[1] * pos.R + (step[1] < 1 ? G.fee * pos.entry : 0) : 0; // strategy.trial.chase: steps in times the first risk
         const s = pos.entry + d * (W.steps ? Math.max(up, on ? pos.best * W.keep : 0) : on ? pos.best * W.keep : k ? k[1] * pos.entry : 0);
         if ((on || step || k && pos.best >= k[0] * pos.entry) && (s - pos.sl) * d > 2e-4 * pos.entry && (L === undefined || L?.entry && e === m1.length - 1)) {
@@ -133,21 +144,18 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
         const last = pos.tp2 || pos.tp; if (!run && (!pos.tp2 || pos.took) && hit(last)) { px = last; why = `Take profit ${+(Math.abs(last - pos.entry) / pos.R).toFixed(1)}R`; }
         else if (G.be !== false && !pos.be && (c.c - pos.leg) * d > 0 && (L === undefined || real && e === m1.length - 1 && (L.px - real) * d > 0)) { const be = pos.entry * (1 + d * G.fee); if ((c.c - be) * d > 0) { pos.be = true; pos.sl = be; ev('stop', c, { dir: d, sl: real ?? be, why: 'break-even' }); } }
       }
-      if (px != null) {
-        const p = pos.took ? 0.5 : 0, R = +((p * (pos.took ? pos.took.at * pos.R : 0) + (1 - p) * (px - pos.entry) * d - G.fee * pos.entry) / pos.R).toFixed(4) + 0, pnl = +(R * pos.riskUsd).toFixed(2);
-        closed.push({ t: c.t, dir: d, entry: pos.entry, exit: px, sl0: pos.sl0, tp: pos.tp2 || pos.tp, R, pnl, why, opened: pos.openT, conf: 0.5, mult: 1 }); history.push({ t: c.t, R, why });
-        ev('close', c, { dir: d, px, R, pnl, why }); pos = null;
-      }
+      if (px != null) shut(c, px, why);
       continue;
     }
     const cold = ctx.canOpen === false || ctx.slotFree === false || (ctx.now && ctx.now - now > G.late);
-    if (order) { // the bot buys right after the candle that touched the middle of the gap, at that candle's close
-      const d = order.dir;
-      if (d > 0 ? c.l <= order.entry : c.h >= order.entry) {
-        const R = (c.c - order.sl) * d; if (!cold && R >= G.minStop * c.c * 0.6) {
-          const [a, b] = order.at, both = G.exit === 'levels', trail = G.exit === 'trail', tp = trail ? null : c.c + d * a * R;
-          pos = { dir: d, entry: c.c, sl: order.sl, sl0: order.sl, R, tp, tp2: both ? c.c + d * b * R : null, leg: order.leg, openT: c.t, riskUsd: ctx.riskOf ? ctx.riskOf(c.c, order.sl) : ctx.riskUsd || 0, ...(trail ? { trail: G.trail } : {}) };
-          ev('fill', c, { dir: d, px: c.c, sl: pos.sl, tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1, ...(both ? { tpPart: 50, tp2: pos.tp2 } : {}) });
+    if (order) {
+      const d = order.dir, hit = d > 0 ? c.l <= order.entry : c.h >= order.entry, rest = G.limit && !order.late; // late: Binance did not take this one as a waiting order
+      if (order.lim ? ctx.canOpen === false || ctx.slotFree === false : hit) { // order.lim: it waits on Binance, which alone says when it filled (bot/limit.mjs)
+        const px = !rest ? c.c : (c.o - order.entry) * d < 0 ? c.o : order.entry, R = (px - order.sl) * d; // without a waiting order: buys at the close of the candle that touched the price
+        if (!cold && !order.lim && R >= G.minStop * px * 0.6) {
+          pos = openPos(order, px, c.t, ctx.riskOf ? ctx.riskOf(px, order.sl) : ctx.riskUsd || 0, G);
+          ev('fill', c, { dir: d, px, sl: pos.sl, tp: pos.tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1, ...(pos.tp2 ? { tpPart: 50, tp2: pos.tp2 } : {}) });
+          if (rest && (d > 0 ? c.l <= pos.sl : c.h >= pos.sl)) shut(c, pos.sl, 'Stop loss'); // touched and stopped in one candle
         } else ev('cancel', c, { why: cold ? 'no room or paused' : 'price ran to the stop' });
         order = null; if (pos) continue;
       } else if (now - order.t0 > G.wait * 6e4 || (c.c - order.leg) * d > 0 && now - order.t0 > 6e4 * 5) order = null;
@@ -166,5 +174,5 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
     order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: s.at || (G.exit === 'levels' ? trialTargets(tf.m15, i, s.dir, s.entry, s.R) : [ctx.rr || 4]) };
     ev('order', c, { dir: s.dir, px: s.entry, sl: s.sl });
   }
-  return { st: { engine: 'trial', tf: '1m', lastT, order, pos, used: used.slice(-60) }, closed, events };
+  return { st: { engine: 'trial', tf: '1m', lastT, order, pos, used: used.slice(-60), ...(st.lim ? { lim: st.lim } : {}) }, closed, events };
 }

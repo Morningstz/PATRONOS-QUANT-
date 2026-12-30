@@ -129,7 +129,8 @@ export const stepTrend = (m5, h4, st, spec, ctx) => { spec = normSpec(spec); ret
    Tests: research/trial-results.md. */
 export const TRIAL = { suffix: ':PT', tag: ' \u00b7 Day Trade Trial', name: 'Patronos Day Trade Trial', coins: ['BTC', 'ETH', 'SOL', 'XRP'], maxOpen: 2,
   dir: 'none', minStop: 0.004, maxStop: 0.007, exit: 'fixed', be: false, sizes: [{ margin: 200, lev: 100 }, { margin: 100, lev: 125 }, { margin: 200, lev: 125 }, { margin: 200, lev: 125, altLev: 50, usd: 150 }], alts: ['SOL', 'XRP'], wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
-export const TRIAL_FULL = { full: true, exit: 'levels', be: true };
+/* limit (Dec 30 2026, the owner's choice on a card): the entry is a limit order at the exact middle of the gap, bot/limit.mjs. */
+export const TRIAL_FULL = { full: true, exit: 'levels', be: true, limit: true };
 /* strategy.trial.trail, the owner's choice on a card on Dec 27 2026: no target and no early stop to the entry. Once the price was 2% in profit the stop keeps 40% of the
    best profit so far and follows it. A position still open after 30 days is closed: the
    tests ran with that limit, and the result depends on it (14 days: +$161 / +$134 a month instead of +$263 / +$459, 7 days: about zero).
@@ -349,8 +350,8 @@ export const specCtx = spec => (spec.entry.type === 'breakout30' ? '30m' : ctxTf
    sym "<coin>:DT" asks for the Day Trade next to it: Binance keeps one position per coin, so a coin held by one strategy is closed to the other. */
 export function slotFree(spec, coins, states, sym, onBinance) {
   const pos = s => !!(s && s.pos && !(onBinance && s.pos.noEx)), main = k => !!(states[k] && states[k].order) || pos(states[k]), px = k => pos(states[k + PX.suffix]);
-  const goal = k => pos(states[k + GOAL.suffix]), trial = k => pos(states[k + TRIAL.suffix]);
-  if (sym.endsWith(TRIAL.suffix)) { const k = sym.slice(0, -TRIAL.suffix.length); return !main(k) && !px(k) && !goal(k) && Object.keys(states).filter(x => x !== sym && x.endsWith(TRIAL.suffix) && pos(states[x])).length < (spec.trial.maxOpen || TRIAL.maxOpen); }
+  const goal = k => pos(states[k + GOAL.suffix]), trial = k => pos(states[k + TRIAL.suffix]) || !!states[k + TRIAL.suffix]?.lim; // lim: its limit order waits on Binance
+  if (sym.endsWith(TRIAL.suffix)) { const k = sym.slice(0, -TRIAL.suffix.length); return !main(k) && !px(k) && !goal(k) && Object.keys(states).filter(x => x !== sym && x.endsWith(TRIAL.suffix) && trial(x.slice(0, -TRIAL.suffix.length))).length < (spec.trial.maxOpen || TRIAL.maxOpen); }
   if (trial(sym.split(':')[0])) return false; // a coin the trial holds is closed to the others until it closes
   // The one-month try has its own money: it holds one position over all coins and takes no place from maxOpen, but a coin it holds is closed to the others.
   if (sym.endsWith(GOAL.suffix)) { const k = sym.slice(0, -GOAL.suffix.length); return !main(k) && !px(k) && !Object.keys(states).some(x => x.endsWith(GOAL.suffix) && pos(states[x])); }
