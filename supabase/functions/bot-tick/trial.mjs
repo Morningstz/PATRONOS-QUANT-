@@ -79,16 +79,30 @@ export function trialNext(m1, dir) {
   const v = level(e + 1); return v != null && (m1[e].c - v) * dir <= 0 ? { dir, px: v, broken: false } : null;
 }
 
+const JUDGE = { ...MODE, ...EARLY, needReact: false };
 /* For the chart only: the 1 minute gaps (FVG) on the side that may trade, newest last, as {top, bot, t, bot1}. m1: closed 1 minute candles, oldest first.
-   With at = the time an order was prepared: only the gap that order waits in (bot1 true). Without it: the gap left by a turn in the last 3 candles (bot1 true, the bot is
-   judging it), else up to two gaps of the last hour that no candle has closed through (bot1 false, for information). */
+   With at = the time an order was prepared: only the gap that order waits in (bot1 true). Without it: the gap of a complete setup in the last 3 candles (bot1 true, the order
+   follows within a minute), else up to two gaps of the last hour that no candle has closed through (bot1 false, for information). mid = the exact middle, where the entry
+   would be; open = the entry can still come: no candle has touched that middle since, or it is the bot's own gap. */
 export function trialGaps(m1, dir, at) {
   let e = m1.length - 1; if (at) while (e >= 0 && m1[e].t + 6e4 > at) e--; if (e < 139 || !dir) return [];
-  const w = m1.slice(e - 139, e + 1), r = pxStrategy(w, 139, { trend: dir, fvgs: [] }, { ...MODE, ...EARLY, needReact: false }, { rr: 4, anyHour: true }), f = r && r.brk && r.brk.dir === dir && r.fvg;
-  if (f) return [{ top: f.top, bot: f.bot, t: w[f.k - 1].t, bot1: true }]; if (at) return [];
+  const w = m1.slice(e - 139, e + 1), r = pxStrategy(w, 139, { trend: dir, fvgs: [] }, JUDGE, { rr: 4, minStop: TRIAL.minStop, anyHour: true }), f = r && r.brk && r.brk.dir === dir && (at || r.setup) && r.fvg;
+  const box = (top, bot, k, bot1) => { const mid = (top + bot) / 2; return { top, bot, mid, t: w[k - 1].t, bot1, open: bot1 || !w.slice(k + 1).some(c => (dir > 0 ? c.l <= mid : c.h >= mid)) }; };
+  if (f) return [box(f.top, f.bot, f.k, true)]; if (at) return [];
   const out = [], atr = r ? r.atr : 0;
-  for (let k = 139; k >= 80 && out.length < 2; k--) { const [top, bot] = dir > 0 ? [w[k].l, w[k - 2].h] : [w[k - 2].l, w[k].h]; if (top - bot < 0.08 * atr || top <= bot) continue; if (!w.slice(k + 1).some(c => (dir > 0 ? c.c < bot : c.c > top))) out.unshift({ top, bot, t: w[k - 1].t, bot1: false }); }
+  for (let k = 139; k >= 80 && out.length < 2; k--) { const [top, bot] = dir > 0 ? [w[k].l, w[k - 2].h] : [w[k - 2].l, w[k].h]; if (top - bot < 0.08 * atr || top <= bot) continue; if (!w.slice(k + 1).some(c => (dir > 0 ? c.c < bot : c.c > top))) out.unshift(box(top, bot, k, false)); }
   return out;
+}
+/* For the chart and the checklist only: why the last break to this side in the last `mins` minutes gave no order. {t: the candle that broke, why: 'weak' (the candle was too small
+   or closed far from its end), 'gap' (it left no gap), 'pull' (the gap sits at pull of the move, outside the pullback zone), 'risk' (the stop would be too close or too far)};
+   why null = it did give a setup. null = no break in that time. */
+export function trialMiss(m1, dir, mins = 120) {
+  for (let e = m1.length - 1; e >= 139 && e >= m1.length - mins; e--) {
+    const see = i => pxStrategy(m1.slice(i - 139, i + 1), 139, { trend: dir, fvgs: [] }, JUDGE, { rr: 4, minStop: TRIAL.minStop, anyHour: true }), r = see(e); if (!r?.brk || r.brk.dir !== dir) continue;
+    const t = m1[e - 139 + r.brk.k].t, all = [r]; for (let i = e - 1; i >= 139 && m1[i].t >= t; i--) all.push(see(i));
+    return { t, ...(all.some(x => x.setup) ? { why: null } : r.reject === 'weak break' ? { why: 'weak' } : !r.fvg ? { why: 'gap' } : !r.fibOk ? { why: 'pull', pull: r.retr } : { why: 'risk' }) };
+  }
+  return null;
 }
 
 /* The position a filled order becomes: px = the fill price, riskUsd = what the first stop costs. */

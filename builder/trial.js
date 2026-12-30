@@ -77,9 +77,11 @@ function show(){ const o=document.querySelector('dialog[open]'); if(o&&o!==d) o.
 window.__trialOpen=show; window.__trialRead=s=>{ scan(); return read[s]; }; window.__trialPlan=plan;
 /* What still has to happen on the 1 minute chart before the bot has an entry price (SB.trialNext), for the line on the charts. Closed candles, read once a minute and only for the coin that is on a chart. */
 const M1={}, m1Of=s=>{ const m=M1[s]||(M1[s]={m:0,busy:0,k:null}), n=Math.floor((Date.now()-1500)/6e4);
-  if(m.m!==n&&!m.busy&&!document.hidden){ m.busy=1; fetchK(s,'1m',220).then(a=>{ m.k=a.filter(c=>c.t+6e4<=Date.now()); m.m=n; m.busy=0; m.v={}; }).catch(()=>{ setTimeout(()=>{ m.busy=0; },15000); }); }
+  if(m.m!==n&&!m.busy&&!document.hidden){ m.busy=1; fetchK(s,'1m',280).then(a=>{ m.k=a.filter(c=>c.t+6e4<=Date.now()); m.m=n; m.busy=0; m.v={}; }).catch(()=>{ setTimeout(()=>{ m.busy=0; },15000); }); }
   return m.k&&m.k.length&&Date.now()-m.k[m.k.length-1].t<=3e5?m:null; }, once=(m,k,f)=>k in m.v?m.v[k]:(m.v[k]=f());
 window.__trialNext=(s,dir)=>{ const m=m1Of(s); return m?once(m,dir,()=>SB.trialNext(m.k,dir)):undefined; };
+window.__trialMiss=(s,dir)=>{ const m=m1Of(s), x=m&&once(m,'x'+dir,()=>SB.trialMiss(m.k,dir)); if(!x||!x.why) return null; const at=new Date(x.t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  return {short:T(`Tembus ${at}: `,`Break ${at}: `)+(x.why==='weak'?T('candle terlalu lemah','candle too weak'):x.why==='gap'?T('tidak ada FVG baru','no new FVG'):x.why==='pull'?T(`FVG di pullback ${Math.round(x.pull*100)}%, perlu 50-62%`,`FVG at ${Math.round(x.pull*100)}% pullback, needs 50-62%`):T('jarak stop tidak cocok','stop distance does not fit'))}; };
 window.__trialGaps=(s,dir,at)=>{ const m=m1Of(s); return m?once(m,'g'+dir+(at||''),()=>SB.trialGaps(m.k,dir,at)):[]; };
 
 /* Two cards in Strategy settings (Pro) and the Bot tab (Lite). Tapping one opens Bot settings on that bot, where one or both are switched on (bot-menu.js). */

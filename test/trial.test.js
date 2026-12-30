@@ -167,3 +167,12 @@ test('trial: the marked gap is the one the prepared entry lies in', async () => 
   for (let e = 60000; e < 60400; e++) for (const g of trialGaps(M1.slice(e - 180, e + 1), 1)) { assert.ok(g.top > g.bot); if (!g.bot1) assert.ok(!M1.slice(g.t / 6e4 + 2, e + 1).some(c => c.c < g.bot)); }
   assert.deepEqual(trialGaps(M1.slice(0, 50), 1), []);
 });
+
+test('trial: the marked gap carries its exact middle, a tick only for a complete setup, and a missed break has a reason', async () => {
+  const [{ stepTrial, trialGaps, trialMiss }, { TRIAL, TRIAL_FULL }] = await load(), G = { ...TRIAL, ...TRIAL_FULL, often: 2 }, all = stepTrial(M1, F, from(60000), { riskUsd: 25, sym: 'BTC', best: () => ['BTC', 'X'] }, G).events.filter(e => e.k === 'order');
+  assert.ok(all.length > 3);
+  for (const o of all) { const e = o.t / 6e4, w = M1.slice(e - 180, e + 1); assert.equal(trialGaps(w, o.dir, o.t + 6e4)[0].mid, o.px); const g = trialGaps(w, o.dir)[0]; assert.ok(g.bot1); assert.equal(g.mid, o.px); assert.ok(g.open); assert.equal(trialMiss(w, o.dir).why, null); }
+  const seen = new Set(); let ticks = 0;
+  for (let e = 60000; e < 61500; e++) { const w = M1.slice(e - 180, e + 1), m = trialMiss(w, 1, 30); if (m) { assert.ok(m.t <= M1[e].t && m.t > M1[e].t - 33 * 6e4); seen.add(m.why); if (m.why === 'pull') assert.ok(m.pull > 0); } for (const g of trialGaps(w, 1)) if (g.bot1) { ticks++; assert.equal(trialMiss(w, 1).why, null); } }
+  assert.ok(seen.has('weak')); assert.ok(ticks < 200); assert.equal(trialMiss(M1.slice(0, 50), 1), null);
+});
