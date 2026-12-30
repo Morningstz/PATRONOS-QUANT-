@@ -9,6 +9,7 @@
 //                                between, which only looks after the trial
 //   - strategy.goal.on       -> a one-month try to double a set amount, with Bot 1's rule, one position and its own record, Binance Demo only (spec.mjs goalState)
 //   - a position closed by hand on Binance also ends the bot's own paper trade on that coin (sync.mjs)
+//   - user_state 'spotDca'   -> SPOT DCA BOT ETH DAN BTC, long-term spot buying and selling on Binance Demo (dca.mjs, runDca), also while the bots above are off
 //   - bot_config.strategy null -> the original Patronos Day Trade bot (step.mjs), unchanged
 // It saves orders/positions and closed trades, sends Telegram alerts (TELEGRAM_BOT_TOKEN + the user's linked chat) and,
 // for accounts in private.bot_binance_owner who turned "Send to Binance" on, posts each step to /api/signal on Vercel with a
@@ -19,6 +20,7 @@ import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, exactRisk
 import { stepTrial, trialBest } from './trial.mjs';
 import { stepGold, goldRule, GOLD } from './gold.mjs';
 import { sendPush, pushText } from './push.mjs';
+import { DCA, normDca, dcaView, dcaDecide, dcaNext, dayOf } from './dca.mjs';
 import { reached, flatOn, syncFlat, liveOn, beResult } from './sync.mjs';
 
 const BINANCE = 'https://data-api.binance.vision/api/v3/klines';
@@ -78,6 +80,32 @@ async function phones(db: any, user: string, ev: any, ex: any) {
       else await db.from('user_state').update({ value: { ...d.value, last } }).eq('user_id', user).eq('key', d.key).eq('value->>endpoint', d.value.endpoint); })); } catch (e) { console.log('push failed', String((e as Error)?.message || e)); /* the trade is saved either way */ }
   return out;
 }
+/* SPOT DCA BOT ETH DAN BTC (dca.mjs): its own switch and settings in user_state 'spotDca', next to the futures bots and also while those are off.
+   One decision per coin after each daily close (00:00 UTC). A failed order is tried again on the next run; the server places at most one buy and one sell per coin a day. */
+async function runDca(db: any) {
+  const out: unknown[] = [], day = dayOf(Date.now()) - 1;
+  const { data: rows } = await db.from('user_state').select('user_id,value').eq('key', DCA.key).eq('value->>on', 'true').limit(50);
+  for (const row of rows || []) try {
+    const cfg = normDca(row.value), user = row.user_id, { data: old } = await db.from('bot_state').select('symbol,state').eq('user_id', user).like('symbol', '%' + DCA.suffix);
+    const was = Object.fromEntries((old || []).map((x: any) => [x.symbol, x.state])), todo = DCA.coins.filter((s) => was[s + DCA.suffix]?.day !== day); if (!todo.length) continue;
+    const r = await post(db, user, { action: 'dca_check', market: 'spot' }), acc = r?.ok ? await r.json() : null;
+    if (!acc) { out.push({ user: user.slice(0, 8), dca: `Binance not read: ${r ? (await r.json().catch(() => ({}))).error || r.status : 'no access'}` }); continue; }
+    let cash = Math.min(acc.free, cfg.pot + DCA.coins.reduce((a, s) => a + acc.coins[s].got - acc.coins[s].spent, 0));
+    for (const s of todo) {
+      const key = s + DCA.suffix, st = was[key] || {}, d = await klines(s, '1d', DCA.days), v = dcaView(d); if (!v || dayOf(v.t) !== day) { out.push({ dca: `${s}: daily candle not there yet` }); continue; }
+      const x = dcaDecide(v, acc.coins[s], cash, cfg, st), view = { ...v, k: x.k, why: x.why }; let next: any = { ...dcaNext(x, day, st), view, err: null }, sent: any = null;
+      if (x.k === 'buy' || x.k === 'sell') {
+        const p = await post(db, user, { action: 'dca_' + x.k, market: 'spot', symbol: s, day: day + 1, ...(x.k === 'buy' ? { usd: x.usd } : { pct: x.pct }) }).catch((e) => ({ ok: false, status: 0, json: async () => ({ error: String(e?.message || e) }) })), j = await p?.json().catch(() => ({}));
+        if (p?.ok && j.qty > 0) { sent = { t: Date.now(), k: x.k, why: x.why, qty: j.qty, px: j.price, usd: j.quote }; next.log = [sent, ...(st.log || [])].slice(0, 60); if (x.k === 'buy') cash -= j.quote; }
+        else next = { ...st, view, err: { t: Date.now(), k: x.k, msg: String(j?.dryRun ? 'dry run' : j?.error || p?.status || 'no access').slice(0, 200) } }; // the day stays open: tried again on the next run
+      }
+      await db.from('bot_state').upsert({ user_id: user, symbol: key, state: next, updated_at: new Date().toISOString() });
+      if (sent) await phones(db, user, { ...sent, k: 'dca', side: sent.k, sym: s }, {});
+      out.push({ user: user.slice(0, 8), dca: `${s} ${x.k} (${x.why})${next.err ? ': ' + next.err.msg : ''}` });
+    }
+  } catch (e) { out.push({ dca: 'error: ' + String((e as Error)?.message || e) }); }
+  if (out.length) console.log('dca', JSON.stringify(out)); return out;
+}
 /* The risk settings of the 30m breakout that differ from the server's own limits. The server follows them on Binance Demo only (FREE in api/signal.js). */
 function ownRules(spec: any, px = false, goalUsd = 0, lossUsd = 0, trial = false, trialLost = 0) {
   if (goalUsd > 0) return { goal: true, rules: { lossUsd: goalUsd, dayPct: 0, weekPct: 0 } }; // the try stops at its own floor; the server refuses it with real money
@@ -110,11 +138,13 @@ Deno.serve(async (req) => {
   if (ok !== true) return json({ error: 'forbidden' }, 403);
   const ask = await req.json().catch(() => ({})); // {testPush: <user id>}: one test notification to that user's phones, nothing else
   if (ask?.testPush) return json({ ok: true, push: await phones(db, String(ask.testPush), { k: 'test', t: Date.now() }, {}) });
+  if (ask?.dca === true) return json({ ok: true, dca: await runDca(db) }); // only the Spot DCA bot
+  const dcaRun = ask?.trial === true ? null : runDca(db).catch((e) => [{ dca: String(e?.message || e) }]); // next to the main run, which never waits for it before trading
   const { data: rows, error } = await db.from('bot_config').select('*').eq('enabled', true).limit(500);
-  if (error) return json({ error: error.message }, 500);
+  if (error) { await dcaRun; return json({ error: error.message }, 500); }
   const only = ask?.trial === true; let cfgs = rows; // the minutes between: only accounts that run the trial or still hold one of its positions
   if (only) { const { data: h } = await db.from('bot_state').select('user_id').like('symbol', '%' + TRIAL.suffix).not('state->pos', 'is', null).neq('state->>pos', 'null'); cfgs = (rows || []).filter((c: any) => normSpec(c.strategy).trial.on || h?.some((x: any) => x.user_id === c.user_id)); }
-  if (!cfgs?.length) return json({ ok: true, users: 0 });
+  if (!cfgs?.length) return json({ ok: true, users: 0, dca: await dcaRun });
 
   // candles once per coin and timeframe: 1m/5m/15m entries, 15m, 30m or 1h context (1000 bars: EMA 200 and 4h trend need history)
   const need = new Set<string>();
@@ -241,5 +271,5 @@ Deno.serve(async (req) => {
     await db.from('bot_config').update({ last_run: new Date().toISOString(), last_note: note }).eq('user_id', cfg.user_id);
     report.push({ user: String(cfg.user_id).slice(0, 8), note });
   }
-  return json({ ok: true, users: cfgs.length, report });
+  return json({ ok: true, users: cfgs.length, report, dca: await dcaRun });
 });

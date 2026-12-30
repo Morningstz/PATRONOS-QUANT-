@@ -627,24 +627,36 @@ html.mo-loading .intro,html.mo-loading .intro *{animation-play-state:paused!impo
 #dlgPT [hidden]{display:none}
 #ptTest b{white-space:nowrap}
 /* Bot settings: one menu for both bots (builder/bot-menu.js) */
-#dlgBM .bm{padding:0 20px;color:var(--ink);font-size:14px;line-height:1.45;background:inherit}#dlgBM p{margin:6px 0 0;max-width:62ch}#dlgBM .cap{font-size:13px}#dlgBM [hidden]{display:none}
-#dlgBM .bm-hd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -20px;padding:14px 20px 10px;background:var(--panel)}#dlgBM .bm-hd h3{margin:0}#dlgBM .btn{min-height:44px}
-#dlgBM .bm-on{border-top:0}
-#dlgBM .bm-tabs{display:grid;grid-template-columns:1fr 1fr;margin-top:6px;border-bottom:1px solid var(--rule)}
-#dlgBM .bm-tabs button{display:grid;gap:2px;align-content:start;min-height:60px;padding:10px 12px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font:400 13px/1.35 var(--sans);text-align:left;cursor:pointer}
-#dlgBM .bm-tabs b{font-size:15px}#dlgBM .bm-tabs [aria-selected="true"]{border-bottom-color:var(--amber);color:var(--ink)}#dlgBM .bm-tabs .on{color:var(--up);font-weight:700}
-#dlgBM .bm-lead{margin-top:12px}#dlgBM .bm-use{margin-top:12px;padding:12px;border:1px solid var(--rule);border-radius:10px}
-#dlgBM .bm-set{padding:16px 0 0}#dlgBM .bm-set>b{display:block;margin-bottom:6px;font-size:14.5px}
-#dlgBM .seg{display:flex;max-width:480px;margin:0;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
-#dlgBM .seg button{flex:1 1 0;min-width:0;min-height:44px;padding:6px 4px;border:0;background:var(--panel);color:var(--ink);font:600 14px/1.2 var(--sans);cursor:pointer}#dlgBM .seg button+button{border-left:1px solid var(--rule)}#dlgBM .seg button[aria-pressed="true"]{background:var(--amber);color:var(--on-accent)}
-#dlgBM button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}#dlgBM .seg button:focus-visible{outline-color:var(--ink);outline-offset:-3px}
-#dlgBM .bm-own{display:flex;align-items:center;gap:8px;margin-top:8px}#dlgBM .bm-own input{width:96px;min-height:44px;padding:6px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);font-size:16px}
-#dlgBM .bm-test{margin-top:18px;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}#dlgBM .bm-test b{white-space:nowrap}#dlgBM .bm-more{margin-top:12px}
-#dlgBM h4{margin:26px 0 0;padding-top:16px;border-top:1px solid var(--rule);font:700 15px/1.3 var(--sans);color:var(--ink);text-transform:none;letter-spacing:0}
-#dlgBM .up{color:var(--up)}#dlgBM .dn,#dlgBM .bad{color:var(--down)}
-#dlgBM .bm-foot{position:sticky;bottom:0;z-index:2;margin:20px -20px 0;padding:10px 20px 14px;background:var(--panel);border-top:1px solid var(--rule)}#dlgBM .bm-foot p{margin:0 0 8px}#dlgBM .bm-foot p:empty{display:none}#dlgBM .act{margin:0}#dlgBM .act .btn:disabled{opacity:.45}
-@media (max-width:600px){#dlgBM .bm{padding:0 14px}#dlgBM .bm-hd,#dlgBM .bm-foot{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}}
+:is(#dlgBM,#dlgDca) .bm{padding:0 20px;color:var(--ink);font-size:14px;line-height:1.45;background:inherit}:is(#dlgBM,#dlgDca) p{margin:6px 0 0;max-width:62ch}:is(#dlgBM,#dlgDca) .cap{font-size:13px}:is(#dlgBM,#dlgDca) [hidden]{display:none}
+:is(#dlgBM,#dlgDca) .bm-hd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -20px;padding:14px 20px 10px;background:var(--panel)}:is(#dlgBM,#dlgDca) .bm-hd h3{margin:0}:is(#dlgBM,#dlgDca) .btn{min-height:44px}
+:is(#dlgBM,#dlgDca) .bm-on{border-top:0}
+:is(#dlgBM,#dlgDca) .bm-tabs{display:grid;grid-template-columns:1fr 1fr;margin-top:6px;border-bottom:1px solid var(--rule)}
+:is(#dlgBM,#dlgDca) .bm-tabs button{display:grid;gap:2px;align-content:start;min-height:60px;padding:10px 12px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font:400 13px/1.35 var(--sans);text-align:left;cursor:pointer}
+:is(#dlgBM,#dlgDca) .bm-tabs b{font-size:15px}:is(#dlgBM,#dlgDca) .bm-tabs [aria-selected="true"]{border-bottom-color:var(--amber);color:var(--ink)}:is(#dlgBM,#dlgDca) .bm-tabs .on{color:var(--up);font-weight:700}
+:is(#dlgBM,#dlgDca) .bm-lead{margin-top:12px}:is(#dlgBM,#dlgDca) .bm-use{margin-top:12px;padding:12px;border:1px solid var(--rule);border-radius:10px}
+:is(#dlgBM,#dlgDca) .bm-set{padding:16px 0 0}:is(#dlgBM,#dlgDca) .bm-set>b{display:block;margin-bottom:6px;font-size:14.5px}
+:is(#dlgBM,#dlgDca) .seg{display:flex;max-width:480px;margin:0;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+:is(#dlgBM,#dlgDca) .seg button{flex:1 1 0;min-width:0;min-height:44px;padding:6px 4px;border:0;background:var(--panel);color:var(--ink);font:600 14px/1.2 var(--sans);cursor:pointer}:is(#dlgBM,#dlgDca) .seg button+button{border-left:1px solid var(--rule)}:is(#dlgBM,#dlgDca) .seg button[aria-pressed="true"]{background:var(--amber);color:var(--on-accent)}
+:is(#dlgBM,#dlgDca) button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}:is(#dlgBM,#dlgDca) .seg button:focus-visible{outline-color:var(--ink);outline-offset:-3px}
+:is(#dlgBM,#dlgDca) .bm-own{display:flex;align-items:center;gap:8px;margin-top:8px}:is(#dlgBM,#dlgDca) .bm-own input{width:96px;min-height:44px;padding:6px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);font-size:16px}
+:is(#dlgBM,#dlgDca) .bm-test{margin-top:18px;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}:is(#dlgBM,#dlgDca) .bm-test b{white-space:nowrap}:is(#dlgBM,#dlgDca) .bm-more{margin-top:12px}
+:is(#dlgBM,#dlgDca) h4{margin:26px 0 0;padding-top:16px;border-top:1px solid var(--rule);font:700 15px/1.3 var(--sans);color:var(--ink);text-transform:none;letter-spacing:0}
+:is(#dlgBM,#dlgDca) .up{color:var(--up)}:is(#dlgBM,#dlgDca) .dn,:is(#dlgBM,#dlgDca) .bad{color:var(--down)}
+:is(#dlgBM,#dlgDca) .bm-foot{position:sticky;bottom:0;z-index:2;margin:20px -20px 0;padding:10px 20px 14px;background:var(--panel);border-top:1px solid var(--rule)}:is(#dlgBM,#dlgDca) .bm-foot p{margin:0 0 8px}:is(#dlgBM,#dlgDca) .bm-foot p:empty{display:none}:is(#dlgBM,#dlgDca) .act{margin:0}:is(#dlgBM,#dlgDca) .act .btn:disabled{opacity:.45}
+@media (max-width:600px){:is(#dlgBM,#dlgDca) .bm{padding:0 14px}:is(#dlgBM,#dlgDca) .bm-hd,:is(#dlgBM,#dlgDca) .bm-foot{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}}
 .bot-cmp{width:100%;border-collapse:collapse;margin:12px 0 0;font:400 14px/1.4 var(--sans);font-variant-numeric:tabular-nums}.bot-cmp caption{text-align:left;font-weight:700;color:var(--ink);padding:0 0 6px}.bot-cmp th,.bot-cmp td{padding:8px 0 8px 10px;border-top:1px solid var(--rule);text-align:right;font-weight:400;white-space:nowrap}.bot-cmp thead th{color:var(--muted);font-size:13px;border-top:0}.bot-cmp th:first-child{text-align:left;padding-left:0;white-space:normal}.bot-cmp .up{color:var(--up)}.bot-cmp .dn{color:var(--down)}
+
+/* SPOT DCA BOT ETH DAN BTC (builder/spot-dca.js): panel and dialog */
+#pDca .dc-in{display:grid;gap:14px}#pDca header{flex-wrap:wrap}#pDca .act{display:flex;gap:10px;margin:0}#pDca .btn{min-height:44px}
+.dc-st{display:inline-flex;align-items:center;gap:7px;font-weight:700}.dc-st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}.dc-st.on{color:var(--up)}.dc-st.on::before{background:var(--up)}
+.dc-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}.dc-sum dt{font-size:13px;color:var(--muted)}.dc-sum dd{margin:2px 0 0;font:600 18px/1.25 var(--sans);font-variant-numeric:tabular-nums}
+.dc-co{padding:14px 0 0;border-top:1px solid var(--rule)}.dc-co h5{display:flex;justify-content:space-between;gap:12px;margin:0;font:700 16px/1.3 var(--sans);color:var(--ink);text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}.dc-co p{margin:4px 0 0;font-size:14px;line-height:1.5}
+.dc-two{display:grid;gap:14px}.dc-ch{position:relative;margin-top:10px}.dc-ch svg{display:block;width:calc(100% - 66px);height:190px;overflow:visible}.dc-ch span{position:absolute;right:0;transform:translateY(-50%);padding:1px 6px;border-radius:4px;background:var(--panel);font:600 12px/1.35 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dc-lg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12.5px;color:var(--muted)}.dc-lg i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle}.dc-lg i.o{width:8px;height:8px;border-radius:50%}
+.dc-log{margin:8px 0 0;padding:0;list-style:none}.dc-log li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--rule);font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums}.dc-log small{display:block;color:var(--muted);font-size:13px}
+#dlgDca .dc-co{margin-top:18px}#dlgDca .up,#pDca .up{color:var(--up)}#dlgDca .dn,#pDca .dn{color:var(--down)}
+@media (min-width:760px){#pDca .dc-two{grid-template-columns:1fr 1fr;gap:28px}}
+@media (max-width:560px){.dc-sum{grid-template-columns:1fr 1fr}}
 </style><!--/sb:css-->
 <!--ob:css--><style id="obCss">
 /* Patronos onboarding, help, account. Desk tokens only. */
@@ -1279,51 +1291,51 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
 .bf-none{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.bf-orb .o1,.bf-orb .o2,#ltBrief.talk .o4 path{animation:none}}
 </style><!--/lt:css-->
-<!--cn:css--><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&display=swap"><style id="cnCss">
-/* Patronos after dark: the look James liked in Patronos Liquid. One green light, amber for whatever you can press,
-   a serif for what is said and the grotesk for what is used. Colors sit on <body>, so the chart canvases, which read
-   them from :root, keep the look they had. */
-body{--serif:"Libre Caslon Display","Libre Caslon Text",Georgia,serif;--out:cubic-bezier(.16,1,.3,1);--cn-night:#050907}
-:root[data-theme="dark"] body{--paper:#050907;--panel:#0A110E;--ink:#EDE9DC;--muted:#98A79D;--rule:#1D2A24;--grid:#101915;--amber:#F0A63C;--on-accent:#160E03;--heroTop:-70px}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{--paper:#050907;--panel:#0A110E;--ink:#EDE9DC;--muted:#98A79D;--rule:#1D2A24;--grid:#101915;--amber:#F0A63C;--on-accent:#160E03;--heroTop:-70px}}
+<!--cn:css--><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap"><style id="cnCss">
+/* Patronos in the desert at night: dark sand, bone white, one warm light. Amber is for whatever you can press, green and
+   red only for winning and losing. One wide geometric face for what is said, the grotesk for what is used. Colors sit on
+   <body>, so the chart canvases, which read them from :root, keep the look they had. */
+body{--serif:"Jost","Futura","Century Gothic",sans-serif;--out:cubic-bezier(.16,1,.3,1);--cn-night:#080706}
+:root[data-theme="dark"] body{--paper:#080706;--panel:#12100C;--ink:#EFE6D6;--muted:#A99C88;--rule:#2B241A;--grid:#191510;--amber:#E9A34A;--on-accent:#160E03;--heroTop:-70px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{--paper:#080706;--panel:#12100C;--ink:#EFE6D6;--muted:#A99C88;--rule:#2B241A;--grid:#191510;--amber:#E9A34A;--on-accent:#160E03;--heroTop:-70px}}
 .pl body,body.lite{background-color:var(--paper);background-image:none}
 /* hairline columns and one soft light, both still: nothing to repaint while scrolling */
 .mo-glow{inset:0;opacity:1;animation:none;background:
   linear-gradient(90deg,color-mix(in srgb,var(--ink) 5%,transparent) 1px,transparent 1px) 12.5% 0/25% 100%,
-  radial-gradient(70vmax 46vmax at 88% -6%,color-mix(in srgb,#1E8A5C 20%,transparent),transparent 72%)}
+  radial-gradient(70vmax 46vmax at 88% -6%,color-mix(in srgb,#A8591C 13%,transparent),transparent 72%)}
 .cn-orb{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .cn-ch{display:inline-block;transform-origin:0 100%;animation:cnSwing 1.05s calc(var(--i)*34ms) var(--out) both}
 .cn-w{display:inline-block;white-space:nowrap}
-@keyframes cnSwing{from{opacity:0;transform:translateY(.42em) rotate(13deg)}}
+@keyframes cnSwing{from{opacity:0;transform:translateY(.36em)}}
 
 /* ---------- opening ---------- */
 .mo-pre{background:none;display:block;pointer-events:none;clip-path:none;transition:opacity .4s;z-index:101}
 .mo-pre.out{clip-path:none;opacity:0}
-.mo-pre .pct{position:absolute;left:0;right:0;bottom:calc(9vh + env(safe-area-inset-bottom,0px));text-align:center;font:400 clamp(44px,12vw,72px)/1 "Libre Caslon Display",Georgia,serif;letter-spacing:-.03em;color:#EDE9DC}
-.mo-pre .pct small{font-size:.5em;color:#F0A63C;margin-left:3px}
-.intro{background:#050907;color:#EDE9DC;--i-amber:#F0A63C;--i-line:#1D2A24}
+.mo-pre .pct{position:absolute;left:0;right:0;bottom:calc(9vh + env(safe-area-inset-bottom,0px));text-align:center;font:300 15px/1 "Jost","Futura",sans-serif;letter-spacing:.3em;text-indent:.3em;color:#EFE6D6}
+.mo-pre .pct small{font-size:1em;color:#C9BDA8}
+.intro{background:#080706;color:#EFE6D6;--i-amber:#E9A34A;--i-line:#2B241A}
 .intro .ibar,.intro .ilogo,.intro .iboot,.intro .ihint,#cvIntro{display:none}
-.cn-stage{position:fixed;inset:0;z-index:0;overflow:hidden}
+.cn-stage{position:fixed;inset:0;z-index:0;overflow:hidden}.cn-stage::after{content:"";position:absolute;inset:52% 0 0;background:linear-gradient(transparent,#080706B8 45%,#080706F0)}
 .ihero{min-height:100dvh;padding:0 24px calc(7vh + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:flex-end;align-items:center;transition:opacity .28s,transform .5s}
 .ihero>div{width:100%;max-width:760px}
-.iname{font:400 clamp(72px,21vw,168px)/.86 "Libre Caslon Display",Georgia,serif;letter-spacing:-.045em;padding:0;margin:0;color:#F4F3EA;text-shadow:0 4px 50px #050907}
-.iname .mo-ch{transform:translateY(.42em) rotate(13deg);transform-origin:0 100%}
+.iname{font:300 clamp(30px,9.4vw,84px)/1.05 "Jost","Futura",sans-serif;letter-spacing:.34em;text-indent:.34em;text-transform:uppercase;padding:0;margin:0;color:#F6EFE2;text-shadow:0 2px 40px #080706}
+.iname{white-space:nowrap}.iname .mo-ch{transform:translateY(.5em);text-indent:0}
 .iname .mo-ch:hover{color:inherit}
-.itag{font:400 17px/1.45 var(--sans);letter-spacing:0;text-transform:none;color:#B9C5BC;margin-top:16px;padding:0}
+.itag{font:400 16px/1.5 var(--sans);letter-spacing:0;text-transform:none;color:#C9BDA8;margin-top:14px;padding:0}
 .iact{margin-top:26px;gap:4px 10px;flex-direction:column;align-items:center}
 .itag{animation-delay:.55s}.iact{animation-delay:.8s}
-.ibtn{border:0;border-radius:999px;font:600 15px var(--sans);letter-spacing:0;text-transform:none;min-height:48px;padding:0 22px;color:#B9C5BC}
-.ibtn.go{background:#F0A63C;color:#160E03;min-height:56px;min-width:210px;font-size:17px;font-weight:700}.ibtn.go:hover{background:#FFD592}
+.ibtn{border:0;border-radius:999px;font:600 15px var(--sans);letter-spacing:0;text-transform:none;min-height:48px;padding:0 22px;color:#C9BDA8}
+.ibtn.go{background:#E9A34A;color:#160E03;min-height:56px;min-width:210px;font-size:17px;font-weight:700}.ibtn.go:hover{background:#F6C27C}
 .ibtn:active{scale:.97}
-.idoss{background:#050907;max-width:none;padding:40px max(22px,calc(50vw - 490px)) 80px}
+.idoss{background:#080706;max-width:none;padding:40px max(22px,calc(50vw - 490px)) 80px}
 .isec h3,.igrid i,.ifoot{font-family:var(--sans);letter-spacing:0;text-transform:none;font-size:14px}
-.isec p.lead{font:400 clamp(28px,4vw,44px)/1.1 "Libre Caslon Display",Georgia,serif}
-.igrid div{background:#0A110E}
-/* going in: the words let go, the lens passes through the glass, the desk opens inside the amber */
+.isec p.lead{font:400 clamp(28px,4vw,44px)/1.1 "Jost","Futura",sans-serif}
+.igrid div{background:#12100C}
+/* going in: the words let go, the monument turns to sand, space runs past, and the desk opens out of the dark */
 html.cn-dive .intro{overflow:hidden}html.cn-dive .ihero{opacity:0;transform:translateY(24px)}
 @property --cnh{syntax:"<percentage>";inherits:false;initial-value:0%}
-.intro.gone{opacity:1;visibility:visible;pointer-events:none;background:#F0A63C;transition:none;animation:cnHole .7s cubic-bezier(.6,0,.2,1) both;
-  -webkit-mask:radial-gradient(circle farthest-corner at 50% 34%,transparent var(--cnh),#000 calc(var(--cnh) + 1.5%));mask:radial-gradient(circle farthest-corner at 50% 34%,transparent var(--cnh),#000 calc(var(--cnh) + 1.5%))}
+.intro.gone{opacity:1;visibility:visible;pointer-events:none;background:#080706;transition:none;animation:cnHole .95s cubic-bezier(.6,0,.2,1) both;
+  -webkit-mask:radial-gradient(circle farthest-corner at 50% 34%,transparent var(--cnh),#000 calc(var(--cnh) + 16%));mask:radial-gradient(circle farthest-corner at 50% 34%,transparent var(--cnh),#000 calc(var(--cnh) + 16%))}
 @keyframes cnHole{to{--cnh:101%}}
 .intro.gone>*{visibility:hidden}
 
@@ -1335,23 +1347,25 @@ body.lite .ltbar{background:linear-gradient(color-mix(in srgb,var(--paper) 96%,t
 .ltseg,.ltico{background:color-mix(in srgb,var(--paper) 78%,transparent)}
 .ltseg button{min-height:40px;padding:0 14px;font-size:13px}
 /* the picture is always night, in the light theme too: a dark window with round corners */
-.lthero,.cnpro{--ink:#EDE9DC;--muted:#A9B7AE;--rule:#2A3A32;--amber:#F0A63C;--up:#5FD79A;--down:#F0776B;--paper:#050907;color:var(--ink);background:#050907}
+.lthero,.cnpro{--ink:#EFE6D6;--muted:#B8AB95;--rule:#372D20;--amber:#E9A34A;--up:#5FD79A;--down:#F0776B;--paper:#080706;color:var(--ink);background:#080706}
 .lthero{margin:var(--heroTop,4px) -12px 0;padding:0 20px 22px;min-height:min(78svh,640px);border-radius:22px;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer}
 .lthero>.cn-orb,.cnpro>.cn-orb{z-index:-2}
-.lthero::after{inset:auto 0 0;height:56%;background:linear-gradient(transparent,#050907D9 62%,#050907)}
-.lth-lbl{font-size:14px;color:var(--muted)}.lth-badge{border-color:var(--rule);background:#050907B0}
-.lth-nav{margin:2px 0 0;font:400 clamp(66px,20.5vw,104px)/.95 var(--serif);letter-spacing:-.045em;color:#F4F3EA;font-variant-numeric:lining-nums;text-shadow:0 2px 40px #050907}
+.lthero::after{inset:auto 0 0;height:56%;background:linear-gradient(transparent,#080706D9 62%,#080706)}
+.lth-lbl{font-size:14px;color:var(--muted)}.lth-badge{border-color:var(--rule);background:#080706B0}
+.lth-nav{margin:4px 0 0;font:300 clamp(58px,18vw,92px)/1 var(--serif);letter-spacing:-.035em;color:#F6EFE2;font-variant-numeric:lining-nums;text-shadow:0 2px 40px #080706}
 .lth-day{font-size:16px;margin-top:10px}.lth-day span{font-size:15px}
-.lth-split{font-size:13px}.lth-split span{font-size:12.5px}
-.lth-hint{font-size:13px;line-height:1.45;margin-top:12px;max-width:44ch}
-@keyframes ltflash{from{color:#F0A63C}to{color:#F4F3EA}}
+.lth-split{font-size:13px}.lth-split br,.lth-split span{display:none}.lthero.why .lth-split br{display:inline}.lthero.why .lth-split span{display:inline;font-size:13px;line-height:1.5}
+.cn-st{margin:8px 0 0;font-size:15px;color:var(--ink)}.cn-st i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:8px}.cn-st i.on{background:var(--up)}
+.lth-hint{font-size:14px;line-height:1.55;margin:10px 0 0;max-width:46ch;color:var(--ink)}.lthero:not(.why) .lth-hint{display:none}
+.cn-why{align-self:flex-start;margin:4px 0 0 -10px;min-height:44px;padding:0 10px;border:0;background:none;color:var(--muted);font:500 14px var(--sans);text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:4px;cursor:pointer}
+@keyframes ltflash{from{color:#E9A34A}to{color:#F6EFE2}}
 .lthero:has(#ltSplit:not([hidden])){min-height:min(84svh,700px)}
 .ltcard,#ltBrief,.ltart,body.lite main.desk>section.p{border-radius:16px}
 .ltcard,#ltBrief{padding:20px}
-.bf-top h2{font:400 clamp(30px,8.4vw,38px)/1 var(--serif);letter-spacing:-.025em}
-.lth1{font:400 clamp(46px,13.4vw,72px)/.95 var(--serif);letter-spacing:-.035em;margin-top:10px}
+.bf-top h2{font:400 clamp(25px,6.8vw,32px)/1.1 var(--serif);letter-spacing:-.025em}
+.lth1{font:300 clamp(38px,10.6vw,60px)/1.05 var(--serif);letter-spacing:-.025em;margin-top:10px}
 .ltk{color:var(--muted);font-weight:500;font-size:14px}
-.ltsec>h2{font:400 26px/1.1 var(--serif);letter-spacing:-.02em;color:var(--ink);border:0;padding:0;margin-bottom:14px}
+.ltsec>h2{font:400 23px/1.2 var(--serif);letter-spacing:-.01em;color:var(--ink);border:0;padding:0;margin-bottom:14px}
 .ltsec>h2 button{min-height:44px;font-size:14px;font-weight:600}
 .ltsub,.ltgrid3 p{font-size:13px}.ltgrid3 b{font-size:15px}
 .ltbtns button{min-height:48px;font-size:15px}
@@ -1359,7 +1373,7 @@ body.lite .ltbar{background:linear-gradient(color-mix(in srgb,var(--paper) 96%,t
 body.lite .lttabs{left:50%;right:auto;width:min(420px,calc(100vw - 28px));transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:5px;border:1px solid var(--rule);border-radius:999px;background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 14px 34px -10px rgb(0 0 0/.55)}
 .lttabs button{position:relative;z-index:1;max-width:none;min-height:54px;padding:7px 0;gap:2px;justify-content:center;border-radius:999px;font-size:12.5px;transition:color .3s}
 .lttabs button[aria-current=page]{color:var(--on-accent)}
-.cn-blob{position:absolute;z-index:0;left:5px;top:5px;bottom:5px;width:calc((100% - 10px)/4);transform:translateX(calc(var(--t,0)*100%));transition:transform .55s var(--out);pointer-events:none}
+.cn-blob{position:absolute;z-index:0;left:5px;top:5px;bottom:5px;width:calc((100% - 10px)/var(--n,4));transform:translateX(calc(var(--t,0)*100%));transition:transform .55s var(--out);pointer-events:none}
 .cn-blob::before{content:"";position:absolute;inset:0;border-radius:999px;background:var(--amber)}
 .cn-blob.go::before{animation:cnBlob .55s var(--out)}
 @keyframes cnBlob{0%{transform:none}38%{transform:scale(1.34,.72)}72%{transform:scale(.95,1.05)}100%{transform:none}}
@@ -1371,8 +1385,8 @@ body.lite main.desk.ltenter>[data-lt]{animation:cnIn .55s var(--out) both}
   #ltHome{display:none}
   body.lite[data-ltab=home] main.desk>#ltHome{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
   .lthero{grid-column:1/-1;margin:0;min-height:min(66vh,600px);border-radius:22px;justify-content:center;padding:40px 52px}
-  .lthero::after{inset:0 auto 0 0;height:auto;width:58%;background:linear-gradient(90deg,#050907CC,transparent)}
-  .lth-nav{font-size:clamp(88px,9.4vw,140px)}
+  .lthero::after{inset:0 auto 0 0;height:auto;width:58%;background:linear-gradient(90deg,#080706CC,transparent)}
+  .lth-nav{font-size:clamp(80px,8vw,120px)}
   #ltHome>.ltcard,#ltHome>#ltBrief,#ltHome>.ltsec{margin-top:0}
   #ltHome>#ltBrief{grid-row:span 3}#ltHome>.ltsec:last-child{grid-column:1/-1}
 }
@@ -1380,16 +1394,18 @@ body.lite main.desk.ltenter>[data-lt]{animation:cnIn .55s var(--out) both}
 @media (max-width:959px){
   /* the picture runs from edge to edge, so an unfolded phone shows no box around it */
   body.lite{overflow-x:clip}
+  #ltHome>.ltcard{order:1}#ltHome>#ltBrief{order:2}#ltHome>.ltsec{order:3}
+  body.lite[data-ltab=home] main.desk>#ltHome{display:flex!important;flex-direction:column}
   .lthero{margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50% + 8px);border-radius:0}
 }
-@media (min-width:620px) and (max-width:959px){.lthero,.lthero:has(#ltSplit:not([hidden])){min-height:min(88svh,820px)}.lth-nav{font-size:clamp(96px,15vw,132px)}}
+@media (min-width:620px) and (max-width:959px){.lthero,.lthero:has(#ltSplit:not([hidden])){min-height:min(88svh,820px)}.lth-nav{font-size:clamp(84px,12.5vw,116px)}}
 
 /* ---------- Pro ---------- */
 .cnpro{display:none}
 body:not(.lite) .cnpro{grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;border-radius:16px;min-height:300px;display:flex;flex-direction:column;justify-content:center;padding:22px 34px;cursor:pointer}
-.cnpro::after{content:"";position:absolute;inset:0 38% 0 0;z-index:-1;background:linear-gradient(90deg,#050907D0,transparent);pointer-events:none}
+.cnpro::after{content:"";position:absolute;inset:0 38% 0 0;z-index:-1;background:linear-gradient(90deg,#080706D0,transparent);pointer-events:none}
 .cnpro p{margin:0}.cnpro .k{font-size:14px;color:var(--muted)}
-.cnpro .n{font:400 clamp(64px,7.4vw,112px)/.95 var(--serif);letter-spacing:-.045em;color:#F4F3EA;margin-top:2px}
+.cnpro .n{font:300 clamp(58px,6.4vw,96px)/1 var(--serif);letter-spacing:-.035em;color:#F6EFE2;margin-top:2px}
 .cnpro .d{font:500 16px var(--mono);margin-top:10px;display:flex;flex-wrap:wrap;gap:2px 22px;align-items:baseline}.cnpro .d span{font:500 15px var(--sans);color:var(--muted)}
 .cnpro .d i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:8px}.cnpro .d i.on{background:#5FD79A}
 .pl body:not(.lite) .p{border-radius:12px;overflow:hidden;overflow:clip}
@@ -1403,13 +1419,13 @@ body:not(.lite) .cnpro{grid-column:1/-1;position:relative;isolation:isolate;over
 body:not(.lite) .hstats .hstat:nth-child(-n+2){display:none}
 @media (max-width:1179px){.pl .pljump button{border-radius:999px;min-height:40px}}
 @media (max-width:700px){
-  body:not(.lite) .cnpro{min-height:330px;padding:18px 18px 20px;justify-content:flex-end}.cnpro::after{inset:40% 0 0;background:linear-gradient(transparent,#050907D9 70%)}
-  .cnpro .n{font-size:clamp(58px,17.5vw,84px)}
+  body:not(.lite) .cnpro{min-height:330px;padding:18px 18px 20px;justify-content:flex-end}.cnpro::after{inset:40% 0 0;background:linear-gradient(transparent,#080706D9 70%)}
+  .cnpro .n{font-size:clamp(50px,15vw,76px)}
   /* one calm row of buttons to swipe instead of four rows */
   .pl .top-in{display:grid;grid-template-columns:minmax(0,1fr)}.pl .top .tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:2px 12px}.pl .top .tools::-webkit-scrollbar{display:none}.pl .top .tools>*{flex:none}
   .pl .top .btn{min-height:40px;padding:0 14px}.pl .hstats{display:none}
 }
-dialog h2{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
+dialog h2{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
 
 /* Lite and Pro trade places through an opening circle */
 html.cn-swap::view-transition-old(root){animation:none;z-index:0}
@@ -1418,13 +1434,15 @@ html.cn-swap::view-transition-new(root){animation:cnSweep .75s cubic-bezier(.6,0
 
 /* no WebGL: the same scene, painted */
 .cn-flat .cn-orb{display:none}
-.cn-flat .lthero,.cn-flat .cnpro,.cn-flat .cn-stage{background:#050907}
+.cn-flat .lthero,.cn-flat .cnpro,.cn-flat .cn-stage{background:#080706}
 .cn-still{position:absolute;z-index:-2;left:50%;top:6%;height:52%;width:auto;transform:translateX(-50%);color:#E0932B}
 .cnpro .cn-still{left:auto;right:7%;top:8%;height:84%;transform:none}
 @media (prefers-reduced-motion:reduce){.cn-ch,.cn-blob.go::before,body.lite main.desk.ltenter>[data-lt],.intro.gone{animation:none}.cn-blob,.ltbrand .lv svg+svg{transition:none}.intro.gone{opacity:0;visibility:hidden}.iname .mo-ch{transform:none}.iname,.iact,.itag{opacity:1}}
 /* messages float above the tab bar */
 body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 .toast{border-radius:14px;font-size:14px;padding:12px 16px}
+body.lite main.desk .p>header{background:none;border-bottom-color:color-mix(in srgb,var(--rule) 70%,transparent)}
+.lthero.why,.lthero.why:has(#ltSplit:not([hidden])){min-height:min(98svh,790px)}
 </style><!--/cn:css-->
 </head>
 <body>
@@ -1484,44 +1502,69 @@ body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + e
   </div>
 </div>
 <!--cn:orb--><script id="cnOrb">
-// The sculpture: the Patronos mark cast as a real 3D figure in front of one ring lamp. A single WebGL canvas that moves
-// between the opening, the Lite home and the Pro header, so the phone only ever runs one picture.
-// It reads the account, it never touches it: molten amber inside the figure = result today, ring lit and eyes open = bot on,
-// beads on the ring = open positions.
+// The picture: the Patronos mark as a monument in a desert at night, with a black hole rising behind the dunes. A single
+// WebGL canvas that moves between the opening, the Lite home and the Pro header, so the phone only ever runs one picture.
+// It reads the account, it never touches it: molten amber inside the figure = result today, disc of light burning and eyes
+// open = bot on, small planets in the sky = open positions.
 (function(){
   'use strict';
   var RM=matchMedia('(prefers-reduced-motion: reduce)');
   var HEAD='#version 300 es\nprecision highp float;\n';
   // shared by every material: where the camera stands, the one set of lights, and the last step to the screen
   var COMMON=[
-  'uniform vec2 res,mid,eye; uniform float R,t,lvl,amp,ring,arc,zoom,dim,scr,fade; uniform vec2 tilt;',
-  'const vec3 NIGHT=vec3(.0196,.0353,.0275); const float RR=.86, F=4.6;',
-  'vec2 ringC(){ return vec2(.03,.17)+vec2(eye.x*.10+scr*.55,-eye.y*.08+scr*.30); }',
+  'uniform vec2 res,mid,eye; uniform float R,t,lvl,amp,ring,arc,zoom,dim,scr,fade,form,heat,trav,span; uniform vec2 tilt;',
+  'const vec3 NIGHT=vec3(.0314,.0275,.0235); const float RR=.70, F=4.6, HZ=-.17;',
+  'vec2 ringC(){ return vec2(.0,.36+.10*lvl)+vec2(eye.x*.16+scr*.20,-eye.y*.08-scr*.10); }',
   'float h1(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); }',
   'float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }',
-  // the lamp is lit from the top round both sides, like a tube that is being switched on
-  'float lamp(vec2 q){ float a=abs(atan(q.x,q.y))/3.14159; return ring*smoothstep(arc*1.06,arc*1.06-.06,a); }',
   'float surf(vec3 p){ return lvl+tilt.x*p.x*.8+tilt.y*p.z+amp*(sin(p.x*7.+t*3.4)*.6+sin(p.z*9.-t*2.7+p.x*3.)*.4)+.008*sin(p.x*8.+t*1.3); }',
-  // what polished metal sees: ring lamp behind it, one tall softbox in front on the left, a green wall, amber from below
-  'vec3 studio(vec3 p,vec3 d){ vec3 c=vec3(.010,.017,.014)+vec3(.012,.05,.032)*smoothstep(-.4,.9,d.x+d.y*.4);',
-  ' if(d.z<-.02){ vec2 q=p.xy+d.xy*((-.75-p.z)/d.z)-ringC(); float s=abs(length(q)-RR); c+=vec3(1.,1.18,1.06)*lamp(q)*(3.2*smoothstep(.13,.03,s)+.55*exp(-s*3.2)); }',
-  ' c+=vec3(1.75,1.72,1.55)*smoothstep(.17,.07,abs(d.x+.60))*smoothstep(-.35,.05,d.y)*smoothstep(.86,.62,d.y)*smoothstep(-.05,.2,d.z)*(.35+.65*ring);',
-  ' c+=vec3(.55,.60,.55)*smoothstep(.09,.03,abs(d.x-.78))*smoothstep(-.5,.1,d.y)*smoothstep(-.1,.2,d.z)*(.2+.8*ring);',
-  ' c+=vec3(.95,.42,.07)*smoothstep(-.25,-.95,d.y)*.75; return c; }'].join('\n');
+  // what polished metal sees: the burning disc behind it, a tall soft light in front on the left, sand below, amber from inside
+  'vec3 studio(vec3 p,vec3 d){ vec3 c=vec3(.012,.011,.010)+vec3(.030,.021,.013)*smoothstep(-.4,.9,d.x+d.y*.4);',
+  ' if(d.z<-.02){ vec2 q=p.xy+d.xy*((-.75-p.z)/d.z)-ringC(); float s=abs(length(q)-RR); c+=vec3(1.25,.92,.56)*ring*(2.9*smoothstep(.15,.03,s)+.5*exp(-s*3.)+1.5*exp(-abs(q.y)*9.)*exp(-abs(q.x)*.5)); }',
+  ' c+=vec3(1.62,1.60,1.54)*smoothstep(.17,.07,abs(d.x+.60))*smoothstep(-.35,.05,d.y)*smoothstep(.86,.62,d.y)*smoothstep(-.05,.2,d.z)*(.35+.55*ring);',
+  ' c+=vec3(.55,.56,.58)*smoothstep(.09,.03,abs(d.x-.78))*smoothstep(-.5,.1,d.y)*smoothstep(-.1,.2,d.z)*(.2+.7*ring);',
+  ' c+=vec3(.52,.25,.09)*smoothstep(-.20,-.95,d.y)*.8; return c; }'].join('\n');
   var LAST=['vec4 fin(vec3 c,float a){ c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(1./2.2)); c+=(h1(gl_FragCoord.xy+fract(t)*91.)-.5)*.018;',
-  ' vec2 u=gl_FragCoord.xy/res; float e=mix(1.,smoothstep(0.,.09,u.x)*smoothstep(1.,.91,u.x)*smoothstep(1.,.93,u.y)*smoothstep(0.,.10,u.y),fade); c=mix(NIGHT,c,e);',
-  ' if(zoom>0.) c=mix(c,vec3(.941,.651,.235),smoothstep(.45,.92,zoom)); return vec4(mix(c,NIGHT,dim),a); }'].join('\n');
+  ' vec2 u=gl_FragCoord.xy/res; float e=mix(1.,smoothstep(1.,.90,u.y)*smoothstep(0.,.20,u.y),fade); c=mix(NIGHT,c,e);',
+  ' if(zoom>0.) c=mix(c,NIGHT,smoothstep(.72,1.,zoom)); return vec4(mix(c,NIGHT,dim),a); }'].join('\n');
   var QUAD='in vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }';
-  // night, haze that drifts through the light, the lamp and the beads that ride on it
-  var BACK=['uniform vec3 bead[8]; out vec4 o;',
-  'void main(){ vec2 p=(gl_FragCoord.xy-mid)/R; vec2 q=p-ringC(); float l=length(q), s=abs(l-RR), on=lamp(q);',
-  ' float smoke=vn(p*1.5+vec2(t*.05,-t*.035))*.6+vn(p*3.3-vec2(t*.07,t*.02))*.4;',
-  ' vec3 c=vec3(.0014,.0029,.0021); c+=vec3(.004,.050,.028)*exp(-dot(q,q)*1.25)*(.22+.78*ring)*(.15+1.3*smoke*smoke);',
-  ' c+=vec3(.040,.014,.002)*exp(-dot(p-vec2(0.,-.75),p-vec2(0.,-.75))*2.6)*(1.2+lvl)*(.5+smoke);',
-  ' c+=(vec3(1.7,1.95,1.76)*smoothstep(.034+1.2/R,.030-1.2/R,s)+vec3(.34,1.,.66)*exp(-s*17.)*.34+vec3(.07,.62,.36)*exp(-s*5.)*.085*(.6+.8*smoke))*on;',
-  ' c+=vec3(.045,.068,.057)*smoothstep(.030+1.2/R,.026-1.2/R,s)*(1.-on);',
-  ' for(int i=0;i<8;i++){ if(bead[i].z==0.) continue; vec2 g=q-bead[i].xy; float d=length(g); if(d>.6) continue; vec3 k=bead[i].z>0.?vec3(.22,.95,.46):vec3(1.,.27,.20); c+=k*exp(-d*11.)*.42; if(d>.082) continue; float m=smoothstep(.072+1.2/R,.072-1.2/R,d); vec3 n=vec3(g/.072,sqrt(max(0.,1.-dot(g,g)/.0052))); vec3 b=k*(.10+.85*pow(max(0.,dot(n,normalize(vec3(-.4,.7,.6)))),1.5))+k*pow(1.-n.z,2.)*1.4+pow(max(0.,dot(n,normalize(vec3(-.4,.6,.7)))),40.)*2.; c=mix(c,b,m); }',
+  // Light bent by a black hole, followed ray by ray ONCE when the page opens and kept in a small picture:
+  // where each ray crosses the disc (twice) and which way it leaves. Afterwards the disc can turn for almost nothing.
+  var LENS=['layout(location=0) out vec4 A; layout(location=1) out vec4 B;',
+  'void main(){ vec2 p=(gl_FragCoord.xy/vec2(1024.,512.)-.5)*vec2(5.6,2.8); const float D=22., I=.125; vec3 o=vec3(0.,sin(I)*D,cos(I)*D), f=normalize(-o), r=vec3(1.,0.,0.), u=cross(r,f); vec3 d=normalize(f+(r*p.x+u*p.y)*.197);',
+  ' vec3 x=o, v=d, h=cross(x,v); float h2=dot(h,h), hit=0.; vec2 a=vec2(0.), b=vec2(0.); float end=0.;',
+  ' for(int i=0;i<420;i++){ float R2=dot(x,x), l=sqrt(R2); if(l<1.){ end=1.; break; } if(l>34.&&dot(x,v)>0.) break; float s=max(.012,.055*(l-.7)); vec3 k=-1.5*h2*x/(R2*R2*l); vec3 vm=v+k*s*.5, xm=x+v*s*.5; float lm=length(xm); vec3 km=-1.5*h2*xm/(lm*lm*lm*lm*lm); vec3 n=x+vm*s; v+=km*s;',
+  '  if(x.y*n.y<0.){ vec3 q=mix(x,n,x.y/(x.y-n.y)); if(hit<.5) a=q.xz; else if(hit<1.5) b=q.xz; hit+=1.; } x=n; }',
+  ' if(end<.5){ if(hit<.5) a=normalize(vec2(p.x,.01))*40.; if(hit<1.5) b=normalize(vec2(p.x,.01))*40.; } A=vec4(a,b); B=vec4(normalize(v),end); }'].join('\n');
+  // the sky: stars, the black hole with its disc, planets for the open positions
+  var BACK=['uniform vec3 bead[8]; uniform sampler2D la,lb; out vec4 o;',
+  'vec3 disc(vec2 q,out float al){ float r=length(q); al=0.; if(r<2.6||r>10.) return vec3(0.); float w=1.6/pow(r,1.2), n=0.; for(int k=0;k<2;k++){ float ph=fract(t*.05+float(k)*.5), a=w*(ph-.5)*22., c=cos(a), s=sin(a); vec2 m=mat2(c,-s,s,c)*q; float z=vn(m*.55+float(k)*17.); n+=(.55*vn(vec2(r*5.5+z*2.6,float(k)*7.+z))+.45*vn(m*1.7+z))*(1.-abs(ph*2.-1.)); }',
+  ' float lit=smoothstep(arc*11.5,arc*11.5-3.,r)*ring; float body=smoothstep(2.6,3.3,r)*pow(smoothstep(10.,3.6,r),1.35); al=clamp(body*(.35+1.1*n),0.,1.)*mix(.30,1.,lit); float T=pow(3.1/r,1.15); vec3 c=mix(vec3(.72,.19,.028),vec3(1.35,.98,.58),clamp(T*1.7-.62,0.,1.)); float dop=1.-.32*q.x/r;',
+  ' return c*body*(.05+2.0*n*n)*(.10+1.45*T*T)*dop*dop*lit*(1.+heat*.8)+vec3(.030,.021,.014)*body*(.3+n)*(1.-lit); }',
+  'float stars(vec3 d){ vec2 g=vec2(atan(d.x,-d.z)*46.,d.y*46.), i=floor(g); float k=h1(i+3.1); if(k<.86) return 0.; vec2 c=.25+.5*vec2(h1(i+7.),h1(i+13.)); return smoothstep(.10+.09*k,.0,length(fract(g)-c))*pow((k-.86)/.14,3.)*(.75+.25*sin(t*(1.+k*2.)+k*90.)); }',
+  'void main(){ vec2 p=(gl_FragCoord.xy-mid)/R; vec2 q=p-ringC(); float l=length(q); vec2 uv=q*1.10/vec2(5.6,2.8)+.5; vec3 c=vec3(.0032,.0027,.0023); vec3 dir=normalize(vec3(q*.197,-1.)); float in2=0.; vec3 dc=vec3(0.); float cap=0.;',
+  ' if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){ vec2 k=smoothstep(vec2(0.),vec2(.10),uv)*smoothstep(vec2(1.),vec2(.90),uv); in2=k.x*k.y; vec4 A=texture(la,uv), B=texture(lb,uv); float a1,a2; vec3 e1=disc(A.xy,a1), e2=disc(A.zw,a2); dc=(e1+e2*(1.-a1))*in2; cap=max(B.w,1.-(1.-a1)*(1.-a2))*in2; }',
+  ' float veil=vn(p*.9+vec2(t*.006,3.))*vn(p*2.1-vec2(t*.008,0.)); c+=vec3(.030,.016,.008)*veil*(.4+.6*ring); c+=vec3(.90,.86,.78)*stars(dir)*1.1; c*=1.-cap; c+=dc;',
+  // light that spills into the air: round the hole, along the disc, and over the horizon
+  ' c+=vec3(.55,.24,.07)*(exp(-abs(l-.72)*5.5)*.10+exp(-abs(q.y)*13.)*exp(-abs(q.x)*.62)*.17+exp(-l*l*.55)*.045)*ring*arc*(1.+heat*.5)*(1.-.92*smoothstep(.62,.50,l)*step(0.,q.y+.06)); c+=vec3(.36,.15,.045)*exp(-abs(p.y-HZ)*3.2)*exp(-p.x*p.x*.09)*.26*(.18+.82*ring*arc);',
+  ' for(int i=0;i<8;i++){ if(bead[i].z==0.) continue; vec2 g=q-bead[i].xy; float d=length(g); if(d>.6) continue; vec3 k=bead[i].z>0.?vec3(.20,.85,.42):vec3(1.,.25,.18); c+=k*exp(-d*13.)*.40; if(d>.080) continue; float m=smoothstep(.066+1.2/R,.066-1.2/R,d); vec3 n=vec3(g/.066,sqrt(max(0.,1.-dot(g,g)/.00436))); float day=max(0.,dot(n,normalize(vec3(-bead[i].xy,.55)))); vec3 b=k*(.07+1.1*day)*(.75+.5*vn(g*60.+float(i)*9.))+k*pow(1.-n.z,2.)*1.2; c=mix(c,b,m); }',
+  // going in: space runs past the camera in lines of light
+  ' if(zoom>0.){ float an=atan(p.y-.36,p.x)/6.2832+.5, s=floor(an*190.), sd=h1(vec2(s,3.)), lr=log(length(p-vec2(0.,.36))*R/res.y+.02); float st=fract(lr*.42*(.6+sd)-t*(1.2+sd*1.6)+sd*9.); float w=smoothstep(.5,.1,abs(fract(an*190.)-.5)); c=mix(c,mix(vec3(1.1,.52,.16),vec3(1.2,1.1,.95),step(.6,sd))*pow(st,5.)*w*step(.35,h1(vec2(s,8.)))*1.6*smoothstep(-3.6,-1.2,lr),smoothstep(.12,.55,zoom)); }',
   ' o=fin(c,1.); }'].join('\n');
+  // the desert: one sheet of points, close together near us and far apart at the horizon
+  var SAND=['float dune(vec2 p){ vec2 w=p+vec2(vn(p*.19),vn(p*.21+7.))*3.4; float a=w.x*.20+w.y*.34, s=fract(a), k=s<.66?smoothstep(0.,.66,s):1.-smoothstep(.66,1.,s); float b=w.x*.52-w.y*.38+4., s2=fract(b), k2=s2<.7?smoothstep(0.,.7,s2):1.-smoothstep(.7,1.,s2); return k*(.45+.75*vn(p*.11+3.))+k2*.24*vn(p*.23)+.10*vn(p*.8); }',
+  'float ground(vec2 q){ float d=F-q.y; float far=smoothstep(2.5,13.,d), open=smoothstep(.55,2.6,length(q*vec2(.75,1.))); return -.70+(dune(vec2(q.x,q.y-trav)+vec2(11.,0.))-.30)*mix(.34,1.45,far)*mix(.22,1.,open)+.085*(1.-open)*vn(q*4.2+5.)*smoothstep(-.9,.1,q.y)-.10*smoothstep(3.,1.2,d); }'].join('\n');
+  var TERV=['in vec2 a; out vec3 P; void main(){ float d=1.05*exp(a.y*3.75); vec3 p=vec3(a.x*span*d/F,0.,F-d); p.y=ground(p.xz); P=p; vec4 c=cam(p); c.y+=HZ*R*2./res.y*c.w; gl_Position=c; }'].join('\n');
+  var TERF=['in vec3 P; out vec4 o; void main(){ float d=F-P.z, e=.012+d*.006; vec2 q=P.xz; float h0=ground(q); vec3 n=normalize(vec3(h0-ground(q+vec2(e,0.)),e,h0-ground(q+vec2(0.,e))));',
+  ' vec2 w=vec2(q.x,q.y-trav); float rp=(w.x*2.2+w.y*5.2+vn(w*1.3)*4.2)*4.4, near=smoothstep(9.,1.5,d); n=normalize(n+vec3(cos(rp)*.4,0.,cos(rp))*.13*near); vec3 v=normalize(P-vec3(0.,.55,F)); float nv=max(0.,-dot(n,v));',
+  ' vec3 L=normalize(vec3(ringC().x*.5,.30,-1.)); float nl=max(0.,dot(n,L)), on=ring*arc; float grain=.86+.28*h1(floor(w*mix(210.,40.,smoothstep(1.,8.,d))));',
+  ' vec3 sand=vec3(.62,.335,.155)*grain; vec3 c=sand*(nl*nl*1.5*on+.017+.030*max(0.,n.y)*(.5+.5*on)); c+=vec3(1.,.55,.22)*pow(1.-nv,5.)*nl*.55*on; c+=vec3(1.,.62,.28)*pow(max(0.,dot(reflect(v,n),L)),18.)*.16*on;',
+  // the monument throws its shadow towards us, and the amber in it warms the sand at its foot
+  ' float sh=smoothstep(.62+P.z*.16,.10,abs(P.x+P.z*.02))*smoothstep(-.25,.35,P.z); c*=1.-.72*sh*form; float ft=length(vec2(P.x,P.z*1.1)); c+=vec3(.95,.36,.05)*exp(-ft*2.6)*(.10+.09*(lvl+1.)+heat*.25)*form*(.4+.6*n.y);',
+  // glitter, only where the light grazes
+  ' float gl=h1(floor(w*95.)); c+=vec3(1.3,.72,.28)*step(.9965,gl)*(.35+.65*sin(t*2.+gl*4000.))*near*nl*2.2*on*(1.+heat*2.);',
+  // wind lifts a thin veil of sand off the far crests
+  ' float veil=vn(vec2(P.x*.55-t*.42,d*.8))*vn(vec2(P.x*1.7-t*.9,d*2.1+4.)); c+=vec3(.42,.20,.075)*veil*smoothstep(4.,12.,d)*.34*on; vec3 air=vec3(.115,.050,.017)*(.16+.84*on)*exp(-P.x*P.x/(d*d)*.9); c=mix(c,air,1.-exp(-max(0.,d-3.)*.052)); o=fin(c,1.); }'].join('\n');
   // the figure. Arms swim, the crown floats, and everything turns as one body
   var MOVE=['uniform float yaw,pitch,turn,agi;',
   'vec3 deform(vec3 p,float crown){',
@@ -1533,12 +1576,12 @@ body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + e
   var FIGV=['in vec4 a; in vec3 n; out vec3 P,N; out vec2 Q; out float th;',
   'void main(){ vec3 u=normalize(abs(n.y)<.9?cross(n,vec3(0,1,0)):cross(n,vec3(1,0,0))), v=cross(n,u); vec3 p=deform(a.xyz,a.w), e1=deform(a.xyz+u*.01,a.w)-p, e2=deform(a.xyz+v*.01,a.w)-p; vec3 m=normalize(cross(e1,e2)); if(dot(cross(u,v),n)<0.) m=-m;',
   ' P=place(p); N=place(m)-place(vec3(0.)); Q=a.xy; th=abs(a.z)*2.; gl_Position=cam(P); }'].join('\n');
-  var FIGF=['in vec3 P,N; in vec2 Q; in float th; uniform float heat; out vec4 o;',
-  'void main(){ vec3 n=normalize(N), v=normalize(P-vec3(0.,0.,F)); if(dot(n,v)>0.) n=normalize(n-v*dot(n,v)*1.02); float nv=max(0.,-dot(n,v)), fr=pow(1.-nv,5.); vec3 r=reflect(v,n);',
+  var FIGF=['in vec3 P,N; in vec2 Q; in float th; out vec4 o;',
+  'void main(){ float gn=vn(Q*26.)*.6+h1(floor(Q*150.))*.4, ed=1.; if(form<1.||zoom>.02){ float fm=form*1.45-.12-(Q.y*.5+.5)*.30-gn*.75+.52*step(1.,form); fm=min(fm,1.-gn-smoothstep(.02,.42,zoom)*1.1); if(fm<0.) discard; ed=smoothstep(0.,.09,fm); }\n vec3 n=normalize(N), v=normalize(P-vec3(0.,0.,F)); if(dot(n,v)>0.) n=normalize(n-v*dot(n,v)*1.02); float nv=max(0.,-dot(n,v)), fr=pow(1.-nv,5.); vec3 r=reflect(v,n);',
   // hand-worked bronze: the surface is never perfectly flat
   ' vec3 g=vec3(vn(Q*34.),vn(Q*34.+9.),vn(Q*34.+21.))-.5; vec3 r2=normalize(r+g*.10);',
   ' vec3 en=studio(P,r2)*.65+studio(P,normalize(r+g.zxy*.32))*.35; float key=max(0.,dot(n,normalize(vec3(-.55,.62,.56))));',
-  ' vec3 F0=vec3(.56,.43,.29); vec3 metal=en*mix(F0,vec3(1.),fr)*1.15+F0*key*key*.085*(.3+.7*ring);',
+  ' vec3 F0=vec3(.50,.43,.35); vec3 metal=en*mix(F0,vec3(1.),fr)*1.15+F0*key*key*.085*(.3+.7*ring);',
   ' metal*=.60+.40*smoothstep(0.,.10,th); ',
   ' float lv=surf(P), dep=lv-P.y; vec3 c=metal;',
   // below the line the figure is glass with molten amber in it
@@ -1548,28 +1591,22 @@ body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + e
   '  vec2 bu=vec2(Q.x*22.,Q.y*22.-t*1.6); vec2 bi=floor(bu); float br=h1(bi); if(br>.86){ float bd=length(fract(bu)-.5-.2*vec2(sin(t+br*40.),0.)); body+=vec3(1.4,.85,.35)*smoothstep(.20,.10,bd)*.7; }',
   '  float k=smoothstep(-.004,.004,dep); c=mix(metal,body,k); c+=vec3(1.9,1.05,.34)*exp(-abs(dep)*70.)*.95; }',
   ' else c+=vec3(.85,.34,.05)*exp(dep*5.)*max(0.,-n.y*.6+.5)*.22;',
-  ' o=fin(c,1.); }'].join('\n');
+  ' c+=vec3(2.2,.95,.24)*(1.-ed)*1.3; c=mix(c,vec3(.10,.050,.022)*(.3+.7*ring),smoothstep(-.62,-.86,P.y)*.75); o=fin(c,1.); }'].join('\n');
   // eyes: embers behind the lids. They blink, look at the finger and close when the bot is off
   var EYEV='in vec3 a; out vec2 U; uniform vec4 ei; void main(){ U=a.xy; vec3 p=place(deform(vec3(ei.x+a.x*ei.z,ei.y+a.y*ei.z,ei.w),0.)); gl_Position=cam(p); }';
   var EYEF=['in vec2 U; uniform float lid,glow,sx; uniform vec2 look; out vec4 o; void main(){ vec3 c;',
-  ' if(glow>.5){ vec2 s=vec2(U.x*sx,U.y); float r2=dot(s*vec2(.75,1.),s*vec2(.75,1.)); float g=exp(-r2*7.)*(1.-smoothstep(.55,1.,length(U))); o=vec4(vec3(1.,.52,.12)*g*.34*lid*(1.-dim)*(1.-smoothstep(.2,.6,zoom)),0.); return; }',
+  ' if(glow>.5){ vec2 s=vec2(U.x*sx,U.y); float r2=dot(s*vec2(.75,1.),s*vec2(.75,1.)); float g=exp(-r2*7.)*(1.-smoothstep(.55,1.,length(U))); o=vec4(vec3(1.,.52,.12)*g*.34*lid*(1.-dim)*step(.9,form)*(1.-smoothstep(.02,.2,zoom)),0.); return; }',
   ' vec2 s=vec2(U.x*sx,U.y)-look*vec2(sx,1.)*.22; s=mat2(.80,.60,-.60,.80)*s; float d=length(s*vec2(.9,1.)); float sl=smoothstep(.10,.05,abs(s.x)*(1.+abs(s.y)*.9)); c=mix(vec3(2.6,1.25,.26),vec3(1.0,.22,.015),smoothstep(0.,.75,d)); c*=1.-.93*sl*smoothstep(.62,.45,abs(s.y)); c*=.9+.15*sin(t*2.3);',
-  ' if(length(vec2(U.x*sx,U.y)*mat2(.80,.60,-.60,.80)*vec2(.98,1.25))>1.) discard; float open=smoothstep(-.02,.06,lid*.85-abs(s.y)); c=mix(vec3(.010,.009,.006),c,open*lid); o=fin(c,1.); }'].join('\n');
-  // splinters of amber glass that hang in the light; a tap throws them outwards
-  var SHV=['in vec3 a; in vec4 i; in vec4 j; uniform float burst; out vec3 P; out float hue;',
-  'void main(){ float s=t*(.05+.05*j.x)+j.y*6.283; float A=s*.6+i.w*6.283; vec3 c=vec3(cos(A)*i.x,i.y+.06*sin(t*.5+j.y*9.),sin(A)*i.x*.55+i.z); c*=1.+burst*(.35+.6*j.x);',
-  ' vec3 ax=normalize(vec3(j.x-.5,j.y-.4,j.z-.5)); float w=s*3.+burst*4.; vec3 p=a*vec3(.42,1.,.42)*j.w; p=p*cos(w)+cross(ax,p)*sin(w)+ax*dot(ax,p)*(1.-cos(w)); P=c+p; P.x+=eye.x*.12*P.z; P.y+=scr*.5*(.4+P.z*.4); hue=j.z; gl_Position=cam(P); }'].join('\n');
-  var SHF=['in vec3 P; in float hue; out vec4 o; void main(){ vec3 n=normalize(cross(dFdx(P),dFdy(P))), v=normalize(P-vec3(0.,0.,F)); if(dot(n,v)>0.) n=-n; float nv=-dot(n,v); vec3 r=reflect(v,n);',
-  ' vec3 k=hue>.72?vec3(.03,.42,.25):vec3(.95,.36,.045); vec3 c=k*(.16+.9*pow(max(0.,dot(n,normalize(vec3(-.3,.75,.5)))),2.)+.35*pow(1.-nv,2.))+studio(P,r)*(.10+.9*pow(1.-nv,4.))*.8; o=fin(c*(.35+.65*ring)*smoothstep(-2.2,-.3,P.z),1.); }'].join('\n');
-  // dust: sharp far away, soft and large close to the lens
-  var DUV=['in vec4 i; out float al; out float hu; void main(){ float k=i.z; vec3 p=vec3(fract(i.x+t*.006*(1.+k)+eye.x*.02*k)*5.-2.5,fract(i.y+t*(.008+.012*k)-scr*.12*k)*4.4-2.2,k*2.6-1.2); vec4 q=cam(p); gl_Position=vec4(q.xy,0.,q.w); float near=smoothstep(.72,1.,k); gl_PointSize=max(1.5,R*mix(.012+.012*i.w,.16*(.5+i.w),near)); al=mix(.55,.055,near)*(.5+.5*sin(t*(.5+i.w)+i.x*40.)); hu=i.w; }'].join('\n');
-  var DUF='in float al,hu; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; float g=smoothstep(1.,.55,d); vec3 c=mix(vec3(.35,.9,.62),vec3(1.,.62,.22),step(.42,hu)); o=vec4(c*g*al*(1.-dim)*(.3+.7*ring)*(1.-smoothstep(.2,.6,zoom)),0.); }';
+  ' if(length(vec2(U.x*sx,U.y)*mat2(.80,.60,-.60,.80)*vec2(.98,1.25))>1.) discard; float open=smoothstep(-.02,.06,lid*.85-abs(s.y)); if(form<.9||zoom>.1) discard; c=mix(vec3(.010,.009,.006),c,open*lid); o=fin(c,1.); }'].join('\n');
+  // sand in the air: it blows from left to right, sharp far away, soft and large close to the lens
+  var DUV=['in vec4 i; uniform float burst; out float al; out float hu; void main(){ float k=i.z; vec3 p=vec3(fract(i.x+t*(.012+.030*k)*(.6+.8*i.w)+eye.x*.03*k+burst*.10*(i.w-.3))*2.-1.,0.,k*2.6-1.2); p.x*=span*(1.-p.z/F); p.y=-.95+pow(i.y,1.8)*2.5+.05*sin(t*(.5+i.w)+i.x*30.)-scr*.12*k+burst*.25*i.w; vec4 q=cam(p); gl_Position=vec4(q.xy,0.,q.w); float near=smoothstep(.72,1.,k); gl_PointSize=max(1.5,R*mix(.009+.009*i.w,.13*(.5+i.w),near)); al=mix(.50,.045,near)*(.5+.5*sin(t*(.5+i.w)+i.x*40.)); hu=i.w; }'].join('\n');
+  var DUF='in float al,hu; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; float g=smoothstep(1.,.55,d); vec3 c=mix(vec3(.85,.72,.55),vec3(1.,.56,.20),step(.35,hu)); o=vec4(c*g*al*(1.-dim)*(.25+.75*ring)*(1.-smoothstep(.2,.6,zoom)),0.); }';
 
   var cv=document.createElement('canvas'), gl=null, dead=false, G={};
   cv.className='cn-orb'; cv.setAttribute('aria-hidden','true');
   var S={host:null,shape:null,on:false,raf:0,last:0,t:Math.random()*40,W:0,H:0,dpr:1,skip:0,hot:0,fade:1,
     lvl:-1.1,lvlTo:-1.1,ring:0,ringTo:1,arc:0,arcTo:1,amp:.05,tx:0,ty:0,vx:0,vy:0,gx:0,ex:0,ey:0,exTo:0,eyTo:0,zoom:0,zoomTo:0,dim:1,dimTo:0,beads:[],
-    scr:0,scrTo:0,agi:1,heat:0,burst:0,bv:0,turn:0,turnTo:0,body:0,bodyTo:0,blink:3,lid:0};
+    scr:0,scrTo:0,agi:1,heat:0,burst:0,bv:0,form:0,formTo:1,trav:0,travTo:0,turn:0,turnTo:0,body:0,bodyTo:0,blink:3,lid:0};
 
   /* ---------- casting the mark: outline -> smooth relief -> closed 3D body ---------- */
   function cast(){
@@ -1599,40 +1636,46 @@ body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + e
   function prog(vs,fs){ var P=gl.createProgram(); gl.attachShader(P,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(P,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(P); if(!gl.getProgramParameter(P,gl.LINK_STATUS)) throw new Error('link '+gl.getProgramInfoLog(P));
     var u={},n=gl.getProgramParameter(P,gl.ACTIVE_UNIFORMS); for(var i=0;i<n;i++){ var nm=gl.getActiveUniform(P,i).name.replace('[0]',''); u[nm]=gl.getUniformLocation(P,nm); } return {p:P,u:u}; }
   function vao(P,list,idx){ var a=gl.createVertexArray(); gl.bindVertexArray(a); list.forEach(function(b){ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,b.data,gl.STATIC_DRAW); b.at.forEach(function(q){ var l=gl.getAttribLocation(P.p,q[0]); if(l<0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l,q[1],gl.FLOAT,false,b.stride*4,q[2]*4); if(b.inst) gl.vertexAttribDivisor(l,1); }); }); if(idx){ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW); } gl.bindVertexArray(null); return a; }
+  function lens(f){
+    if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no float pictures');
+    var P=prog(QUAD,LENS), V=vao(P,[{data:f,stride:2,at:[['a',2,0]]}]), fb=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    [0,1].forEach(function(k){ gl.activeTexture(gl.TEXTURE0+k); gl.bindTexture(gl.TEXTURE_2D,gl.createTexture()); gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,1024,512); [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(function(w){ gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE); }); [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER].forEach(function(w){ gl.texParameteri(gl.TEXTURE_2D,w,gl.LINEAR); }); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+k,gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),0); });
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw new Error('float picture');
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]); gl.viewport(0,0,1024,512); gl.useProgram(P.p); gl.bindVertexArray(V); gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.deleteFramebuffer(fb);
+  }
   function setup(){
     gl=cv.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'}); if(!gl) throw new Error('no webgl2');
     var rnd=(function(s){ return function(){ s=(s*16807)%2147483647; return s/2147483647; }; })(77), i, f=new Float32Array([-1,-1,1,-1,-1,1,1,1]), m=cast();
-    G.back=prog(QUAD,COMMON+LAST+BACK); G.backV=vao(G.back,[{data:f,stride:2,at:[['a',2,0]]}]);
+    lens(f); G.back=prog(QUAD,COMMON+LAST+BACK); G.backV=vao(G.back,[{data:f,stride:2,at:[['a',2,0]]}]);
     G.fig=prog(COMMON+MOVE+FIGV,COMMON+LAST+FIGF); G.figV=vao(G.fig,[{data:m.v,stride:7,at:[['a',4,0],['n',3,4]]}],m.i); G.figN=m.i.length;
     G.eye=prog(COMMON+MOVE+EYEV,COMMON+LAST+EYEF); G.eyeV=vao(G.eye,[{data:new Float32Array([-1,-1,0,1,-1,0,-1,1,0,1,1,0]),stride:3,at:[['a',3,0]]}]);
-    var b=[]; for(i=0;i<6;i++){ var p=i/6*6.283,q=(i+1)/6*6.283; b.push(Math.cos(p),.1,Math.sin(p),Math.cos(q),.1,Math.sin(q),0,1,0,Math.cos(q),.1,Math.sin(q),Math.cos(p),.1,Math.sin(p),0,-1,0); }
-    var sd=[]; for(i=0;i<18;i++) sd.push(1.02+rnd()*.75,rnd()*2.1-1.05,-.62-rnd()*.5,i/18+rnd()*.03,rnd(),rnd(),rnd(),.026+.075*Math.pow(rnd(),2.));
-    G.sh=prog(COMMON+MOVE+SHV,COMMON+LAST+SHF); G.shV=vao(G.sh,[{data:new Float32Array(b),stride:3,at:[['a',3,0]]},{data:new Float32Array(sd),stride:8,inst:1,at:[['i',4,0],['j',4,4]]}]);
-    var du=[]; for(i=0;i<46;i++) du.push(rnd(),rnd(),i<40?rnd()*.7:.75+rnd()*.25,rnd()); G.du=prog(COMMON+MOVE+DUV,COMMON+DUF); G.duV=vao(G.du,[{data:new Float32Array(du),stride:4,at:[['i',4,0]]}]);
+    var gx=120,gy=270,tv=[],ti=[],y,x; for(y=0;y<=gy;y++) for(x=0;x<=gx;x++) tv.push(x/gx*2-1,y/gy); for(y=0;y<gy;y++) for(x=0;x<gx;x++){ i=y*(gx+1)+x; ti.push(i,i+1,i+gx+1,i+1,i+gx+2,i+gx+1); }
+    G.ter=prog(COMMON+MOVE+SAND+TERV,COMMON+LAST+SAND+TERF); G.terV=vao(G.ter,[{data:new Float32Array(tv),stride:2,at:[['a',2,0]]}],new Uint32Array(ti)); G.terN=ti.length;
+    var du=[]; for(i=0;i<110;i++) du.push(rnd(),rnd(),i<102?rnd()*.7:.75+rnd()*.25,rnd()); G.du=prog(COMMON+MOVE+DUV,COMMON+DUF); G.duV=vao(G.du,[{data:new Float32Array(du),stride:4,at:[['i',4,0]]}]);
   }
   function size(){ if(!S.host||!gl) return; var w=S.host.clientWidth, h=S.host.clientHeight; if(!w||!h) return; var W=Math.round(w*S.dpr), H=Math.round(h*S.dpr); if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; } S.W=W; S.H=H; }
   function damp(a,b,k,dt){ return a+(b-a)*(1-Math.exp(-k*dt)); }
   function step(dt){
-    S.t+=dt; S.lvl=damp(S.lvl,S.lvlTo,1.6,dt); S.ring=damp(S.ring,S.ringTo,3,dt); S.arc=damp(S.arc,S.arcTo,2.4,dt); S.dim=damp(S.dim,S.dimTo,2.6,dt); S.zoom=damp(S.zoom,S.zoomTo,5,dt); S.scr=damp(S.scr,S.scrTo,7,dt);
+    S.t+=dt; S.lvl=damp(S.lvl,S.lvlTo,1.6,dt); S.ring=damp(S.ring,S.ringTo,3,dt); S.arc=damp(S.arc,S.arcTo,2.4,dt); S.dim=damp(S.dim,S.dimTo,2.6,dt); S.zoom=damp(S.zoom,S.zoomTo,5,dt); S.scr=damp(S.scr,S.scrTo,7,dt); S.form=S.formTo>S.form?Math.min(S.formTo,S.form+dt*.75):S.formTo; S.trav=damp(S.trav,S.travTo,1.1,dt);
     var ax=-(S.tx-S.gx)*46-S.vx*2.1, ay=-S.ty*46-S.vy*2.1; S.vx+=ax*dt; S.vy+=ay*dt; S.tx+=S.vx*dt; S.ty+=S.vy*dt; S.tx=Math.max(-.5,Math.min(.5,S.tx)); S.ty=Math.max(-.4,Math.min(.4,S.ty));
     S.amp=damp(S.amp,.004,1.1,dt); S.ex=damp(S.ex,S.exTo,3.4,dt); S.ey=damp(S.ey,S.eyTo,3.4,dt); S.agi=damp(S.agi,.35+.65*S.ringTo,.8,dt); S.heat=damp(S.heat,0,.9,dt);
     S.bv+=(-S.burst*9-S.bv*3.2)*dt; S.burst=Math.max(0,S.burst+S.bv*dt); S.turn=damp(S.turn,S.turnTo,1.7,dt); S.body=damp(S.body,S.bodyTo,2.1,dt);
     S.blink-=dt; if(S.blink<-.16) S.blink=2.2+Math.random()*4.5; var shut=S.blink<0?Math.abs(S.blink+.08)/.08:1; S.lid=S.ring*Math.min(1,shut);
   }
-  function use(P){ var u=P.u, sp=S.sp, z=S.z; gl.useProgram(P.p); gl.uniform2f(u.res,S.W,S.H); gl.uniform2f(u.mid,sp.x*S.W,(1-sp.y)*S.H-(z-1)*.12*sp.r*S.dpr); gl.uniform1f(u.R,sp.r*S.dpr*z); gl.uniform1f(u.t,S.t); gl.uniform1f(u.lvl,S.lvl); gl.uniform1f(u.amp,S.amp); gl.uniform1f(u.ring,S.ring); gl.uniform1f(u.arc,S.arc); gl.uniform1f(u.zoom,S.zoom); gl.uniform1f(u.dim,S.dim); gl.uniform1f(u.scr,S.scr); gl.uniform1f(u.fade,S.fade); gl.uniform2f(u.tilt,S.tx,S.ty); gl.uniform2f(u.eye,S.ex,S.ey);
-    gl.uniform1f(u.yaw,S.body-S.ex*.95+.17*Math.sin(S.t*.33)+S.scr*.85); gl.uniform1f(u.pitch,S.ey*.42+.035*Math.sin(S.t*.41)+S.scr*.16); gl.uniform1f(u.turn,S.turn); gl.uniform1f(u.agi,S.agi); return u; }
+  function use(P){ var u=P.u, sp=S.sp, z=S.z; gl.useProgram(P.p); gl.uniform2f(u.res,S.W,S.H); gl.uniform2f(u.mid,sp.x*S.W,(1-sp.y)*S.H-(z-1)*.30*sp.r*S.dpr); gl.uniform1f(u.R,sp.r*S.dpr*z); gl.uniform1f(u.t,S.t); gl.uniform1f(u.lvl,S.lvl); gl.uniform1f(u.amp,S.amp); gl.uniform1f(u.ring,S.ring); gl.uniform1f(u.arc,S.arc); gl.uniform1f(u.zoom,S.zoom); gl.uniform1f(u.dim,S.dim); gl.uniform1f(u.scr,S.scr); gl.uniform1f(u.fade,S.fade); gl.uniform2f(u.tilt,S.tx,S.ty); gl.uniform2f(u.eye,S.ex,S.ey);
+    gl.uniform1f(u.yaw,S.body-S.ex*.95+.17*Math.sin(S.t*.33)+S.scr*.85); gl.uniform1f(u.pitch,S.ey*.42+.035*Math.sin(S.t*.41)+S.scr*.16); gl.uniform1f(u.turn,S.turn); gl.uniform1f(u.agi,S.agi); gl.uniform1f(u.form,S.form); gl.uniform1f(u.heat,S.heat); gl.uniform1f(u.burst,S.burst); gl.uniform1f(u.trav,S.trav+S.t*.012-S.scr*1.2-S.zoom*3.); gl.uniform1f(u.span,S.W/(sp.r*S.dpr*Math.max(1,z*.6))*1.15+.6); return u; }
   function draw(){
-    if(!S.W) size(); if(!S.W||!gl) return; S.sp=S.shape?S.shape(S.W/S.dpr,S.H/S.dpr):{x:.5,y:.5,r:Math.min(S.W,S.H)/S.dpr*.4}; S.z=(1+Math.pow(S.zoom,2.2)*9)*(1+S.scr*.42); var u,i;
+    if(!S.W) size(); if(!S.W||!gl) return; S.sp=S.shape?S.shape(S.W/S.dpr,S.H/S.dpr):{x:.5,y:.5,r:Math.min(S.W,S.H)/S.dpr*.4}; S.z=(1+Math.pow(S.zoom,2.2)*9)*(1+S.scr*.22); var u,i;
     gl.viewport(0,0,S.W,S.H); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    u=use(G.back); var b=new Float32Array(24); S.beads.slice(0,8).forEach(function(s,i){ var a=-.30+i*.27; b[i*3]=Math.cos(a)*.86; b[i*3+1]=Math.sin(a)*.86; b[i*3+2]=s; }); gl.uniform3fv(u.bead,b); gl.bindVertexArray(G.backV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    u=use(G.back); var b=new Float32Array(24); S.beads.slice(0,8).forEach(function(s,i){ var a=.42+i*.30+S.t*.004, q=i>7?1:1.02+.07*(i%2); b[i*3]=Math.cos(a)*q; b[i*3+1]=Math.sin(a)*q; b[i*3+2]=s; }); gl.uniform3fv(u.bead,b); gl.uniform1i(u.la,0); gl.uniform1i(u.lb,1); gl.bindVertexArray(G.backV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     gl.enable(gl.DEPTH_TEST);
-    u=use(G.fig); gl.uniform1f(u.heat,S.heat); gl.bindVertexArray(G.figV); gl.drawElements(gl.TRIANGLES,G.figN,gl.UNSIGNED_INT,0);
-    u=use(G.sh); gl.uniform1f(u.burst,S.burst); gl.bindVertexArray(G.shV); gl.drawArraysInstanced(gl.TRIANGLES,0,36,18);
+    u=use(G.fig); gl.bindVertexArray(G.figV); gl.drawElements(gl.TRIANGLES,G.figN,gl.UNSIGNED_INT,0);
+    if(S.zoom<.5){ use(G.ter); gl.bindVertexArray(G.terV); gl.drawElements(gl.TRIANGLES,G.terN,gl.UNSIGNED_INT,0); }
     for(var pass=0;pass<2;pass++){ if(pass){ gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(Math.cos(S.body-S.ex*.95+S.scr*.85)<.2) break; } u=use(G.eye); gl.bindVertexArray(G.eyeV); gl.uniform1f(u.glow,pass); gl.uniform1f(u.lid,S.lid); gl.uniform2f(u.look,-S.ex*2,-S.ey*2);
       for(i=-1;i<2;i+=2){ gl.uniform4f(u.ei,i*.165,.035,pass?.24:.092,pass?.12:.004); gl.uniform1f(u.sx,i); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); } }
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,46); gl.bindVertexArray(null);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,110); gl.bindVertexArray(null);
   }
-  function busy(){ return S.hot>0||Math.abs(S.lvl-S.lvlTo)>.004||Math.abs(S.zoom-S.zoomTo)>.005||S.dim>.02||Math.abs(S.scr-S.scrTo)>.003||Math.abs(S.ex-S.exTo)>.01||S.burst>.01; }
+  function busy(){ return S.hot>0||Math.abs(S.lvl-S.lvlTo)>.004||Math.abs(S.zoom-S.zoomTo)>.005||S.dim>.02||S.form<1||Math.abs(S.trav-S.travTo)>.02||Math.abs(S.scr-S.scrTo)>.003||Math.abs(S.ex-S.exTo)>.01||S.burst>.01; }
   function frame(now){
     if(!S.on) return; S.raf=requestAnimationFrame(frame);
     var raw=(now-S.last)/1000; if(!busy()&&raw<.030) return; // calm: about 30 pictures a second are enough, all of them while something moves
@@ -1646,7 +1689,7 @@ body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + e
     if(L.base){ if(avg>L.base*.86){ S.dpr=L.old; L.tried=9; size(); } L.base=0; return; }
     if(avg>.040&&S.dpr>1.1){ L.base=avg; L.old=S.dpr; L.tried++; S.dpr=Math.max(1.1,S.dpr*.75); size(); }
   }
-  function run(){ var want=!!S.host&&S.host.isConnected&&S.seen!==false&&!document.hidden&&!dead&&S.host.clientWidth>0; if(RM.matches){ if(want){ S.lvl=S.lvlTo; S.ring=S.ringTo; S.dim=S.dimTo; S.zoom=S.zoomTo; S.arc=S.arcTo; S.lid=S.ring; S.amp=0; size(); draw(); } return; } if(want&&!S.on){ S.on=true; S.last=performance.now(); size(); S.raf=requestAnimationFrame(frame); } else if(!want&&S.on){ S.on=false; cancelAnimationFrame(S.raf); } }
+  function run(){ var want=!!S.host&&S.host.isConnected&&S.seen!==false&&!document.hidden&&!dead&&S.host.clientWidth>0; if(RM.matches){ if(want){ S.lvl=S.lvlTo; S.ring=S.ringTo; S.dim=S.dimTo; S.zoom=S.zoomTo; S.arc=S.arcTo; S.form=1; S.trav=S.travTo; S.lid=S.ring; S.amp=0; size(); draw(); } return; } if(want&&!S.on){ S.on=true; S.last=performance.now(); size(); S.raf=requestAnimationFrame(frame); } else if(!want&&S.on){ S.on=false; cancelAnimationFrame(S.raf); } }
   var io=new IntersectionObserver(function(es){ var e=es[es.length-1]; if(e.target===S.host){ S.seen=e.isIntersecting; run(); } });
   var ro=new ResizeObserver(function(){ size(); if(gl&&!dead&&(S.on||RM.matches)) draw(); run(); });
   var px=0,py=0,pt=0;
@@ -1667,16 +1710,16 @@ body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + e
     step:function(dt){ step(dt); size(); draw(); }, freeze:function(){ S.on=false; cancelAnimationFrame(S.raf); dead=false; run=function(){}; }
   };
 })();
-// The opening. Runs while the rest of the page is still loading: the lamp comes on and the amber rises with the loading bar's number.
+// The opening. Runs while the rest of the page is still loading: the monument gathers out of the sand and the disc catches light with the loading bar's number.
 (function(){
   'use strict';
   var intro=document.getElementById('intro'), O=window.__orb; if(!intro||!O) return;
   var st=document.createElement('div'); st.className='cn-stage'; intro.insertBefore(st,intro.firstChild);
-  O.to(st,function(w,h){ return w/h>1?{x:.5,y:.33,r:Math.min(h*.275,w*.24)}:{x:.5,y:w>620?.31:.355,r:Math.min(w*.47,h*.265)}; });
-  O.set({lvlTo:-1.05,ringTo:0,arcTo:0}); window.__cnLoad=function(v){ O.set({lvlTo:-1.05+1.05*v,arcTo:v,ringTo:Math.min(1,.35+v*.65)}); };
+  O.to(st,function(w,h){ return w/h>1?{x:.5,y:.42,r:Math.min(h*.29,w*.24)}:{x:.5,y:.40,r:Math.min(w*.43,h*.25)}; });
+  O.set({lvlTo:-1.05,ringTo:0,arcTo:0,formTo:0,trav:-9,travTo:-9}); window.__cnLoad=function(v){ O.set({lvlTo:-1.05+1.05*v,arcTo:v,ringTo:Math.min(1,.35+v*.65),formTo:v>.6?1:0,travTo:0}); };
   var calm=matchMedia('(prefers-reduced-motion: reduce)').matches, go=document.getElementById('iEnter'), diving=false; if(calm) window.__cnLoad(1);
-  function dive(){ if(diving) return; diving=true; if(calm||O.dead){ diving='done'; go.click(); return; } document.documentElement.classList.add('cn-dive'); O.splash(); O.set({zoomTo:1.12,lvlTo:.9}); setTimeout(function(){ diving='done'; go.click(); },620); }
-  // the first press flies into the amber, then hands the same press on to the desk's own button
+  function dive(){ if(diving) return; diving=true; if(calm||O.dead){ diving='done'; go.click(); return; } document.documentElement.classList.add('cn-dive'); O.splash(); O.set({zoomTo:1.12,travTo:4}); setTimeout(function(){ diving='done'; go.click(); },900); }
+  // the first press flies past the monument into the dark, then hands the same press on to the desk's own button
   go.addEventListener('click',function(e){ if(diving==='done'||intro.classList.contains('gone')) return; e.stopImmediatePropagation(); dive(); },true);
   addEventListener('keydown',function(e){ if(e.key!=='Enter'||diving==='done'||intro.classList.contains('gone')||(document.activeElement&&document.activeElement.id==='iDoss')) return; e.stopImmediatePropagation(); e.preventDefault(); dive(); },true);
 })();
@@ -5894,6 +5937,47 @@ function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
 
 return {ENTRY_TYPES,SESSIONS,inHours,DEFAULT_SPEC,normSpec,PRESETS,applyPreset,PX,pxSpec,TREND,trendRule,trendSpec,stepTrend,TRIAL,TRIAL_FULL,TRIAL_TRAIL,trialSolo,trialRisk,trialRule,GOAL,goalSpec,goalState,goalRisk,presetOf,hoursText,describeSpec,emaSeries,adxSeries,aggregateTf,prepContext,regimeAt,mtfAt,RETEST,btcTrend,confidence,exactRisk,sizeMult,riskDollars,mainRisk,SPEC_OPT,ctxTf,TF_MS,specCtx,slotFree,specEngine,stepSpec,BREAKOUT,breakoutRule,breakoutSignals,swingStops,breakoutHours,stepBreakout,backtestSpec,summarize,weeklyText,eventText,walkForward,trialBias,trialTargets,trialBest,stepTrial};
 })();
+const SDCA=(()=>{
+// SPOT DCA BOT ETH DAN BTC: long-term spot bot, buy low in steps and sell part high. Daily and weekly candles only, no leverage, no stop.
+// Pure rules, used by the 24/7 bot (supabase/functions/bot-tick), the app (what it shows) and the test (research/spot-dca.mjs).
+//   Buy   every 1, 7 or 14 days, a fixed amount per coin: double within one day's range (ATR 14) of a big support, nothing that close to a big resistance.
+//   Sell  25% of the coin at a big resistance, only while the price is well above the average paid (gain), at most once in 14 days. The money goes back into the buys.
+//   Never spends more than the set capital plus what the sells brought in.
+const DCA = { name: 'SPOT DCA BOT ETH DAN BTC', coins: ['BTC', 'ETH'], suffix: ':DCA', key: 'spotDca', near: 1, atSupport: 2, sellPct: 25, cool: 14, min: 6, days: 1000 };
+const DAY = 864e5;
+const dayOf = t => Math.floor(t / DAY);
+function normDca(v) {
+  v = v && typeof v === 'object' ? v : {}; const n = (x, lo, hi, d) => (x != null && x !== '' && isFinite(+x) ? Math.max(lo, Math.min(hi, +x)) : d);
+  return { on: v.on === true, pot: n(v.pot, 100, 100000, 5000), usd: n(v.usd, 10, 1000, 50), every: [1, 7, 14].includes(+v.every) ? +v.every : 7, gain: [0.3, 0.5].includes(+v.gain) ? +v.gain : 0.5 };
+}
+/* Big levels from closed daily candles {t,o,h,l,c}, oldest first: weekly turning points of the last 2 years (3 weeks on each side) and daily ones of the last year
+   (10 days on each side). Points within 4% are one level; a single daily point is not enough. */
+function dcaView(d) {
+  const n = d.length; if (n < 200) return null; const x = d[n - 1]; let atr = d[0].h - d[0].l;
+  const W = [], pts = [];
+  for (let i = 0; i < n; i++) { const b = d[i], p = d[i - 1]; if (p) atr += (Math.max(b.h - b.l, Math.abs(b.h - p.c), Math.abs(b.l - p.c)) - atr) / 14;
+    const id = Math.floor((dayOf(b.t) + 3) / 7), w = W[W.length - 1]; if (!w || w.id !== id) W.push({ id, h: b.h, l: b.l, n: 1 }); else { w.h = Math.max(w.h, b.h); w.l = Math.min(w.l, b.l); w.n++; } }
+  const turns = (a, k, w, ok) => { for (let i = k; i + k < a.length; i++) { if (!ok(a[i + k])) continue; const s = a.slice(i - k, i + k + 1); if (a[i].h === Math.max(...s.map(z => z.h))) pts.push({ p: a[i].h, w }); if (a[i].l === Math.min(...s.map(z => z.l))) pts.push({ p: a[i].l, w }); } };
+  const last = dayOf(x.t); turns(W.filter(w => w.n === 7), 3, 2, w => last - (w.id * 7 + 3) < 730); turns(d, 10, 1, b => last - dayOf(b.t) < 365);
+  pts.sort((a, b) => a.p - b.p); const zones = [];
+  for (const a of pts) { const z = zones[zones.length - 1]; if (z && a.p / z.lo < 1.04) { z.hi = a.p; z.w += a.w; z.s += a.p * a.w; } else zones.push({ lo: a.p, hi: a.p, w: a.w, s: a.p * a.w }); }
+  const L = zones.filter(z => z.w >= 2).map(z => ({ p: z.s / z.w, lo: z.lo, hi: z.hi, w: z.w })), below = L.filter(z => z.p <= x.c), above = L.filter(z => z.p > x.c), sup = below[below.length - 1] || null, res = above[0] || null;
+  const avg200 = d.slice(-200).reduce((s, b) => s + b.c, 0) / 200;
+  return { t: x.t, price: x.c, atr, sup, res, avg200, up: x.c > avg200, atSup: !!sup && x.c - sup.p <= DCA.near * atr, atRes: !!res && res.p - x.c <= DCA.near * atr };
+}
+/* One decision per coin per closed day. hold = {qty, cost} bought by this bot; cash = what is left of the capital; st = {slot, sold}: day numbers of the last buying turn and the last sell. */
+function dcaDecide(v, hold, cash, cfg, st = {}) {
+  const day = dayOf(v.t), avg = hold.qty > 0 ? hold.cost / hold.qty : 0;
+  if (hold.qty > 0 && v.atRes && v.price > avg * (1 + cfg.gain) && !(day - st.sold < DCA.cool) && hold.qty * v.price * DCA.sellPct / 100 >= DCA.min) return { k: 'sell', pct: DCA.sellPct, why: 'resistance' };
+  if (day - st.slot < cfg.every) return { k: 'wait', why: 'schedule' };
+  if (v.atRes) return { k: 'skip', why: 'resistance' };
+  const usd = Math.min(cash, cfg.usd * (v.atSup ? DCA.atSupport : 1));
+  return usd >= DCA.min ? { k: 'buy', usd: Math.floor(usd * 100) / 100, why: v.atSup ? 'support' : 'schedule' } : { k: 'skip', why: 'cash' };
+}
+const dcaNext = (d, day, st) => ({ ...st, day, slot: d.k === 'buy' || d.k === 'skip' ? day : st.slot, sold: d.k === 'sell' ? day : st.sold });
+
+return {DCA,dayOf,normDca,dcaView,dcaDecide,dcaNext};
+})();
 const SB_KNOWN={"ny":{"usd":22261.351670935583,"lo":15850.59554746102,"hi":34335.010981045365,"dd":55,"run":23,"years":3,"week":3.9,"bad":13444.880724857834,"bust":false,"yearBust":0,"yearMid":54,"yearLow":-36,"doubled":0,"halved":0},"any":{"usd":18076.855052963143,"lo":7457.98964770659,"hi":26298.983024510206,"dd":38,"run":31,"years":4,"week":8.1,"bad":8834.364856983522,"bust":false,"yearBust":0,"yearMid":47,"yearLow":-14,"doubled":0,"halved":0}};
 /* Four years of 30m breakout signals (research/pack-tests.mjs), replayed for any combination the menu allows. Pure functions, also used by the tests in Node.
    decodeTests(bytes) -> pack; runTest(pack, spec, opt) -> the middle of 45 small variations, because one run alone moves a lot by chance. */
@@ -6474,6 +6558,76 @@ const doors=()=>{ const f=cfg()?'none':''; ['#sbBtn','#btnRiskAdv'].forEach(k=>{
 addEventListener('patronos:bot',()=>{ if(ready) return; ready=true; const c=cfg(); if(!d.open) return; if(c){ if(!asked) tab=c.s.trial.on?'trial':'main'; } else { d.close(); const b=q('#sbBtn'); if(b) b.click(); } }); // no breakout bot after all: the older dialog
 ['patronos:bot','patronos:pack'].forEach(n=>addEventListener(n,doors)); setInterval(()=>{ if(!document.hidden) doors(); },3000); setTimeout(doors,50);
 })();
+/* SPOT DCA BOT ETH DAN BTC: panel (Bot tab in Lite, desk in Pro) and dialog. Its switch and settings are one row of its own, user_state 'spotDca', apart from the futures
+   bots' settings. What it holds comes from Binance (window.__dcaHeld), what it saw at the last daily close from bot_state 'BTC:DCA' / 'ETH:DCA'. Rules: bot/dca.mjs (SDCA). */
+(function spotDca(){ const q=s=>document.querySelector(s), T=(id,en)=>window.__obT?window.__obT(id,en):en, AC=()=>{ const o=window.__obAcct; return o?o.get()||{}:{}; }, TEST={"1000|10|1|0.3":[125.9,-56.2,71.1,478.2,73.2,81.8],"1000|10|1|0.5":[118.9,-56.2,67.5,411.4,84,81.8],"1000|10|7|0.3":[77.8,-40.5,90.4,441.2,73.7,54.8],"1000|10|7|0.5":[95.6,-39.5,79.5,509.9,118.5,64],"1000|10|14|0.3":[39.8,-26,94,233.6,32,31.5],"1000|10|14|0.5":[49.7,-25.3,84.3,309.5,69.2,40.2],"1000|25|1|0.3":[102.8,-61.8,71.1,371.8,108.9,82.9],"1000|25|1|0.5":[92.6,-61.8,69.9,211.3,104.5,82.9],"1000|25|7|0.3":[127.2,-48.7,79.5,549.3,128,76.8],"1000|25|7|0.5":[144.1,-50,72.3,528,117.3,76.8],"1000|25|14|0.3":[98.1,-42.1,88,435.8,74.9,65.5],"1000|25|14|0.5":[119.3,-40.1,75.9,677.7,93.5,64.4],"1000|50|1|0.3":[97.8,-61.2,73.5,154.8,121,81.6],"1000|50|1|0.5":[108.1,-61.2,71.1,127,114,81.6],"1000|50|7|0.3":[132.4,-51.8,68.7,510.2,155,80.8],"1000|50|7|0.5":[131.8,-52.9,68.7,462.5,76.2,80.8],"1000|50|14|0.3":[129.3,-50.5,80.7,552.1,97.7,78],"1000|50|14|0.5":[140.5,-50.8,72.3,514.2,69,78.2],"1000|100|1|0.3":[83.2,-60.3,73.5,89.6,165.9,83.7],"1000|100|1|0.5":[95.9,-60.3,71.1,78.5,138.3,83.7],"1000|100|7|0.3":[115.7,-60,72.3,512.6,113.3,82.6],"1000|100|7|0.5":[121.5,-60,67.5,476.7,116.3,82.6],"1000|100|14|0.3":[119.1,-55.5,71.1,440.3,103.6,83.4],"1000|100|14|0.5":[124.7,-55.5,71.1,418,78.6,83.5],"2500|10|1|0.3":[132.6,-49.2,73.5,533.2,108.2,76.1],"2500|10|1|0.5":[141.6,-50.3,71.1,488.9,92.2,76.1],"2500|10|7|0.3":[31.2,-22.2,94,180.4,29.5,27.3],"2500|10|7|0.5":[40.8,-22.2,84.3,270.7,51.7,36.9],"2500|10|14|0.3":[15.9,-10.4,94,93.4,12.8,20.7],"2500|10|14|0.5":[19.9,-10.1,84.3,123.8,27.7,23.8],"2500|25|1|0.3":[126,-56.2,71.1,479.2,94.7,81.8],"2500|25|1|0.5":[118.9,-56.2,67.5,411.8,84.2,81.8],"2500|25|7|0.3":[77.8,-40.5,90.4,441.2,73.7,54.8],"2500|25|7|0.5":[95.6,-39.5,79.5,511.2,118.7,64.2],"2500|25|14|0.3":[39.8,-26,95.2,233.7,32,31.4],"2500|25|14|0.5":[49.7,-25.3,84.3,309.8,69.2,40.2],"2500|50|1|0.3":[109.1,-60.5,71.1,377.3,92.6,82.9],"2500|50|1|0.5":[107.6,-60.5,69.9,271.8,88.3,82.9],"2500|50|7|0.3":[128.9,-47.2,81.9,563.8,126.5,75.2],"2500|50|7|0.5":[139.9,-48.2,75.9,567.7,110.5,75.2],"2500|50|14|0.3":[78.5,-38.9,92.8,439.9,64.1,52],"2500|50|14|0.5":[96.1,-38.7,81.9,488.2,113.8,64.6],"2500|100|1|0.3":[110.4,-61.3,73.5,173.6,115.5,81.9],"2500|100|1|0.5":[109,-61.3,71.1,151.9,114.5,81.9],"2500|100|7|0.3":[125.9,-52,69.9,506.5,123.3,79.9],"2500|100|7|0.5":[129.8,-52.6,68.7,460.7,83.1,79.9],"2500|100|14|0.3":[123.8,-48.3,84.3,629.5,86,74.9],"2500|100|14|0.5":[154.3,-48.5,75.9,587.3,85.3,75.1],"5000|10|1|0.3":[101.7,-43.8,88,636.8,87.4,69.3],"5000|10|1|0.5":[131.6,-42.5,74.7,650,110.4,69.3],"5000|10|7|0.3":[15.6,-11.1,94,90.2,14.7,21],"5000|10|7|0.5":[20.4,-11.1,84.3,135.4,25.8,24.1],"5000|10|14|0.3":[8,-5.2,94,46.7,6.4,14.2],"5000|10|14|0.5":[9.9,-5.1,84.3,61.9,13.8,17.1],"5000|25|1|0.3":[124.6,-51.5,72.3,513.1,121.5,78.6],"5000|25|1|0.5":[131.3,-52.5,68.7,448.6,81.7,78.6],"5000|25|7|0.3":[39,-27.8,94,225.5,36.9,29.1],"5000|25|7|0.5":[51,-27.8,84.3,338.4,64.6,42.9],"5000|25|14|0.3":[19.9,-13,95.2,116.8,16,22.7],"5000|25|14|0.5":[24.8,-12.6,84.3,154.9,34.6,25.8],"5000|50|1|0.3":[125.9,-56.2,71.1,479.2,94.7,81.8],"5000|50|1|0.5":[119,-56.2,67.5,411.9,84.2,81.8],"5000|50|7|0.3":[77.8,-40.5,90.4,441.2,73.7,54.8],"5000|50|7|0.5":[95.6,-39.5,79.5,511.2,118.7,64.2],"5000|50|14|0.3":[39.8,-26,95.2,233.7,32,31.4],"5000|50|14|0.5":[49.7,-25.3,84.3,309.8,69.2,40.2],"5000|100|1|0.3":[109,-60.5,71.1,377.3,92.6,82.9],"5000|100|1|0.5":[107.6,-60.5,69.9,271.8,88.3,82.9],"5000|100|7|0.3":[128.9,-47.2,81.9,563.8,126.5,75.2],"5000|100|7|0.5":[139.9,-48.2,75.9,567.7,110.5,75.2],"5000|100|14|0.3":[78.5,-38.9,92.8,439.9,64.1,52],"5000|100|14|0.5":[96.1,-38.7,81.9,488.2,113.8,64.6]}, DC=SDCA.DCA;
+const esc4=x=>String(x).replace(/[<>&"]/g,''), n2=(v,d=2)=>Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}), $d=(v,d=2)=>'$'+n2(v,d), $s=(v,d=2)=>(v<0?'−':'+')+$d(v,d), cl=v=>v<0?'dn':v>0?'up':'', px=v=>'$'+n2(v,v<100?2:0), qt=v=>(+v).toLocaleString('en-US',{maximumFractionDigits:6});
+const at=(t,h)=>new Date(t).toLocaleString(T('id-ID','en-GB'),{day:'numeric',month:'short',...(h?{hour:'2-digit',minute:'2-digit'}:{})}), nextClose=()=>new Date((Math.floor(Date.now()/864e5)+1)*864e5).toLocaleTimeString(T('id-ID','en-GB'),{hour:'2-digit',minute:'2-digit'}).replace('.',':');
+const C={cfg:null,st:{},read:false,err:'',busy:false,note:'',bad:false}, bars={}; let ed={}, lastP='', lastD='';
+const p=document.createElement('section'); p.className='p s12'; p.id='pDca'; p.setAttribute('data-lt','bot'); const before=q('#pPos'); if(!before) return; before.before(p);
+const d=document.createElement('dialog'); d.id='dlgDca'; d.className='wide'; d.setAttribute('aria-labelledby','dcT'); document.body.appendChild(d);
+async function load(){ const A=AC(); if(!A.sb||!A.user){ C.cfg=null; C.st={}; C.read=false; return paint(); }
+  try{ const [c,s]=await Promise.all([A.sb.from('user_state').select('value').eq('key',DC.key).maybeSingle(),A.sb.from('bot_state').select('symbol,state').like('symbol','%'+DC.suffix)]); if(c.error||s.error) throw c.error||s.error;
+    C.cfg=SDCA.normDca(c.data&&c.data.value); C.st=Object.fromEntries((s.data||[]).map(r=>[r.symbol.replace(DC.suffix,''),r.state])); C.read=true; C.err=''; }catch(e){ C.err=String(e&&e.message||e); } paint(); }
+/* Money of the whole bot, null while Binance is not read yet */
+function money(){ const h=window.__dcaHeld&&window.__dcaHeld(); if(!h||!h.coins||!C.cfg) return null; const l=Object.values(h.coins), sum=k=>l.reduce((a,b)=>a+b[k],0), left=Math.max(0,Math.min(h.free,C.cfg.pot+sum('got')-sum('spent')));
+  return {coins:h.coins,value:sum('value'),cost:sum('cost'),pnl:sum('pnl')+sum('realized'),realized:sum('realized'),left,free:h.free}; }
+const everyT=n=>n===1?T('tiap hari','every day'):n===7?T('tiap minggu','every week'):T('tiap 2 minggu','every 2 weeks');
+/* What the bot does next with one coin, in words */
+function plan(c,g){ const st=C.st[c], v=st&&st.view; if(!C.cfg.on) return T('Bot mati, tidak ada beli atau jual.','The bot is off, it neither buys nor sells.'); if(st&&st.err) return `<span class="dn">${T(`${st.err.k==='sell'?'Jual':'Beli'} belum berhasil: `,`${st.err.k==='sell'?'Sell':'Buy'} did not go through: `)}${esc4(st.err.msg)}</span> ${T('Dicoba lagi tiap 5 menit.','Tried again every 5 minutes.')}`;
+  if(!v) return T('Beli pertama dalam 5 menit.','First buy within 5 minutes.'); const due=st.slot!=null?(st.slot+1+C.cfg.every)*864e5:0, next=due?at(Math.max(due,(Math.floor(Date.now()/864e5)+1)*864e5)):'';
+  if(v.k==='skip') return (v.why==='cash'?T('Modal sudah terpakai semua. Beli lagi setelah ada hasil jual.','All capital is in use. It buys again once a sell brings money in.'):T('Beli dilewati karena harga dekat resistance besar.','The buy was skipped, price is near a big resistance.'))+(v.why==='cash'?'':' '+T('Jadwal berikutnya ','Next turn ')+next+'.');
+  const usd=C.cfg.usd*(v.atSup?DC.atSupport:1); return T(`Beli berikutnya ${next}, ${v.atSup?`sekitar $${usd} kalau harga masih dekat support`:`$${usd}`}.`,`Next buy ${next}, ${v.atSup?`about $${usd} if price is still near support`:`$${usd}`}.`); }
+function sellAt(b,v){ if(!b||!(b.qty>0)) return ''; const min=b.cost/b.qty*(1+C.cfg.gain); return T(`Jual ${DC.sellPct}% di resistance besar, paling cepat di atas ${px(min)}.`,`Sells ${DC.sellPct}% at a big resistance, not below ${px(min)}.`); }
+function sum(m){ const c=(k,v,x)=>`<div><dt>${k}</dt><dd class="${x||''}">${v}</dd></div>`; return `<dl class="dc-sum">${c(T('Nilai coin','Coins now'),$d(m.value))}${c(T('Modal terpakai','Paid for them'),$d(m.cost))}${c(T('Untung / rugi total','Total profit / loss'),Math.abs(m.pnl)<.005?'$0.00':$s(m.pnl),cl(m.pnl))}${c(T('Sisa modal','Capital left'),$d(m.left))}</dl>`; }
+function coin(c,m,full){ const b=m&&m.coins[c], st=C.st[c], v=st&&st.view, has=b&&b.qty*b.price>=1;
+  return `<div class="dc-co"><h5><span>${c}</span>${has?`<span class="${cl(b.pnl)}">${$s(b.pnl)} (${b.pnl<0?'−':'+'}${n2(b.pnl/b.cost*100,1)}%)</span>`:''}</h5>
+  <p>${has?T(`Punya ${qt(b.qty)} ${c}, harga rata-rata ${px(b.cost/b.qty)}, sekarang ${px(b.price)}.`,`Holds ${qt(b.qty)} ${c}, average price ${px(b.cost/b.qty)}, now ${px(b.price)}.`):b?T(`Belum punya ${c}. Harga sekarang ${px(b.price)}.`,`No ${c} yet. Price now ${px(b.price)}.`):''}</p>
+  ${full?chart(c,b,v,st):''}
+  ${v&&v.price?`<p>${v.sup?`Support ${px(v.sup.p)}`:T('Tidak ada support besar di bawah harga','No big support below')} · ${v.res?`Resistance ${px(v.res.p)}`:T('tidak ada resistance besar di atas harga','no big resistance above')} · ${v.up?T('di atas','above'):T('di bawah','below')} ${T('rata-rata 200 hari','the 200-day average')} (${px(v.avg200)})</p>`:''}
+  <p>${plan(c)}</p>${full?`<p>${sellAt(b,v)}</p>`:''}</div>`; }
+/* One year of daily closes with the big support and resistance, the average paid, and the bot's own buys and sells. */
+function chart(c,b,v,st){ const l=bars[c]; if(!l) return `<p class="cap">${T('Memuat chart…','Loading the chart…')}</p>`; const W=600,H=190,lv=[v&&v.sup&&['s',v.sup.p,'var(--up)'],v&&v.res&&['r',v.res.p,'var(--down)'],b&&b.qty*b.price>=1&&['a',b.cost/b.qty,'var(--amber)']].filter(Boolean);
+  const lo=Math.min(...l.map(x=>x[1]),...lv.map(x=>x[1]))*.98, hi=Math.max(...l.map(x=>x[1]),...lv.map(x=>x[1]))*1.02, t0=l[0][0], t1=l[l.length-1][0]+864e5, X=t=>(Math.min(t,t1)-t0)/(t1-t0)*W, Y=y=>H-(y-lo)/(hi-lo)*H;
+  let ys=lv.map(x=>[x,Y(x[1])]).sort((a,z)=>a[1]-z[1]); for(let i=1;i<ys.length;i++) if(ys[i][1]-ys[i-1][1]<20) ys[i][1]=ys[i-1][1]+20;
+  return `<div class="dc-ch" role="img" aria-label="${c}: ${T('harga harian 1 tahun dengan support, resistance dan transaksi bot','daily price over 1 year with support, resistance and the bot\'s trades')}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${lv.map(([k,y,col])=>`<line x1="0" x2="${W}" y1="${Y(y).toFixed(1)}" y2="${Y(y).toFixed(1)}" stroke="${col}" stroke-width="1.5" ${k==='a'?'stroke-dasharray="6 5"':''} vector-effect="non-scaling-stroke"/>`).join('')}<polyline points="${l.map(x=>X(x[0]).toFixed(1)+','+Y(x[1]).toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>${((st&&st.log)||[]).filter(x=>x.t>=t0).map(x=>{ const a=X(x.t).toFixed(1), y=Y(x.px).toFixed(1); return `<line x1="${a}" x2="${a}" y1="${y}" y2="${y}" stroke="${x.k==='buy'?'var(--up)':'var(--down)'}" stroke-width="9" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`; }).join('')}</svg>${ys.map(([[k,y,col],z])=>`<span style="top:${Math.min(H-6,z).toFixed(0)}px;color:${col}">${px(y)}</span>`).join('')}</div>
+  <p class="dc-lg"><span><i style="background:var(--up)"></i>Support</span><span><i style="background:var(--down)"></i>Resistance</span>${lv.some(x=>x[0]==='a')?`<span><i style="background:var(--amber)"></i>${T('Harga rata-rata kamu','Your average price')}</span>`:''}<span><i class="o" style="background:var(--up)"></i>${T('Beli','Buy')}</span><span><i class="o" style="background:var(--down)"></i>${T('Jual','Sell')}</span></p>`; }
+async function loadBars(){ await Promise.all(DC.coins.map(async c=>{ if(bars[c]&&Date.now()-bars[c].at<36e5) return; try{ const r=await bxFetch(`/api/v3/klines?symbol=${c}USDT&interval=1d&limit=366`), k=await (r&&r.json?r.json():r); if(Array.isArray(k)&&k.length>30){ bars[c]=k.map(x=>[x[0],+x[4]]); bars[c].at=Date.now(); } }catch(e){} })); paint(); }
+function panel(){ const u=AC().user, on=C.cfg&&C.cfg.on, m=money(); return `<header><h2>${DC.name}</h2><span class="cap">${T('Beli bertahap dan jual sebagian di Spot, untuk jangka panjang','Buys in steps and sells part on Spot, for the long term')}</span></header><div class="dc-in">
+  ${!u?`<p>${T('Masuk akun untuk menyalakan bot ini.','Sign in to turn this bot on.')}</p><div class="act"><button type="button" class="btn amber" data-dc="in">${T('Masuk akun','Sign in')}</button></div>`:!C.cfg?`<p>${C.err?T('Setelan belum terbaca: ','Settings could not be read: ')+esc4(C.err):T('Memuat…','Loading…')}</p>`:
+  `<p style="margin:0"><span class="dc-st${on?' on':''}">${on?T('Menyala','On'):T('Mati','Off')}</span> · Binance Demo · ${T(`$${C.cfg.usd} per coin ${everyT(C.cfg.every)}`,`$${C.cfg.usd} per coin ${everyT(C.cfg.every)}`)}</p>${m?sum(m):`<p class="cap">${T('Membaca saldo Spot dari Binance…','Reading the Spot balance from Binance…')}</p>`}<div class="dc-two">${DC.coins.map(c=>coin(c,m)).join('')}</div>
+  <div class="act"><button type="button" class="btn amber" data-dc="open">${T('Chart dan setelan','Chart and settings')}</button></div>`}</div>`; }
+const seg=(id,name,v,o,cap)=>`<div class="bm-set"><b id="dcL-${id}">${name}</b><div class="seg" role="group" aria-labelledby="dcL-${id}">${(o.some(x=>x[0]===v)?o:[[v,String(v)],...o]).map(([k,l])=>`<button type="button" data-dcs="${id}" data-v="${k}" aria-pressed="${k===v}">${l}</button>`).join('')}</div>${cap?`<p class="cap">${cap}</p>`:''}</div>`;
+function testT(c){ const t=TEST[[c.pot,c.usd,c.every,c.gain].join('|')]; if(!t) return T('Gabungan ini belum dites.','This combination is not tested.'); const u=v=>`<b class="${cl(v)}">${$s(v*c.pot/100,0)} (${v<0?'−':'+'}${n2(v,0)}%)</b>`;
+  return T(`Tes sejak Maret 2018 dengan modal $${c.pot.toLocaleString('en-US')}, sesudah biaya. Setelah 2 tahun, hasil tengahnya ${u(t[0])} dan awal terburuk ${u(t[1])}. ${n2(t[2],0)}% dari semua tanggal mulai berakhir untung. Nilainya pernah turun ${n2(t[5],0)}% dari puncak. Hasil ke depan bisa berbeda.`,`Test since March 2018 with $${c.pot.toLocaleString('en-US')}, after fees. After 2 years the middle result is ${u(t[0])} and the worst start ${u(t[1])}. ${n2(t[2],0)}% of all start dates ended in profit. The value once fell ${n2(t[5],0)}% from its peak. Future results can differ.`); }
+function dialog(){ const c=SDCA.normDca({...C.cfg,...ed}), m=money(), dirty=JSON.stringify(c)!==JSON.stringify(C.cfg), logs=DC.coins.flatMap(s=>((C.st[s]||{}).log||[]).map(x=>({...x,c:s}))).sort((a,b)=>b.t-a.t).slice(0,20), wk=c.usd*2*7/c.every;
+  return `<form method="dialog" class="dl bm"><div class="bm-hd"><h3 id="dcT">${DC.name}</h3><button class="btn" value="ok">${T('Tutup','Close')}</button></div>
+  <label class="set-r bm-on"><span><b>${T('Bot menyala','Bot is on')}</b><small>${T('Order dikirim ke Spot Binance Demo (uang latihan). Bot futures tidak terpengaruh.','Orders go to Binance Demo Spot (practice money). The futures bot is not affected.')}</small></span><input type="checkbox" role="switch" id="dcOn" ${C.cfg.on?'checked':''} ${C.busy?'disabled':''}></label>
+  ${m?`<div style="margin-top:14px">${sum(m)}</div>`:''}
+  <p class="bm-lead">${T(`Bot membaca chart harian dan mingguan sekali sehari, pukul ${nextClose()}. Dekat support besar bot beli 2 kali lipat, dekat resistance besar bot tidak beli. Kalau coin sudah untung cukup besar, bot jual ${DC.sellPct}% di resistance dan uangnya dipakai beli lagi.`,`The bot reads the daily and weekly chart once a day at ${nextClose()}. Near a big support it buys double, near a big resistance it does not buy. Once a coin is far enough in profit it sells ${DC.sellPct}% at a resistance, and that money buys again.`)}</p>
+  <p class="cap">${T('Tidak ada stop loss: kalau harga turun, bot tetap memegang coin dan terus membeli lebih murah.','There is no stop loss: when price falls the bot keeps its coins and keeps buying lower.')}</p>
+  ${DC.coins.map(s=>coin(s,m,true)).join('')}
+  <h4>${T('Setelan','Settings')}</h4>
+  ${seg('pot',T('Modal untuk bot ini','Capital for this bot'),c.pot,[1000,2500,5000].map(k=>[k,'$'+k.toLocaleString('en-US')]),T('Paling banyak yang dipakai bot untuk BTC dan ETH bersama.','The most the bot uses for BTC and ETH together.')+(m&&m.free<c.pot-m.cost-1?` ${T(`Saldo Spot yang bebas sekarang ${$d(m.free)}.`,`Free Spot balance now ${$d(m.free)}.`)}`:''))}
+  ${seg('usd',T('Beli per coin setiap kali','Buy per coin each time'),c.usd,[10,25,50,100].map(k=>[k,'$'+k]),T(`Sekitar $${n2(wk,0)} seminggu untuk dua coin. Modal cukup untuk kira-kira ${n2(c.pot/wk,0)} minggu tanpa penjualan.`,`About $${n2(wk,0)} a week for both coins. The capital lasts about ${n2(c.pot/wk,0)} weeks without sells.`))}
+  ${seg('every',T('Seberapa sering beli','How often it buys'),c.every,[[1,T('Tiap hari','Daily')],[7,T('Tiap minggu','Weekly')],[14,T('2 minggu','2 weeks')]])}
+  ${seg('gain',T('Mulai jual kalau untung di atas','Starts selling above a profit of'),c.gain,[[.3,'30%'],[.5,'50%']],T('30% lebih sering jual, 50% menunggu kenaikan yang lebih besar.','30% sells more often, 50% waits for a bigger rise.'))}
+  <p class="bm-test">${testT(c)}</p>
+  <h4>${T('Riwayat beli dan jual','Buys and sells')}</h4>${logs.length?`<ul class="dc-log">${logs.map(x=>`<li><span><b class="${x.k==='buy'?'up':'dn'}">${x.k==='buy'?T('Beli','Buy'):T('Jual','Sell')} ${x.c}</b><small>${at(x.t,1)} · ${x.k==='sell'?T('dekat resistance','near resistance'):x.why==='support'?T('dekat support','near support'):T('jadwal rutin','regular schedule')}</small></span><span style="text-align:right">${$d(x.usd)}<small>${qt(x.qty)} ${T('di','at')} ${px(x.px)}</small></span></li>`).join('')}</ul>`:`<p class="cap">${T('Belum ada.','None yet.')}</p>`}
+  <div class="bm-foot"><p class="cap${C.bad?' bad':''}" role="status">${C.note||(dirty?T('Ada perubahan yang belum disimpan.','There are unsaved changes.'):'')}</p><div class="act"><button type="button" class="btn" id="dcUndo" ${dirty?'':'hidden'}>${T('Batalkan','Undo')}</button><button type="button" class="btn amber" id="dcSave" ${dirty&&!C.busy?'':'disabled'}>${C.busy?T('Menyimpan…','Saving…'):T('Simpan','Save')}</button></div></div></form>`; }
+function paint(){ const h=panel(); if(h!==lastP){ const f=p.contains(document.activeElement)&&document.activeElement.dataset.dc; lastP=h; p.innerHTML=h; const e=f&&p.querySelector(`[data-dc="${f}"]`); if(e) e.focus({preventScroll:true}); }
+  if(!d.open) return; if(!C.cfg){ d.close(); return; } const g=dialog(); if(g===lastD) return; const a=d.contains(document.activeElement)?document.activeElement:null, k=!a?'':a.id?'#'+a.id:a.dataset.dcs?`[data-dcs="${a.dataset.dcs}"][data-v="${a.dataset.v}"]`:'', y=d.scrollTop; lastD=g; d.innerHTML=g; d.scrollTop=y; const e=k&&d.querySelector(k); if(e) e.focus({preventScroll:true}); }
+async function save(x){ if(C.busy) return; C.busy=true; C.note=''; C.bad=false; paint(); const A=AC();
+  try{ const {data,error}=await A.sb.from('user_state').select('value').eq('key',DC.key).maybeSingle(); if(error) throw error; const v=SDCA.normDca({...(data&&data.value),...x}), r=await A.sb.from('user_state').upsert({user_id:A.user.id,key:DC.key,value:v,updated_at:new Date().toISOString()}); if(r.error) throw r.error;
+    C.cfg=v; if(!('on' in x)) ed={}; C.note=!v.on?T('Tersimpan. Bot mati, coin yang sudah dibeli tetap ada di Binance.','Saved. The bot is off, coins already bought stay on Binance.'):'on' in x?T('Bot menyala. Cek pertama dalam 5 menit.','The bot is on. First check within 5 minutes.'):T('Tersimpan. Berlaku mulai cek harian berikutnya.','Saved. Used from the next daily check.'); }
+  catch(e){ C.bad=true; C.note=T('Belum tersimpan: ','Not saved: ')+esc4(e&&e.message||e); } C.busy=false; lastD=''; paint(); }
+function open(){ if(!C.cfg){ const b=q('#obAcctBtn'); if(!AC().user&&b) b.click(); return false; } document.querySelectorAll('dialog[open]').forEach(x=>{ if(x!==d) x.close(); }); ed={}; C.note=''; C.bad=false; lastD=''; if(!d.open) d.showModal(); paint(); d.scrollTop=0; load(); loadBars(); return true; }
+window.__spotDca=open;
+p.addEventListener('click',e=>{ const b=e.target.closest('[data-dc]'); if(!b) return; if(b.dataset.dc==='in'){ const a=q('#obAcctBtn'); if(a) a.click(); } else open(); });
+d.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||C.busy) return; if(b.dataset.dcs){ ed[b.dataset.dcs]=+b.dataset.v; C.note=''; C.bad=false; paint(); } else if(b.id==='dcUndo'){ ed={}; C.note=''; paint(); } else if(b.id==='dcSave') save({...ed}); });
+d.addEventListener('change',e=>{ if(e.target.id==='dcOn') save({on:e.target.checked}); });
+addEventListener('patronos:bot',load); setInterval(()=>{ if(!document.hidden&&AC().user) load(); },30000); setInterval(()=>{ if(!document.hidden) paint(); },3000); setTimeout(load,1200); paint();
+})();
 /*/sb:js*/
 /*ob:js*/
 
@@ -6539,7 +6693,7 @@ function levSeen(d){ conf=d.settings||{}; let ch=false; for(const p of d.positio
 /* The numbers of one closed trade. ROI = result after fees ÷ margin, move = the price change in the trade's favour. */
 function nums(r){ if(!(r.qty>0&&r.entry>0&&r.exit>0)) return null; const size=r.qty*r.entry, spot=r.mk==='spot', seen=!spot&&r.openT&&lev[lk(r.sym,r.openT)], now=!spot&&conf[r.sym+'USDT'], l=spot?1:(seen&&seen.l)||(now&&now.leverage)||null, margin=l?size/l:null, fund=r.funding||0;
   return {size,spot,l,mode:spot?'':mode((seen&&seen.m)||(now&&now.marginType)),sure:spot||!!seen,margin,roi:margin?r.pnl/margin*100:null,ofSize:r.pnl/size*100,move:(r.exit/r.entry-1)*100*(r.dir||1),gross:r.fee!=null?r.pnl+r.fee:null,fund,trade:r.fee!=null?r.fee+fund:null}; }
-const WHY=()=>({sl:T('Kena stop loss','Stop loss hit'),tp:T('Kena take profit','Take profit hit'),trail:T('Kena trailing stop','Trailing stop hit'),liq:T('Likuidasi oleh Binance','Liquidated by Binance'),adl:T('Ditutup Binance (ADL)','Closed by Binance (ADL)'),limit:T('Order limit','Limit order'),market:T('Order pasar, oleh kamu atau bot','Market order, by you or the bot')});
+const WHY=()=>({sl:T('Kena stop loss','Stop loss hit'),tp:T('Kena take profit','Take profit hit'),trail:T('Kena trailing stop','Trailing stop hit'),liq:T('Likuidasi oleh Binance','Liquidated by Binance'),adl:T('Ditutup Binance (ADL)','Closed by Binance (ADL)'),dca:T('Spot DCA: jual sebagian di resistance','Spot DCA: sold part at resistance'),limit:T('Order limit','Limit order'),market:T('Order pasar, oleh kamu atau bot','Market order, by you or the bot')});
 function more(r,n){ const d=r.why||r.mk==='spot'?r:det[r.id]||{}, wait=busy.has(r.id), q=v=>v!=null?v:wait?'…':'—', hit=x=>(x/r.entry-1)*100*(r.dir||1), pr=x=>x?[pfmt(x),'',p2(hit(x))]:[q(null)];
   return `<div class="bx-more">${kv([[T('Alasan tutup','Closed by'),q(WHY()[d.why])],['Stop loss',...pr(d.sl)],['Take profit',...pr(d.tp)],
     [T('Jumlah coin','Coin size'),`${(+r.qty).toLocaleString('en-US',{maximumFractionDigits:6})} ${esc(r.sym)}`],[T('Hasil dari harga','Result from price'),n.gross!=null?sgn(n.gross):'—',c(n.gross)],[T('Biaya trading','Trading fees'),n.trade!=null?sgn(-n.trade):'—',c(-n.trade)],
@@ -7217,9 +7371,9 @@ function keepClosed(){ const key='bxClosed.'+(D.d.testnet?'demo':'live'), had=st
 /* One definition for every screen: closed trades after fees, today = since midnight on this phone. */
 const sumSince=t=>(D.c||[]).reduce((s,c)=>c.t>=t?s+c.pnl:s,0), midnight=()=>new Date().setHours(0,0,0,0);
 window.__demoNav=()=>{ const A=OBA.get()||{}, d=D.d; if(!A.user||!d||!d.testnet||!D.s) return null; const ps=(d.positions||[]).map(p=>livePos(p,D.px)), s=spotNow(), fut=d.balance.wallet+ps.reduce((a,p)=>a+p.pnl,0);
-  return {closed:D.c||[],today:sumSince(midnight()),pnl:d.pnl,wallet:d.balance.wallet,fut,total:fut+s.balance.wallet+s.bot.reduce((a,p)=>a+p.notional,0),open:ps.length+s.bot.length,lim:d.risk&&d.risk.maxDailyLossPct,kill:!!(d.risk&&d.risk.killSwitch)}; };
+  return {closed:D.c||[],today:sumSince(midnight()),pnl:d.pnl,wallet:d.balance.wallet,fut,total:fut+s.balance.wallet+s.bot.reduce((a,p)=>a+p.notional,0)+dcaSum('value'),open:ps.length+s.bot.length,lim:d.risk&&d.risk.maxDailyLossPct,kill:!!(d.risk&&d.risk.killSwitch)}; };
 /* Balances without open profit or loss, for the percent in Results: spot coins the bot holds count at their cost. */
-window.__demoBase=()=>{ const d=D.d; if(!(OBA.get()||{}).user||!d||!D.s) return null; const futures=d.balance.wallet+(d.openFees||0), spot=D.s.balance.wallet+D.s.bot.reduce((a,p)=>a+p.entry*p.qty,0); return {futures,spot,total:futures+spot,lev:Math.max(0,...Object.values(d.settings||{}).map(x=>+x.leverage||0))}; };
+window.__demoBase=()=>{ const d=D.d; if(!(OBA.get()||{}).user||!d||!D.s) return null; const futures=d.balance.wallet+(d.openFees||0), spot=D.s.balance.wallet+D.s.bot.reduce((a,p)=>a+p.entry*p.qty,0)+dcaSum('cost'); return {futures,spot,total:futures+spot,lev:Math.max(0,...Object.values(d.settings||{}).map(x=>+x.leverage||0))}; };
 window.__demoClosed=()=>(OBA.get()||{}).user&&D.d?D.c||[]:null;
 /* What closing now leaves: at the price the order book pays for this size (the mark price can be better than that, above all on Demo),
    after the fees of both sides at the rate the account paid on its latest closed trades. */
@@ -7239,8 +7393,11 @@ function posRow(p,d){ const long=p.amt>0, st=(d.stops||[]).filter(s=>s.symbol===
 /* The Futures account the way Binance shows it. Cross positions share this margin. */
 function accRow(d,ps){ const a=d.account||{}, b=d.balance, pnl=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+pnl; return bxCards.kv([[T('Saldo dompet','Wallet balance'),usd(b.wallet)],[T('Untung rugi terbuka','Open P&L'),ps.length?sgn(pnl):'$0.00',ps.length?cls(pnl):''],[T('Saldo margin','Margin balance'),usd(eq)],
   [T('Margin dipakai','Margin in use'),a.initialMargin!=null?usd(a.initialMargin):'—'],[T('Bisa dipakai','Available'),usd(b.available)],[T('Rasio margin','Margin ratio'),a.marginRatio!=null?fmt(a.marginRatio,2)+'%':'—','',T('likuidasi di 100%','liquidation at 100%')]]); }
+/* Coins the Spot DCA bot holds (BTC and ETH, builder/spot-dca.js): part of the Spot balance, valued at the live price. They are not in the position list: that bot has no stop or target. */
+const dcaNow=()=>{ const o=D.s&&D.s.dca; if(!o) return null; return Object.fromEntries(Object.entries(o).map(([c,b])=>{ const p=liveMark(c+'USDT',b.price,D.sPx); return [c,{...b,price:p,value:b.qty*p,pnl:b.qty*p-b.cost}]; })); }, dcaSum=k=>Object.values(dcaNow()||{}).reduce((a,b)=>a+b[k],0);
+window.__dcaHeld=()=>(OBA.get()||{}).user&&D.s?{coins:dcaNow(),free:D.s.balance.available,err:D.sErr}:null;
 const spotNow=()=>D.s&&{...D.s,bot:D.s.bot.map(p=>livePos(p,D.sPx))};
-function spotLine(){ const s=spotNow(), n=s?s.bot.length:0, p=s?s.bot.reduce((a,x)=>a+x.pnl,0):0; return `<span class="da-ln"><em>Spot</em>${s?`<strong>${usd(s.balance.wallet+s.bot.reduce((a,x)=>a+x.notional,0))}</strong><span>${n?`${n} ${T('posisi terbuka','open')} · <i class="${p>=0?'up':'down'}">${sgn(p)}</i>`:T('Belum ada posisi','No open position')}</span>`:`<span>${D.sErr?T('Belum terbaca','Not read yet'):T('Membaca…','Reading…')}</span>`}</span>`; }
+function spotLine(){ const s=spotNow(), n=s?s.bot.length:0, p=s?s.bot.reduce((a,x)=>a+x.pnl,0):0; return `<span class="da-ln"><em>Spot</em>${s?`<strong>${usd(s.balance.wallet+s.bot.reduce((a,x)=>a+x.notional,0)+dcaSum('value'))}</strong><span>${n?`${n} ${T('posisi terbuka','open')} · <i class="${p>=0?'up':'down'}">${sgn(p)}</i>`:T('Belum ada posisi','No open position')}</span>`:`<span>${D.sErr?T('Belum terbaca','Not read yet'):T('Membaca…','Reading…')}</span>`}</span>`; }
 /* Spot: the bot buys only; coins the owner holds himself are not listed. */
 function spotHtml(){ const s=spotNow(); if(!s) return `<h4>Spot</h4><p class="cap ${D.sErr?'down':''}">${D.sErr?T('Spot belum terbaca: ','Spot could not be read: ')+esc(D.sErr):T('Membaca…','Reading…')}</p>`;
   return `<h4>${T('Spot · beli saja','Spot · buy only')} · ${T('saldo','balance')} ${usd(s.balance.available)} USDT</h4>${s.bot.map(p=>`<article class="da-row"><span><b>${esc(coin(p.symbol))}</b> <i class="up">${T('Beli','Buy')}</i> <i class="da-mu">Spot</i></span><b class="${p.pnl>=0?'up':'down'}">${sgn(p.pnl)}</b>
@@ -7251,7 +7408,7 @@ function paint(){ const A=OBA.get()||{}, d=D.d, live=d&&!d.testnet, name=live?T(
   if(!A.user){ m=`<b>${name}</b><span>${T('Masuk akun untuk melihat saldo','Sign in to see the balance')}</span>`;
     h=`<p class="th-in"><span>${T('Masuk akun untuk melihat saldo dan posisi Binance Demo.','Sign in to see your Binance Demo balance and positions.')}</span><button type="button" class="btn amber" data-dain>${T('Masuk akun','Sign in')}</button></p>`; }
   else if(!d){ const t=D.err||T('Membaca akun dari Binance…','Reading the account from Binance…'); m=`<b>${name}</b><span>${esc(t)}</span>`; h=`<p class="cap">${esc(t)}</p>`; }
-  else { const b=d.balance, ps=(d.positions||[]).map(p=>livePos(p,D.px)), open=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+open, sp=spotNow(), today=sumSince(midnight()), wk=sumSince(Date.now()-7*864e5), tot=eq+(sp?sp.balance.wallet+sp.bot.reduce((a,p)=>a+p.notional,0):0);
+  else { const b=d.balance, ps=(d.positions||[]).map(p=>livePos(p,D.px)), open=ps.reduce((s,p)=>s+p.pnl,0), eq=b.wallet+open, sp=spotNow(), today=sumSince(midnight()), wk=sumSince(Date.now()-7*864e5), tot=eq+(sp?sp.balance.wallet+sp.bot.reduce((a,p)=>a+p.notional,0)+dcaSum('value'):0);
     m=`<b class="da-nm">${name}</b><span class="da-ln"><em>Futures</em><strong>${usd(eq)}</strong><span>${ps.length?`${ps.length} ${T('posisi terbuka','open')} · <i class="${open>=0?'up':'down'}">${sgn(open)}</i>`:T('Belum ada posisi','No open position')}</span></span>${spotLine()}`;
     h=`<dl class="da-kv"><div><dt>${T('Saldo Futures + Spot','Balance, Futures + Spot')}</dt><dd>${usd(tot)}</dd></div><div><dt>${T('Bisa dipakai','Available')}</dt><dd>${usd(b.available+(sp?sp.balance.available:0))}</dd></div><div><dt>${T('Hari ini','Today')}</dt><dd class="${cls(today)}">${sgn(today)}</dd></div><div><dt>${T('7 hari','7 days')}</dt><dd class="${cls(wk)}">${sgn(wk)}</dd></div></dl>
       ${bulkHtml()}<h4>Futures · ${T('saldo','balance')} ${usd(eq)} USDT</h4>${accRow(d,ps)}${ps.map(p=>posRow(p,d)).join('')||`<p class="cap">${T('Belum ada. Trade bot server berikutnya muncul di sini.','None yet. The server bot\'s next trade shows up here.')}</p>`}
@@ -8876,23 +9033,26 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   var pro=document.createElement('section'); pro.className='cnpro'; pro.setAttribute('aria-label',T('Ringkasan akun','Account summary'));
   pro.innerHTML='<p class="k"></p><p class="n">—</p><p class="d"><b>—</b><span class="b"></span></p>';
   var legend=false;
-  function hint(){ var h=q('.lth-hint'); if(h) h.textContent=legend?T('Cincin menyala dan mata terbuka: bot aktif. Tiap butir di cincin: satu posisi terbuka, hijau untung, merah rugi.','Ring lit and eyes open: bot on. Each bead on the ring: one open position, green winning, red losing.'):T('Emas cair di dalam logo naik saat hari ini untung dan turun saat rugi. Ketuk logonya.','The molten gold inside the mark rises when today is up and falls when it is down. Tap it.'); }
+  function hint(){ var H=q('.lthero'), h=q('.lth-hint'), b=q('.cn-why'); if(!H||!h) return; H.classList.toggle('why',legend); if(b){ b.setAttribute('aria-expanded',legend); b.textContent=legend?T('Tutup','Close'):T('Arti gambar ini','What the picture shows'); }
+    h.textContent=T('Emas di dalam patung naik saat hari ini untung dan turun saat rugi. Lubang hitam menyala saat bot aktif. Tiap planet kecil adalah satu posisi terbuka: hijau untung, merah rugi.','The gold inside the monument rises when today is up and falls when it is down. The black hole burns when the bot is on. Each small planet is one open position: green winning, red losing.'); }
   function lite(){ return document.body.classList.contains('lite'); }
   function read(){
     var nt=(q('#hEq')||{}).textContent||'', dt=(q('#hDay')||{}).textContent||'', B=null; try{ B=window.__srvBot?window.__srvBot():null; }catch(e){}
     var ab=q('#autoBtn'), on=B?!!B.on:!!ab&&ab.getAttribute('aria-pressed')==='true', day=num(dt), nav=num(nt), l=level(day,nav);
     if(isFinite(day)){ if(read.day!=null&&day>read.day) O.set({heat:1,hot:2.5}); read.day=day; }
-    O.set({lvlTo:l,arcTo:1,ringTo:on?1:0,beads:Array.from(document.querySelectorAll('#livePos .lp')).slice(0,8).map(function(p){ return p.classList.contains('down')?-1:1; })});
+    O.set({lvlTo:l,arcTo:1,formTo:1,ringTo:on?1:0,beads:Array.from(document.querySelectorAll('#livePos .lp')).slice(0,8).map(function(p){ return p.classList.contains('down')?-1:1; })});
     document.body.style.setProperty('--level',Math.round((l+1)*50)+'%');
+    var np=document.querySelectorAll('#livePos .lp').length, st=(on?T('Bot aktif','Bot on'):T('Bot mati','Bot off'))+' · '+(np?np+T(' posisi terbuka',np>1?' open positions':' open position'):T('belum ada posisi','no open positions')), se=q('.cn-st'); if(se&&se.textContent!==st) se.innerHTML='<i class="'+(on?'on':'')+'"></i>'+st;
     if(!lite()){ var n=q('.n',pro), d=q('.d b',pro), dn=null; try{ dn=window.__demoNav&&window.__demoNav(); }catch(e){}
       q('.k',pro).textContent=T('Saldo akun','Account balance')+' · '+(dn?'Binance Demo':(q('#acctBadge')||{}).textContent||'Paper'); if(n.textContent!==nt&&nt) n.textContent=nt;
       d.textContent=dt.trim()+' '+T('hari ini','today'); d.style.color=day<0?'var(--down)':day>0?'var(--up)':'var(--muted)';
-      var s=q('.d .b',pro), k=document.querySelectorAll('#livePos .lp').length, t=(on?T('Bot aktif','Bot on'):T('Bot mati','Bot off'))+' · '+(k?k+T(' posisi terbuka',k>1?' open positions':' open position'):T('belum ada posisi','no open positions')); if(s.textContent!==t) s.innerHTML='<i class="'+(on?'on':'')+'"></i>'+t; }
+      var s=q('.d .b',pro); if(s.textContent!==st) s.innerHTML='<i class="'+(on?'on':'')+'"></i>'+st; }
   }
   // where the figure stands in each picture
-  var inLite=function(w,h){ return w>880?{x:.735,y:.53,r:Math.min(h*.455,w*.24)}:w>620?{x:.60,y:.43,r:Math.min(w*.38,h*.375)}:{x:.49,y:.395,r:Math.min(w*.462,h*.30)}; }, inPro=function(w,h){ return w>680?{x:w>900?.79:.75,y:.52,r:h*.47}:{x:.62,y:.44,r:h*.37}; };
-  function home(){ if(document.getElementById('intro')&&window.__pxIntro&&window.__pxIntro()) return; if(lite()){ if(document.body.getAttribute('data-ltab')==='home') O.to(q('.lthero'),inLite); } else O.to(pro,inPro); read(); }
-  function blob(){ var tabs=q('.lttabs'), b=q('.cn-blob'); if(!tabs) return; if(!b){ b=document.createElement('i'); b.className='cn-blob'; b.setAttribute('aria-hidden','true'); tabs.appendChild(b); } var i=Array.prototype.findIndex.call(tabs.querySelectorAll('button'),function(x){ return x.getAttribute('aria-current')==='page'; }); if(i<0||b.dataset.i===String(i)) return; b.dataset.i=i; b.style.setProperty('--t',i); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
+  var inLite=function(w,h){ return w>880?{x:.72,y:.56,r:Math.min(h*.40,w*.22)}:w>620?{x:.60,y:.44,r:Math.min(w*.34,h*.31)}:{x:.5,y:.41,r:Math.min(w*.41,h*.265)}; }, inPro=function(w,h){ return w>680?{x:w>900?.77:.74,y:.60,r:h*.40}:{x:.66,y:.45,r:h*.29}; };
+  function frame(){ var h=O.get('host'), dark=getComputedStyle(document.body).getPropertyValue('--heroTop').trim().charAt(0)==='-'; O.set({fade:h&&h.classList.contains('lthero')&&innerWidth<960&&dark?1:0}); }
+  function home(){ if(document.getElementById('intro')&&window.__pxIntro&&window.__pxIntro()) return; if(lite()){ if(document.body.getAttribute('data-ltab')==='home') O.to(q('.lthero'),inLite); } else O.to(pro,inPro); frame(); read(); }
+  function blob(){ var tabs=q('.lttabs'), b=q('.cn-blob'); if(!tabs) return; if(!b){ b=document.createElement('i'); b.className='cn-blob'; b.setAttribute('aria-hidden','true'); tabs.appendChild(b); } var i=Array.prototype.findIndex.call(tabs.querySelectorAll('button'),function(x){ return x.getAttribute('aria-current')==='page'; }); if(i<0||b.dataset.i===String(i)) return; b.dataset.i=i; b.style.setProperty('--t',i); b.style.setProperty('--n',tabs.querySelectorAll('button').length); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
   function speak(){ var t=document.body.getAttribute('data-ltab'); if(!lite()) words(q('.n',pro)); else if(t==='bot') words(q('#ltSName')); else if(t==='home') words(q('#ltNav')); }
   // Lite <-> Pro: the new view opens as a circle from the button that was pressed
   window.__cnSwap=function(btn,go){ if(!document.startViewTransition||RM.matches){ go(); return; } var r=btn.getBoundingClientRect(); html.style.setProperty('--sx',(r.left+r.width/2)+'px'); html.style.setProperty('--sy',(r.top+r.height/2)+'px'); html.classList.add('cn-swap');
@@ -8902,9 +9062,11 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
     if(old) old.remove(); desk.insertBefore(pro,desk.firstChild);
     var br=q('.ltbrand>svg'); if(br){ var w=document.createElement('span'); w.className='lv'; br.replaceWith(w); w.appendChild(br); w.appendChild(br.cloneNode(true)); }
     var a=q('#iEnter'), b=q('#iDoss'), g=q('.itag'); if(a) a.textContent=T('Masuk','Enter'); if(b) b.textContent=T('Tentang Patronos','About Patronos'); if(g) g.textContent=T('Bot, chart, dan risiko dalam satu tempat.','Bot, charts and risk in one place.');
+    addEventListener('resize',frame);
     addEventListener('scroll',function(){ var s=O.get('host'); if(s&&!RM.matches) O.set({scrTo:Math.max(0,Math.min(1,scrollY/(s.clientHeight||600)))}); },{passive:true});
+    var hh=q('.lth-hint',hero), w1=document.createElement('p'), w2=document.createElement('button'); w1.className='cn-st'; w2.className='cn-why'; w2.type='button'; q('.lth-day',hero).after(w1); hh.before(w2); hero.appendChild(hh); hero.appendChild(w2); w2.addEventListener('click',function(){ legend=!legend; hint(); });
     hint(); blob(); home(); read(); setInterval(function(){ if(!document.hidden) read(); },1500);
-    var tap=function(e){ if(e.target.closest('button,a')) return; O.splash(); legend=!legend; hint(); }; hero.addEventListener('click',tap); pro.addEventListener('click',function(){ O.splash(); });
+    var tap=function(e){ if(e.target.closest('button,a')) return; O.splash(); }; hero.addEventListener('click',tap); pro.addEventListener('click',function(){ O.splash(); });
     var last='', on=function(){ var k=lite()?'l'+document.body.getAttribute('data-ltab'):'p'; if(k===last) return; last=k; blob(); home(); speak(); };
     new MutationObserver(on).observe(document.body,{attributes:true,attributeFilter:['class','data-ltab']}); last=lite()?'l'+document.body.getAttribute('data-ltab'):'p';
     var intro=document.getElementById('intro'); if(intro) new MutationObserver(function(m,o){ if(!intro.classList.contains('gone')) return; o.disconnect(); html.classList.remove('cn-dive'); home(); if(!RM.matches) O.set({zoom:.9}); O.set({zoomTo:0}); speak(); }).observe(intro,{attributes:true,attributeFilter:['class']});
