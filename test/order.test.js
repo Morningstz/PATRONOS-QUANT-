@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const order = require('../api/order');
 const { config } = require('../lib/config');
-const { floorStep, roundTick } = require('../lib/binance');
+const { floorStep, roundTick, createClient } = require('../lib/binance');
 
 const ENV = { BINANCE_API_KEY: 'k', BINANCE_API_SECRET: 's', EXEC_TOKEN: 'tok', MAX_NOTIONAL_USD: '200' };
 
@@ -189,4 +189,14 @@ test('practice mode uses the Binance Demo keys and hosts; live mode never does',
   const l = config({ ...both, BINANCE_TESTNET: 'false', LIVE_TRADING_CONFIRM: 'I_UNDERSTAND_REAL_MONEY' });
   assert.deepEqual([l.testnet, l.key, l.secret, l.spot.key], [false, 'lk', 'ls', 'sk']); assert.equal(l.base, 'https://fapi.binance.com');
   assert.equal(config({ BINANCE_DEMO_API_KEY: 'dk', BINANCE_DEMO_API_SECRET: 'ds', EXEC_TOKEN: 't', BINANCE_TESTNET: 'false', LIVE_TRADING_CONFIRM: 'I_UNDERSTAND_REAL_MONEY' }).configured, false);
+});
+
+test('order: a market entry refused for its size at this leverage goes in lower; the client id is kept for the second try', async () => {
+  const c = mockClient(); let lev = 0; const set = c.setLeverage, market = c.market;
+  c.setLeverage = async (s, l) => { lev = l; return set(s, l); }; c.market = async (...a) => { if (!a[3] && lev > 10) throw Object.assign(new Error('Exceeded'), { code: -2027 }); return market(...a); };
+  const cfg = Object.create(config(ENV), { maxLeverage: { value: 25 } });
+  const [code, r] = await order.handle({ symbol: 'BTCUSDT', side: 'BUY', sl: 49000, quantity: 0.004, leverage: 25 }, cfg, c); assert.equal(code, 200, r.error); assert.equal(r.leverage, 10); assert.equal(r.executedQty, 0.004); assert.equal(r.margin, 20);
+  const sent = [], bx = createClient(config(ENV), async (u, o) => { const x = String(u) + '&' + (o && o.body || ''); if (/\/time/.test(x)) return { ok: true, status: 200, json: async () => ({ serverTime: Date.now() }), text: async () => JSON.stringify({ serverTime: Date.now() }) };
+    sent.push(/newClientOrderId=([^&]+)/.exec(x)?.[1]); const bad = sent.length === 1, j = bad ? { code: -2027, msg: 'Exceeded' } : { orderId: 1 }; return { ok: !bad, status: bad ? 400 : 200, json: async () => j, text: async () => JSON.stringify(j) }; });
+  bx.useCid('pq_abc'); await assert.rejects(bx.limit('BTCUSDT', 'BUY', 1, 1, false)); await bx.limit('BTCUSDT', 'BUY', 1, 1, false); assert.deepEqual(sent, ['pq_abc', 'pq_abc']);
 });

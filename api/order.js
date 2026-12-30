@@ -19,7 +19,7 @@ const { allowed } = require('../lib/auth');
 const { riskGate } = require('../lib/risk');
 const { createClient, floorStep, roundTick, cidFrom, replaceConditional } = require('../lib/binance');
 const { createSpotClient, avgFill } = require('../lib/spot');
-const { plan, followBinance } = require('../lib/margin');
+const { plan, followBinance, sendWithin } = require('../lib/margin');
 const manual = require('../lib/manual');
 const botspot = require('../lib/botspot');
 
@@ -160,7 +160,7 @@ async function handle(body, cfg, bx) {
     balance: { wallet: +usdt.balance || 0, available: +usdt.availableBalance || 0 }, brackets });
   if (action === 'preview') return [p.error ? 422 : 200, { preview: true, ok: !p.error, ...(p.plan || p), error: p.error, testnet: cfg.testnet }];
   if (p.error) return [400, { error: p.error, plan: p.plan, testnet: cfg.testnet }];
-  const qty = p.quantity, lev = p.leverage;
+  const qty = p.quantity; let lev = p.leverage;
 
   // A target for part of an earlier position (tpPart) can outlive it. There is no position here (checked above), so it must not cut the new one.
   if (isBracket && bx.openAlgos) {
@@ -179,7 +179,8 @@ async function handle(body, cfg, bx) {
   catch (e) { return [400, { error: `Could not set ${lev}x leverage on ${symbol}: ${e.message}`, code: e.code }]; }
   if (levRes && levRes.leverage != null && +levRes.leverage !== lev) return [400, { error: `Binance set ${levRes.leverage}x instead of ${lev}x on ${symbol}; order not sent.` }];
 
-  const o = await bx.market(symbol, side, qty, false);
+  const o = await sendWithin(bx, symbol, p, brackets, () => bx.market(symbol, side, qty, false));
+  if (p.leverage !== lev) { lev = p.leverage; p.liqPrice = null; } // the position list shows Binance's own liquidation price
   const out = { orderId: o.orderId, executedQty: +o.executedQty, avgPrice: +o.avgPrice, capped: p.capped.length > 0, cappedBy: p.capped, leverage: lev, marginType: p.marginType,
     margin: p.margin, liqPrice: p.liqPrice, lossAtStop: p.lossAtStop, testnet: cfg.testnet };
   if (action !== 'bracket') return [200, out];

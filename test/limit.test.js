@@ -65,3 +65,9 @@ test('limit: only with a bot ticket, only on Demo, and the day limit counts', as
   assert.equal((await send({}, { ...m, secret: 'sig' }, fake(), false))[0], 400);
   const [d, , e] = await send({}, m, fake({ income: [{ incomeType: 'REALIZED_PNL', income: '-600', time: Date.now(), symbol: 'BTCUSDT', tranId: 1 }] })); assert.equal(d, 423); assert.equal(e.orders.length, 0);
 });
+
+test('limit: a size Binance refuses at this leverage goes in at a lower one, same size and stop', async () => {
+  const b = fake({ maxLev: 50 }), [code, r] = await place(q, cfg, b); assert.equal(code, 200); assert.equal(r.leverage, 50); assert.equal(r.quantity, 0.5); assert.equal(r.margin, 500);
+  assert.deepEqual(b.calls.filter(c => c[0] === 'lev').map(c => c[1]), [125, 100, 75, 50]); assert.equal(b.orders.length, 1); assert.equal(+b.algos[0].triggerPrice, 49700); assert.equal(b.orders[0].cid, (await b.orderByCid('BTCUSDT', b.orders[0].cid)).cid);
+  const c = fake({ maxLev: 50, free: 300 }); await assert.rejects(place(q, cfg, c), e => e.code === -2027 && /tried 125x, 100x; 75x needs \$333.33 margin, available \$300/.test(e.message)); assert.equal(c.orders.length, 0); assert.equal(c.algos.length, 0);
+});
