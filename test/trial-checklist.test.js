@@ -81,12 +81,18 @@ test('with both bots on the chart still shows the trial', async () => {
   const m = await mark({ order: { dir: 1, entry: 100, sl: 98, t0: 5, at: [4, 6] } }, { trial: false, both: true }); assert.deepEqual(m.order.tps, [108, 112]); assert.equal(m.met, 1);
 });
 
-const wi = src.indexOf('function trialWait('), wj = src.indexOf('/* Both bots on:', wi);
-const say = (read, next, { on = true, often = 2, month = false, ok = true } = {}) => new Function('window', 'T', 'pfmt', src.slice(wi, wj) + '\nreturn trialWait;')({ __trialRead: () => read, __trialNext: () => next }, (id, en) => en, String)({ on, s: { trial: { often, month } } }, 'BTC', [[true], [true], [ok], [true], [on]]);
+const wi = src.indexOf('const missOf='), wj = src.indexOf('/* Both bots on:', wi);
+const say = (read, next, { on = true, often = 2, month = false, ok = true, st = {}, miss = null } = {}) => new Function('window', 'T', 'pfmt', 'SB', 'ptState', src.slice(wi, wj) + '\nreturn trialWait;')({ __trialRead: () => read, __trialNext: () => next, __trialMiss: () => miss }, (id, en) => en, String, { TRIAL: { wait: 20 } }, () => ({ BTC: st }))({ on, s: { trial: { often, month } } }, 'BTC', [[true], [true], [ok], [true], [on]]);
 test('without an entry price the chart shows the level that has to break first, or why there is none', async () => {
   const r = { tr: 1, best: ['BTC', 'XRP'], pick: true, mo: -1 }, n = { dir: 1, px: 101, broken: false };
   assert.deepEqual(say(r, n), { gaps: [], dir: 1, next: n, say: 'Long is prepared above 101' });
   assert.match(say(r, { ...n, broken: true }).say, /trigger broken/);
   for (const [x, o] of [[{ tr: 0 }], [{ pick: false, best: ['SOL', 'XRP'] }], [{}, { month: true }], [{}, { often: 1 }], [{}, { on: false }]]) { const v = say({ ...r, ...x }, n, o); assert.equal(v.next, undefined); assert.ok(v.say); }
   assert.equal(say(r, null).next, undefined); assert.deepEqual(say(r, undefined), {}); assert.deepEqual(say(r, n, { ok: false }), {});
+});
+test('after an order was taken away the chart says so, until a later break or two hours', async () => {
+  const r = { tr: 1, best: ['BTC', 'XRP'], pick: true, mo: 1 }, n = { dir: 1, px: 101, broken: false }, now = Date.now(), gone = { dir: 1, entry: 99.5, t0: now - 9e5, t: now - 6e5, why: 'ran' }, v = o => say(r, n, o);
+  const a = v({ st: { gone } }); assert.equal(a.gone, 99.5); assert.match(a.miss, /^Order 99.5 ended \d\d:\d\d: price ran on$/); assert.match(v({ st: { gone: { ...gone, why: 'time' } } }).miss, /no touch in 20 min$/);
+  assert.equal(v({ st: { gone }, miss: { t: now - 6e4, short: 'later' } }).miss, 'later'); assert.equal(v({ st: { gone }, miss: { t: now - 9e5, short: 'earlier' } }).gone, 99.5);
+  for (const g of [{ ...gone, t: now - 8e6 }, { ...gone, dir: -1 }]) assert.equal(v({ st: { gone: g } }).miss, undefined); assert.equal(v({ st: { gone, order: {} } }).miss, undefined);
 });

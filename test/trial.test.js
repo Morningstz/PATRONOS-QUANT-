@@ -176,3 +176,12 @@ test('trial: the marked gap carries its exact middle, a tick only for a complete
   for (let e = 60000; e < 61500; e++) { const w = M1.slice(e - 180, e + 1), m = trialMiss(w, 1, 30); if (m) { assert.ok(m.t <= M1[e].t && m.t > M1[e].t - 33 * 6e4); seen.add(m.why); if (m.why === 'pull') assert.ok(m.pull > 0); } for (const g of trialGaps(w, 1)) if (g.bot1) { ticks++; assert.equal(trialMiss(w, 1).why, null); } }
   assert.ok(seen.has('weak')); assert.ok(ticks < 200); assert.equal(trialMiss(M1.slice(0, 50), 1), null);
 });
+
+test('an order that was taken away is remembered with its reason; hold keeps it for the full wait', async () => {
+  const [{ stepTrial }, { trialRule, normSpec, TRIAL }] = await load(), G = trialRule(normSpec({ entry: { type: 'breakout30' }, trial: { on: true } }).trial), early = { ...G, hold: false }, T0 = M1[M1.length - 1].t;
+  const go = (n, g, bar) => stepTrial([...M1.slice(1), ...Array.from({ length: n }, (_, k) => ({ t: T0 + (k + 1) * 6e4, v: 1, ...bar }))], F, { engine: 'trial', lastT: T0, order: { dir: -1, entry: 100, sl: 101, leg: 99, t0: T0 + 6e4, at: [4], lim: true }, pos: null, used: [], lim: { id: 'x' } }, { riskUsd: 80, sym: 'BTC' }, g).st;
+  const past = { o: 98, h: 98, l: 98, c: 98 }, near = { o: 99.5, h: 99.5, l: 99.5, c: 99.5 };
+  assert.equal(G.hold, true); assert.ok(go(5, early, past).order); const ran = go(6, early, past); assert.equal(ran.order, null); assert.deepEqual(ran.gone, { dir: -1, entry: 100, t0: T0 + 6e4, t: T0 + 7 * 6e4, why: 'ran' }); assert.equal(ran.lim.id, 'x');
+  assert.ok(go(TRIAL.wait, G, near).order); assert.equal(go(TRIAL.wait + 1, G, near).gone.why, 'time');
+  assert.ok(go(TRIAL.wait, G, past).order); assert.equal(go(TRIAL.wait + 1, G, past).gone.why, 'time');
+});

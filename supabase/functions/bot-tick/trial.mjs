@@ -123,7 +123,7 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
   const closed = [], events = [], note = text => ({ st, closed, events: [{ k: 'note', text }] });
   if (!m1 || m1.length <= G.warm || !tf.m15 || tf.m15.length < 40) return note('not enough candles');
   if (!st || st.engine !== 'trial' || !st.lastT) return { ...note('started'), st: { engine: 'trial', tf: '1m', lastT: m1[m1.length - 1].t, order: null, pos: null, used: [] } };
-  let { lastT, order } = st, pos = st.pos ? { ...st.pos } : null; const used = [...(st.used || [])], history = [...(ctx.tradesToday || [])];
+  let { lastT, order, gone } = st, pos = st.pos ? { ...st.pos } : null; const used = [...(st.used || [])], history = [...(ctx.tradesToday || [])];
   const ev = (k, c, o) => events.push({ k, t: c.t, sym: ctx.sym, ...o });
   const shut = (c, px, why) => {
     const d = pos.dir, p = pos.took ? 0.5 : 0, R = +((p * (pos.took ? pos.took.at * pos.R : 0) + (1 - p) * (px - pos.entry) * d - G.fee * pos.entry) / pos.R).toFixed(4) + 0, pnl = +(R * pos.riskUsd).toFixed(2);
@@ -172,7 +172,7 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
           if (rest && (d > 0 ? c.l <= pos.sl : c.h >= pos.sl)) shut(c, pos.sl, 'Stop loss'); // touched and stopped in one candle
         } else ev('cancel', c, { why: cold ? 'no room or paused' : 'price ran to the stop' });
         order = null; if (pos) continue;
-      } else if (now - order.t0 > G.wait * 6e4 || (c.c - order.leg) * d > 0 && now - order.t0 > 6e4 * 5) order = null;
+      } else { const old = now - order.t0 > G.wait * 6e4; if (old || !G.hold && (c.c - order.leg) * d > 0 && now - order.t0 > 6e4 * 5) { gone = { dir: d, entry: order.entry, t0: order.t0, t: now, why: old ? 'time' : 'ran' }; order = null; } } // gone: for the charts, why the last order was taken away. G.hold: price running on does not end the wait
     }
     if (order || ctx.canOpen === false) continue;
     const p = m1[e - 1], q = m1[e - 2], r = m1[e - 3]; // cheap check first: a gap within the last candles
@@ -185,8 +185,8 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
     const day = nyDay(now), td = history.slice(-40).filter(t => now - t.t < 2 * D1 && nyDay(t.t) === day);
     if (td.filter(t => t.R < -0.5).length >= G.losses || td.length >= G.trades) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
     if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
-    order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: s.at || (G.exit === 'levels' ? trialTargets(tf.m15, i, s.dir, s.entry, s.R) : [ctx.rr || 4]) };
+    gone = null; order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: s.at || (G.exit === 'levels' ? trialTargets(tf.m15, i, s.dir, s.entry, s.R) : [ctx.rr || 4]) };
     ev('order', c, { dir: s.dir, px: s.entry, sl: s.sl });
   }
-  return { st: { engine: 'trial', tf: '1m', lastT, order, pos, used: used.slice(-60), ...(st.lim ? { lim: st.lim } : {}) }, closed, events };
+  return { st: { engine: 'trial', tf: '1m', lastT, order, pos, used: used.slice(-60), ...(st.lim ? { lim: st.lim } : {}), ...(gone ? { gone } : {}) }, closed, events };
 }

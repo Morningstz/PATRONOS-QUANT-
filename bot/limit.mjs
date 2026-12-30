@@ -14,7 +14,7 @@ const current = st => !!(st.order && st.order.lim && st.order.t0 === st.lim.orde
 function settle(st, r, G, now) {
   const b = r && r.code < 300 ? r.body : null, l = st.lim, o = l.order;
   if (b?.status === 'FILLED') {
-    const t = b.t || now, px = +b.px, risk = +(Math.abs(px - o.sl) * b.qty).toFixed(4), next = { ...without(st), order: null }, tell = [];
+    const t = b.t || now, px = +b.px, risk = +(Math.abs(px - o.sl) * b.qty).toFixed(4), next = { ...without(st), order: null, gone: undefined }, tell = [];
     if (!((px - o.sl) * o.dir > 0)) return { st: next, events: [], done: true, text: 'limit filled past its stop' };
     const pos = { ...openPos(o, px, Math.floor(t / 6e4) * 6e4, risk, G), lim: true };
     tell.push({ k: 'fill', t, sym: l.sym, dir: o.dir, px, sl: o.sl, tp: pos.tp, riskUsd: risk, conf: 0.5, mult: 1, onEx: true });

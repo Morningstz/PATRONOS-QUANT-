@@ -129,8 +129,9 @@ export const stepTrend = (m5, h4, st, spec, ctx) => { spec = normSpec(spec); ret
    Tests: research/trial-results.md. */
 export const TRIAL = { suffix: ':PT', tag: ' \u00b7 Day Trade Trial', name: 'Patronos Day Trade Trial', coins: ['BTC', 'ETH', 'SOL', 'XRP'], maxOpen: 2,
   dir: 'none', minStop: 0.004, maxStop: 0.007, exit: 'fixed', be: false, sizes: [{ margin: 200, lev: 100 }, { margin: 100, lev: 125 }, { margin: 200, lev: 125 }, { margin: 200, lev: 125, altLev: 50, usd: 150 }], alts: ['SOL', 'XRP'], wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
-/* limit (Dec 30 2026, the owner's choice on a card): the entry is a limit order at the exact middle of the gap, bot/limit.mjs. */
-export const TRIAL_FULL = { full: true, exit: 'levels', be: true, limit: true };
+/* limit (Dec 30 2026, the owner's choice on a card): the entry is a limit order at the exact middle of the gap, bot/limit.mjs.
+   hold (Dec 31 2026, also on a card): that order waits the full 20 minutes; until then it was taken away after 5 minutes when a candle closed beyond the move. */
+export const TRIAL_FULL = { full: true, exit: 'levels', be: true, limit: true, hold: true };
 /* strategy.trial.trail, the owner's choice on a card on Dec 27 2026: no target and no early stop to the entry. Once the price was 2% in profit the stop keeps 40% of the
    best profit so far and follows it. A position still open after 30 days is closed: the
    tests ran with that limit, and the result depends on it (14 days: +$161 / +$134 a month instead of +$263 / +$459, 7 days: about zero).

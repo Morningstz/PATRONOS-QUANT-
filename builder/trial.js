@@ -81,7 +81,7 @@ const M1={}, m1Of=s=>{ const m=M1[s]||(M1[s]={m:0,busy:0,k:null}), n=Math.floor(
   return m.k&&m.k.length&&Date.now()-m.k[m.k.length-1].t<=3e5?m:null; }, once=(m,k,f)=>k in m.v?m.v[k]:(m.v[k]=f());
 window.__trialNext=(s,dir)=>{ const m=m1Of(s); return m?once(m,dir,()=>SB.trialNext(m.k,dir)):undefined; };
 window.__trialMiss=(s,dir)=>{ const m=m1Of(s), x=m&&once(m,'x'+dir,()=>SB.trialMiss(m.k,dir)); if(!x||!x.why) return null; const at=new Date(x.t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-  return {short:T(`Tembus ${at}: `,`Break ${at}: `)+(x.why==='weak'?T('candle terlalu lemah','candle too weak'):x.why==='gap'?T('tidak ada FVG baru','no new FVG'):x.why==='pull'?T(`FVG di pullback ${Math.round(x.pull*100)}%, perlu 50-62%`,`FVG at ${Math.round(x.pull*100)}% pullback, needs 50-62%`):T('jarak stop tidak cocok','stop distance does not fit'))}; };
+  return {t:x.t,short:T(`Tembus ${at}: `,`Break ${at}: `)+(x.why==='weak'?T('candle terlalu lemah','candle too weak'):x.why==='gap'?T('tidak ada FVG baru','no new FVG'):x.why==='pull'?T(`FVG di pullback ${Math.round(x.pull*100)}%, perlu 50-62%`,`FVG at ${Math.round(x.pull*100)}% pullback, needs 50-62%`):T('jarak stop tidak cocok','stop distance does not fit'))}; };
 window.__trialGaps=(s,dir,at)=>{ const m=m1Of(s); return m?once(m,'g'+dir+(at||''),()=>SB.trialGaps(m.k,dir,at)):[]; };
 
 /* Two cards in Strategy settings (Pro) and the Bot tab (Lite). Tapping one opens Bot settings on that bot, where one or both are switched on (bot-menu.js). */
