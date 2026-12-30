@@ -47,6 +47,7 @@ export function pushText(ev, lang = 'id', ex = {}) {
   const say = (n, r) => `${n}: ` + (r === 'sent' ? T('order terkirim', 'order sent') : /no open|nothing to close/i.test(r) ? T('sudah tertutup', 'already closed') : r.replace(/^refused: /, T('ditolak, ', 'refused, ')).slice(0, 120));
   const bx = [ex.fut && say('Futures', ex.fut), ex.spot && say('Spot', ex.spot)].filter(Boolean).join('\n') || 'Paper';
   const tag = `${s}-${ev.t}-${ev.k}`;
+  if (ev.k === 'dca') return { tag, title: ev.side === 'buy' ? T(`Spot DCA beli ${ev.sym} $${(+ev.usd).toFixed(2)}`, `Spot DCA bought ${ev.sym} for $${(+ev.usd).toFixed(2)}`) : T(`Spot DCA jual sebagian ${ev.sym} $${(+ev.usd).toFixed(2)}`, `Spot DCA sold part of its ${ev.sym} for $${(+ev.usd).toFixed(2)}`), body: `${T('Di harga', 'At')} ${p(ev.px)} · ${ev.side === 'sell' ? T('dekat resistance besar', 'near a big resistance') : ev.why === 'support' ? T('dekat support besar', 'near a big support') : T('jadwal rutin', 'regular schedule')}` };
   if (ev.k === 'fill') return { tag, title: T(`${s} ${side} dibuka`, `${s} ${side} opened`), body: `${T('Masuk', 'Entry')} ${p(ev.px)} · SL ${p(ev.sl)}${ev.tp != null ? ' · TP ' + p(ev.tp) : ''}\n${bx}` };
   if (ev.k === 'partial') return { tag, title: T(`${s} ${side}: ${ev.pct}% ambil untung`, `${s} ${side}: ${ev.pct}% profit taken`), body: `${T('Di harga', 'At')} ${p(ev.px)} · ${T('SL sekarang', 'SL now')} ${p(ev.sl)}\n${bx}` };
   if (ev.k === 'close') {

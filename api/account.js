@@ -8,6 +8,7 @@ const { createClient, normMargin } = require('../lib/binance');
 const { createSpotClient } = require('../lib/spot');
 const { pnlFrom, windowStarts, closedFromIncome, withPrices, withFills, exitPrice, firstFills, moreFills, openTimes, closeDetail, historyFrom, openCosts, HISTORY_MS } = require('../lib/risk');
 const { positionsFrom, closedWeek } = require('../lib/botspot');
+const spotdca = require('../lib/spotdca');
 
 async function handler(req, res, deps = {}) {
   const cfg = deps.cfg || config();
@@ -23,14 +24,15 @@ async function handler(req, res, deps = {}) {
       const [acc, open] = await Promise.all([sx.account(), sx.openOrders().catch(() => [])]);
       const bal = (acc.balances || []).map(b => ({ asset: b.asset, free: +b.free, locked: +b.locked })).filter(b => b.free + b.locked > 0);
       const usdt = bal.find(b => b.asset === 'USDT') || { free: 0, locked: 0 };
-      let bot, closed; // &bot=1: only what the 24/7 bot bought (lib/botspot.js), with prices
+      let bot, closed, dca; // &bot=1: only what the 24/7 bot bought (lib/botspot.js), with prices
       if (/[?&]bot=1\b/.test(req.url)) {
-        const [hist, pos] = await Promise.all([closedWeek(sx, cfg.symbols),
+        const [hist, dc, pos] = await Promise.all([closedWeek(sx, cfg.symbols), cfg.testnet && sx.allOrders ? spotdca.state(sx).catch(() => null) : null,
           Promise.all(positionsFrom(open).map(async p => { const [mark, book] = await Promise.all([sx.price(p.symbol), sx.depth ? sx.depth(p.symbol).catch(() => null) : null]); return { ...p, mark, exit: exitPrice(book, p.qty), pnl: +((mark - p.entry) * p.qty).toFixed(2), notional: +(mark * p.qty).toFixed(2) }; }))]);
         bot = pos; closed = hist;
+        if (dc) { dca = Object.fromEntries(Object.entries(dc).map(([c, { closed: _c, ...b }]) => [c, b])); closed = [...hist, ...spotdca.closedOf(dc)].sort((a, b) => b.time - a.time); } // coins the Spot DCA bot holds, and its sells
       }
       return send(res, 200, {
-        testnet: cfg.testnet, market: 'spot', bot, closed,
+        testnet: cfg.testnet, market: 'spot', bot, closed, dca,
         balance: { asset: 'USDT', wallet: usdt.free + usdt.locked, available: usdt.free, unrealized: 0 },
         holdings: bal.filter(b => b.asset !== 'USDT'),
         positions: [],

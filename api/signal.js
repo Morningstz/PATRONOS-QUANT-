@@ -30,6 +30,7 @@ const order = require('./order');
 const { riskGate, withFills, closedFromIncome, withPrices, exitPrice, firstFills, moreFills, closeDetail, historyFrom, HISTORY_MS } = require('../lib/risk');
 const { redeem } = require('../lib/ticket');
 const botspot = require('../lib/botspot');
+const spotdca = require('../lib/spotdca');
 
 const BUY = new Set(['buy', 'long', 'enter_long']), SELL = new Set(['sell', 'short', 'enter_short']), CLOSE = new Set(['close', 'exit', 'flat', 'close_all']);
 
@@ -129,6 +130,11 @@ async function handler(req, res, deps = {}) {
   const tag = `${cfg.testnet ? 'DEMO' : 'LIVE'}${cfg.signal.dryRun ? ' · DRY RUN' : ''}`;
   const say = t => (deps.notify || notify)(cfg, `Patronos signal ${sig.id ? '#' + sig.id + ' ' : ''}· ${tag}\n${t}`);
   try {
+    if (ticket && spot && /^dca_/.test(String(sig.action))) { // SPOT DCA BOT ETH DAN BTC: own orders, own record (lib/spotdca.js)
+      const [code, out] = await spotdca.run(sig, cfg, client);
+      if (sig.action !== 'dca_check') await say(`Spot DCA ${sig.action.slice(4)} ${sig.symbol}: ${out.error || (out.dryRun ? 'dry run' : 'done')}`);
+      return send(res, code, out);
+    }
     if (ticket && spot) {
       if (sig.action === 'check') {
         const [acc, orders, closed] = await Promise.all([client.account(), client.openOrders(), client.allOrders ? botspot.closedWeek(client, cfg.symbols) : []]), u = (acc.balances || []).find(b => b.asset === 'USDT') || {};
