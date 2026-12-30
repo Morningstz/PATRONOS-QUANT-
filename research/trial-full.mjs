@@ -3,7 +3,7 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { stepTrial, trialBest } from '../bot/trial.mjs';
-import { TRIAL, trialRisk, trialRule } from '../bot/spec.mjs';
+import { TRIAL, trialOf, trialRisk, trialRule } from '../bot/spec.mjs';
 import { nyDay } from '../bot/engine.mjs';
 const MID = 1671840000000, WARM = 45 * 864e5, COINS = TRIAL.coins, SETS = TRIAL.sizes.flatMap(z => [4, 3].map(rr => ({ usd: 100, ...z, rr }))).concat([0, 1, 2].flatMap(often => TRIAL.sizes.map(z => ({ usd: 100, ...z, rr: 4, trail: true, often }))));
 const read = (s, from, to) => { const b = readFileSync(new URL(`./data/${s}-1m.bin`, import.meta.url)), f = new Float64Array(b.buffer, b.byteOffset, b.length / 8), out = []; for (let i = 0; i < f.length; i += 6) if (f[i] >= from && f[i] < to) out.push({ t: f[i], o: f[i + 1], h: f[i + 2], l: f[i + 3], c: f[i + 4], v: f[i + 5] }); return out; };
@@ -13,7 +13,7 @@ if (!isMainThread) {
   if (!best) parentPort.postMessage(agg(read(coin, 0, Infinity), 9e5));
   else {
     const m1 = read(coin, half ? MID - WARM : 0, half ? Infinity : MID), m15 = agg(m1, 9e5), tf = { m15, h1: agg(m15, 36e5), h4: agg(m15, 144e5), d1: agg(m15, 864e5) }, i0 = half ? m1.findIndex(c => c.t >= MID) : 200;
-    const one = z => stepTrial(m1, tf, { engine: 'trial', lastT: m1[i0].t, order: null, pos: null, used: [] }, { riskUsd: 100, rr: z.rr, sym: coin, best: t => best.get(Math.floor(t / 9e5)) }, { ...trialRule(z), losses: 1e9, trades: 1e9 }).closed.map(t => ({ sym: coin, t: t.t, o: t.opened, R: t.R, e: t.entry, s: t.sl0 }));
+    const one = z => stepTrial(m1, tf, { engine: 'trial', lastT: m1[i0].t, order: null, pos: null, used: [] }, { riskUsd: 100, rr: z.rr, sym: coin, best: t => best.get(Math.floor(t / 9e5)) }, { ...trialRule(trialOf(z, coin)), losses: 1e9, trades: 1e9 }).closed.map(t => ({ sym: coin, t: t.t, o: t.opened, R: t.R, e: t.entry, s: t.sl0 }));
     parentPort.postMessage(SETS.map(one));
   }
 } else {
@@ -33,13 +33,13 @@ if (!isMainThread) {
   const mid = a => [...a].sort((x, y) => x - y)[a.length >> 1] || 0;
   const st = (ts, z) => {
     const m = {}; let net = 0, gross = 0, pk = 0, dd = 0, row = 0, worst = 0;
-    const v = [...ts].sort((a, b) => a.t - b.t).map(t => { const r = trialRisk(z, t.e, t.s), v = r * t.R, fee = r * TRIAL.fee * t.e / Math.abs(t.e - t.s), k = new Date(t.t).toISOString().slice(0, 7); net += v; gross += v + fee; pk = Math.max(pk, net); dd = Math.max(dd, pk - net); row = v < 0 ? row + 1 : 0; worst = Math.max(worst, row); m[k] = (m[k] || 0) + v; return { v, fee, R: t.R }; });
+    const v = [...ts].sort((a, b) => a.t - b.t).map(t => { const r = trialRisk(trialOf(z, t.sym), t.e, t.s), v = r * t.R, fee = r * TRIAL.fee * t.e / Math.abs(t.e - t.s), k = new Date(t.t).toISOString().slice(0, 7); net += v; gross += v + fee; pk = Math.max(pk, net); dd = Math.max(dd, pk - net); row = v < 0 ? row + 1 : 0; worst = Math.max(worst, row); m[k] = (m[k] || 0) + v; return { v, fee, R: t.R }; });
     const pc = f => Math.round(100 * v.filter(f).length / v.length), months = Object.values(m);
     return { n: v.length, net: Math.round(net / 48), gross: Math.round(gross / 48), fee: +mid(v.map(x => x.fee)).toFixed(1), won: pc(x => x.R > 0.3), be: pc(x => Math.abs(x.R) <= 0.3), win: Math.round(mid(v.filter(x => x.R > 0.3).map(x => x.v))), loss: Math.round(mid(v.filter(x => x.R < -0.3).map(x => x.v))), up: months.filter(x => x > 0).length, months: months.length, dd: Math.round(dd), row: worst, low: Math.round(Math.min(...months)) }; };
   const $ = v => (v < 0 ? '-$' : '+$') + Math.abs(v).toLocaleString('en-US'), out = {};
-  const md = ['# The Day Trade Trial with all of the transcript rules, 24 hours', '', 'At most $100 lost, fees 0.10% a trade. Per month over 48 months.', '', '| Size, first target, limits | Years | A month | Before fees | Trades | Won / at entry | Months up | Deepest drop | Worst month | Losses in a row |', '|---|---|---|---|---|---|---|---|---|---|'];
-  SETS.forEach((z, i) => { for (const [mo, lo] of z.often ? [[TRIAL.maxOpen, 10], [1, 10]] : [[TRIAL.maxOpen, TRIAL.losses], [1, 10]]) {
-    const ts = limited(all[i], mo, lo), a = st(ts.filter(t => t.t < MID), z), b = st(ts.filter(t => t.t >= MID), z); if (mo === TRIAL.maxOpen) out[`${z.margin}x${z.lev}-${z.trail ? 'trail' : z.rr}${z.often ? '-o' + z.often : ''}`] = { last4: b, first4: a, ...(z.often ? { losses: lo } : {}) };
-    for (const [y, x] of [['2018-22', a], ['2022-26', b]]) md.push(`| $${z.margin} x ${z.lev}, ${z.trail ? 'trailing stop' : '1:' + z.rr}${['', ', weak breaks too', ', weak breaks too, no 15m level'][z.often || 0]}, ${mo} coin${mo > 1 ? 's' : ''}, ${lo} losses a day | ${y} | ${$(x.net)} | ${$(x.gross)} | ${x.n} | ${x.won}% / ${x.be}% | ${x.up} of ${x.months} | $${x.dd.toLocaleString('en-US')} | ${$(x.low)} | ${x.row} |`); } });
+  const md = ['# The Day Trade Trial with all of the transcript rules, 24 hours', '', 'At most $100 lost unless the row says otherwise, fees 0.10% a trade. Per month over 48 months.', '', '| Size, first target, limits | Years | A month | Before fees | Trades | Won / at entry | Months up | Deepest drop | Worst month | Losses in a row |', '|---|---|---|---|---|---|---|---|---|---|'];
+  SETS.forEach((z, i) => { for (const [mo, lo] of z.often ? [[4, 10], [1, 10]] : [[TRIAL.maxOpen, TRIAL.losses], [1, 10]]) {
+    const ts = limited(all[i], mo, lo), a = st(ts.filter(t => t.t < MID), z), b = st(ts.filter(t => t.t >= MID), z); if (mo > 1) out[`${z.margin}x${z.lev}${z.altLev ? 'x' + z.altLev : ''}-${z.trail ? 'trail' : z.rr}${z.often ? '-o' + z.often : ''}`] = { last4: b, first4: a, ...(z.often ? { losses: lo, open: mo } : {}) };
+    for (const [y, x] of [['2018-22', a], ['2022-26', b]]) md.push(`| $${z.margin} x ${z.lev}${z.altLev ? ' / ' + z.altLev + ', at most $' + z.usd + ' lost' : ''}, ${z.trail ? 'trailing stop' : '1:' + z.rr}${['', ', weak breaks too', ', weak breaks too, no 15m level'][z.often || 0]}, ${mo} coin${mo > 1 ? 's' : ''}, ${lo} losses a day | ${y} | ${$(x.net)} | ${$(x.gross)} | ${x.n} | ${x.won}% / ${x.be}% | ${x.up} of ${x.months} | $${x.dd.toLocaleString('en-US')} | ${$(x.low)} | ${x.row} |`); } });
   writeFileSync(new URL('./trial-full-results.md', import.meta.url), md.join('\n') + '\n'); writeFileSync(new URL('./trial.json', import.meta.url), JSON.stringify(out) + '\n'); console.log(md.join('\n'));
 }
