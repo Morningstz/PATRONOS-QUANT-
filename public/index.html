@@ -1247,21 +1247,168 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
 .bf-none{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.bf-orb .o1,.bf-orb .o2,#ltBrief.talk .o4 path{animation:none}}
 </style><!--/lt:css-->
+<!--cn:css--><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&display=swap"><style id="cnCss">
+/* Patronos after dark: the look James liked in Patronos Liquid. One green light, amber for whatever you can press,
+   a serif for what is said and the grotesk for what is used. Colors sit on <body>, so the chart canvases, which read
+   them from :root, keep the look they had. */
+body{--serif:"Libre Caslon Display","Libre Caslon Text",Georgia,serif;--out:cubic-bezier(.16,1,.3,1);--cn-night:#050907}
+:root[data-theme="dark"] body{--paper:#050907;--panel:#0A110E;--ink:#EDE9DC;--muted:#98A79D;--rule:#1D2A24;--grid:#101915;--amber:#F0A63C;--on-accent:#160E03;--heroTop:-70px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{--paper:#050907;--panel:#0A110E;--ink:#EDE9DC;--muted:#98A79D;--rule:#1D2A24;--grid:#101915;--amber:#F0A63C;--on-accent:#160E03;--heroTop:-70px}}
+.pl body,body.lite{background-color:var(--paper);background-image:none}
+/* hairline columns and one soft light, both still: nothing to repaint while scrolling */
+.mo-glow{inset:0;opacity:1;animation:none;background:
+  linear-gradient(90deg,color-mix(in srgb,var(--ink) 5%,transparent) 1px,transparent 1px) 12.5% 0/25% 100%,
+  radial-gradient(70vmax 46vmax at 88% -6%,color-mix(in srgb,#1E8A5C 20%,transparent),transparent 72%)}
+.cn-orb{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.cn-ch{display:inline-block;transform-origin:0 100%;animation:cnSwing 1.05s calc(var(--i)*34ms) var(--out) both}
+.cn-w{display:inline-block;white-space:nowrap}
+@keyframes cnSwing{from{opacity:0;transform:translateY(.42em) rotate(13deg)}}
+
+/* ---------- opening ---------- */
+.mo-pre{background:none;display:block;pointer-events:none;clip-path:none;transition:opacity .4s;z-index:101}
+.mo-pre.out{clip-path:none;opacity:0}
+.mo-pre .pct{position:absolute;left:0;right:0;bottom:calc(9vh + env(safe-area-inset-bottom,0px));text-align:center;font:400 clamp(44px,12vw,72px)/1 "Libre Caslon Display",Georgia,serif;letter-spacing:-.03em;color:#EDE9DC}
+.mo-pre .pct small{font-size:.5em;color:#F0A63C;margin-left:3px}
+.intro{background:#050907;color:#EDE9DC;--i-amber:#F0A63C;--i-line:#1D2A24}
+.intro .ibar,.intro .ilogo,.intro .iboot,.intro .ihint,#cvIntro{display:none}
+.cn-stage{position:fixed;inset:0;z-index:0;overflow:hidden}
+.ihero{min-height:100dvh;padding:0 24px calc(7vh + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:flex-end;align-items:center;transition:opacity .28s,transform .5s}
+.ihero>div{width:100%;max-width:760px}
+.iname{font:400 clamp(72px,21vw,168px)/.86 "Libre Caslon Display",Georgia,serif;letter-spacing:-.045em;padding:0;margin:0;color:#F4F3EA;text-shadow:0 4px 50px #050907}
+.iname .mo-ch{transform:translateY(.42em) rotate(13deg);transform-origin:0 100%}
+.iname .mo-ch:hover{color:inherit}
+.itag{font:400 17px/1.45 var(--sans);letter-spacing:0;text-transform:none;color:#B9C5BC;margin-top:16px;padding:0}
+.iact{margin-top:26px;gap:4px 10px;flex-direction:column;align-items:center}
+.itag{animation-delay:.55s}.iact{animation-delay:.8s}
+.ibtn{border:0;border-radius:999px;font:600 15px var(--sans);letter-spacing:0;text-transform:none;min-height:48px;padding:0 22px;color:#B9C5BC}
+.ibtn.go{background:#F0A63C;color:#160E03;min-height:56px;min-width:210px;font-size:17px;font-weight:700}.ibtn.go:hover{background:#FFD592}
+.ibtn:active{scale:.97}
+.idoss{background:#050907;max-width:none;padding:40px max(22px,calc(50vw - 490px)) 80px}
+.isec h3,.igrid i,.ifoot{font-family:var(--sans);letter-spacing:0;text-transform:none;font-size:14px}
+.isec p.lead{font:400 clamp(28px,4vw,44px)/1.1 "Libre Caslon Display",Georgia,serif}
+.igrid div{background:#0A110E}
+/* going in: the words let go, the lens passes through the glass, the desk opens inside the amber */
+html.cn-dive .intro{overflow:hidden}html.cn-dive .ihero{opacity:0;transform:translateY(24px)}
+@property --cnh{syntax:"<percentage>";inherits:false;initial-value:0%}
+.intro.gone{opacity:1;visibility:visible;pointer-events:none;background:#F0A63C;transition:none;animation:cnHole .7s cubic-bezier(.6,0,.2,1) both;
+  -webkit-mask:radial-gradient(circle farthest-corner at 50% 34%,transparent var(--cnh),#000 calc(var(--cnh) + 1.5%));mask:radial-gradient(circle farthest-corner at 50% 34%,transparent var(--cnh),#000 calc(var(--cnh) + 1.5%))}
+@keyframes cnHole{to{--cnh:101%}}
+.intro.gone>*{visibility:hidden}
+
+/* ---------- Lite ---------- */
+body.lite{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+body.lite .ltbar{background:linear-gradient(color-mix(in srgb,var(--paper) 96%,transparent) 55%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none;padding-bottom:18px}
+.ltbrand{font-size:18px}.ltbrand .lv{position:relative;width:24px;height:32px;flex:none}.ltbrand .lv svg{position:absolute;inset:0;width:24px;height:32px;color:var(--ink)}
+.ltbrand .lv svg+svg{color:var(--amber);clip-path:inset(calc(100% - var(--level,50%)) 0 0 0);transition:clip-path 1.4s var(--out)}
+.ltseg,.ltico{background:color-mix(in srgb,var(--paper) 78%,transparent)}
+.ltseg button{min-height:40px;padding:0 14px;font-size:13px}
+/* the picture is always night, in the light theme too: a dark window with round corners */
+.lthero,.cnpro{--ink:#EDE9DC;--muted:#A9B7AE;--rule:#2A3A32;--amber:#F0A63C;--up:#5FD79A;--down:#F0776B;--paper:#050907;color:var(--ink);background:#050907}
+.lthero{margin:var(--heroTop,4px) -12px 0;padding:0 20px 22px;min-height:min(78svh,640px);border-radius:22px;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer}
+.lthero>.cn-orb,.cnpro>.cn-orb{z-index:-2}
+.lthero::after{inset:auto 0 0;height:56%;background:linear-gradient(transparent,#050907D9 62%,#050907)}
+.lth-lbl{font-size:14px;color:var(--muted)}.lth-badge{border-color:var(--rule);background:#050907B0}
+.lth-nav{margin:2px 0 0;font:400 clamp(66px,20.5vw,104px)/.95 var(--serif);letter-spacing:-.045em;color:#F4F3EA;font-variant-numeric:lining-nums;text-shadow:0 2px 40px #050907}
+.lth-day{font-size:16px;margin-top:10px}.lth-day span{font-size:15px}
+.lth-split{font-size:13px}.lth-split span{font-size:12.5px}
+.lth-hint{font-size:13px;line-height:1.45;margin-top:12px;max-width:44ch}
+@keyframes ltflash{from{color:#F0A63C}to{color:#F4F3EA}}
+.lthero:has(#ltSplit:not([hidden])){min-height:min(84svh,700px)}
+.ltcard,#ltBrief,.ltart,body.lite main.desk>section.p{border-radius:16px}
+.ltcard,#ltBrief{padding:20px}
+.bf-top h2{font:400 clamp(30px,8.4vw,38px)/1 var(--serif);letter-spacing:-.025em}
+.lth1{font:400 clamp(46px,13.4vw,72px)/.95 var(--serif);letter-spacing:-.035em;margin-top:10px}
+.ltk{color:var(--muted);font-weight:500;font-size:14px}
+.ltsec>h2{font:400 26px/1.1 var(--serif);letter-spacing:-.02em;color:var(--ink);border:0;padding:0;margin-bottom:14px}
+.ltsec>h2 button{min-height:44px;font-size:14px;font-weight:600}
+.ltsub,.ltgrid3 p{font-size:13px}.ltgrid3 b{font-size:15px}
+.ltbtns button{min-height:48px;font-size:15px}
+/* the tab bar is a glass tube, the amber runs to where you press */
+body.lite .lttabs{left:50%;right:auto;width:min(420px,calc(100vw - 28px));transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:5px;border:1px solid var(--rule);border-radius:999px;background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 14px 34px -10px rgb(0 0 0/.55)}
+.lttabs button{position:relative;z-index:1;max-width:none;min-height:54px;padding:7px 0;gap:2px;justify-content:center;border-radius:999px;font-size:12.5px;transition:color .3s}
+.lttabs button[aria-current=page]{color:var(--on-accent)}
+.cn-blob{position:absolute;z-index:0;left:5px;top:5px;bottom:5px;width:calc((100% - 10px)/4);transform:translateX(calc(var(--t,0)*100%));transition:transform .55s var(--out);pointer-events:none}
+.cn-blob::before{content:"";position:absolute;inset:0;border-radius:999px;background:var(--amber)}
+.cn-blob.go::before{animation:cnBlob .55s var(--out)}
+@keyframes cnBlob{0%{transform:none}38%{transform:scale(1.34,.72)}72%{transform:scale(.95,1.05)}100%{transform:none}}
+body.lite main.desk.ltenter>[data-lt]{animation:cnIn .55s var(--out) both}
+@keyframes cnIn{from{opacity:0;transform:translateY(22px) scale(.972)}to{opacity:1;transform:none}}
+@media (min-width:960px){
+  body.lite main.desk{max-width:1120px}
+  body.lite[data-ltab=trade] main.desk,body.lite[data-ltab=bot] main.desk{max-width:720px}
+  #ltHome{display:none}
+  body.lite[data-ltab=home] main.desk>#ltHome{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+  .lthero{grid-column:1/-1;margin:0;min-height:min(66vh,600px);border-radius:22px;justify-content:center;padding:40px 52px}
+  .lthero::after{inset:0 auto 0 0;height:auto;width:58%;background:linear-gradient(90deg,#050907CC,transparent)}
+  .lth-nav{font-size:clamp(88px,9.4vw,140px)}
+  #ltHome>.ltcard,#ltHome>#ltBrief,#ltHome>.ltsec{margin-top:0}
+  #ltHome>#ltBrief{grid-row:span 3}#ltHome>.ltsec:last-child{grid-column:1/-1}
+}
+
+@media (max-width:959px){
+  /* the picture runs from edge to edge, so an unfolded phone shows no box around it */
+  body.lite{overflow-x:clip}
+  .lthero{margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50% + 8px);border-radius:0}
+}
+@media (min-width:620px) and (max-width:959px){.lthero,.lthero:has(#ltSplit:not([hidden])){min-height:min(88svh,820px)}.lth-nav{font-size:clamp(96px,15vw,132px)}}
+
+/* ---------- Pro ---------- */
+.cnpro{display:none}
+body:not(.lite) .cnpro{grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;border-radius:16px;min-height:300px;display:flex;flex-direction:column;justify-content:center;padding:22px 34px;cursor:pointer}
+.cnpro::after{content:"";position:absolute;inset:0 38% 0 0;z-index:-1;background:linear-gradient(90deg,#050907D0,transparent);pointer-events:none}
+.cnpro p{margin:0}.cnpro .k{font-size:14px;color:var(--muted)}
+.cnpro .n{font:400 clamp(64px,7.4vw,112px)/.95 var(--serif);letter-spacing:-.045em;color:#F4F3EA;margin-top:2px}
+.cnpro .d{font:500 16px var(--mono);margin-top:10px;display:flex;flex-wrap:wrap;gap:2px 22px;align-items:baseline}.cnpro .d span{font:500 15px var(--sans);color:var(--muted)}
+.cnpro .d i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:8px}.cnpro .d i.on{background:#5FD79A}
+.pl body:not(.lite) .p{border-radius:12px;overflow:hidden;overflow:clip}
+.pl body:not(.lite) .p>header{background:none;border-bottom-color:color-mix(in srgb,var(--rule) 70%,transparent);padding-top:10px;padding-bottom:10px}
+.pl .p h2{font-size:14px}.pl .p h2::before{border-radius:50%}
+.pl .btn,.pl .chip-s,.pl .seg{border-radius:999px}.pl .plmenu>.pop{border-radius:14px}.pl .plmenu>.pop .btn{border-radius:10px}
+.pl .top{background:var(--paper)}.pl .ticker{background:var(--paper)}
+.pl .plrail{background:var(--paper)}.pl .plrail button{border-radius:999px;font-size:13px}.pl .plrail button i{border-radius:50%}
+.pl .mark{background:none}
+/* NAV and Today moved to the big line under the bar */
+body:not(.lite) .hstats .hstat:nth-child(-n+2){display:none}
+@media (max-width:1179px){.pl .pljump button{border-radius:999px;min-height:40px}}
+@media (max-width:700px){
+  body:not(.lite) .cnpro{min-height:330px;padding:18px 18px 20px;justify-content:flex-end}.cnpro::after{inset:40% 0 0;background:linear-gradient(transparent,#050907D9 70%)}
+  .cnpro .n{font-size:clamp(58px,17.5vw,84px)}
+  /* one calm row of buttons to swipe instead of four rows */
+  .pl .top-in{display:grid;grid-template-columns:minmax(0,1fr)}.pl .top .tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:2px 12px}.pl .top .tools::-webkit-scrollbar{display:none}.pl .top .tools>*{flex:none}
+  .pl .top .btn{min-height:40px;padding:0 14px}.pl .hstats{display:none}
+}
+dialog h2{font-family:var(--serif);font-weight:400;letter-spacing:-.02em}
+
+/* Lite and Pro trade places through an opening circle */
+html.cn-swap::view-transition-old(root){animation:none;z-index:0}
+html.cn-swap::view-transition-new(root){animation:cnSweep .75s cubic-bezier(.6,0,.2,1) both;z-index:1;mix-blend-mode:normal}
+@keyframes cnSweep{from{clip-path:circle(0 at var(--sx,80%) var(--sy,30px))}to{clip-path:circle(150% at var(--sx,80%) var(--sy,30px))}}
+
+/* no WebGL: the same scene, painted */
+.cn-flat .cn-orb{display:none}
+.cn-flat .lthero,.cn-flat .cnpro,.cn-flat .cn-stage{background:#050907}
+.cn-still{position:absolute;z-index:-2;left:50%;top:6%;height:52%;width:auto;transform:translateX(-50%);color:#E0932B}
+.cnpro .cn-still{left:auto;right:7%;top:8%;height:84%;transform:none}
+@media (prefers-reduced-motion:reduce){.cn-ch,.cn-blob.go::before,body.lite main.desk.ltenter>[data-lt],.intro.gone{animation:none}.cn-blob,.ltbrand .lv svg+svg{transition:none}.intro.gone{opacity:0;visibility:hidden}.iname .mo-ch{transform:none}.iname,.iact,.itag{opacity:1}}
+/* messages float above the tab bar */
+body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+.toast{border-radius:14px;font-size:14px;padding:12px 16px}
+</style><!--/cn:css-->
 </head>
 <body>
-<!--mo:pre--><div class="mo-pre" id="moPre" aria-hidden="true"><div class="in"><div class="pct"><span id="moPct">0</span><small>%</small></div><div class="ln"><i id="moLn"></i></div><div class="lb"><span>Patronos</span><span id="moLb">Loading desk</span></div></div></div>
+<!--mo:pre--><div class="mo-pre" id="moPre" aria-hidden="true"><div class="pct"><span id="moPct">0</span><small>%</small></div></div>
 <script>
 (()=>{ const pre=document.getElementById('moPre'); if(!pre) return;
   const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(RM){ pre.remove(); return; }
   document.documentElement.classList.add('mo-loading');
-  const pct=document.getElementById('moPct'), ln=document.getElementById('moLn'), lb=document.getElementById('moLb');
+  const pct=document.getElementById('moPct');
   let v=0, target=70, done=false; const t0=performance.now();
-  const fin=()=>{ target=100; lb.textContent='Ready'; };
+  const fin=()=>{ target=100; };
   if(document.readyState==='complete') fin(); else addEventListener('load',fin);
-  document.fonts&&document.fonts.ready.then(()=>{ if(target<88) target=88; lb.textContent='Fonts ready'; });
+  document.fonts&&document.fonts.ready.then(()=>{ if(target<88) target=88; });
   const step=()=>{ v+=(target-v)*.12; if(target===100&&v>99.4) v=100;
-    pct.textContent=Math.round(v); ln.style.transform='scaleX('+(v/100)+')';
+    pct.textContent=Math.round(v); if(window.__cnLoad) window.__cnLoad(v/100);
     if(v<100) return requestAnimationFrame(step);
     if(done) return; done=true; const wait=Math.max(0,700-(performance.now()-t0));
     setTimeout(()=>{ pre.classList.add('out'); document.documentElement.classList.remove('mo-loading'); dispatchEvent(new Event('mo:loaded')); setTimeout(()=>pre.remove(),950); },wait); };
@@ -1276,7 +1423,7 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
   <section class="ihero">
     <div>
       <div class="ilogo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 326.000000 440.000000"><g transform="translate(0.000000,440.000000) scale(0.100000,-0.100000)" fill="currentColor"><path d="M1618 4259 l-77 -64 0 -387 -1 -388 85 0 85 0 -1 423 c-1 232 -4 435 -8 451 l-6 29 -77 -64z M1353 3936 l-73 -51 0 -287 c0 -159 2 -288 4 -288 3 0 39 18 80 41 l76 41 0 293 c0 162 -3 296 -7 298 -5 2 -41 -19 -80 -47z M1822 3685 l3 -296 73 -40 72 -40 0 290 0 290 -64 45 c-35 26 -69 46 -75 46 -8 0 -11 -80 -9 -295z M1015 3736 c-711 -350 -877 -1289 -320 -1814 81 -76 226 -172 261 -172 44 0 154 77 154 109 0 4 -26 19 -57 35 -236 115 -426 364 -479 625 -23 115 -15 324 16 431 76 265 259 491 487 603 l63 31 0 103 c0 57 -3 103 -8 103 -4 0 -57 -24 -117 -54z M2120 3687 l0 -104 42 -19 c120 -54 263 -177 346 -297 321 -466 199 -1080 -271 -1352 -47 -27 -86 -55 -87 -61 0 -20 77 -82 118 -94 34 -11 44 -10 83 10 117 59 255 185 338 309 361 534 192 1281 -365 1618 -52 31 -183 93 -198 93 -4 0 -6 -47 -6 -103z M1549 3319 c-288 -42 -579 -335 -619 -621 -24 -169 22 -305 163 -491 143 -187 154 -332 36 -461 -98 -107 -244 -132 -434 -72 -117 36 -257 46 -336 22 -251 -72 -367 -372 -229 -590 38 -59 44 -56 24 9 -34 108 3 233 92 314 99 91 200 103 399 47 66 -18 147 -37 180 -40 191 -22 392 82 482 249 27 50 33 55 33 34 1 -90 -79 -240 -172 -324 -92 -85 -160 -112 -433 -174 -227 -52 -373 -189 -407 -381 -37 -212 135 -423 346 -424 88 -1 92 11 17 57 -185 115 -232 321 -104 458 56 60 110 82 261 104 346 51 572 239 649 540 l18 70 6 -605 c5 -575 7 -609 27 -694 27 -111 74 -256 83 -256 3 0 21 48 38 108 65 222 63 204 70 852 4 382 9 579 15 551 56 -289 292 -506 602 -557 163 -26 223 -42 266 -71 195 -133 149 -386 -97 -529 -38 -21 -7 -37 64 -32 128 9 246 89 303 206 48 97 49 234 2 332 -79 163 -194 237 -457 290 -222 46 -357 125 -442 260 -36 57 -75 165 -75 209 0 35 0 35 27 -20 36 -73 133 -169 207 -203 141 -67 257 -68 479 -5 185 53 309 31 401 -71 74 -82 98 -177 72 -280 -20 -76 -17 -82 17 -33 101 146 80 355 -49 493 -116 124 -259 149 -502 86 -156 -40 -232 -45 -308 -19 -142 47 -221 159 -212 301 5 84 35 150 117 262 112 151 151 254 151 400 0 380 -411 753 -771 699z m-374 -895 c139 -65 226 -165 241 -278 l7 -46 -94 49 c-154 81 -205 140 -224 259 -8 50 -4 51 70 16z m975 -4 c0 -79 -72 -193 -145 -230 -16 -8 -61 -32 -99 -53 -38 -20 -71 -36 -73 -33 -9 8 20 104 45 149 34 63 97 118 185 162 85 42 87 43 87 5z M1375 1123 c-22 -31 -80 -92 -130 -137 -234 -211 -283 -275 -307 -403 -37 -201 132 -390 340 -381 75 3 89 19 40 44 -92 47 -159 129 -179 220 -23 102 10 180 134 322 92 106 141 213 151 335 5 70 1 70 -49 0z M1830 1153 c1 -120 59 -253 166 -378 130 -153 159 -257 101 -371 -27 -53 -104 -132 -155 -158 -101 -52 77 -66 188 -14 125 57 185 154 185 298 0 159 -32 208 -291 446 -60 56 -125 125 -144 153 -40 58 -50 63 -50 24z"/></g></svg></div>
-      <h2 class="iname">PATRONOS</h2>
+      <h2 class="iname">Patronos</h2>
       <div class="itag">Systematic crypto trading · paper, futures and spot</div>
       <div class="iboot" id="iBoot" aria-live="polite"></div>
       <div class="iact"><button class="ibtn go" id="iEnter">Open the desk</button><button class="ibtn" id="iDoss">About Patronos</button></div>
@@ -1304,6 +1451,204 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
     </div></div>
   </div>
 </div>
+<!--cn:orb--><script id="cnOrb">
+// The sculpture: the Patronos mark cast as a real 3D figure in front of one ring lamp. A single WebGL canvas that moves
+// between the opening, the Lite home and the Pro header, so the phone only ever runs one picture.
+// It reads the account, it never touches it: molten amber inside the figure = result today, ring lit and eyes open = bot on,
+// beads on the ring = open positions.
+(function(){
+  'use strict';
+  var RM=matchMedia('(prefers-reduced-motion: reduce)');
+  var HEAD='#version 300 es\nprecision highp float;\n';
+  // shared by every material: where the camera stands, the one set of lights, and the last step to the screen
+  var COMMON=[
+  'uniform vec2 res,mid,eye; uniform float R,t,lvl,amp,ring,arc,zoom,dim,scr,fade; uniform vec2 tilt;',
+  'const vec3 NIGHT=vec3(.0196,.0353,.0275); const float RR=.86, F=4.6;',
+  'vec2 ringC(){ return vec2(.03,.17)+vec2(eye.x*.10+scr*.55,-eye.y*.08+scr*.30); }',
+  'float h1(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); }',
+  'float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }',
+  // the lamp is lit from the top round both sides, like a tube that is being switched on
+  'float lamp(vec2 q){ float a=abs(atan(q.x,q.y))/3.14159; return ring*smoothstep(arc*1.06,arc*1.06-.06,a); }',
+  'float surf(vec3 p){ return lvl+tilt.x*p.x*.8+tilt.y*p.z+amp*(sin(p.x*7.+t*3.4)*.6+sin(p.z*9.-t*2.7+p.x*3.)*.4)+.008*sin(p.x*8.+t*1.3); }',
+  // what polished metal sees: ring lamp behind it, one tall softbox in front on the left, a green wall, amber from below
+  'vec3 studio(vec3 p,vec3 d){ vec3 c=vec3(.010,.017,.014)+vec3(.012,.05,.032)*smoothstep(-.4,.9,d.x+d.y*.4);',
+  ' if(d.z<-.02){ vec2 q=p.xy+d.xy*((-.75-p.z)/d.z)-ringC(); float s=abs(length(q)-RR); c+=vec3(1.,1.18,1.06)*lamp(q)*(3.2*smoothstep(.13,.03,s)+.55*exp(-s*3.2)); }',
+  ' c+=vec3(1.75,1.72,1.55)*smoothstep(.17,.07,abs(d.x+.60))*smoothstep(-.35,.05,d.y)*smoothstep(.86,.62,d.y)*smoothstep(-.05,.2,d.z)*(.35+.65*ring);',
+  ' c+=vec3(.55,.60,.55)*smoothstep(.09,.03,abs(d.x-.78))*smoothstep(-.5,.1,d.y)*smoothstep(-.1,.2,d.z)*(.2+.8*ring);',
+  ' c+=vec3(.95,.42,.07)*smoothstep(-.25,-.95,d.y)*.75; return c; }'].join('\n');
+  var LAST=['vec4 fin(vec3 c,float a){ c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(1./2.2)); c+=(h1(gl_FragCoord.xy+fract(t)*91.)-.5)*.018;',
+  ' vec2 u=gl_FragCoord.xy/res; float e=mix(1.,smoothstep(0.,.09,u.x)*smoothstep(1.,.91,u.x)*smoothstep(1.,.93,u.y)*smoothstep(0.,.10,u.y),fade); c=mix(NIGHT,c,e);',
+  ' if(zoom>0.) c=mix(c,vec3(.941,.651,.235),smoothstep(.45,.92,zoom)); return vec4(mix(c,NIGHT,dim),a); }'].join('\n');
+  var QUAD='in vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }';
+  // night, haze that drifts through the light, the lamp and the beads that ride on it
+  var BACK=['uniform vec3 bead[8]; out vec4 o;',
+  'void main(){ vec2 p=(gl_FragCoord.xy-mid)/R; vec2 q=p-ringC(); float l=length(q), s=abs(l-RR), on=lamp(q);',
+  ' float smoke=vn(p*1.5+vec2(t*.05,-t*.035))*.6+vn(p*3.3-vec2(t*.07,t*.02))*.4;',
+  ' vec3 c=vec3(.0014,.0029,.0021); c+=vec3(.004,.050,.028)*exp(-dot(q,q)*1.25)*(.22+.78*ring)*(.15+1.3*smoke*smoke);',
+  ' c+=vec3(.040,.014,.002)*exp(-dot(p-vec2(0.,-.75),p-vec2(0.,-.75))*2.6)*(1.2+lvl)*(.5+smoke);',
+  ' c+=(vec3(1.7,1.95,1.76)*smoothstep(.034+1.2/R,.030-1.2/R,s)+vec3(.34,1.,.66)*exp(-s*17.)*.34+vec3(.07,.62,.36)*exp(-s*5.)*.085*(.6+.8*smoke))*on;',
+  ' c+=vec3(.045,.068,.057)*smoothstep(.030+1.2/R,.026-1.2/R,s)*(1.-on);',
+  ' for(int i=0;i<8;i++){ if(bead[i].z==0.) continue; vec2 g=q-bead[i].xy; float d=length(g); if(d>.6) continue; vec3 k=bead[i].z>0.?vec3(.22,.95,.46):vec3(1.,.27,.20); c+=k*exp(-d*11.)*.42; if(d>.082) continue; float m=smoothstep(.072+1.2/R,.072-1.2/R,d); vec3 n=vec3(g/.072,sqrt(max(0.,1.-dot(g,g)/.0052))); vec3 b=k*(.10+.85*pow(max(0.,dot(n,normalize(vec3(-.4,.7,.6)))),1.5))+k*pow(1.-n.z,2.)*1.4+pow(max(0.,dot(n,normalize(vec3(-.4,.6,.7)))),40.)*2.; c=mix(c,b,m); }',
+  ' o=fin(c,1.); }'].join('\n');
+  // the figure. Arms swim, the crown floats, and everything turns as one body
+  var MOVE=['uniform float yaw,pitch,turn,agi;',
+  'vec3 deform(vec3 p,float crown){',
+  ' if(crown>.5){ float a=turn+.10*sin(t*.55), c=cos(a), s=sin(a); p.y+=.012*sin(t*.9+.6); return vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c); }',
+  ' float r=length(p.xy-vec2(0.,-.14)), w=smoothstep(.14,.95,r)*smoothstep(.0,-.18,p.y), a=atan(p.x,-(p.y+.14)), f=r*5.6-t*1.35+a*1.8;',
+  ' p.x+=w*agi*.055*sin(f); p.y+=w*agi*.040*cos(f*.9+a); p.z+=w*(.30*cos(a*2.7)+agi*.12*sin(f*.85+a*2.)); p*=1.+.010*sin(t*1.15)*(1.-w); return p; }',
+  'vec3 place(vec3 p){ float c=cos(yaw), s=sin(yaw); p=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c); c=cos(pitch); s=sin(pitch); p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c); p.y+=.012*sin(t*.8); return p; }',
+  'vec4 cam(vec3 p){ float w=1.-p.z/F; vec2 m=mid/res*2.-1.; return vec4(p.xy*R*2./res+m*w,-p.z*.2*w,w); }'].join('\n');
+  var FIGV=['in vec4 a; in vec3 n; out vec3 P,N; out vec2 Q; out float th;',
+  'void main(){ vec3 u=normalize(abs(n.y)<.9?cross(n,vec3(0,1,0)):cross(n,vec3(1,0,0))), v=cross(n,u); vec3 p=deform(a.xyz,a.w), e1=deform(a.xyz+u*.01,a.w)-p, e2=deform(a.xyz+v*.01,a.w)-p; vec3 m=normalize(cross(e1,e2)); if(dot(cross(u,v),n)<0.) m=-m;',
+  ' P=place(p); N=place(m)-place(vec3(0.)); Q=a.xy; th=abs(a.z)*2.; gl_Position=cam(P); }'].join('\n');
+  var FIGF=['in vec3 P,N; in vec2 Q; in float th; uniform float heat; out vec4 o;',
+  'void main(){ vec3 n=normalize(N), v=normalize(P-vec3(0.,0.,F)); if(dot(n,v)>0.) n=normalize(n-v*dot(n,v)*1.02); float nv=max(0.,-dot(n,v)), fr=pow(1.-nv,5.); vec3 r=reflect(v,n);',
+  // hand-worked bronze: the surface is never perfectly flat
+  ' vec3 g=vec3(vn(Q*34.),vn(Q*34.+9.),vn(Q*34.+21.))-.5; vec3 r2=normalize(r+g*.10);',
+  ' vec3 en=studio(P,r2)*.65+studio(P,normalize(r+g.zxy*.32))*.35; float key=max(0.,dot(n,normalize(vec3(-.55,.62,.56))));',
+  ' vec3 F0=vec3(.56,.43,.29); vec3 metal=en*mix(F0,vec3(1.),fr)*1.15+F0*key*key*.085*(.3+.7*ring);',
+  ' metal*=.60+.40*smoothstep(0.,.10,th); ',
+  ' float lv=surf(P), dep=lv-P.y; vec3 c=metal;',
+  // below the line the figure is glass with molten amber in it
+  ' if(dep>-.03){ vec3 w=vec3(Q*3.2,0.); w.xy+=vec2(vn(Q*2.6+vec2(0.,-t*.22)),vn(Q*2.6+vec2(7.,-t*.30)))*1.8; float fl=vn(w.xy*1.4+vec2(0.,-t*.35)); fl=mix(fl,vn(w.xy*3.1-vec2(t*.1,t*.6)),.35);',
+  '  float path=th*nv+.02; vec3 body=mix(vec3(1.05,.36,.034),vec3(.34,.050,.002),clamp(path*3.6+dep*.42,0.,1.)); body*=(.16+1.5*fl*fl)*(1.+heat*.7); float vein=1.-abs(vn(w.xy*1.9+vec2(3.,-t*.28))*2.-1.); body+=vec3(1.7,.74,.13)*(pow(vein,9.)*.85+pow(fl,6.)*1.8)*(.75+heat);',
+  '  body+=vec3(1.3,.50,.07)*pow(1.-nv,2.4)*.42; body+=en*(.05+.95*fr)*.9+vec3(1.,.93,.8)*pow(max(0.,dot(r,normalize(vec3(-.52,.55,.66)))),46.)*1.1;',
+  '  vec2 bu=vec2(Q.x*22.,Q.y*22.-t*1.6); vec2 bi=floor(bu); float br=h1(bi); if(br>.86){ float bd=length(fract(bu)-.5-.2*vec2(sin(t+br*40.),0.)); body+=vec3(1.4,.85,.35)*smoothstep(.20,.10,bd)*.7; }',
+  '  float k=smoothstep(-.004,.004,dep); c=mix(metal,body,k); c+=vec3(1.9,1.05,.34)*exp(-abs(dep)*70.)*.95; }',
+  ' else c+=vec3(.85,.34,.05)*exp(dep*5.)*max(0.,-n.y*.6+.5)*.22;',
+  ' o=fin(c,1.); }'].join('\n');
+  // eyes: embers behind the lids. They blink, look at the finger and close when the bot is off
+  var EYEV='in vec3 a; out vec2 U; uniform vec4 ei; void main(){ U=a.xy; vec3 p=place(deform(vec3(ei.x+a.x*ei.z,ei.y+a.y*ei.z,ei.w),0.)); gl_Position=cam(p); }';
+  var EYEF=['in vec2 U; uniform float lid,glow,sx; uniform vec2 look; out vec4 o; void main(){ vec3 c;',
+  ' if(glow>.5){ vec2 s=vec2(U.x*sx,U.y); float r2=dot(s*vec2(.75,1.),s*vec2(.75,1.)); float g=exp(-r2*7.)*(1.-smoothstep(.55,1.,length(U))); o=vec4(vec3(1.,.52,.12)*g*.34*lid*(1.-dim)*(1.-smoothstep(.2,.6,zoom)),0.); return; }',
+  ' vec2 s=vec2(U.x*sx,U.y)-look*vec2(sx,1.)*.22; s=mat2(.80,.60,-.60,.80)*s; float d=length(s*vec2(.9,1.)); float sl=smoothstep(.10,.05,abs(s.x)*(1.+abs(s.y)*.9)); c=mix(vec3(2.6,1.25,.26),vec3(1.0,.22,.015),smoothstep(0.,.75,d)); c*=1.-.93*sl*smoothstep(.62,.45,abs(s.y)); c*=.9+.15*sin(t*2.3);',
+  ' if(length(vec2(U.x*sx,U.y)*mat2(.80,.60,-.60,.80)*vec2(.98,1.25))>1.) discard; float open=smoothstep(-.02,.06,lid*.85-abs(s.y)); c=mix(vec3(.010,.009,.006),c,open*lid); o=fin(c,1.); }'].join('\n');
+  // splinters of amber glass that hang in the light; a tap throws them outwards
+  var SHV=['in vec3 a; in vec4 i; in vec4 j; uniform float burst; out vec3 P; out float hue;',
+  'void main(){ float s=t*(.05+.05*j.x)+j.y*6.283; float A=s*.6+i.w*6.283; vec3 c=vec3(cos(A)*i.x,i.y+.06*sin(t*.5+j.y*9.),sin(A)*i.x*.55+i.z); c*=1.+burst*(.35+.6*j.x);',
+  ' vec3 ax=normalize(vec3(j.x-.5,j.y-.4,j.z-.5)); float w=s*3.+burst*4.; vec3 p=a*vec3(.42,1.,.42)*j.w; p=p*cos(w)+cross(ax,p)*sin(w)+ax*dot(ax,p)*(1.-cos(w)); P=c+p; P.x+=eye.x*.12*P.z; P.y+=scr*.5*(.4+P.z*.4); hue=j.z; gl_Position=cam(P); }'].join('\n');
+  var SHF=['in vec3 P; in float hue; out vec4 o; void main(){ vec3 n=normalize(cross(dFdx(P),dFdy(P))), v=normalize(P-vec3(0.,0.,F)); if(dot(n,v)>0.) n=-n; float nv=-dot(n,v); vec3 r=reflect(v,n);',
+  ' vec3 k=hue>.72?vec3(.03,.42,.25):vec3(.95,.36,.045); vec3 c=k*(.16+.9*pow(max(0.,dot(n,normalize(vec3(-.3,.75,.5)))),2.)+.35*pow(1.-nv,2.))+studio(P,r)*(.10+.9*pow(1.-nv,4.))*.8; o=fin(c*(.35+.65*ring)*smoothstep(-2.2,-.3,P.z),1.); }'].join('\n');
+  // dust: sharp far away, soft and large close to the lens
+  var DUV=['in vec4 i; out float al; out float hu; void main(){ float k=i.z; vec3 p=vec3(fract(i.x+t*.006*(1.+k)+eye.x*.02*k)*5.-2.5,fract(i.y+t*(.008+.012*k)-scr*.12*k)*4.4-2.2,k*2.6-1.2); vec4 q=cam(p); gl_Position=vec4(q.xy,0.,q.w); float near=smoothstep(.72,1.,k); gl_PointSize=max(1.5,R*mix(.012+.012*i.w,.16*(.5+i.w),near)); al=mix(.55,.055,near)*(.5+.5*sin(t*(.5+i.w)+i.x*40.)); hu=i.w; }'].join('\n');
+  var DUF='in float al,hu; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; float g=smoothstep(1.,.55,d); vec3 c=mix(vec3(.35,.9,.62),vec3(1.,.62,.22),step(.42,hu)); o=vec4(c*g*al*(1.-dim)*(.3+.7*ring)*(1.-smoothstep(.2,.6,zoom)),0.); }';
+
+  var cv=document.createElement('canvas'), gl=null, dead=false, G={};
+  cv.className='cn-orb'; cv.setAttribute('aria-hidden','true');
+  var S={host:null,shape:null,on:false,raf:0,last:0,t:Math.random()*40,W:0,H:0,dpr:1,skip:0,hot:0,fade:1,
+    lvl:-1.1,lvlTo:-1.1,ring:0,ringTo:1,arc:0,arcTo:1,amp:.05,tx:0,ty:0,vx:0,vy:0,gx:0,ex:0,ey:0,exTo:0,eyTo:0,zoom:0,zoomTo:0,dim:1,dimTo:0,beads:[],
+    scr:0,scrTo:0,agi:1,heat:0,burst:0,bv:0,turn:0,turnTo:0,body:0,bodyTo:0,blink:3,lid:0};
+
+  /* ---------- casting the mark: outline -> smooth relief -> closed 3D body ---------- */
+  function cast(){
+    var W=256,H=344,K=3,c=document.createElement('canvas'),g; c.width=W*K; c.height=H*K; g=c.getContext('2d',{willReadFrequently:true});
+    var s=H*K/4500; g.setTransform(s,0,0,-s,W*K/2-1629*s,H*K/2+2206*s); g.fillStyle='#fff'; document.querySelectorAll('.ilogo path').forEach(function(p){ g.fill(new Path2D(p.getAttribute('d'))); });
+    var px=g.getImageData(0,0,W*K,H*K).data, m=new Float32Array(W*H), M=new Float32Array(W*H), x,y,k,i;
+    for(y=0;y<H*K;y++) for(x=0;x<W*K;x++) m[(y/K|0)*W+(x/K|0)]+=px[(y*W*K+x)*4+3]/255/K/K;
+    for(y=1;y<H-1;y++) for(x=1;x<W-1;x++){ i=y*W+x; M[i]=(m[i]*4+(m[i-1]+m[i+1]+m[i-W]+m[i+W])*2+m[i-W-1]+m[i-W+1]+m[i+W-1]+m[i+W+1])/16; }
+    // which piece is it: rings and towers float on their own, the rest is the body
+    var part=new Int8Array(W*H).fill(-1), D=[1,-1,W,-W];
+    for(i=0;i<W*H;i++) if(M[i]>.5&&part[i]<0){ var st=[i],all=[],low=0; part[i]=0; while(st.length){ k=st.pop(); all.push(k); low=Math.max(low,k/W|0); D.forEach(function(d){ if(M[k+d]>.5&&part[k+d]<0){ part[k+d]=0; st.push(k+d); } }); } if(low<H*.64) all.forEach(function(q){ part[q]=1; }); }
+    // solve a soap film over the outline; its square root gives round arms and a domed head
+    var ins=[], th=new Float32Array(W*H*4), h=new Float32Array(W*H);
+    for(i=0;i<W*H;i++) if(M[i]>.5){ ins.push(i); for(k=0;k<4;k++){ var o=M[i+D[k]]; th[i*4+k]=o>.5?1:Math.max(.12,(M[i]-.5)/(M[i]-o)); } }
+    for(var it=0;it<230;it++) for(var n=0;n<ins.length;n++){ i=ins[n]; var sum=1,q=0; for(k=0;k<4;k++){ var w=1/th[i*4+k]; q+=w; sum+=w*h[i+D[k]]; } h[i]+=1.88*(sum/q-h[i]); if(h[i]<0) h[i]=0; }
+    var U=2/H*(4500/4233)*1.0, B=2.3, V=[], I=[], id={}, X=function(x){ return (x+.5-W/2)*U; }, Y=function(y){ return (H/2-y-.5)*U; };
+    var grad=function(i){ return [(h[i+1]-h[i-1])/(th[i*4]+th[i*4+1]),-(h[i+W]-h[i-W])/(th[i*4+2]+th[i*4+3])]; };
+    var vert=function(i,side){ var key=i*2+side; if(id[key]!=null) return id[key]; var z=Math.sqrt(B*h[i]), g=grad(i), a=-B*g[0]/2, b=-B*g[1]/2, l=Math.hypot(a,b,z)||1, sg=side?-1:1; V.push(X(i%W),Y(i/W|0),z*U*sg,part[i],a/l,b/l,z/l*sg); return id[key]=V.length/7-1; };
+    var edge=function(a,b){ if(M[a]<=.5){ var q=a; a=b; b=q; } var key='e'+a+'_'+b; if(id[key]!=null) return id[key]; var f=(M[a]-.5)/(M[a]-M[b]), g=grad(a), l=Math.hypot(g[0],g[1])||1, ax=a%W, ay=a/W|0; V.push(X(ax+(b%W-ax)*f),Y(ay+((b/W|0)-ay)*f),0,part[a],-g[0]/l,-g[1]/l,0); return id[key]=V.length/7-1; };
+    for(y=0;y<H-1;y++) for(x=0;x<W-1;x++){ i=y*W+x; var cs=[i,i+W,i+W+1,i+1], cnt=0; cs.forEach(function(c){ if(M[c]>.5) cnt++; }); if(!cnt) continue;
+      for(var side=0;side<2;side++){ var poly=[]; for(k=0;k<4;k++){ var a=cs[k], b=cs[(k+1)%4]; if(M[a]>.5) poly.push(vert(a,side)); if((M[a]>.5)!==(M[b]>.5)) poly.push(edge(a,b)); } for(k=1;k<poly.length-1;k++) side?I.push(poly[0],poly[k+1],poly[k]):I.push(poly[0],poly[k],poly[k+1]); } }
+    return {v:new Float32Array(V),i:new Uint32Array(I)};
+  }
+
+  /* ---------- plumbing ---------- */
+  function sh(k,src){ var s=gl.createShader(k); gl.shaderSource(s,HEAD+src); gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)||'shader'); return s; }
+  function prog(vs,fs){ var P=gl.createProgram(); gl.attachShader(P,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(P,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(P); if(!gl.getProgramParameter(P,gl.LINK_STATUS)) throw new Error('link '+gl.getProgramInfoLog(P));
+    var u={},n=gl.getProgramParameter(P,gl.ACTIVE_UNIFORMS); for(var i=0;i<n;i++){ var nm=gl.getActiveUniform(P,i).name.replace('[0]',''); u[nm]=gl.getUniformLocation(P,nm); } return {p:P,u:u}; }
+  function vao(P,list,idx){ var a=gl.createVertexArray(); gl.bindVertexArray(a); list.forEach(function(b){ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,b.data,gl.STATIC_DRAW); b.at.forEach(function(q){ var l=gl.getAttribLocation(P.p,q[0]); if(l<0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l,q[1],gl.FLOAT,false,b.stride*4,q[2]*4); if(b.inst) gl.vertexAttribDivisor(l,1); }); }); if(idx){ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW); } gl.bindVertexArray(null); return a; }
+  function setup(){
+    gl=cv.getContext('webgl2',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'}); if(!gl) throw new Error('no webgl2');
+    var rnd=(function(s){ return function(){ s=(s*16807)%2147483647; return s/2147483647; }; })(77), i, f=new Float32Array([-1,-1,1,-1,-1,1,1,1]), m=cast();
+    G.back=prog(QUAD,COMMON+LAST+BACK); G.backV=vao(G.back,[{data:f,stride:2,at:[['a',2,0]]}]);
+    G.fig=prog(COMMON+MOVE+FIGV,COMMON+LAST+FIGF); G.figV=vao(G.fig,[{data:m.v,stride:7,at:[['a',4,0],['n',3,4]]}],m.i); G.figN=m.i.length;
+    G.eye=prog(COMMON+MOVE+EYEV,COMMON+LAST+EYEF); G.eyeV=vao(G.eye,[{data:new Float32Array([-1,-1,0,1,-1,0,-1,1,0,1,1,0]),stride:3,at:[['a',3,0]]}]);
+    var b=[]; for(i=0;i<6;i++){ var p=i/6*6.283,q=(i+1)/6*6.283; b.push(Math.cos(p),.1,Math.sin(p),Math.cos(q),.1,Math.sin(q),0,1,0,Math.cos(q),.1,Math.sin(q),Math.cos(p),.1,Math.sin(p),0,-1,0); }
+    var sd=[]; for(i=0;i<18;i++) sd.push(1.02+rnd()*.75,rnd()*2.1-1.05,-.62-rnd()*.5,i/18+rnd()*.03,rnd(),rnd(),rnd(),.026+.075*Math.pow(rnd(),2.));
+    G.sh=prog(COMMON+MOVE+SHV,COMMON+LAST+SHF); G.shV=vao(G.sh,[{data:new Float32Array(b),stride:3,at:[['a',3,0]]},{data:new Float32Array(sd),stride:8,inst:1,at:[['i',4,0],['j',4,4]]}]);
+    var du=[]; for(i=0;i<46;i++) du.push(rnd(),rnd(),i<40?rnd()*.7:.75+rnd()*.25,rnd()); G.du=prog(COMMON+MOVE+DUV,COMMON+DUF); G.duV=vao(G.du,[{data:new Float32Array(du),stride:4,at:[['i',4,0]]}]);
+  }
+  function size(){ if(!S.host||!gl) return; var w=S.host.clientWidth, h=S.host.clientHeight; if(!w||!h) return; var W=Math.round(w*S.dpr), H=Math.round(h*S.dpr); if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; } S.W=W; S.H=H; }
+  function damp(a,b,k,dt){ return a+(b-a)*(1-Math.exp(-k*dt)); }
+  function step(dt){
+    S.t+=dt; S.lvl=damp(S.lvl,S.lvlTo,1.6,dt); S.ring=damp(S.ring,S.ringTo,3,dt); S.arc=damp(S.arc,S.arcTo,2.4,dt); S.dim=damp(S.dim,S.dimTo,2.6,dt); S.zoom=damp(S.zoom,S.zoomTo,5,dt); S.scr=damp(S.scr,S.scrTo,7,dt);
+    var ax=-(S.tx-S.gx)*46-S.vx*2.1, ay=-S.ty*46-S.vy*2.1; S.vx+=ax*dt; S.vy+=ay*dt; S.tx+=S.vx*dt; S.ty+=S.vy*dt; S.tx=Math.max(-.5,Math.min(.5,S.tx)); S.ty=Math.max(-.4,Math.min(.4,S.ty));
+    S.amp=damp(S.amp,.004,1.1,dt); S.ex=damp(S.ex,S.exTo,3.4,dt); S.ey=damp(S.ey,S.eyTo,3.4,dt); S.agi=damp(S.agi,.35+.65*S.ringTo,.8,dt); S.heat=damp(S.heat,0,.9,dt);
+    S.bv+=(-S.burst*9-S.bv*3.2)*dt; S.burst=Math.max(0,S.burst+S.bv*dt); S.turn=damp(S.turn,S.turnTo,1.7,dt); S.body=damp(S.body,S.bodyTo,2.1,dt);
+    S.blink-=dt; if(S.blink<-.16) S.blink=2.2+Math.random()*4.5; var shut=S.blink<0?Math.abs(S.blink+.08)/.08:1; S.lid=S.ring*Math.min(1,shut);
+  }
+  function use(P){ var u=P.u, sp=S.sp, z=S.z; gl.useProgram(P.p); gl.uniform2f(u.res,S.W,S.H); gl.uniform2f(u.mid,sp.x*S.W,(1-sp.y)*S.H-(z-1)*.12*sp.r*S.dpr); gl.uniform1f(u.R,sp.r*S.dpr*z); gl.uniform1f(u.t,S.t); gl.uniform1f(u.lvl,S.lvl); gl.uniform1f(u.amp,S.amp); gl.uniform1f(u.ring,S.ring); gl.uniform1f(u.arc,S.arc); gl.uniform1f(u.zoom,S.zoom); gl.uniform1f(u.dim,S.dim); gl.uniform1f(u.scr,S.scr); gl.uniform1f(u.fade,S.fade); gl.uniform2f(u.tilt,S.tx,S.ty); gl.uniform2f(u.eye,S.ex,S.ey);
+    gl.uniform1f(u.yaw,S.body-S.ex*.95+.17*Math.sin(S.t*.33)+S.scr*.85); gl.uniform1f(u.pitch,S.ey*.42+.035*Math.sin(S.t*.41)+S.scr*.16); gl.uniform1f(u.turn,S.turn); gl.uniform1f(u.agi,S.agi); return u; }
+  function draw(){
+    if(!S.W) size(); if(!S.W||!gl) return; S.sp=S.shape?S.shape(S.W/S.dpr,S.H/S.dpr):{x:.5,y:.5,r:Math.min(S.W,S.H)/S.dpr*.4}; S.z=(1+Math.pow(S.zoom,2.2)*9)*(1+S.scr*.42); var u,i;
+    gl.viewport(0,0,S.W,S.H); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    u=use(G.back); var b=new Float32Array(24); S.beads.slice(0,8).forEach(function(s,i){ var a=-.30+i*.27; b[i*3]=Math.cos(a)*.86; b[i*3+1]=Math.sin(a)*.86; b[i*3+2]=s; }); gl.uniform3fv(u.bead,b); gl.bindVertexArray(G.backV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    gl.enable(gl.DEPTH_TEST);
+    u=use(G.fig); gl.uniform1f(u.heat,S.heat); gl.bindVertexArray(G.figV); gl.drawElements(gl.TRIANGLES,G.figN,gl.UNSIGNED_INT,0);
+    u=use(G.sh); gl.uniform1f(u.burst,S.burst); gl.bindVertexArray(G.shV); gl.drawArraysInstanced(gl.TRIANGLES,0,36,18);
+    for(var pass=0;pass<2;pass++){ if(pass){ gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(Math.cos(S.body-S.ex*.95+S.scr*.85)<.2) break; } u=use(G.eye); gl.bindVertexArray(G.eyeV); gl.uniform1f(u.glow,pass); gl.uniform1f(u.lid,S.lid); gl.uniform2f(u.look,-S.ex*2,-S.ey*2);
+      for(i=-1;i<2;i+=2){ gl.uniform4f(u.ei,i*.165,.035,pass?.24:.092,pass?.12:.004); gl.uniform1f(u.sx,i); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); } }
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,46); gl.bindVertexArray(null);
+  }
+  function busy(){ return S.hot>0||Math.abs(S.lvl-S.lvlTo)>.004||Math.abs(S.zoom-S.zoomTo)>.005||S.dim>.02||Math.abs(S.scr-S.scrTo)>.003||Math.abs(S.ex-S.exTo)>.01||S.burst>.01; }
+  function frame(now){
+    if(!S.on) return; S.raf=requestAnimationFrame(frame);
+    var raw=(now-S.last)/1000; if(!busy()&&raw<.030) return; // calm: about 30 pictures a second are enough, all of them while something moves
+    var dt=Math.min(.05,raw); S.last=now; S.hot=Math.max(0,S.hot-dt); pace(raw); step(dt); draw();
+  }
+  // A phone that cannot keep up gets a slightly softer picture. A phone in battery saving mode also draws fewer frames, but
+  // there a softer picture wins nothing, so the sharpness comes back when lowering it did not help.
+  var L={n:0,sum:0,base:0,tried:0};
+  function pace(raw){
+    if(L.tried>2||S.host.className==='cn-stage'||raw>.25) return; L.n++; L.sum+=raw; if(L.n<45) return; var avg=L.sum/L.n; L.n=L.sum=0;
+    if(L.base){ if(avg>L.base*.86){ S.dpr=L.old; L.tried=9; size(); } L.base=0; return; }
+    if(avg>.040&&S.dpr>1.1){ L.base=avg; L.old=S.dpr; L.tried++; S.dpr=Math.max(1.1,S.dpr*.75); size(); }
+  }
+  function run(){ var want=!!S.host&&S.host.isConnected&&S.seen!==false&&!document.hidden&&!dead&&S.host.clientWidth>0; if(RM.matches){ if(want){ S.lvl=S.lvlTo; S.ring=S.ringTo; S.dim=S.dimTo; S.zoom=S.zoomTo; S.arc=S.arcTo; S.lid=S.ring; S.amp=0; size(); draw(); } return; } if(want&&!S.on){ S.on=true; S.last=performance.now(); size(); S.raf=requestAnimationFrame(frame); } else if(!want&&S.on){ S.on=false; cancelAnimationFrame(S.raf); } }
+  var io=new IntersectionObserver(function(es){ var e=es[es.length-1]; if(e.target===S.host){ S.seen=e.isIntersecting; run(); } });
+  var ro=new ResizeObserver(function(){ size(); if(gl&&!dead&&(S.on||RM.matches)) draw(); run(); });
+  var px=0,py=0,pt=0;
+  function push(x,y){ S.vx+=Math.max(-1.6,Math.min(1.6,x)); S.vy+=Math.max(-1.2,Math.min(1.2,y)); S.amp=Math.min(.075,S.amp+.012*(Math.abs(x)+Math.abs(y))); S.hot=2.5; }
+  function move(e){ var n=performance.now(); if(n-pt<200&&S.W) push((e.clientX-px)*-.018,(e.clientY-py)*.010); px=e.clientX; py=e.clientY; pt=n; var r=cv.getBoundingClientRect(); S.exTo=((e.clientX-r.left)/r.width-.5)*-1; S.eyTo=((e.clientY-r.top)/r.height-.5); }
+  addEventListener('deviceorientation',function(e){ if(e.gamma==null||RM.matches) return; var g=Math.max(-1,Math.min(1,e.gamma/45)); S.gx=-g*.26; S.exTo=-g*.45; if(e.beta!=null) S.eyTo=Math.max(-.4,Math.min(.4,(e.beta-45)/90)); },{passive:true});
+  document.addEventListener('visibilitychange',run); RM.addEventListener&&RM.addEventListener('change',run);
+  cv.addEventListener('webglcontextlost',function(e){ e.preventDefault(); dead=true; run(); document.documentElement.classList.add('cn-flat'); });
+  try{ setup(); S.dpr=Math.min(devicePixelRatio||1,2); }catch(e){ dead=true; document.documentElement.classList.add('cn-flat'); if(window.console) console.warn('orb',e.message); }
+  window.__orb={
+    get dead(){ return dead; },
+    to:function(host,shape){ if(S.host===host) { S.shape=shape; return; } if(S.host){ io.unobserve(S.host); ro.unobserve(S.host); S.host.removeEventListener('pointermove',move); } S.host=host; S.shape=shape; S.seen=undefined; S.W=0; if(!host){ run(); return; } host.insertBefore(cv,host.firstChild); if(dead){ var pic=document.querySelector('.ilogo svg'); if(pic&&!host.querySelector('.cn-still')){ pic=pic.cloneNode(true); pic.setAttribute('class','cn-still'); pic.setAttribute('aria-hidden','true'); host.insertBefore(pic,cv); } } host.addEventListener('pointermove',move,{passive:true}); io.observe(host); ro.observe(host); run(); },
+    set:function(o){ for(var k in o) S[k]=o[k]; if(RM.matches) run(); },
+    get:function(k){ return S[k]; }, splash:function(){ if(!RM.matches){ push((Math.random()<.5?-1:1)*1.5,.9); S.amp=.06; S.agi=2.3; S.heat=1; S.bv=3.4; S.turnTo+=6.2832; S.blink=0; } },
+    // the whole figure turns once, for the moments that deserve it
+    spin:function(){ if(!RM.matches){ S.bodyTo+=6.2832; S.agi=2; S.hot=3; } }, dpr:function(){ return S.dpr; },
+    // for tests: advance by hand and draw
+    step:function(dt){ step(dt); size(); draw(); }, freeze:function(){ S.on=false; cancelAnimationFrame(S.raf); dead=false; run=function(){}; }
+  };
+})();
+// The opening. Runs while the rest of the page is still loading: the lamp comes on and the amber rises with the loading bar's number.
+(function(){
+  'use strict';
+  var intro=document.getElementById('intro'), O=window.__orb; if(!intro||!O) return;
+  var st=document.createElement('div'); st.className='cn-stage'; intro.insertBefore(st,intro.firstChild);
+  O.to(st,function(w,h){ return w/h>1?{x:.5,y:.33,r:Math.min(h*.275,w*.24)}:{x:.5,y:w>620?.31:.355,r:Math.min(w*.47,h*.265)}; });
+  O.set({lvlTo:-1.05,ringTo:0,arcTo:0}); window.__cnLoad=function(v){ O.set({lvlTo:-1.05+1.05*v,arcTo:v,ringTo:Math.min(1,.35+v*.65)}); };
+  var calm=matchMedia('(prefers-reduced-motion: reduce)').matches, go=document.getElementById('iEnter'), diving=false; if(calm) window.__cnLoad(1);
+  function dive(){ if(diving) return; diving=true; if(calm||O.dead){ diving='done'; go.click(); return; } document.documentElement.classList.add('cn-dive'); O.splash(); O.set({zoomTo:1.12,lvlTo:.9}); setTimeout(function(){ diving='done'; go.click(); },620); }
+  // the first press flies into the amber, then hands the same press on to the desk's own button
+  go.addEventListener('click',function(e){ if(diving==='done'||intro.classList.contains('gone')) return; e.stopImmediatePropagation(); dive(); },true);
+  addEventListener('keydown',function(e){ if(e.key!=='Enter'||diving==='done'||intro.classList.contains('gone')||(document.activeElement&&document.activeElement.id==='iDoss')) return; e.stopImmediatePropagation(); e.preventDefault(); dive(); },true);
+})();
+</script><!--/cn:orb-->
 <header class="top"><div class="top-in">
   <div class="brand"><div class="mark" aria-hidden="true"><svg class="lg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 326.000000 440.000000"><g transform="translate(0.000000,440.000000) scale(0.100000,-0.100000)" fill="currentColor"><path d="M1618 4259 l-77 -64 0 -387 -1 -388 85 0 85 0 -1 423 c-1 232 -4 435 -8 451 l-6 29 -77 -64z M1353 3936 l-73 -51 0 -287 c0 -159 2 -288 4 -288 3 0 39 18 80 41 l76 41 0 293 c0 162 -3 296 -7 298 -5 2 -41 -19 -80 -47z M1822 3685 l3 -296 73 -40 72 -40 0 290 0 290 -64 45 c-35 26 -69 46 -75 46 -8 0 -11 -80 -9 -295z M1015 3736 c-711 -350 -877 -1289 -320 -1814 81 -76 226 -172 261 -172 44 0 154 77 154 109 0 4 -26 19 -57 35 -236 115 -426 364 -479 625 -23 115 -15 324 16 431 76 265 259 491 487 603 l63 31 0 103 c0 57 -3 103 -8 103 -4 0 -57 -24 -117 -54z M2120 3687 l0 -104 42 -19 c120 -54 263 -177 346 -297 321 -466 199 -1080 -271 -1352 -47 -27 -86 -55 -87 -61 0 -20 77 -82 118 -94 34 -11 44 -10 83 10 117 59 255 185 338 309 361 534 192 1281 -365 1618 -52 31 -183 93 -198 93 -4 0 -6 -47 -6 -103z M1549 3319 c-288 -42 -579 -335 -619 -621 -24 -169 22 -305 163 -491 143 -187 154 -332 36 -461 -98 -107 -244 -132 -434 -72 -117 36 -257 46 -336 22 -251 -72 -367 -372 -229 -590 38 -59 44 -56 24 9 -34 108 3 233 92 314 99 91 200 103 399 47 66 -18 147 -37 180 -40 191 -22 392 82 482 249 27 50 33 55 33 34 1 -90 -79 -240 -172 -324 -92 -85 -160 -112 -433 -174 -227 -52 -373 -189 -407 -381 -37 -212 135 -423 346 -424 88 -1 92 11 17 57 -185 115 -232 321 -104 458 56 60 110 82 261 104 346 51 572 239 649 540 l18 70 6 -605 c5 -575 7 -609 27 -694 27 -111 74 -256 83 -256 3 0 21 48 38 108 65 222 63 204 70 852 4 382 9 579 15 551 56 -289 292 -506 602 -557 163 -26 223 -42 266 -71 195 -133 149 -386 -97 -529 -38 -21 -7 -37 64 -32 128 9 246 89 303 206 48 97 49 234 2 332 -79 163 -194 237 -457 290 -222 46 -357 125 -442 260 -36 57 -75 165 -75 209 0 35 0 35 27 -20 36 -73 133 -169 207 -203 141 -67 257 -68 479 -5 185 53 309 31 401 -71 74 -82 98 -177 72 -280 -20 -76 -17 -82 17 -33 101 146 80 355 -49 493 -116 124 -259 149 -502 86 -156 -40 -232 -45 -308 -19 -142 47 -221 159 -212 301 5 84 35 150 117 262 112 151 151 254 151 400 0 380 -411 753 -771 699z m-374 -895 c139 -65 226 -165 241 -278 l7 -46 -94 49 c-154 81 -205 140 -224 259 -8 50 -4 51 70 16z m975 -4 c0 -79 -72 -193 -145 -230 -16 -8 -61 -32 -99 -53 -38 -20 -71 -36 -73 -33 -9 8 20 104 45 149 34 63 97 118 185 162 85 42 87 43 87 5z M1375 1123 c-22 -31 -80 -92 -130 -137 -234 -211 -283 -275 -307 -403 -37 -201 132 -390 340 -381 75 3 89 19 40 44 -92 47 -159 129 -179 220 -23 102 10 180 134 322 92 106 141 213 151 335 5 70 1 70 -49 0z M1830 1153 c1 -120 59 -253 166 -378 130 -153 159 -257 101 -371 -27 -53 -104 -132 -155 -158 -101 -52 77 -66 188 -14 125 57 185 154 185 298 0 159 -32 208 -291 446 -60 56 -125 125 -144 153 -40 58 -50 63 -50 24z"/></g></svg></div><div><h1>Patronos</h1><small>Quant trading desk</small></div></div>
   <div class="hstats">
@@ -1726,7 +2071,7 @@ body.lite main.desk.ltenter>[data-lt]{animation:ltin .32s cubic-bezier(.2,.8,.2,
   const fit=()=>{ const d=Math.min(devicePixelRatio||1,2); W=cv.clientWidth; H=cv.clientHeight; cv.width=W*d; cv.height=H*d; cx.setTransform(d,0,0,d,0,0); }; fit(); addEventListener('resize',fit);
   const pts=[]; const N=900; for(let i=0;i<N;i++){ const y=1-2*(i+.5)/N, r=Math.sqrt(1-y*y), th=i*2.39996; pts.push([Math.cos(th)*r,y,Math.sin(th)*r]); }
   const arcs=Array.from({length:14},()=>({a:Math.floor(Math.random()*N),b:Math.floor(Math.random()*N),t:Math.random()}));
-  const draw=ts=>{ if(!run) return; const t=ts/1000, R=Math.min(W,H)*.42, ox=W/2, oy=H*.5, rot=t*.06;
+  const draw=ts=>{ if(!run||window.__orb) return; const t=ts/1000, R=Math.min(W,H)*.42, ox=W/2, oy=H*.5, rot=t*.06;
     cx.clearRect(0,0,W,H);
     cx.strokeStyle='rgba(227,161,64,.05)'; cx.lineWidth=1; for(let x=0;x<W;x+=48){ cx.beginPath(); cx.moveTo(x,0); cx.lineTo(x,H); cx.stroke(); } for(let y=0;y<H;y+=48){ cx.beginPath(); cx.moveTo(0,y); cx.lineTo(W,y); cx.stroke(); }
     const P=pts.map(([x,y,z])=>{ const X=x*Math.cos(rot)+z*Math.sin(rot), Z=-x*Math.sin(rot)+z*Math.cos(rot); const Y=y*Math.cos(.35)-Z*Math.sin(.35), Z2=y*Math.sin(.35)+Z*Math.cos(.35); return [ox+X*R,oy+Y*R,Z2]; });
@@ -4911,10 +5256,11 @@ const stepTrend = (m5, h4, st, spec, ctx) => { spec = normSpec(spec); return ste
    on which one of them still holds a position stays closed to it. At most strategy.trial.maxOpen positions and its own daily limits. State is saved as "<coin>:PT". dir 'none': the side of the 15 minute gap that holds
    decides long or short; 'day' also needs the 1 day and 4 hour charts on that side. exit 'fixed': the whole
    position closes at strategy.trial.rr times the stop and the stop stays where it is (be false); 'levels' closes half there and the rest at the next level. The bot itself runs these with TRIAL_FULL on top (trialRule); TRIAL alone is the first version, kept for research. The smallest stop follows the
-   size (trialRule): the distance at which margin x lev loses exactly usd, fees included. $200 x 100 with a $100 loss = 0.4%, $100 x 125 = 0.7%. sizes = the buttons in the app.
+   size (trialRule): the distance at which margin x lev loses exactly usd, fees included. $200 x 100 with a $100 loss = 0.4%, $100 x 125 = 0.7%.
+   It never goes above maxStop: a smaller position keeps the 0.7% stop and simply loses less than usd. sizes = the two sizes that were tested; the app takes any margin and leverage.
    Tests: research/trial-results.md. */
 const TRIAL = { suffix: ':PT', tag: ' \u00b7 Day Trade Trial', name: 'Patronos Day Trade Trial', coins: ['BTC', 'ETH', 'SOL', 'XRP'], maxOpen: 2,
-  dir: 'none', minStop: 0.004, exit: 'fixed', be: false, sizes: [{ margin: 200, lev: 100 }, { margin: 100, lev: 125 }], wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
+  dir: 'none', minStop: 0.004, maxStop: 0.007, exit: 'fixed', be: false, sizes: [{ margin: 200, lev: 100 }, { margin: 100, lev: 125 }], wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
 const TRIAL_FULL = { full: true, exit: 'levels', be: true };
 /* strategy.trial.trail, the owner's choice on a card on Dec 27 2026: no target and no early stop to the entry. Once the price was 2% in profit the stop keeps 40% of the
    best profit so far and follows it. A position still open after 30 days is closed: the
@@ -4924,8 +5270,8 @@ const TRIAL_TRAIL = { from: 0.02, keep: 0.4, days: 30 };
 const trialSolo = spec => !!(spec && spec.trial.on && !spec.trial.beside);
 /* Dollars lost at the stop before fees: a position of margin x lev, made smaller when the stop and the fees together would cost more than usd. */
 const trialRisk = (t, entry, sl) => { const d = Math.abs(entry - sl) / entry; return d > 0 ? +(d * Math.min(t.margin * t.lev, t.usd / (d + TRIAL.fee))).toFixed(4) : 0; };
-/* The trial's rule with the user's own number of stop losses a day and positions at once, and the smallest stop that fits the size, never closer than 0.25%. */
-const trialRule = t => ({ ...TRIAL, ...TRIAL_FULL, ...(t.trail ? { exit: 'trail', trail: TRIAL_TRAIL } : {}), losses: t.losses || TRIAL.losses, maxOpen: t.maxOpen || TRIAL.maxOpen, minStop: +Math.max(0.0025, t.usd / (t.margin * t.lev) - TRIAL.fee).toFixed(5) });
+/* The trial's rule with the user's own number of stop losses a day and positions at once, and the smallest stop that fits the size, never closer than 0.25% and never forced beyond 0.7%. */
+const trialRule = t => ({ ...TRIAL, ...TRIAL_FULL, ...(t.trail ? { exit: 'trail', trail: TRIAL_TRAIL } : {}), losses: t.losses || TRIAL.losses, maxOpen: t.maxOpen || TRIAL.maxOpen, minStop: +Math.max(0.0025, Math.min(TRIAL.maxStop, t.usd / (t.margin * t.lev) - TRIAL.fee)).toFixed(5) });
 /* The one-month try at +100% (strategy.goal): Bot 1's rule with one position at a time, its own money and its own record. Each trade risks what one win
    at 4 times the stop still needs, at most a third of the money (a quarter for the first trade), and never past the floor. State is saved as "<coin>:GO".
    About half of the tries doubled without a floor, a third with a floor at 50% (research/month-attempt.mjs and month-beside-results.md). */
@@ -5927,17 +6273,23 @@ window.__botCompare=()=>{ const c=cfg(), from=c?c.s.trial.since:0; if(!from) ret
   const day=new Date(from).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   return `<table class="bot-cmp"><caption>${T(`Perbandingan sejak ${day}`,`Comparison since ${day}`)}</caption><thead><tr><th scope="col">Bot</th><th scope="col">Trade</th><th scope="col">${T('Untung','Won')}</th><th scope="col">${T('Hasil','Result')}</th></tr></thead><tbody>${row('Breakout'+(c.s.trend.on?T(' + tren',' + trend'):''),br)}${row('Day Trade Trial',pt)}</tbody></table><p class="cap">${T('Dari catatan bot, sesudah biaya. Posisi yang ditutup sendiri di Binance tidak ikut dihitung.','From the bot\'s own record, after fees. Positions closed by hand on Binance are not counted.')}</p>`; };
 /* z = {usd, margin, lev, rr}, as saved in strategy.trial: usd is the most a trade may lose, fees included (trialRisk and trialRule in bot/spec.mjs). The test was run at $100 and scales with it. */
-const num0=v=>Math.abs(Math.round(v)).toLocaleString('en-US'), pcS=z=>+(SB.trialRule(z).minStop*100).toFixed(2)+'%', won=z=>z.margin*z.lev*(SB.trialRule(z).minStop*z.rr-SB.TRIAL.fee), sizeN=z=>`$${z.margin} × ${z.lev}`;
-const TR=SB.TRIAL_TRAIL, trP=TR.from*100, trK=TR.keep*100, lockN=z=>z.margin*z.lev*(TR.from*TR.keep-SB.TRIAL.fee);
+const num0=v=>Math.abs(Math.round(v)).toLocaleString('en-US'), stopN=z=>SB.trialRule(z).minStop, pcS=z=>+(stopN(z)*100).toFixed(2)+'%', askN=z=>z.margin*z.lev;
+/* The largest position the loss limit leaves room for, what it loses at the closest stop, and the stop distance from which the position is made smaller. */
+const posN=z=>Math.min(askN(z),z.usd/(stopN(z)+SB.TRIAL.fee)), lossN=z=>posN(z)*(stopN(z)+SB.TRIAL.fee), shrinkN=z=>Math.max(stopN(z),z.usd/askN(z)-SB.TRIAL.fee), won=z=>posN(z)*(stopN(z)*z.rr-SB.TRIAL.fee);
+const TR=SB.TRIAL_TRAIL, trP=TR.from*100, trK=TR.keep*100, lockN=z=>posN(z)*(TR.from*TR.keep-SB.TRIAL.fee);
 const trailT=()=>T(`Stop tidak bergerak dulu. Setelah harga naik ${trP}% dari harga masuk (atau turun ${trP}% untuk short), stop mengunci ${trK}% dari untung tertinggi dan terus mengikuti. Tidak ada target, jadi posisi bisa terbuka berhari-hari, paling lama ${TR.days} hari.`,`The stop stays put at first. Once price is ${trP}% past the entry in your favour, the stop keeps ${trK}% of the best profit and follows it. There is no target, so a position can stay open for days, ${TR.days} at most.`);
-const sizeT=z=>z.trail?T(`Posisi $${num0(z.margin*z.lev)}. Kena stop awal rugi sekitar $${z.usd}. Setelah trailing aktif, paling sedikit sekitar $${num0(lockN(z))} terkunci, biaya sudah dihitung. Kalau stop lebih jauh dari ${pcS(z)}, posisinya dikecilkan supaya rugi tetap sekitar $${z.usd}.`,
-  `A $${num0(z.margin*z.lev)} position. The first stop costs about $${z.usd}. Once the trailing stop is active it locks in about $${num0(lockN(z))} or more, fees counted. When the stop is further than ${pcS(z)} away the position is made smaller, so the loss stays about $${z.usd}.`):T(`Posisi $${num0(z.margin*z.lev)}. Kena stop rugi sekitar $${z.usd}. Kalau kedua target kena, untungnya mulai sekitar $${num0(won(z))}, biaya sudah dihitung. Kalau stop lebih jauh dari ${pcS(z)}, posisinya dikecilkan supaya rugi tetap sekitar $${z.usd}.`,
-  `A $${num0(z.margin*z.lev)} position. A stop costs about $${z.usd}. When both targets are hit it makes about $${num0(won(z))} or more, fees counted. When the stop is further than ${pcS(z)} away the position is made smaller, so the loss stays about $${z.usd}.`);
-const testT=z=>{ const tt=TT[`${z.margin}x${z.lev}-${z.trail?'trail':z.rr}`]; if(!tt) return T('Ukuran ini belum dites di harga lama.','This size was not tested on old prices.'); const {last4:l,first4:o}=tt, k=z.usd/100, usd=v=>(v<0?'−$':'+$')+num0(v), own=z.maxOpen!==SB.TRIAL.maxOpen||z.losses!==SB.TRIAL.losses, m=x=>`<b class="${x.net<0?'dn':'up'}">${usd(x.net*k)}</b>`;
+const sizeT=z=>{ const p=num0(posN(z)), full=lossN(z)>z.usd-1, far=shrinkN(z), pc=+(far*100).toFixed(2)+'%', cut=askN(z)>posN(z)*1.01;
+  return (cut?T(`Posisi paling besar $${p}, bukan $${num0(askN(z))}, supaya rugi tidak lewat $${z.usd}.`,`Largest position $${p}, not $${num0(askN(z))}, so the loss stays within $${z.usd}.`):T(`Posisi paling besar $${p} (margin × leverage).`,`Largest position $${p} (margin × leverage).`))+' '
+    +(full?T(`Kena stop awal rugi sekitar $${z.usd}, termasuk biaya.`,`The first stop costs about $${z.usd}, fees included.`):T(`Kena stop awal rugi mulai sekitar $${num0(lossN(z))}, bisa lebih kalau stopnya jauh, tapi tidak lewat sekitar $${z.usd}.`,`The first stop costs about $${num0(lossN(z))} or more with a far stop, but not over about $${z.usd}.`))+' '
+    +(z.trail?T(`Setelah trailing aktif, sekitar $${num0(lockN(z))} terkunci di posisi sebesar ini.`,`Once the trailing stop is active, about $${num0(lockN(z))} is locked in at this size.`):T(`Kalau kedua target kena, untungnya mulai sekitar $${num0(won(z))}.`,`When both targets are hit it makes about $${num0(won(z))} or more.`))
+    +(far<0.05?T(` Kalau stop lebih jauh dari ${pc}, posisinya dikecilkan.`,` When the stop is further than ${pc} away the position is made smaller.`):''); };
+/* The test of a tested size also counts for another margin and leverage that make the same position. */
+const testKey=z=>{ const s=SB.TRIAL.sizes.find(x=>x.margin*x.lev===askN(z)); return s&&`${s.margin}x${s.lev}-${z.trail?'trail':z.rr}`; };
+const testT=z=>{ const tt=TT[testKey(z)]; if(!tt) return T('Ukuran ini belum dites di harga lama.','This size was not tested on old prices.'); const {last4:l,first4:o}=tt, k=z.usd/100, usd=v=>(v<0?'−$':'+$')+num0(v), own=z.maxOpen!==SB.TRIAL.maxOpen||z.losses!==SB.TRIAL.losses, m=x=>`<b class="${x.net<0?'dn':'up'}">${usd(x.net*k)}</b>`;
   return T(`Tes di harga lama, sesudah biaya: rata-rata ${m(l)} per bulan dalam 4 tahun terakhir dan ${m(o)} di 4 tahun sebelumnya. ${num0(l.n)} trade, ${l.won} dari 100 untung${z.trail?'':`, ${l.be} dari 100 keluar di sekitar harga masuk`}, ${l.up} dari ${l.months} bulan untung. Sebelum biaya hasilnya ${usd(l.gross*k)} per bulan, biayanya sekitar $${num0(l.fee*k)} per trade.${z.trail?` Untungnya datang dari sedikit trade besar, dan pernah kalah ${Math.max(l.row,o.row)} kali berturut-turut.`:''}${own?` Tes ini memakai ${SB.TRIAL.maxOpen} coin bersamaan dan berhenti setelah ${SB.TRIAL.losses} kali kalah sehari, jadi pilihanmu bisa berbeda hasilnya.`:''}`,
     `Test on old prices, after fees: ${m(l)} a month on average over the last 4 years and ${m(o)} in the 4 years before. ${num0(l.n)} trades, ${l.won} of 100 won${z.trail?'':`, ${l.be} of 100 ended near the entry price`}, ${l.up} of ${l.months} months made money. Before fees it made ${usd(l.gross*k)} a month, fees are about $${num0(l.fee*k)} a trade.${z.trail?` The profit comes from a few large trades, and it once lost ${Math.max(l.row,o.row)} times in a row.`:''}${own?` This test used ${SB.TRIAL.maxOpen} coins at once and stopped after ${SB.TRIAL.losses} losses a day, so your choice can turn out differently.`:''}`); };
 const zNow=()=>{ const c=cfg(); return (c?c.s:SB.normSpec({})).trial; };
-window.__trialWords={trail:trailT,size:sizeN,long:sizeT,test:testT}; // for the settings menu (bot-menu.js)
+window.__trialWords={trail:trailT,used:z=>posN(z)/z.lev,long:sizeT,test:testT}; // for the settings menu (bot-menu.js)
 const STEPS=()=>[[T('Arah: 15 menit','Side: 15 minutes'),T('Bot mengikuti tren 15 menit. Tren naik berarti hanya long, tren turun berarti hanya short.','The bot follows the 15-minute trend. Up means only longs, down means only shorts.')],
   [T('Coin','Coin'),T('Long hanya di coin terkuat, short hanya di coin terlemah. Ukurannya posisi harga di dalam rentang 3 hari terakhir.','Longs only on the strongest coin, shorts only on the weakest. Measured by where price stands in its range of the last 3 days.')],
   [T('Level','Level'),T('Harga harus bereaksi di fair value gap (FVG) 15 menit, atau mengambil low atau high kemarin lalu kembali.','Price has to react at a 15-minute fair value gap (FVG), or take out yesterday\'s low or high and come back.')],
@@ -5997,32 +6349,36 @@ const PUT={
   rr:(r,v)=>{ r.s.brk={...r.s.brk,rr:+v}; if(+v<=r.s.mng.part) r.s.mng={...r.s.mng,part:1}; if(+v<=r.s.mng.be) r.s.mng={...r.s.mng,be:1}; },
   hours:(r,v)=>{ if(v==='any') Object.assign(r.s,{hours:'any',days:'all'}); else if(v==='ny') r.s.hours='ny'; else if(v==='ln') Object.assign(r.s,LN); },
   open:(r,v)=>lim(r,{maxOpen:+v}), losses:(r,v)=>lim(r,{losses:+v}),
-  tsize:(r,v)=>{ const [margin,lev]=v.split('x').map(Number); r.s.trial={...r.s.trial,margin,lev}; }, trr:(r,v)=>{ r.s.trial={...r.s.trial,rr:+v}; }, tout:(r,v)=>{ r.s.trial={...r.s.trial,trail:+v===1}; }, topen:(r,v)=>{ r.s.trial={...r.s.trial,maxOpen:+v}; }, tloss:(r,v)=>{ r.s.trial={...r.s.trial,losses:+v}; },
+  tmargin:(r,v)=>{ r.s.trial={...r.s.trial,margin:+v}; }, tlev:(r,v)=>{ r.s.trial={...r.s.trial,lev:Math.round(+v)}; }, trr:(r,v)=>{ r.s.trial={...r.s.trial,rr:+v}; }, tout:(r,v)=>{ r.s.trial={...r.s.trial,trail:+v===1}; }, topen:(r,v)=>{ r.s.trial={...r.s.trial,maxOpen:+v}; }, tloss:(r,v)=>{ r.s.trial={...r.s.trial,losses:+v}; },
   day:(r,v)=>lim(r,{dayPct:+v}), week:(r,v)=>lim(r,{weekPct:+v}), use:(r,v)=>{ const z=r.s.trial, was=runs(r.s); r.s.trial={...z,on:v!=='main',beside:v==='both',since:v==='both'&&was!=='both'?Date.now():z.since}; } };
 function apply(c,e){ const r={s:SB.normSpec(c.s),b:{margin_usd:c.b.margin_usd==null?null:+c.b.margin_usd,leverage:+c.b.leverage||5}}; Object.keys(e).forEach(k=>PUT[k](r,e[k])); r.s=SB.normSpec(r.s); return r; }
 const same=(c,e)=>JSON.stringify(apply(c,e))===JSON.stringify(apply(c,{}));
 window.__botMenuApply=apply;
 
-/* {id, name, v, o: [[value, label]], cap, num: [min, max, unit]} : a value that is not on a button gets its own button, so what is saved is always visible */
+/* {id, name, v, o: [[value, label]], cap, num: [min, max, unit], nv: the number in the box when v is not one} : a value that is not on a button gets its own button, so what is saved is always visible */
 const none=()=>T('Tanpa','None');
 function group(g){ const o=g.o.some(x=>String(x[0])===String(g.v))?g.o:[[g.v,g.own||String(g.v)],...g.o];
-  return `<div class="bm-set"><b id="bmL-${g.id}">${g.name}</b><div class="seg" role="group" aria-labelledby="bmL-${g.id}">${o.map(([v,l])=>`<button type="button" data-bm="${g.id}" data-v="${v}" aria-pressed="${String(v)===String(g.v)}">${l}</button>`).join('')}</div>${g.num?`<label class="bm-own"><span>${T('Isi sendiri','Your own')}</span><input type="number" inputmode="decimal" data-bmn="${g.id}" value="${g.v}" min="${g.num[0]}" max="${g.num[1]}" step="any"><span>${g.num[2]}</span></label>`:''}${g.cap?`<p class="cap">${g.cap}</p>`:''}</div>`; }
+  return `<div class="bm-set"><b id="bmL-${g.id}">${g.name}</b><div class="seg" role="group" aria-labelledby="bmL-${g.id}">${o.map(([v,l])=>`<button type="button" data-bm="${g.id}" data-v="${v}" aria-pressed="${String(v)===String(g.v)}">${l}</button>`).join('')}</div>${g.num?`<label class="bm-own"><span>${T('Isi sendiri','Your own')}</span><input type="number" inputmode="decimal" data-bmn="${g.id}" value="${g.nv==null?g.v:g.nv}" min="${g.num[0]}" max="${g.num[1]}" step="any"><span>${g.num[2]}</span></label>`:''}${g.cap?`<p class="cap">${g.cap}</p>`:''}</div>`; }
 const COINS_AT=()=>T('Berapa coin bersamaan','Coins at the same time'), upTo=n=>Array.from({length:n},(_,i)=>[i+1,(i+1)+' '+(i?T('coin','coins'):'coin')]);
+const MARGINS=()=>[50,100,200,500].map(k=>[k,$0(k)]), LEVS=()=>[20,50,100,125].map(k=>[k,k+'×']), M_NUM=[5,1000,'$'], L_NUM=[1,125,'×'];
+const small=p=>p<100?T(' Posisi sekecil ini bisa ditolak Binance karena di bawah batas minimumnya.',' Binance can refuse a position this small, as it is below its minimum.'):'';
+const perCoin=()=>T(' Kalau batas leverage satu coin di Binance lebih rendah, posisinya tetap dan margin yang terpakai lebih besar.',' Where Binance allows less leverage on a coin, the position stays the same and uses more margin.');
 function mainSets(r){ const s=r.s, L=s.limits, m=r.b.margin_usd, lv=r.b.leverage, loss=lossOf(s), n=s.coins.length, fixed=s.size.usd>0;
   return [
   {id:'loss',name:T('Rugi paling banyak per trade','Most a trade may lose'),v:loss||'pct',own:loss?$0(loss):s.size.maxPct+'% '+T('saldo','balance'),o:[50,100,200,500].map(k=>[k,$0(k)]),num:loss?[10,2000,'$']:null,cap:fixed?T('Setiap kena stop rugi sekitar sebesar ini, ditambah biaya.','Every stop costs about this much, plus fees.'):T('Kalau stopnya jauh, posisi dikecilkan supaya rugi tidak lewat angka ini. Biaya trading belum termasuk.','With a far stop the position is made smaller, so the loss stays within this. Fees come on top.')},
-  ...(fixed?[]:[{id:'margin',name:T('Margin per trade','Margin per trade'),v:m||0,own:m?$0(m):T('Otomatis','Automatic'),o:[50,100,200,500].map(k=>[k,$0(k)])}]),
-  {id:'lev',name:'Leverage',v:s.fut.follow?'f':lv,own:s.fut.follow?T('Ikut Binance','As on Binance'):lv+'×',o:[20,50,100,125].map(k=>[k,k+'×']),cap:!fixed&&m&&!s.fut.follow?T(`Posisi paling besar ${$0(m*lv)} (margin × leverage).`,`Largest position ${$0(m*lv)} (margin × leverage).`):''},
+  ...(fixed?[]:[{id:'margin',name:T('Margin per trade','Margin per trade'),v:m||0,own:m?$0(m):T('Otomatis','Automatic'),o:MARGINS(),num:M_NUM,nv:m||''}]),
+  {id:'lev',name:'Leverage',v:s.fut.follow?'f':lv,own:s.fut.follow?T('Ikut Binance','As on Binance'):lv+'×',o:LEVS(),num:L_NUM,nv:lv,cap:(!fixed&&m&&!s.fut.follow?T(`Posisi paling besar ${$0(Math.min(m*lv,1e5))}${m*lv>1e5?', batas server':' (margin × leverage)'}.`,`Largest position ${$0(Math.min(m*lv,1e5))}${m*lv>1e5?', the server limit':' (margin × leverage)'}.`)+small(m*lv):'')+perCoin()},
   {id:'rr',name:T('Target untung','Profit target'),v:s.brk.rr,own:'1:'+s.brk.rr,o:[2,3,4,5].map(k=>[k,'1:'+k]),cap:T(`Untung ${s.brk.rr} kali jarak stop.`,`Wins ${s.brk.rr} times the stop distance.`)},
   {id:'hours',name:T('Jam trading','Trading hours'),v:hourOf(s),own:T('Jam sekarang','Current hours'),o:[['ny','New York'],['ln','London + New York'],['any',T('24 jam','24 hours')]],
     cap:{ny:T(`${nyLocal(570)} sampai ${nyLocal(690)} waktu kamu, Senin sampai Jumat.`,`${nyLocal(570)} to ${nyLocal(690)} your time, Monday to Friday.`),ln:T(`${at('Europe/London',480)} sampai ${nyLocal(960)} waktu kamu, Senin sampai Jumat.`,`${at('Europe/London',480)} to ${nyLocal(960)} your time, Monday to Friday.`),any:T('Setiap hari, termasuk akhir pekan.','Every day, weekends included.'),own:esc3((window.__srvWords&&window.__srvWords(s)||{}).when||'')}[hourOf(s)]},
   ...(n>1?[{id:'open',name:COINS_AT(),v:Math.min(L.maxOpen,n),o:upTo(n),cap:T(`Dari ${s.coins.join(', ')}, satu posisi per coin.`,`Out of ${s.coins.join(', ')}, one position per coin.`)}]:[]),
   {id:'losses',name:T('Berhenti setelah kalah berapa kali sehari','Stop for the day after how many losses'),v:L.losses>=20?20:L.losses,own:L.losses+'×',o:[1,2,3,5].map(k=>[k,k+'×']).concat([[20,none()]]),cap:L.losses>=20?T('Jumlah kalah per hari tidak dibatasi.','The number of losses a day is not limited.'):T(`Setelah ${L.losses} kali kalah, bot ini tidak membuka posisi breakout baru sampai hari berikutnya.`,`After ${L.losses} losses this bot opens no new breakout position until the next day.`)} ]; }
 function trialSets(r){ const z=r.s.trial, W=window.__trialWords, no=z.losses>=SB.TRIAL.trades; return [
-  {id:'tsize',name:T('Margin per trade × leverage','Margin per trade × leverage'),v:z.margin+'x'+z.lev,own:W.size(z),o:SB.TRIAL.sizes.map(x=>[x.margin+'x'+x.lev,W.size(x)]),cap:W.long(z)},
+  {id:'tmargin',name:T('Margin per trade','Margin per trade'),v:z.margin,own:$0(z.margin),o:MARGINS(),num:M_NUM,cap:W.used(z)<z.margin*.99?T(`Dengan batas rugi $${z.usd} per trade, margin yang terpakai paling banyak sekitar ${$0(W.used(z))}.`,`With the $${z.usd} loss limit per trade, about ${$0(W.used(z))} of margin is used at most.`):''},
+  {id:'tlev',name:'Leverage',v:z.lev,own:z.lev+'×',o:LEVS(),num:L_NUM,cap:W.long(z)+small(z.margin*z.lev)+perCoin()},
   {id:'tout',name:T('Cara keluar','Way out'),v:z.trail?1:0,o:[[1,'Trailing stop'],[0,T('Breakeven + target','Break-even + target')]],cap:z.trail?W.trail():T('Stop pindah ke harga masuk kalau posisi di Binance sudah untung.','The stop moves to the entry price once the position on Binance is in profit.')},
   ...(z.trail?[]:[{id:'trr',name:T('Target untung','Profit target'),v:z.rr,o:[[3,'1:3'],[4,'1:4']],cap:T(`Separuh ditutup di ${z.rr} kali jarak stop, sisanya di level 15 menit berikutnya.`,`Half closes at ${z.rr} times the stop distance, the rest at the next 15-minute level.`)}]),
-  {id:'topen',name:COINS_AT(),v:z.maxOpen,o:upTo(SB.TRIAL.coins.length),cap:z.maxOpen>1?T(`Satu posisi per coin. Kalau ${z.maxOpen} posisi kena stop semua, rugi sekitar $${z.usd*z.maxOpen}.`,`One position per coin. If all ${z.maxOpen} hit their stop, the loss is about $${z.usd*z.maxOpen}.`):T('Posisi baru dibuka setelah posisi sebelumnya ditutup.','A new position opens after the one before it is closed.')},
+  {id:'topen',name:COINS_AT(),v:z.maxOpen,o:upTo(SB.TRIAL.coins.length),cap:z.maxOpen>1?T(`Satu posisi per coin. Kalau ${z.maxOpen} posisi kena stop semua, rugi paling banyak sekitar $${z.usd*z.maxOpen}.`,`One position per coin. If all ${z.maxOpen} hit their stop, the loss is up to about $${z.usd*z.maxOpen}.`):T('Posisi baru dibuka setelah posisi sebelumnya ditutup.','A new position opens after the one before it is closed.')},
   {id:'tloss',name:T('Berhenti setelah kalah berapa kali sehari','Stop for the day after how many losses'),v:no?SB.TRIAL.trades:z.losses,own:z.losses+'×',o:[1,2,3,5].map(k=>[k,k+'×']).concat([[SB.TRIAL.trades,none()]]),
     cap:(no?T('Jumlah kalah per hari tidak dibatasi.','The number of losses a day is not limited.'):T(`Setelah ${z.losses} kali kena stop, trial berhenti sampai pukul ${ny0()} waktu kamu.`,`After ${z.losses} stop losses the trial stops until ${ny0()} your time.`))+T(` Paling banyak ${SB.TRIAL.trades} trade sehari.`,` At most ${SB.TRIAL.trades} trades a day.`)} ]; }
 function acctSets(r){ const L=r.s.limits, B=window.__srvBot&&window.__srvBot(), w=B&&B.wallet, usdP=p=>w>0?T(` (sekitar ${$0(w*p/100)} sekarang)`,` (about ${$0(w*p/100)} now)`):''; return [
@@ -7136,12 +7492,12 @@ window.__srvBook=()=>{ const B=window.__srvBot(); if(!B) return null; const L=B.
   const rows=[[B.on?true:false,B.on?T('Bot server menyala','The server bot is on'):T('Bot server mati','The server bot is off'),sends(B),B.on?'ON':'OFF'],
     [null,T('Aturan masuk','Entry rule'),rule(B),B.trial?'1m':B.breakout?'30m':B.s.tf],
     [B.open?true:null,T('Jam trading','Trading hours'),when(B)+'.',B.always?'24h':B.open?T('buka','open'):T('tutup','closed')],
-    [null,T('Ukuran posisi','Position size'),`${size(B)}. ${B.trial&&B.s.trial.usd?T('Posisi dikecilkan kalau stop jauh, jadi rugi di stop sekitar ','The position is made smaller when the stop is far, so the loss at the stop is about '):B.exact?T('Besar posisi mengikuti jarak stop, jadi rugi di stop paling banyak ','The position follows the stop distance, so the loss at the stop is at most '):T('Posisi dikecilkan supaya rugi di stop tidak lebih dari ','The position is made smaller so the loss at the stop stays within ')}${loss(B)}.`,B.maxLoss!=null?'−'+money(B.maxLoss):B.pct+'%'],
+    [null,T('Ukuran posisi','Position size'),`${size(B)}. ${B.trial&&B.s.trial.usd?T('Posisi dikecilkan kalau stop jauh, jadi rugi di stop paling banyak sekitar ','The position is made smaller when the stop is far, so the loss at the stop is at most about '):B.exact?T('Besar posisi mengikuti jarak stop, jadi rugi di stop paling banyak ','The position follows the stop distance, so the loss at the stop is at most '):T('Posisi dikecilkan supaya rugi di stop tidak lebih dari ','The position is made smaller so the loss at the stop stays within ')}${loss(B)}.`,B.maxLoss!=null?'−'+money(B.maxLoss):B.pct+'%'],
     [null,B.trial&&B.s.trial.trail?'Stop loss':T('Stop loss dan take profit','Stop loss and take profit'),T('Terkirim bersama order dan tersimpan di Binance, jadi tetap jalan walau HP mati.','Sent with the order and kept on Binance, so they work with the phone off.')+(!B.trial&&B.breakout&&!B.s.mng.part&&!B.s.mng.run?T(' Tidak ada ambil untung sebagian.',' No partial take profit.'):''),B.trial?B.s.trial.trail?'trailing':'1:'+B.s.trial.rr:(B.breakout?B.s.brk.rr:B.s.exit.rr)+'×'],
     ...(B.s.trend.on&&!B.trial?[[null,T('Strategi kedua: tren 4 jam','Second strategy: 4-hour trend'),T(`Long atau short saat candle 4 jam menembus batas 20 hari terakhir, 24 jam setiap hari, di ${SB.TREND.coins.join(', ')}. Ukuran sama dengan breakout, target ${B.s.trend.rr} kali jarak stop, hanya Futures. Posisinya di luar batas posisi di bawah.`,`Long or short when a 4-hour candle breaks the range of the last 20 days, 24 hours every day, on ${SB.TREND.coins.join(', ')}. Same size as the breakout, target ${B.s.trend.rr} times the stop distance, Futures only. These come on top of the position limit below.`),'4h']]:[]),
     ...(B.s.goal.on?[[null,T('Mode agresif: +100% sebulan','Aggressive mode: +100% in a month'),T(`Uang terpisah ${money(B.s.goal.usd)}, aturan Bot 1 jam ${nyLocal(570)}–${nyLocal(690)} waktu kamu, satu posisi. Berhenti di +100%, ${B.s.goal.floor?`kalau tinggal ${B.s.goal.floor}%`:'kalau habis'}, atau setelah 30 hari. Hanya Binance Demo.`,`Its own ${money(B.s.goal.usd)}, Bot 1's rule ${nyLocal(570)}–${nyLocal(690)} your time, one position. Stops at +100%, ${B.s.goal.floor?`when ${B.s.goal.floor}% is left`:'when it is used up'}, or after 30 days. Binance Demo only.`),'30m']]:[]),
     ...(B.s.px.on&&!B.trial?[[null,T('Strategi kedua: Day Trade','Second strategy: Day Trade'),T(`Berjalan setelah pasar New York buka, ${nyLocal(570)}–${nyLocal(690)} waktu kamu, di coin yang sedang kosong. Rugi di stop ${B.s.px.usd?money(B.s.px.usd):B.s.px.pct+'% saldo'}, target 4 kali jarak stop, hanya Futures.`,`Runs after the New York open, ${nyLocal(570)}–${nyLocal(690)} your time, on coins that are free. Loses ${B.s.px.usd?money(B.s.px.usd):B.s.px.pct+'% of the balance'} at the stop, target 4 times the stop distance, Futures only.`),'5m']]:[]),
-    ...(B.both?[[null,T('Bot kedua: Day Trade Trial','Second bot: Day Trade Trial'),`${rule(asTrial(B))} ${size(asTrial(B))}. ${T(`24 jam, paling banyak ${B.s.trial.maxOpen} posisi, rugi di stop sekitar ${money(B.s.trial.usd)}.`,`24 hours, at most ${B.s.trial.maxOpen} open, about ${money(B.s.trial.usd)} lost at the stop.`)}`,'1m']]:[]),
+    ...(B.both?[[null,T('Bot kedua: Day Trade Trial','Second bot: Day Trade Trial'),`${rule(asTrial(B))} ${size(asTrial(B))}. ${T(`24 jam, paling banyak ${B.s.trial.maxOpen} posisi, rugi di stop paling banyak sekitar ${money(B.s.trial.usd)}.`,`24 hours, at most ${B.s.trial.maxOpen} open, at most about ${money(B.s.trial.usd)} lost at the stop.`)}`,'1m']]:[]),
     ...(B.trial?[[null,T('Batas bot','Bot limits'),T(`Coin ${SB.TRIAL.coins.join(', ')}. Paling banyak ${B.s.trial.maxOpen} posisi trial bersamaan. Berhenti sampai besok setelah ${B.s.trial.losses} kali kena stop atau ${SB.TRIAL.trades} trade. ${stops(B)}`,`${SB.TRIAL.coins.join(', ')}. At most ${B.s.trial.maxOpen} trial positions at the same time. Stops until tomorrow after ${B.s.trial.losses} stop losses or ${SB.TRIAL.trades} trades. ${stops(B)}`),`${B.s.trial.maxOpen} ${T('posisi','open')}`]]:[[null,T('Batas bot','Bot limits'),T(`Paling banyak ${B.maxOpen} posisi terbuka bersamaan. ${L.losses<20||!B.breakout?`Berhenti sampai besok setelah ${L.losses} trade rugi atau ${L.trades} trade.`:''}`,`At most ${B.maxOpen} open at the same time. ${L.losses<20||!B.breakout?`Stops until tomorrow after ${L.losses} losing trades or ${L.trades} trades.`:''}`)+(B.bx&&B.breakout&&!window.__bxLive?' '+stops(B):B.bx&&B.srvDaily?' '+T(`Server juga berhenti membuka posisi Futures kalau rugi hari itu sampai ${B.srvDaily}% saldo.`,`The server also stops opening Futures positions once the day's loss reaches ${B.srvDaily}% of the balance.`):''),B.breakout?`${B.maxOpen} ${T('posisi','open')}`:`${L.losses} / ${L.trades}`]])];
   return {rows,stats:wk?[[T('Trade 7 hari','Trades, 7 days'),wk.length,''],[T('Untung','Won'),wk.length?Math.round(won/wk.length*100)+'%':'—',''],[T('Hasil 7 hari','Result, 7 days'),wk.length?sgn(sum):'—',cls(sum)]]:[],
     note:(B.bx?T('Hasil dari Binance, sesudah biaya. ','Results from Binance, after fees. '):'')+(t?T(`Tes 4 tahun mulai $5,000: sekitar ${t.usd<0?'−':'+'}$${Math.abs(Math.round(t.usd/50)*50).toLocaleString('en-US')} (${t.usd<0?'−':'+'}${Math.abs(Math.round(t.usd/50))}%), dengan penurunan terdalam ${t.drop?money(t.drop):t.dd+'%'}. `,`4-year test starting at $5,000: about ${t.usd<0?'−':'+'}$${Math.abs(Math.round(t.usd/50)*50).toLocaleString('en-US')} (${t.usd<0?'−':'+'}${Math.abs(Math.round(t.usd/50))}%), with a deepest drop of ${t.drop?money(t.drop):t.dd+'%'}. `):'')+(B.trial||B.both?(B.s.trial.trail?T('Di tes 8 tahun, untung trial dengan trailing stop ini hanya datang dari beberapa trade besar, dan sebagian besar bulannya rugi. ','In the 8-year test the profit of the trial with this trailing stop came from a few large trades only, and most months were losing ones. '):T('Di tes 8 tahun, trial ini rugi sesudah biaya dan sebagian besar bulannya rugi. ','In the 8-year test the trial lost after fees and most months were losing ones. ')):'')+T('Lebih banyak trade yang rugi kecil daripada yang untung besar, jadi rugi beberapa kali berturut-turut itu normal. Hasil masa lalu tidak menjamin hasil ke depan.','Small losses come more often than big wins, so several losses in a row are normal. Past results do not promise future ones.')}; };
@@ -7465,7 +7821,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     el.innerHTML = [...txt].map((c, i) => `<span class="mo-ch" aria-hidden="true" style="animation-delay:${(delay0 + i * step).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
     el.classList.add('mo-split');
   };
-  if (!RM) split(document.querySelector('.iname'), 1.3, 0.07);
+  if (!RM) split(document.querySelector('.iname'), 0.1, 0.05);
   const bh = document.querySelector('.brand h1');
   if (bh && bh.children.length === 0) split(bh, 0, 0);
 
@@ -7860,7 +8216,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     desk.insertBefore(bot,q('#pRules')||null); desk.insertBefore(home,desk.firstChild);
     document.body.appendChild(tabs); proSwitch();
     document.addEventListener('click',function(e){
-      var v=e.target.closest('.ltseg [data-v]'); if(v){ setView(v.dataset.v); return; }
+      var v=e.target.closest('.ltseg [data-v]'); if(v){ var go=function(){ setView(v.dataset.v); }; if(window.__cnSwap&&get(KEY,'lite')!==v.dataset.v) window.__cnSwap(v,go); else go(); return; }
       var t=e.target.closest('.lttabs [data-t]'); if(t){ setTab(t.dataset.t); return; }
       var g=e.target.closest('#ltHome [data-go]'); if(g){ setTab(g.dataset.go); return; }
       var a=e.target.closest('#ltHome .ltart'); if(a){ var st=q('#symTabs [data-s="'+a.dataset.sym+'"]')||Array.prototype.find.call(document.querySelectorAll('#symTabs button'),function(x){ return x.textContent.trim().indexOf(a.dataset.sym)===0; }); if(st) st.click(); setTab('chart'); return; }
@@ -7875,68 +8231,11 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(init,0); }); else setTimeout(init,0);
 })();
 
-// Lite generative layer: a flow field of light behind the balance that follows touch and the market,
-// 3D tilt + glare on the market cards, ripples on taps. All off under reduced motion; paused when hidden.
+// Lite touch layer: 3D tilt + glare on the market cards, ripples on taps, a flash when the balance changes. All off under reduced motion.
+// The picture behind the balance is the glass ball in cine/.
 (function(){
   'use strict';
   var RM=matchMedia('(prefers-reduced-motion: reduce)');
-  var cv,cx,W=0,H=0,dpr=1,parts=[],run=false,raf=0,t=0,px=-1,py=-1,pull=0,flashT=0;
-  var col=function(n,d){ return (getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim())||d; };
-  function hex2(c){ var m=/^#?([0-9a-f]{6})$/i.exec(c); if(!m) return [227,161,64]; var v=parseInt(m[1],16); return [v>>16&255,v>>8&255,v&255]; }
-  function mood(){ // up day = greener flow, down day = warmer/red, flat = amber; bot off = slower
-    var d=(document.getElementById('ltDay')||{}).textContent||'', ab=document.getElementById('autoBtn');
-    var on=!!ab&&(ab.getAttribute('aria-pressed')==='true'||/on$/i.test(ab.textContent.trim()));
-    var c=/^[+]\$?[1-9]/.test(d.trim())?col('up','#7DB86A'):/^[-−]/.test(d.trim())?col('down','#E2665D'):col('amber','#E3A140');
-    return {rgb:hex2(c),speed:on?1:0.45};
-  }
-  function size(){ if(!cv) return; var r=cv.getBoundingClientRect(); dpr=Math.min(devicePixelRatio||1,2); W=r.width; H=r.height; cv.width=Math.max(1,W*dpr); cv.height=Math.max(1,H*dpr); cx.setTransform(dpr,0,0,dpr,0,0); seed(); }
-  function seed(){ parts=[]; var n=Math.round(Math.min(160,Math.max(60,W*H/2200))); for(var i=0;i<n;i++) parts.push({x:Math.random()*W,y:Math.random()*H,a:Math.random()*6.28,l:Math.random()*200}); }
-  // smooth pseudo-noise from a few sines: cheap, no library
-  function field(x,y,tt){ return Math.sin(x*0.011+tt*0.6)*1.3+Math.cos(y*0.013-tt*0.45)*1.1+Math.sin((x+y)*0.006+tt*0.3); }
-  function frame(){
-    if(!run) return; raf=requestAnimationFrame(frame);
-    var m=mood(), c=m.rgb; t+=0.008*m.speed;
-    cx.globalCompositeOperation='source-over'; cx.fillStyle='rgba(0,0,0,0.075)';
-    var bg=col('paper','#000'); if(bg.toLowerCase()!=='#000000'&&bg!=='#000'){ var b=hex2(bg); cx.fillStyle='rgba('+b[0]+','+b[1]+','+b[2]+',0.09)'; }
-    cx.fillRect(0,0,W,H);
-    cx.globalCompositeOperation='lighter'; cx.lineWidth=1.1;
-    var fl=flashT>0?(flashT--,1.8):1;
-    for(var i=0;i<parts.length;i++){
-      var p=parts[i], a=field(p.x,p.y,t), vx=Math.cos(a)*1.1*m.speed*fl, vy=Math.sin(a)*0.8*m.speed*fl;
-      if(px>=0&&pull>0){ var dx=px-p.x, dy=py-p.y, d=Math.sqrt(dx*dx+dy*dy)+1; if(d<160){ var f=pull*(1-d/160)*2.2; vx+=dy/d*f+dx/d*f*0.25; vy+=-dx/d*f+dy/d*f*0.25; } }
-      var nx=p.x+vx, ny=p.y+vy, al=0.16+0.30*Math.min(1,p.l/80);
-      cx.strokeStyle='rgba('+c[0]+','+c[1]+','+c[2]+','+al.toFixed(3)+')';
-      cx.beginPath(); cx.moveTo(p.x,p.y); cx.lineTo(nx,ny); cx.stroke();
-      p.x=nx; p.y=ny; p.l-=1;
-      if(p.l<0||nx<-10||nx>W+10||ny<-10||ny>H+10){ p.x=Math.random()*W; p.y=Math.random()*H; p.l=80+Math.random()*160; }
-    }
-    pull*=0.96;
-  }
-  function still(){ // reduced motion: one calm frame, no movement
-    if(!cx) return; cx.clearRect(0,0,W,H); var c=mood().rgb; cx.lineWidth=1;
-    for(var i=0;i<parts.length;i++){ var p=parts[i], x=p.x, y=p.y; cx.strokeStyle='rgba('+c[0]+','+c[1]+','+c[2]+',0.14)'; cx.beginPath(); cx.moveTo(x,y);
-      for(var k=0;k<14;k++){ var a=field(x,y,0); x+=Math.cos(a)*3; y+=Math.sin(a)*2.2; cx.lineTo(x,y); } cx.stroke(); }
-  }
-  function visible(){ return document.body.classList.contains('lite')&&document.body.getAttribute('data-ltab')==='home'&&!document.hidden; }
-  function sync(){
-    var want=visible()&&!RM.matches;
-    if(want&&!run){ run=true; size(); raf=requestAnimationFrame(frame); }
-    else if(!want&&run){ run=false; cancelAnimationFrame(raf); }
-    if(visible()&&RM.matches){ size(); still(); }
-  }
-  function attach(){
-    cv=document.getElementById('ltFx'); if(!cv) return false; cx=cv.getContext('2d');
-    var hero=cv.parentNode;
-    var mv=function(e){ var r=cv.getBoundingClientRect(), pt=e.touches?e.touches[0]:e; px=pt.clientX-r.left; py=pt.clientY-r.top; pull=Math.min(1.6,pull+0.25); };
-    hero.addEventListener('pointermove',mv,{passive:true}); hero.addEventListener('touchmove',mv,{passive:true});
-    hero.addEventListener('pointerdown',function(e){ mv(e); pull=1.6; },{passive:true});
-    hero.addEventListener('pointerleave',function(){ px=py=-1; });
-    addEventListener('resize',function(){ if(run||RM.matches) size(); if(RM.matches&&visible()) still(); });
-    document.addEventListener('visibilitychange',sync);
-    RM.addEventListener&&RM.addEventListener('change',sync);
-    new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class','data-ltab']});
-    sync(); return true;
-  }
   // card tilt + glare
   document.addEventListener('pointermove',function(e){
     var a=e.target.closest&&e.target.closest('.ltart'); if(!a||RM.matches) return;
@@ -7954,8 +8253,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     sp.className='ltripple'; sp.style.width=sp.style.height=s+'px'; sp.style.left=(e.clientX-r.left-s/2)+'px'; sp.style.top=(e.clientY-r.top-s/2)+'px';
     if(getComputedStyle(b).position==='static') b.style.position='relative'; b.style.overflow='hidden'; b.appendChild(sp); setTimeout(function(){ sp.remove(); },600);
   },{passive:true});
-  window.__ltFx={ flash:function(){ flashT=40; var n=document.getElementById('ltNav'); if(n&&!RM.matches){ n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); } } };
-  var tries=0; (function wait(){ if(attach()) return; if(++tries<40) setTimeout(wait,250); })();
+  window.__ltFx={ flash:function(){ var n=document.getElementById('ltNav'); if(n&&!RM.matches){ n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); } } };
 })();
 
 (function(){
@@ -8191,5 +8489,58 @@ function start() {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
 })();</script><!--/lt:js-->
+<!--cn:js--><script id="cnJs">
+// Puts the sculpture into Lite and Pro and lets it read the account. Display only: it reads text the desk already shows
+// (balance, today, open positions, bot switch) and never calls an order, a setting or the server.
+(function(){
+  'use strict';
+  var q=function(s,r){ return (r||document).querySelector(s); }, T=function(id,en){ return window.__obT?window.__obT(id,en):en; };
+  var O=window.__orb, RM=matchMedia('(prefers-reduced-motion: reduce)'), html=document.documentElement;
+  var num=function(s){ var m=/([-−]?)[^\d-−]*([\d.,]+)\s*([kKmM]?)/.exec(String(s||'')); if(!m) return NaN; var v=parseFloat(m[2].replace(/,/g,''))*(m[3]?/k/i.test(m[3])?1e3:1e6:1); return m[1]?-v:v; };
+  // half full = nothing won or lost today; +2% of the balance is nearly full, -2% nearly empty
+  var level=function(day,nav){ if(!isFinite(day)||!(nav>0)) return 0; return Math.tanh(day/nav*100/1.6)*.68; };
+  window.__cnLevel=level; window.__cnNum=num;
+  function words(el){ if(!el||RM.matches||el.querySelector('.cn-ch')) return; var t=el.textContent, i=0; if(!t.trim()||t.length>60) return; el.setAttribute('aria-label',t); el.textContent='';
+    t.split(' ').forEach(function(w,k){ if(k) el.appendChild(document.createTextNode(' ')); var s=document.createElement('span'); s.className='cn-w'; s.setAttribute('aria-hidden','true'); Array.from(w).forEach(function(c){ var b=document.createElement('span'); b.className='cn-ch'; b.style.setProperty('--i',i++); b.textContent=c; s.appendChild(b); }); el.appendChild(s); });
+    setTimeout(function(){ if(el.querySelector('.cn-ch')&&el.textContent===t) el.textContent=t; el.removeAttribute('aria-label'); },1150+i*34); }
+  var pro=document.createElement('section'); pro.className='cnpro'; pro.setAttribute('aria-label',T('Ringkasan akun','Account summary'));
+  pro.innerHTML='<p class="k"></p><p class="n">—</p><p class="d"><b>—</b><span class="b"></span></p>';
+  var legend=false;
+  function hint(){ var h=q('.lth-hint'); if(h) h.textContent=legend?T('Cincin menyala dan mata terbuka: bot aktif. Tiap butir di cincin: satu posisi terbuka, hijau untung, merah rugi.','Ring lit and eyes open: bot on. Each bead on the ring: one open position, green winning, red losing.'):T('Emas cair di dalam logo naik saat hari ini untung dan turun saat rugi. Ketuk logonya.','The molten gold inside the mark rises when today is up and falls when it is down. Tap it.'); }
+  function lite(){ return document.body.classList.contains('lite'); }
+  function read(){
+    var nt=(q('#hEq')||{}).textContent||'', dt=(q('#hDay')||{}).textContent||'', B=null; try{ B=window.__srvBot?window.__srvBot():null; }catch(e){}
+    var ab=q('#autoBtn'), on=B?!!B.on:!!ab&&ab.getAttribute('aria-pressed')==='true', day=num(dt), nav=num(nt), l=level(day,nav);
+    if(isFinite(day)){ if(read.day!=null&&day>read.day) O.set({heat:1,hot:2.5}); read.day=day; }
+    O.set({lvlTo:l,arcTo:1,ringTo:on?1:0,beads:Array.from(document.querySelectorAll('#livePos .lp')).slice(0,8).map(function(p){ return p.classList.contains('down')?-1:1; })});
+    document.body.style.setProperty('--level',Math.round((l+1)*50)+'%');
+    if(!lite()){ var n=q('.n',pro), d=q('.d b',pro), dn=null; try{ dn=window.__demoNav&&window.__demoNav(); }catch(e){}
+      q('.k',pro).textContent=T('Saldo akun','Account balance')+' · '+(dn?'Binance Demo':(q('#acctBadge')||{}).textContent||'Paper'); if(n.textContent!==nt&&nt) n.textContent=nt;
+      d.textContent=dt.trim()+' '+T('hari ini','today'); d.style.color=day<0?'var(--down)':day>0?'var(--up)':'var(--muted)';
+      var s=q('.d .b',pro), k=document.querySelectorAll('#livePos .lp').length, t=(on?T('Bot aktif','Bot on'):T('Bot mati','Bot off'))+' · '+(k?k+T(' posisi terbuka',k>1?' open positions':' open position'):T('belum ada posisi','no open positions')); if(s.textContent!==t) s.innerHTML='<i class="'+(on?'on':'')+'"></i>'+t; }
+  }
+  // where the figure stands in each picture
+  var inLite=function(w,h){ return w>880?{x:.735,y:.53,r:Math.min(h*.455,w*.24)}:w>620?{x:.60,y:.43,r:Math.min(w*.38,h*.375)}:{x:.49,y:.395,r:Math.min(w*.462,h*.30)}; }, inPro=function(w,h){ return w>680?{x:w>900?.79:.75,y:.52,r:h*.47}:{x:.62,y:.44,r:h*.37}; };
+  function home(){ if(document.getElementById('intro')&&window.__pxIntro&&window.__pxIntro()) return; if(lite()){ if(document.body.getAttribute('data-ltab')==='home') O.to(q('.lthero'),inLite); } else O.to(pro,inPro); read(); }
+  function blob(){ var tabs=q('.lttabs'), b=q('.cn-blob'); if(!tabs) return; if(!b){ b=document.createElement('i'); b.className='cn-blob'; b.setAttribute('aria-hidden','true'); tabs.appendChild(b); } var i=Array.prototype.findIndex.call(tabs.querySelectorAll('button'),function(x){ return x.getAttribute('aria-current')==='page'; }); if(i<0||b.dataset.i===String(i)) return; b.dataset.i=i; b.style.setProperty('--t',i); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
+  function speak(){ var t=document.body.getAttribute('data-ltab'); if(!lite()) words(q('.n',pro)); else if(t==='bot') words(q('#ltSName')); else if(t==='home') words(q('#ltNav')); }
+  // Lite <-> Pro: the new view opens as a circle from the button that was pressed
+  window.__cnSwap=function(btn,go){ if(!document.startViewTransition||RM.matches){ go(); return; } var r=btn.getBoundingClientRect(); html.style.setProperty('--sx',(r.left+r.width/2)+'px'); html.style.setProperty('--sy',(r.top+r.height/2)+'px'); html.classList.add('cn-swap');
+    var v=document.startViewTransition(function(){ go(); scrollTo(0,0); home(); O.spin(); }); var end=function(){ html.classList.remove('cn-swap'); }; v.finished.then(end,end); if(v.ready) v.ready.catch(function(){}); };
+  function init(){
+    var hero=q('.lthero'), desk=q('main.desk'), old=q('#ltFx'); if(!hero||!desk||!q('.lttabs')){ if((init.n=(init.n||0)+1)<60) setTimeout(init,100); return; }
+    if(old) old.remove(); desk.insertBefore(pro,desk.firstChild);
+    var br=q('.ltbrand>svg'); if(br){ var w=document.createElement('span'); w.className='lv'; br.replaceWith(w); w.appendChild(br); w.appendChild(br.cloneNode(true)); }
+    var a=q('#iEnter'), b=q('#iDoss'), g=q('.itag'); if(a) a.textContent=T('Masuk','Enter'); if(b) b.textContent=T('Tentang Patronos','About Patronos'); if(g) g.textContent=T('Bot, chart, dan risiko dalam satu tempat.','Bot, charts and risk in one place.');
+    addEventListener('scroll',function(){ var s=O.get('host'); if(s&&!RM.matches) O.set({scrTo:Math.max(0,Math.min(1,scrollY/(s.clientHeight||600)))}); },{passive:true});
+    hint(); blob(); home(); read(); setInterval(function(){ if(!document.hidden) read(); },1500);
+    var tap=function(e){ if(e.target.closest('button,a')) return; O.splash(); legend=!legend; hint(); }; hero.addEventListener('click',tap); pro.addEventListener('click',function(){ O.splash(); });
+    var last='', on=function(){ var k=lite()?'l'+document.body.getAttribute('data-ltab'):'p'; if(k===last) return; last=k; blob(); home(); speak(); };
+    new MutationObserver(on).observe(document.body,{attributes:true,attributeFilter:['class','data-ltab']}); last=lite()?'l'+document.body.getAttribute('data-ltab'):'p';
+    var intro=document.getElementById('intro'); if(intro) new MutationObserver(function(m,o){ if(!intro.classList.contains('gone')) return; o.disconnect(); html.classList.remove('cn-dive'); home(); if(!RM.matches) O.set({zoom:.9}); O.set({zoomTo:0}); speak(); }).observe(intro,{attributes:true,attributeFilter:['class']});
+  }
+  init();
+})();
+</script><!--/cn:js-->
 </body>
 </html>

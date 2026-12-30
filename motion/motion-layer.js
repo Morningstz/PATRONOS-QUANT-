@@ -29,7 +29,7 @@
     el.innerHTML = [...txt].map((c, i) => `<span class="mo-ch" aria-hidden="true" style="animation-delay:${(delay0 + i * step).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
     el.classList.add('mo-split');
   };
-  if (!RM) split(document.querySelector('.iname'), 1.3, 0.07);
+  if (!RM) split(document.querySelector('.iname'), 0.1, 0.05);
   const bh = document.querySelector('.brand h1');
   if (bh && bh.children.length === 0) split(bh, 0, 0);
 

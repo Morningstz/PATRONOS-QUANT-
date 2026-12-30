@@ -124,10 +124,11 @@ export const stepTrend = (m5, h4, st, spec, ctx) => { spec = normSpec(spec); ret
    on which one of them still holds a position stays closed to it. At most strategy.trial.maxOpen positions and its own daily limits. State is saved as "<coin>:PT". dir 'none': the side of the 15 minute gap that holds
    decides long or short; 'day' also needs the 1 day and 4 hour charts on that side. exit 'fixed': the whole
    position closes at strategy.trial.rr times the stop and the stop stays where it is (be false); 'levels' closes half there and the rest at the next level. The bot itself runs these with TRIAL_FULL on top (trialRule); TRIAL alone is the first version, kept for research. The smallest stop follows the
-   size (trialRule): the distance at which margin x lev loses exactly usd, fees included. $200 x 100 with a $100 loss = 0.4%, $100 x 125 = 0.7%. sizes = the buttons in the app.
+   size (trialRule): the distance at which margin x lev loses exactly usd, fees included. $200 x 100 with a $100 loss = 0.4%, $100 x 125 = 0.7%.
+   It never goes above maxStop: a smaller position keeps the 0.7% stop and simply loses less than usd. sizes = the two sizes that were tested; the app takes any margin and leverage.
    Tests: research/trial-results.md. */
 export const TRIAL = { suffix: ':PT', tag: ' \u00b7 Day Trade Trial', name: 'Patronos Day Trade Trial', coins: ['BTC', 'ETH', 'SOL', 'XRP'], maxOpen: 2,
-  dir: 'none', minStop: 0.004, exit: 'fixed', be: false, sizes: [{ margin: 200, lev: 100 }, { margin: 100, lev: 125 }], wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
+  dir: 'none', minStop: 0.004, maxStop: 0.007, exit: 'fixed', be: false, sizes: [{ margin: 200, lev: 100 }, { margin: 100, lev: 125 }], wait: 20, fee: 0.001, warm: 140, late: 4 * 6e4, losses: 3, trades: 10 };
 export const TRIAL_FULL = { full: true, exit: 'levels', be: true };
 /* strategy.trial.trail, the owner's choice on a card on Dec 27 2026: no target and no early stop to the entry. Once the price was 2% in profit the stop keeps 40% of the
    best profit so far and follows it. A position still open after 30 days is closed: the
@@ -137,8 +138,8 @@ export const TRIAL_TRAIL = { from: 0.02, keep: 0.4, days: 30 };
 export const trialSolo = spec => !!(spec && spec.trial.on && !spec.trial.beside);
 /* Dollars lost at the stop before fees: a position of margin x lev, made smaller when the stop and the fees together would cost more than usd. */
 export const trialRisk = (t, entry, sl) => { const d = Math.abs(entry - sl) / entry; return d > 0 ? +(d * Math.min(t.margin * t.lev, t.usd / (d + TRIAL.fee))).toFixed(4) : 0; };
-/* The trial's rule with the user's own number of stop losses a day and positions at once, and the smallest stop that fits the size, never closer than 0.25%. */
-export const trialRule = t => ({ ...TRIAL, ...TRIAL_FULL, ...(t.trail ? { exit: 'trail', trail: TRIAL_TRAIL } : {}), losses: t.losses || TRIAL.losses, maxOpen: t.maxOpen || TRIAL.maxOpen, minStop: +Math.max(0.0025, t.usd / (t.margin * t.lev) - TRIAL.fee).toFixed(5) });
+/* The trial's rule with the user's own number of stop losses a day and positions at once, and the smallest stop that fits the size, never closer than 0.25% and never forced beyond 0.7%. */
+export const trialRule = t => ({ ...TRIAL, ...TRIAL_FULL, ...(t.trail ? { exit: 'trail', trail: TRIAL_TRAIL } : {}), losses: t.losses || TRIAL.losses, maxOpen: t.maxOpen || TRIAL.maxOpen, minStop: +Math.max(0.0025, Math.min(TRIAL.maxStop, t.usd / (t.margin * t.lev) - TRIAL.fee)).toFixed(5) });
 /* The one-month try at +100% (strategy.goal): Bot 1's rule with one position at a time, its own money and its own record. Each trade risks what one win
    at 4 times the stop still needs, at most a third of the money (a quarter for the first trade), and never past the floor. State is saved as "<coin>:GO".
    About half of the tries doubled without a floor, a third with a floor at 50% (research/month-attempt.mjs and month-beside-results.md). */

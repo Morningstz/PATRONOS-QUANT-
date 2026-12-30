@@ -12,7 +12,7 @@ test('each control changes only its own setting', async () => {
   const { SB, apply } = await load(), c = saved(SB), was = apply(c, {}), ch = e => paths(was, apply(c, e)).sort();
   assert.deepEqual(was, { s: c.s, b: c.b });
   for (const [e, want] of [[{ loss: 100 }, ['s.size.cap']], [{ margin: 100 }, ['b.margin_usd']], [{ lev: 50 }, ['b.leverage']], [{ rr: 3 }, ['s.brk.rr']], [{ open: 2 }, ['s.limits.maxOpen']], [{ losses: 3 }, ['s.limits.losses']], [{ x_trend: '0' }, ['s.trend.on']],
-    [{ hours: 'any' }, ['s.days', 's.hours']], [{ hours: 'ny' }, ['s.hours']], [{ hours: 'ln' }, []], [{ tsize: '100x125' }, ['s.trial.lev', 's.trial.margin']], [{ trr: '3' }, ['s.trial.rr']], [{ tout: '0' }, ['s.trial.trail']], [{ tloss: '5' }, ['s.trial.losses']], [{ topen: '4' }, ['s.trial.maxOpen']], [{ day: 5 }, ['s.limits.dayPct']], [{ week: 20 }, ['s.limits.weekPct']], [{ use: 'main' }, ['s.trial.on']], [{ use: 'both' }, ['s.trial.beside', 's.trial.since']], [{ use: 'trial' }, []]])
+    [{ hours: 'any' }, ['s.days', 's.hours']], [{ hours: 'ny' }, ['s.hours']], [{ hours: 'ln' }, []], [{ tmargin: '150' }, ['s.trial.margin']], [{ tlev: 33.4 }, ['s.trial.lev']], [{ trr: '3' }, ['s.trial.rr']], [{ tout: '0' }, ['s.trial.trail']], [{ tloss: '5' }, ['s.trial.losses']], [{ topen: '4' }, ['s.trial.maxOpen']], [{ day: 5 }, ['s.limits.dayPct']], [{ week: 20 }, ['s.limits.weekPct']], [{ use: 'main' }, ['s.trial.on']], [{ use: 'both' }, ['s.trial.beside', 's.trial.since']], [{ use: 'trial' }, []]])
     assert.deepEqual(ch(e), want, JSON.stringify(e));
 });
 test('the hours that are saved show as one of the choices', async () => {
@@ -38,4 +38,11 @@ test('both bots together: the comparison starts when they are switched on, and s
   const { SB, apply } = await load(), c = saved(SB), t0 = Date.now(), r = apply(c, { use: 'both' }); assert.equal(r.s.trial.on && r.s.trial.beside, true); assert.ok(r.s.trial.since >= t0);
   const d = { ...c, s: SB.normSpec({ ...c.s, trial: { ...c.s.trial, on: true, beside: true, since: 5 } }) }; assert.equal(apply(d, { use: 'both', trr: '3' }).s.trial.since, 5);
   assert.equal(SB.trialSolo(apply(d, { use: 'trial' }).s), true); assert.equal(apply(d, { use: 'main' }).s.trial.on, false);
+});
+test("any margin and leverage on the trial: the two tested sizes keep their rule, a small position keeps a normal stop, and no trade loses more than $100", async () => {
+  const { SB, apply } = await load(), c = saved(SB), z = (tmargin, tlev) => apply(c, { tmargin, tlev }).s.trial, stop = (m, l) => SB.trialRule(z(m, l)).minStop;
+  assert.deepEqual([[200, 100], [100, 125], [400, 50], [50, 20], [5, 1], [1000, 125]].map(x => stop(...x)), [0.004, 0.007, 0.004, 0.007, 0.007, 0.0025]);
+  assert.deepEqual([z(9999, 500).margin, z(9999, 500).lev, z(1, 0).margin, z(1, 0).lev], [1000, 125, 5, 1]);
+  for (const m of [5, 50, 150, 200, 500, 1000]) for (const l of [1, 20, 33, 100, 125]) for (const d of [0.0025, 0.004, 0.007, 0.02, 0.05]) {
+    const t = z(m, l), size = SB.trialRisk(t, 100, 100 - 100 * d) / d; assert.ok(size <= m * l + 0.1); assert.ok(size * (d + SB.TRIAL.fee) <= 100.1); }
 });
