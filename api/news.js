@@ -22,6 +22,7 @@ const FEEDS = [
   ['Coinvestasi', 'https://coinvestasi.com/feed'],
   ['Blockchain Media', 'https://blockchainmedia.id/feed/'],
 ];
+const UA = ['patronos-desk/1.0', 'Mozilla/5.0 (compatible; patronos-desk/1.0)'];
 const unwrap = s => (s || '').replace(/^<!\[CDATA\[|\]\]>$/g, '').replace(/&amp;/g, '&').replace(/&#(x?)([0-9a-f]+);/gi, (m, h, n) => { const c = parseInt(n, h ? 16 : 10); return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : ' '; }).replace(/&nbsp;/g, ' ').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
 const tag = (x, n) => { const m = x.match(new RegExp(`<${n}[^>]*>([\\s\\S]*?)</${n}>`, 'i')); return m ? unwrap(m[1]) : ''; };
 
@@ -34,11 +35,13 @@ function parseRss(xml, source) {
 
 async function handler(req, res, deps = {}) {
   const f = deps.fetch || fetch;
-  const lists = await Promise.all(FEEDS.map(([s, u]) => f(u, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; patronos-desk/1.0)' }, signal: AbortSignal.timeout(deps.timeoutMs || 6000) })
-    .then(r => (r.ok ? r.text() : '')).then(x => parseRss(x, s).sort((a, b) => (Date.parse(b.d) || 0) - (Date.parse(a.d) || 0)).slice(0, 25)).catch(() => [])));
+  // some sites refuse one kind of name, some the other: a refused feed is asked once more under the second name
+  const ask = async (u, i) => { const r = await f(u, { headers: { 'user-agent': UA[i] }, signal: AbortSignal.timeout(deps.timeoutMs || 5000) }); return r.ok ? r.text() : i ? '' : ask(u, 1); };
+  const when = x => Date.parse(x.d) || 0, lists = await Promise.all(FEEDS.map(([s, u]) => ask(u, 0).then(x => parseRss(x, s).sort((a, b) => when(b) - when(a)).slice(0, 16)).catch(() => [])));
   const seen = new Set();
-  const out = lists.flat().filter(x => !seen.has(x.t) && seen.add(x.t)).sort((a, b) => (Date.parse(b.d) || 0) - (Date.parse(a.d) || 0)).slice(0, 200);
+  const out = lists.flat().filter(x => !seen.has(x.t) && seen.add(x.t)).sort((a, b) => when(b) - when(a)).slice(0, 220);
   if (!out.length) return send(res, 502, { error: 'No news feed reachable.' });
+  res.setHeader('x-feeds', FEEDS.map(([s], i) => s + ' ' + lists[i].length).join(', '));
   res.setHeader('cache-control', 's-maxage=300, stale-while-revalidate=900');
   res.statusCode = 200; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(out));
 }

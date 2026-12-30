@@ -29,3 +29,9 @@ test('demo candles: &demo=1 asks Binance Demo only, never the live exchange', as
   await h({ method: 'GET', url: '/api/klines?market=futures&raw=1&demo=1&symbol=ETHUSDT&interval=5m&limit=10' }, res, { fetch: async u => { asked.push(u); return { ok: true, json: async () => [[1]] }; } });
   assert.equal(asked.length, 1); assert.match(asked[0], /^https:\/\/demo-fapi\.binance\.com\/fapi\/v1\/klines\?symbol=ETHUSDT/);
 });
+
+test('news: a feed that refuses the first name is asked under the second, a dead feed is skipped', async () => {
+  const h = require('../api/news'), day = new Date().toUTCString(), item = t => `<item><title>${t}</title><link>https://x.test/${t}</link><pubDate>${day}</pubDate></item>`, res = { h: {}, setHeader(k, v) { this.h[k] = v; }, end(b) { this.body = JSON.parse(b); } };
+  await h({}, res, { fetch: async (u, o) => { if (/coindesk/.test(u)) return { ok: true, text: async () => item('A') }; if (/theblock/.test(u)) return /Mozilla/.test(o.headers['user-agent']) ? { ok: true, text: async () => item('B') } : { ok: false }; throw new Error('down'); } });
+  assert.deepEqual(res.body.map(x => x.s).sort(), ['CoinDesk', 'The Block']);
+});
