@@ -6,12 +6,19 @@ const HOT = [[/\b(fed|fomc|powell|rate (hike|cut)s?|inflation|cpi|pce|payrolls?|
   [/\b(ethereum|ether|eth|solana|sol|xrp|ripple)\b/i, 2], [/\b(sec|cftc|lawsuit|sues?|regulat\w*|bill|law|ban(s|ned)?)\b/i, 2], [/\b(binance|liquidat\w*|expiry|options|open interest)\b/i, 2], [/\b(falls?|drops?|slips?|jumps?|surges?|rall(y|ies)|record|plunges?|rebounds?|near \$)/i, 2], [/\bstablecoins?\b/i, 1]];
 const SKIP = /\/(magazine|opinion|sponsored|press-release)s?\/|morning minute|the year in|of the year|best-performing|what happened in crypto today|how to (survive|buy)|price prediction/i;
 const words = t => new Set(String(t).toLowerCase().replace(/[^a-z0-9$ ]/g, ' ').split(/\s+/).filter(w => w.length > 3));
-const alike = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n >= 3 && n / Math.min(a.size, b.size) >= 0.3; };
-export function pickNews(rows, now, n = 5) {
+const alike = (a, b, keep) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n >= 3 && n / Math.min(a.size, b.size) >= keep; };
+/* Indonesian sources are shown, not spoken: the assistant's voice reads English. */
+export const isID = s => /indonesia|coinvestasi|blockchain media|detik/i.test(s);
+/* One subject per headline, for the buttons above the news list. */
+const TOPIC = [['safe', /\b(hack(s|ed|ers?)?|exploit\w*|theft|stolen|steals?|breach\w*|scams?|phishing|drain(s|ed)?|insolven\w*|bankrupt\w*)\b/i], ['law', /\b(sec|cftc|lawsuits?|sues?|court|regulat\w*|bill|law|senate|congress|ban(s|ned)?|licen[cs]e|mica|judge)\b/i],
+  ['macro', /\b(fed|fomc|powell|rate (hike|cut)s?|inflation|cpi|pce|payrolls?|jobs|tariffs?|treasury|dollar|gold|oil|stocks?|nasdaq|s&p|economy|gdp|yields?|ecb|boj)\b/i], ['btc', /\b(bitcoin|btc)\b/i], ['alt', /\b(ethereum|ether|eth|solana|sol|xrp|ripple|altcoins?|dogecoin|doge|bnb|cardano|ada|tron|trx|chainlink|avalanche|avax|litecoin|memecoins?|tokens?|defi|stablecoins?)\b/i]];
+export const topicOf = x => isID(x.s) ? 'id' : (TOPIC.find(([, re]) => re.test(x.t)) || ['more'])[0];
+/* keep: how much two headlines may share before the second one is a repeat (0.3 for the short list, more for the long one). */
+export function pickNews(rows, now, n = 5, keep = 0.3) {
   const out = [], list = (Array.isArray(rows) ? rows : []).map(x => ({ t: String(x.t || '').trim(), u: String(x.u || ''), s: String(x.s || ''), at: Date.parse(x.d) }))
     .filter(x => x.t && /^https?:\/\//.test(x.u) && x.at > now - 24 * 36e5 && x.at < now + 36e5 && !SKIP.test(x.u + ' ' + x.t))
     .map(x => ({ ...x, w: words(x.t), pts: HOT.reduce((p, [re, v]) => p + (re.test(x.t) ? v : 0), 0) - (now - x.at) / 36e5 / 8 })).sort((a, b) => b.pts - a.pts);
-  for (const x of list) { if (out.length >= n) break; if (!out.some(y => alike(x.w, y.w))) out.push(x); }
+  for (const x of list) { if (out.length >= n) break; if (!out.some(y => alike(x.w, y.w, keep))) out.push(x); }
   return out.map(({ t, u, s, at }) => ({ t, u, s, at }));
 }
 /* The next 24 hours: high-impact events anywhere, and medium ones plus holidays in the US. */
@@ -32,7 +39,8 @@ export function fromBinance(fut, spot) {
    ({s, dir, spot, entry}); without it, states: bot_state rows. sim: the bot trades on paper only, and the text says so. tz: IANA name.
    A part that could not be read is null, never a zero. */
 export function makeBrief({ news, cal, tickers, trades, states, open, sim, now = Date.now(), tz }) {
-  return { now, tz, sim: !!sim, news: pickNews(news, now), events: pickEvents(cal, now),
+  const rows = Array.isArray(news) ? news : [];
+  return { now, tz, sim: !!sim, news: pickNews(rows.filter(x => !isID(x.s)), now, 8), local: pickNews(rows.filter(x => isID(x.s)), now, 3), events: pickEvents(cal, now),
     coins: (Array.isArray(tickers) ? tickers : []).map(x => ({ s: String(x.symbol || '').replace(/USDT$/, ''), px: +x.lastPrice, ch: +x.priceChangePercent })).filter(x => x.px > 0 && isFinite(x.ch)),
     closed: Array.isArray(trades) ? (l => ({ n: l.length, win: l.filter(t => +t.pnl > 0).length, pnl: l.reduce((s, t) => s + +t.pnl, 0) }))(trades.filter(t => Date.parse(t.closed_at) > now - 24 * 36e5)) : null,
     open: Array.isArray(open) ? open : Array.isArray(states) ? states.filter(x => x.state && x.state.pos).map(x => ({ s: x.symbol, dir: x.state.pos.dir, entry: +x.state.pos.entry, sl: +x.state.pos.sl })) : null };
@@ -53,20 +61,22 @@ export function botLine(b, lang) {
 export function briefPush(b, lang) {
   const id = lang === 'id', L = [], cut = t => (t.length > 90 ? t.slice(0, 88).trimEnd() + '…' : t);
   if (b.coins.length) L.push(b.coins.map(c => `${c.s} $${px(c.px)} ${pct(c.ch)}`).slice(0, 3).join(' · '));
-  b.news.slice(0, 3).forEach(n => L.push('• ' + cut(n.t)));
+  [...b.news.slice(0, id && b.local.length ? 4 : 5), ...(id ? b.local.slice(0, 2) : [])].forEach(n => L.push('• ' + cut(n.t)));
   if (b.events.length) L.push((id ? 'Agenda: ' : 'Watch: ') + b.events.slice(0, 2).map(e => `${e.i === 'Holiday' ? '' : clock(e.at, b.tz) + ' '}${e.c} ${e.t}`).join(', '));
   const bot = botLine(b, lang); if (bot) L.push('Bot: ' + bot);
   return { title: greeting(b.now, b.tz), body: L.join('\n') || (id ? 'Berita belum bisa dimuat. Buka Patronos untuk mencoba lagi.' : 'The news could not be loaded. Open Patronos to try again.'), tag: 'brief-' + dayIn(b.now, b.tz), url: '/?brief=1' };
 }
-/* Spoken version, in pieces with their own language: headlines stay English, so an English voice reads them. */
+/* Spoken version, in short pieces with their own language: headlines stay English, so an English voice reads them.
+   k and i say what a piece is about (hi, coin, news, ev, bot, bye), so the screen can show it while it is spoken. */
 export function briefSpeech(b, lang) {
-  const id = lang === 'id', S = [], en = t => S.push({ lang: 'en', text: t }), loc = t => S.push({ lang: id ? 'id' : 'en', text: t });
-  en(greeting(b.now, b.tz) + '.');
+  const id = lang === 'id', S = [], en = (t, k, i) => S.push({ lang: 'en', text: t, k, i: i || 0 }), loc = (t, k, i) => S.push({ lang: id ? 'id' : 'en', text: t, k, i: i || 0 });
+  en(greeting(b.now, b.tz) + '.', 'hi');
   const say = c => Math.abs(c.ch) < 0.05 ? `${COIN[c.s] || c.s} ${id ? 'hampir tidak berubah, di ' + px(c.px).replace(/[.,]/g, x => (x === ',' ? '.' : ',')) + ' dolar' : 'is almost unchanged, at ' + px(c.px) + ' dollars'}.` : `${COIN[c.s] || c.s} ${id ? (c.ch >= 0 ? 'naik' : 'turun') : c.ch >= 0 ? 'is up' : 'is down'} ${id ? Math.abs(c.ch).toFixed(1).replace('.', ',') + ' persen' : Math.abs(c.ch).toFixed(1) + ' percent'}${id ? ', di ' + px(c.px).replace(/[.,]/g, x => (x === ',' ? '.' : ',')) + ' dolar' : ', at ' + px(c.px) + ' dollars'}.`;
-  if (b.coins.length) loc((id ? 'Dalam 24 jam terakhir. ' : 'Over the last 24 hours. ') + b.coins.slice(0, 3).map(say).join(' '));
-  if (b.news.length) { loc(id ? 'Berita utama hari ini.' : "Today's headlines."); b.news.slice(0, 4).forEach(n => en(n.t.replace(/\s*[|–—]\s*/g, ', ') + '.')); }
-  const ev = b.events.filter(e => e.i !== 'Holiday'); if (ev.length) { loc(id ? 'Agenda ekonomi hari ini.' : 'On the calendar.'); ev.slice(0, 3).forEach(e => en(`${e.c} ${e.t}, ${clock(e.at, b.tz)}.`)); }
-  const bot = botLine(b, lang).replace(/([+-])\$(\d+\.\d\d)/g, (_, s, v) => (id ? (s === '-' ? 'rugi ' : 'untung ') + v.replace('.', ',') + ' dolar' : (s === '-' ? 'minus ' : 'plus ') + v + ' dollars')); if (bot) loc((id ? 'Laporan bot. ' : 'Your bot. ') + bot + '.');
+  if (b.coins.length) { loc(id ? 'Dalam 24 jam terakhir.' : 'Over the last 24 hours.', 'coin'); b.coins.slice(0, 3).forEach((c, i) => loc(say(c), 'coin', i)); }
+  if (b.news.length) { loc(id ? 'Berita utama hari ini.' : "Today's headlines.", 'news'); b.news.slice(0, 7).forEach((n, i) => en(n.t.replace(/\s*[|–—]\s*/g, ', ').replace(/[.\s]+$/, '') + (/[?!]$/.test(n.t) ? '' : '.'), 'news', i)); }
+  const ev = b.events.filter(e => e.i !== 'Holiday'); if (ev.length) { loc(id ? 'Agenda ekonomi hari ini.' : 'On the calendar.', 'ev'); ev.slice(0, 3).forEach((e, i) => en(`${e.c} ${e.t}, ${clock(e.at, b.tz)}.`, 'ev', i)); }
+  const bot = botLine(b, lang).replace(/([+-])\$(\d+\.\d\d)/g, (_, s, v) => (id ? (s === '-' ? 'rugi ' : 'untung ') + v.replace('.', ',') + ' dolar' : (s === '-' ? 'minus ' : 'plus ') + v + ' dollars')); if (bot) { loc(id ? 'Laporan bot.' : "Here is your bot's report.", 'bot'); loc(bot + '.', 'bot'); }
+  loc(id ? 'Sekian untuk saat ini, Sir.' : 'That is all for now, Sir.', 'bye');
   return S;
 }
 /* Due when the phone's chosen hour has come (up to 3 hours late, if a run was missed) and today's was not sent yet. */
