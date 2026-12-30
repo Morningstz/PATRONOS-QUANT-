@@ -90,12 +90,14 @@ precision mediump float; in vec4 col; out vec4 o; void main(){ float d=length(gl
   function run() { var want = !dead && S.host && S.host.isConnected && S.seen && !document.hidden; if (RM.matches) { if (want) { size(); S.m = 1; S.A = S.B; S.open = S.openTo; S.hs.set(S.hTo); S.hand = S.handTo || 0; S.burst = 0; S.zm = S.zmTo; step(0); draw(); } return; } if (want && !S.on) { S.on = true; S.last = performance.now(); size(); S.raf = requestAnimationFrame(frame); } else if (!want && S.on) { S.on = false; cancelAnimationFrame(S.raf); } }
   function go(k) { if (k === S.B && S.m >= 1) return; if (S.m < 1 && S.m > 0.02) { S.next = k; return; } S.B = k; S.m = 0; S.next = null; if (RM.matches) run(); }
   var io = new IntersectionObserver(function (es) { var e = es[es.length - 1]; if (e.target === S.host) { S.seen = e.isIntersecting; run(); } }), ro = new ResizeObserver(function () { size(); if (S.on || RM.matches) draw(); });
-  document.addEventListener('visibilitychange', run); cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); dead = true; run(); cv.remove(); });
+  document.addEventListener('visibilitychange', run); var lost = 0; cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); lost++; dead = true; run(); });
+  // a phone that ran out of picture memory gives it back a moment later: build the grains again and go on where they were
+  cv.addEventListener('webglcontextrestored', function () { if (lost > 4) return; try { setup(); dead = false; S.W = 0; S.count = Math.max(4000, Math.round(S.count * 0.7)); if (S.A === 6 || S.B === 6) { S.A = S.B = 0; S.m = 1; S.next = null; } size(); run(); } catch (e) { console.warn('spirit', e.message); } });
   return window.__spirit = {
     get dead() { return dead; }, S: S, go: go,
     to: function (host, full) {
       if (dead) return; if (!gl) { try { setup(); } catch (e) { dead = true; console.warn('spirit', e.message); return; } } if (S.host === host) return; if (S.host) { io.unobserve(S.host); ro.unobserve(S.host); } S.host = host; S.W = 0; if (!host) return run();
-      S.full = !!full; S.dpr = Math.min(devicePixelRatio || 1, full ? 2 : 1.75); S.count = full ? (S.fullN || N) : 5200; S.n = S.sum = 0; host.insertBefore(cv, host.firstChild); S.seen = true; io.observe(host); ro.observe(host); size(); run();
+      S.full = !!full; S.dpr = Math.min(devicePixelRatio || 1, full ? 2 : 1.75); if (window.__cnFx) S.dpr = __cnFx.dpr(host ? host.clientWidth : 1, host ? host.clientHeight : 1, S.dpr); S.count = full ? (S.fullN || N) : 5200; S.n = S.sum = 0; host.insertBefore(cv, host.firstChild); S.seen = true; io.observe(host); ro.observe(host); size(); run();
     },
     set: function (o) { for (var k in o) S[k] = o[k]; if (RM.matches) run(); },
     who: function (v) { S.whoTo = v; if (S.who === v) return; S.burst = 0.35; S.who = v; if (RM.matches) run(); },

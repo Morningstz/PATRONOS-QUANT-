@@ -25,7 +25,7 @@
   }
 
   /* ---------- the picture ---------- */
-  var gl=null, U={}, W=0, H=0, dpr=1, seen=false, raf=0, last=0, t=20, slow=0, st=[], u=[], sun=0, man=0, manX=0, px=0, pxTo=0, dust=0, dustX=0;
+  var gl=null, lost=0, vis=false, U={}, W=0, H=0, dpr=1, seen=false, raf=0, last=0, t=20, slow=0, st=[], u=[], sun=0, man=0, manX=0, px=0, pxTo=0, dust=0, dustX=0;
   var A=function(n){ return new Float32Array(n); }, P=A(MAX*4), Q=A(MAX*4), F=.36, damp=function(a,b,k,dt){ return a+(b-a)*(1-Math.exp(-k*dt)); };
   function place(){ var n=Math.min(MAX,S.rows.length), gaps=S.g.length-1, w=2/(n+gaps*.8||1), x=-1; u=[]; for(var i=0;i<n;i++){ if(i&&S.rows[i].g!==S.rows[i-1].g) x+=w*.8; u.push(x+w/2); x+=w; } u.w=w; st=u.map(function(_,i){ return {h:RM.matches?1:.02,l:0,f:0,z:i*.09}; }); manX=u[S.now]||0; }
   function hit(i){ if(st[i]) st[i].f=1; dust=1; dustX=u[i]||0; }
@@ -56,10 +56,10 @@
   // dust low over the sand, and where a stone has just come up
   ' float hz=exp(-pow((v.y+.13)/.13,2.));c+=vec3(.62,.38,.19)*hz*.20*fb(vec2(v.x*a.x*1.5-t*.10,v.y*5.+t*.02));vec2 dd=(vec2(v.x,v.y+.18)-vec2(du.x,0.))*vec2(a.x*1.1,2.4);c+=vec3(.80,.52,.28)*du.y*exp(-dot(dd,dd)*(1.+6.*du.y))*(.3+1.1*fb(dd*3.+vec2(0,-t*.6)));\n'+
   ' c*=1.-.28*dot(v*vec2(.8,.55),v*vec2(.8,.55));c=c*(1.+c*.25)/(1.+c*.75);c=pow(c,vec3(.92));c+=(h1(v*917.+t)-.5)*.014;o=vec4(c,1.);}';
-  function init(){ gl=cv.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'low-power'}); if(!gl) return false; var pr=gl.createProgram(); [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]].forEach(function(x){ var s=gl.createShader(x[0]); gl.shaderSource(s,x[1]); gl.compileShader(s); gl.attachShader(pr,s); }); gl.bindAttribLocation(pr,0,'p'); gl.linkProgram(pr);
+  function init(){ gl=cv.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'low-power'}); if(!gl||gl.isContextLost()){ gl=null; return false; } var pr=gl.createProgram(); [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]].forEach(function(x){ var s=gl.createShader(x[0]); gl.shaderSource(s,x[1]); gl.compileShader(s); gl.attachShader(pr,s); }); gl.bindAttribLocation(pr,0,'p'); gl.linkProgram(pr);
     if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){ console.warn('checklist picture',gl.getProgramInfoLog(pr)||''); gl=null; return false; } gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
     ['a','t','sun','px','n','P','Q','man','du'].forEach(function(k){ U[k]=gl.getUniformLocation(pr,k); }); return true; }
-  function size(){ var w=cv.clientWidth, h=cv.clientHeight; if(!w||!h) return false; dpr=Math.min(devicePixelRatio||1,1.6)*(slow?.7:1); var X=Math.round(w*dpr), Y=Math.round(h*dpr); if(X!==cv.width||Y!==cv.height){ cv.width=X; cv.height=Y; } W=X; H=Y; return true; }
+  function size(){ var w=cv.clientWidth, h=cv.clientHeight; if(!w||!h) return false; dpr=window.__cnFx.dpr(w*1.6,h*1.6,Math.min(devicePixelRatio||1,1.6))*(slow?.7:1); var X=Math.round(w*dpr), Y=Math.round(h*dpr); if(X!==cv.width||Y!==cv.height){ cv.width=X; cv.height=Y; } W=X; H=Y; return true; }
   function draw(dt){
     if(!size()) return; var as=W/H, n=st.length, met=0, still=RM.matches; t+=dt; px=still?0:damp(px,pxTo+Math.sin(t*.16)*.35,2,dt);
     for(var i=0;i<n;i++){ var s=st[i], r=S.rows[i]; if(!r) continue; var up=r.ok||S.open, now=i===S.now&&!S.off; if(up) met++; s.z=Math.max(0,s.z-dt); var hT=up?1:now?.50+.025*Math.sin(t*1.7):r.no?.30:.40, lT=up?1:now?.30+.22*Math.sin(t*2.1):0; if(still){ s.h=up?1:now?.5:r.no?.3:.4; s.l=up?1:now?.4:0; s.f=0; } else if(!s.z){ s.h=damp(s.h,hT,up?1.7:1.2,dt); s.l=damp(s.l,lT*Math.min(1,s.h*1.4),2.4,dt); s.f=Math.max(0,s.f-dt*.55); }
@@ -69,10 +69,11 @@
     gl.viewport(0,0,W,H); gl.uniform2f(U.a,as,H/2); gl.uniform1f(U.t,t); gl.uniform1f(U.sun,sun); gl.uniform1f(U.px,px); gl.uniform1i(U.n,n); gl.uniform4fv(U.P,P); gl.uniform4fv(U.Q,Q); gl.uniform4f(U.man,mx/F,my,.60/md/F,walk); gl.uniform4f(U.du,dustX*.93,dust,0,0); gl.drawArrays(gl.TRIANGLES,0,3);
   }
   var bad=0; function loop(now){ raf=0; if(!seen||document.hidden||!gl) return; raf=requestAnimationFrame(loop); if(document.documentElement.classList.contains('bs-on')) return; var ms=now-last; if(ms<30) return; last=now; if(!slow&&ms>70&&ms<500){ if(++bad>40) slow=1; } else bad=Math.max(0,bad-1); draw(Math.min(ms/1000,.06)); }
-  function wake(){ if(!seen||document.hidden) return; if(gl===null&&!init()){ el.classList.add('flat'); seen=false; return; } if(RM.matches){ draw(0); return; } if(!raf){ last=performance.now(); raf=requestAnimationFrame(loop); } }
-  if('IntersectionObserver' in window) new IntersectionObserver(function(e){ seen=e[e.length-1].isIntersecting&&!el.classList.contains('flat'); if(seen) wake(); },{rootMargin:'60px'}).observe(el);
+  function wake(){ if(!seen||document.hidden) return; if(gl===null&&(lost>4||!init())){ el.classList.add('flat'); seen=false; return; } if(RM.matches){ draw(0); return; } if(!raf){ last=performance.now(); raf=requestAnimationFrame(loop); } }
+  if('IntersectionObserver' in window) new IntersectionObserver(function(e){ vis=e[e.length-1].isIntersecting; seen=vis&&!el.classList.contains('flat'); if(seen) wake(); },{rootMargin:'60px'}).observe(el);
   document.addEventListener('visibilitychange',wake); addEventListener('resize',function(){ if(RM.matches) wake(); });
-  cv.addEventListener('webglcontextlost',function(e){ e.preventDefault(); gl=null; el.classList.add('flat'); seen=false; });
+  cv.addEventListener('webglcontextlost',function(e){ e.preventDefault(); lost++; gl=null; seen=false; setTimeout(function(){ if(!gl&&!seen) el.classList.add('flat'); },2500); });
+  cv.addEventListener('webglcontextrestored',function(){ if(lost>4) return; el.classList.remove('flat'); seen=vis; wake(); });
   // touching a stone shows its line in the list
   function at(e){ var r=cv.getBoundingClientRect(), x=((e.clientX-r.left)/r.width*2-1)/.93, b=-1, m=9; u.forEach(function(v,i){ var d=Math.abs(v-x); if(d<m){ m=d; b=i; } }); return b; }
   el.addEventListener('pointermove',function(e){ if(e.pointerType==='mouse') pxTo=((e.clientX-el.getBoundingClientRect().left)/el.clientWidth-.5)*1.6; }); el.addEventListener('pointerleave',function(){ pxTo=0; });
