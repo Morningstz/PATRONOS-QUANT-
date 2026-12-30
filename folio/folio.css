@@ -1,0 +1,30 @@
+/* My portfolio, inside Advisory. Only the desk's own colours. */
+#pAI[data-at=folio] .adv-top,#pAI[data-at=folio] #advBody,#pAI[data-at=folio] #aiSrc,#pAI[data-at=cast] #foBody{display:none}
+#foTabs{display:flex;margin:0 0 16px}#foTabs button{flex:1;min-height:44px;font-size:14px}
+#foBody{max-width:1080px}#foBody h3{margin:0;font-size:18px;line-height:1.25}#foBody p{margin:0}#foBody .btn{min-height:44px;padding:0 16px;font-size:14px}
+.fo-lead{margin-top:8px!important;font-size:14.5px;line-height:1.5;max-width:62ch}.fo-home,.fo-rev,.fo-res{display:grid;gap:14px}.fo-home .fo-lead,.fo-rev .fo-lead{margin-top:-6px!important}
+.fo-drop{display:grid;gap:4px;place-items:center;text-align:center;padding:30px 16px;border:1.5px dashed var(--amber);border-radius:12px;background:color-mix(in srgb,var(--amber) 8%,transparent);cursor:pointer;position:relative}
+.fo-drop b{font-size:17px}.fo-drop span{font-size:13px;color:var(--muted)}.fo-drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.fo-drop:focus-within{outline:2px solid var(--amber);outline-offset:3px}
+.fo-btns{display:flex;gap:8px;flex-wrap:wrap}.fo-msg{border:1px solid var(--rule);border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.45}.fo-msg.bad{border-color:var(--down)}
+.fo-busy{display:grid;gap:14px;justify-items:start;padding:20px 0}.fo-bar{width:100%;height:6px;border-radius:3px;background:var(--grid);overflow:hidden}.fo-bar i{display:block;height:100%;background:var(--amber);transition:width .3s}
+.fo-rows,.fo-cards,.fo-find{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.fo-row{border:1px solid var(--rule);border-radius:10px;padding:12px;display:grid;gap:10px}.fo-row.chk{border-color:var(--amber)}
+.fo-row label{display:grid;gap:4px;min-width:0}.fo-row label span{font-size:12.5px;color:var(--muted)}
+.fo-row input,.fo-row select{font:500 16px var(--mono);color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 10px;width:100%;min-width:0;box-sizing:border-box}.fo-row select{font-family:var(--sans);font-size:15px}
+.fo-rh{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 44px;gap:8px;align-items:end}.fo-rf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+.fo-x{height:44px;border:0;background:none;color:var(--muted);font-size:16px;cursor:pointer}.fo-x:hover{color:var(--down)}
+.fo-top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}.fo-big{font:600 clamp(32px,9vw,46px)/1.1 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#foBody .fo-h{font-size:clamp(21px,5.4vw,28px);line-height:1.2;text-wrap:balance;margin-top:8px}
+.fo-find{gap:0;border-top:1px solid var(--rule)}.fo-find li{padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px;line-height:1.5}.fo-find li.w b{color:var(--amber)}
+.fo-sec{display:grid;gap:12px;margin-top:18px}.fo-sec>h3+.fo-lead{margin-top:-4px!important}
+.fo-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));align-items:start}.fo-card{border:1px solid var(--rule);border-radius:12px;padding:14px;display:grid;gap:12px;background:var(--paper);min-width:0}
+.fo-ch{display:flex;justify-content:space-between;align-items:center;gap:8px}.fo-coin{font-size:19px;margin-right:8px}.fo-st{font-size:13px;font-weight:700;white-space:nowrap}
+.fo-n{display:grid;grid-template-columns:auto auto 1fr;gap:6px 18px;font:500 13.5px var(--mono);font-variant-numeric:tabular-nums}.fo-n i{display:block;font:400 12px var(--sans);color:var(--muted)}
+.fo-rul{position:relative;height:16px;border-radius:4px;background:color-mix(in srgb,var(--up) 20%,var(--panel));overflow:hidden}.fo-rul .z{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--down) 30%,var(--panel))}
+.fo-rul u{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--muted)}.fo-rul .e{background:var(--down)}.fo-rul .now{background:var(--ink);width:4px}.fo-rul .b{background:var(--up)}.fo-rul .q{background:var(--amber)}
+.fo-key{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:-4px}.fo-key span{display:inline-flex;align-items:center;gap:5px}.fo-key i{width:4px;height:11px;border-radius:1px;background:var(--muted)}.fo-key .e{background:var(--down)}.fo-key .now{background:var(--ink)}.fo-key .b{background:var(--up)}.fo-key .q,.fo-key .l1{background:var(--amber)}.fo-key .l1,.fo-key .l2{width:14px;height:3px}
+.fo-say{font-size:14px;line-height:1.5}.fo-ch2{margin:0;display:grid;gap:12px}.fo-ch2 svg{width:100%;height:190px;display:block}
+.fo-t{width:100%;border-collapse:collapse;font-size:13.5px}.fo-t th{font-weight:500;color:var(--muted);text-align:left;font-size:12.5px;white-space:nowrap}.fo-t th,.fo-t td{padding:9px 8px 9px 0;border-bottom:1px solid var(--rule)}.fo-t td{font-family:var(--sans)}.fo-t td.r,.fo-t .r{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}.fo-t th.r{font-family:var(--sans)}.fo-t tr.on td:first-child{font-weight:700}.fo-t small{color:var(--muted);font-weight:400;font-size:12px}
+.fo-how summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:14px}.fo-how p{font-size:13.5px;line-height:1.55;max-width:66ch;margin-bottom:10px!important}
+#foBody .cap{font-size:12.5px;line-height:1.5}
+body.lite #pAI>header{display:none}

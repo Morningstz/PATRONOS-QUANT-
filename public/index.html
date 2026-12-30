@@ -1017,6 +1017,38 @@ label.set-r,button.set-r{cursor:pointer}
 @media (max-width:980px){.adv-main,.adv-sec{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:720px){.adv-coins{grid-template-columns:repeat(2,minmax(0,1fr))}.adv-coin{padding:9px 10px}.adv-win{grid-template-columns:28px minmax(0,1fr) 122px}}
 </style><!--/adv:css-->
+<!--fo:css--><style id="foCss">
+/* My portfolio, inside Advisory. Only the desk's own colours. */
+#pAI[data-at=folio] .adv-top,#pAI[data-at=folio] #advBody,#pAI[data-at=folio] #aiSrc,#pAI[data-at=cast] #foBody{display:none}
+#foTabs{display:flex;margin:0 0 16px}#foTabs button{flex:1;min-height:44px;font-size:14px}
+#foBody{max-width:1080px}#foBody h3{margin:0;font-size:18px;line-height:1.25}#foBody p{margin:0}#foBody .btn{min-height:44px;padding:0 16px;font-size:14px}
+.fo-lead{margin-top:8px!important;font-size:14.5px;line-height:1.5;max-width:62ch}.fo-home,.fo-rev,.fo-res{display:grid;gap:14px}.fo-home .fo-lead,.fo-rev .fo-lead{margin-top:-6px!important}
+.fo-drop{display:grid;gap:4px;place-items:center;text-align:center;padding:30px 16px;border:1.5px dashed var(--amber);border-radius:12px;background:color-mix(in srgb,var(--amber) 8%,transparent);cursor:pointer;position:relative}
+.fo-drop b{font-size:17px}.fo-drop span{font-size:13px;color:var(--muted)}.fo-drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.fo-drop:focus-within{outline:2px solid var(--amber);outline-offset:3px}
+.fo-btns{display:flex;gap:8px;flex-wrap:wrap}.fo-msg{border:1px solid var(--rule);border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.45}.fo-msg.bad{border-color:var(--down)}
+.fo-busy{display:grid;gap:14px;justify-items:start;padding:20px 0}.fo-bar{width:100%;height:6px;border-radius:3px;background:var(--grid);overflow:hidden}.fo-bar i{display:block;height:100%;background:var(--amber);transition:width .3s}
+.fo-rows,.fo-cards,.fo-find{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.fo-row{border:1px solid var(--rule);border-radius:10px;padding:12px;display:grid;gap:10px}.fo-row.chk{border-color:var(--amber)}
+.fo-row label{display:grid;gap:4px;min-width:0}.fo-row label span{font-size:12.5px;color:var(--muted)}
+.fo-row input,.fo-row select{font:500 16px var(--mono);color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 10px;width:100%;min-width:0;box-sizing:border-box}.fo-row select{font-family:var(--sans);font-size:15px}
+.fo-rh{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 44px;gap:8px;align-items:end}.fo-rf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+.fo-x{height:44px;border:0;background:none;color:var(--muted);font-size:16px;cursor:pointer}.fo-x:hover{color:var(--down)}
+.fo-top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}.fo-big{font:600 clamp(32px,9vw,46px)/1.1 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#foBody .fo-h{font-size:clamp(21px,5.4vw,28px);line-height:1.2;text-wrap:balance;margin-top:8px}
+.fo-find{gap:0;border-top:1px solid var(--rule)}.fo-find li{padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px;line-height:1.5}.fo-find li.w b{color:var(--amber)}
+.fo-sec{display:grid;gap:12px;margin-top:18px}.fo-sec>h3+.fo-lead{margin-top:-4px!important}
+.fo-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));align-items:start}.fo-card{border:1px solid var(--rule);border-radius:12px;padding:14px;display:grid;gap:12px;background:var(--paper);min-width:0}
+.fo-ch{display:flex;justify-content:space-between;align-items:center;gap:8px}.fo-coin{font-size:19px;margin-right:8px}.fo-st{font-size:13px;font-weight:700;white-space:nowrap}
+.fo-n{display:grid;grid-template-columns:auto auto 1fr;gap:6px 18px;font:500 13.5px var(--mono);font-variant-numeric:tabular-nums}.fo-n i{display:block;font:400 12px var(--sans);color:var(--muted)}
+.fo-rul{position:relative;height:16px;border-radius:4px;background:color-mix(in srgb,var(--up) 20%,var(--panel));overflow:hidden}.fo-rul .z{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--down) 30%,var(--panel))}
+.fo-rul u{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--muted)}.fo-rul .e{background:var(--down)}.fo-rul .now{background:var(--ink);width:4px}.fo-rul .b{background:var(--up)}.fo-rul .q{background:var(--amber)}
+.fo-key{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:-4px}.fo-key span{display:inline-flex;align-items:center;gap:5px}.fo-key i{width:4px;height:11px;border-radius:1px;background:var(--muted)}.fo-key .e{background:var(--down)}.fo-key .now{background:var(--ink)}.fo-key .b{background:var(--up)}.fo-key .q,.fo-key .l1{background:var(--amber)}.fo-key .l1,.fo-key .l2{width:14px;height:3px}
+.fo-say{font-size:14px;line-height:1.5}.fo-ch2{margin:0;display:grid;gap:12px}.fo-ch2 svg{width:100%;height:190px;display:block}
+.fo-t{width:100%;border-collapse:collapse;font-size:13.5px}.fo-t th{font-weight:500;color:var(--muted);text-align:left;font-size:12.5px;white-space:nowrap}.fo-t th,.fo-t td{padding:9px 8px 9px 0;border-bottom:1px solid var(--rule)}.fo-t td{font-family:var(--sans)}.fo-t td.r,.fo-t .r{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}.fo-t th.r{font-family:var(--sans)}.fo-t tr.on td:first-child{font-weight:700}.fo-t small{color:var(--muted);font-weight:400;font-size:12px}
+.fo-how summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:14px}.fo-how p{font-size:13.5px;line-height:1.55;max-width:66ch;margin-bottom:10px!important}
+#foBody .cap{font-size:12.5px;line-height:1.5}
+body.lite #pAI>header{display:none}
+</style><!--/fo:css-->
 <!--ui:ops--><script>document.documentElement.classList.add('pl');try{if(!localStorage.getItem('patronos.proAll')){localStorage.removeItem('patronos.min.v1');localStorage.setItem('patronos.proAll','1')}}catch(e){}</script>
 <style id="plCss">
 /* Ops layout: flat panels with header strips, workspace rail / jump strip, top-bar Menu. Patronos colors. Active with <html class="pl">. */
@@ -1137,7 +1169,7 @@ body.lite .lttabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30
 /* the desk becomes one calm column, only the open tab's panels show */
 body.lite main.desk{display:flex!important;flex-direction:column;gap:24px;max-width:560px;margin:0 auto!important;padding:4px 20px 28px!important}
 body.lite main.desk>*{display:none!important}
-body.lite[data-ltab=home] main.desk>[data-lt~=home],body.lite[data-ltab=chart] main.desk>[data-lt~=chart],body.lite[data-ltab=trade] main.desk>[data-lt~=trade],body.lite[data-ltab=bot] main.desk>[data-lt~=bot]{display:block!important}
+body.lite[data-ltab=home] main.desk>[data-lt~=home],body.lite[data-ltab=chart] main.desk>[data-lt~=chart],body.lite[data-ltab=trade] main.desk>[data-lt~=trade],body.lite[data-ltab=bot] main.desk>[data-lt~=bot],body.lite[data-ltab=advisory] main.desk>[data-lt~=advisory]{display:block!important}
 body.lite main.desk>section.p{border-radius:10px}
 body.lite #ltHome,body.lite #ltBot{background:none;border:0;padding:0;order:-1}
 /* home */
@@ -1820,6 +1852,7 @@ body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + e
 
   <section class="p s12 hero" id="pAI">
     <header><h2>Advisory</h2><span class="cap" id="aiSrc"></span></header>
+<!--fo:tabs--><div class="seg" id="foTabs" role="group" aria-label="Advisory"></div><div id="foBody"></div><!--/fo:tabs-->
     <div class="adv-top">
       <div class="seg" id="aiSeg" role="group" aria-label="Advisory mode"><button data-ai="off">Off</button><button data-ai="advisory">Advisory</button><button data-ai="gate">Gate</button></div>
       <label class="cap">Approve from rule score <select id="aiMin" class="pmsel"><option value="50">50</option><option value="60">60</option><option value="70">70</option><option value="80">80</option></select></label>
@@ -7786,6 +7819,337 @@ setInterval(tick,5000); setTimeout(()=>{ render(); tick(); },300); addEventListe
 new MutationObserver(()=>{ if(visible()&&!root.querySelector('.adv-chart')) { render(); tick(); } }).observe(q('#pAI'),{attributes:true,attributeFilter:['class']});
 })();
 /*/adv:js*/
+/*fo:js*/
+const FO=(()=>{
+// Portfolio advisor maths. Pure: closed daily candles and holdings in, numbers out.
+// The same code runs in the app (folio/build.mjs injects it) and in research/portfolio-exits.mjs, so what the app shows is what was tested.
+const FEE = 0.001; // spot fee + slippage per side
+function sma(cs, n) { const o = new Array(cs.length).fill(null); let s = 0; for (let i = 0; i < cs.length; i++) { s += cs[i].c; if (i >= n) s -= cs[i - n].c; if (i >= n - 1) o[i] = s / n; } return o; }
+function atr(cs, n = 22) { const o = new Array(cs.length).fill(null); let a = 0; for (let i = 1; i < cs.length; i++) { const p = cs[i - 1].c, tr = Math.max(cs[i].h - cs[i].l, Math.abs(cs[i].h - p), Math.abs(cs[i].l - p)); if (i <= n) { a += tr / n; if (i === n) o[i] = a; } else { a = (a * (n - 1) + tr) / n; o[i] = a; } } return o; }
+const hiC = (cs, i, n) => { let m = -Infinity; for (let j = Math.max(0, i - n + 1); j <= i; j++) m = Math.max(m, cs[j].c); return m; };
+const loC = (cs, i, n) => { let m = Infinity; for (let j = Math.max(0, i - n + 1); j <= i; j++) m = Math.min(m, cs[j].c); return m; };
+/* Each rule answers, at the close of day i: in the coin (true) or in cash (false)? It is traded at the next day's open. */
+const RULES = {
+  hold: () => () => true,
+  trend: cs => { const m = sma(cs, 100); return i => m[i] != null && cs[i].c > m[i]; },
+  breakout: cs => { let on = false; return i => { if (!on && i >= 55 && cs[i].c >= hiC(cs, i, 55)) on = true; else if (on && cs[i].c <= loC(cs, i, 20)) on = false; return on; }; },
+  trail: cs => { let on = true, top = cs[0].c; return i => { const c = cs[i].c; if (on) { top = Math.max(top, c); if (c < top * .75) on = false; } else if (c >= hiC(cs, i, 50)) { on = true; top = c; } return on; }; },
+};
+const WARMUP = 100;
+/* Run one rule over cs[from..to]. Money starts at 1. */
+function run(cs, rule, from = WARMUP, to = cs.length - 1, fee = FEE) {
+  const want = RULES[rule](cs); let cash = 1, qty = 0, top = 1, dd = 0, trades = 0, days = 0, w = false; const curve = [];
+  for (let i = 0; i < from; i++) w = want(i);
+  for (let i = from; i <= to; i++) {
+    const c = cs[i];
+    if (w && !qty) { qty = cash * (1 - fee) / c.o; cash = 0; trades++; } else if (!w && qty) { cash = qty * c.o * (1 - fee); qty = 0; trades++; }
+    const v = cash + qty * c.c; top = Math.max(top, v); dd = Math.max(dd, 1 - v / top); if (qty) days++; curve.push(v);
+    w = want(i);
+  }
+  return { ret: cash + qty * cs[to].c - 1, dd, trades, inPct: days / (to - from + 1), curve };
+}
+/* Weekly buying with the same total budget, spread over the whole window. */
+function dca(cs, from = WARMUP, to = cs.length - 1, fee = FEE) {
+  const n = Math.floor((to - from) / 7) + 1; let cash = 1, qty = 0, top = 1, dd = 0; const curve = [];
+  for (let i = from; i <= to; i++) { if ((i - from) % 7 === 0) { const b = Math.min(cash, 1 / n); cash -= b; qty += b * (1 - fee) / cs[i].o; } const v = cash + qty * cs[i].c; top = Math.max(top, v); dd = Math.max(dd, 1 - v / top); curve.push(v); }
+  return { ret: cash + qty * cs[to].c - 1, dd, trades: n, inPct: 1, curve };
+}
+
+/* ---------- the exit plan of one coin ---------- */
+const OUT_DAYS = 20;
+const IN_DAYS = 55;
+const MIN_DAYS = 60;
+/* cs = closed daily candles. exit: a daily close at or under it ends the trend. back: a daily close at or over it starts a new one. */
+function plan(cs, side = 'long') {
+  const n = cs.length; if (n < MIN_DAYS) return null;
+  const a = atr(cs, 22)[n - 1];
+  if (side === 'short') return { state: null, since: null, exit: hiC(cs, n - 1, OUT_DAYS - 1), back: null, atr: a };
+  const w = RULES.breakout(cs); let on = false, since = null;
+  for (let i = 0; i < n; i++) { const x = w(i); if (x !== on || i === 0) { on = x; since = i ? cs[i].t : null; } }
+  return { state: on ? 'in' : 'out', since, exit: loC(cs, n - 1, OUT_DAYS - 1), back: hiC(cs, n - 1, IN_DAYS - 1), atr: a };
+}
+const rets = cs => { const m = new Map(); for (let i = 1; i < cs.length; i++) m.set(cs[i].t, cs[i].c / cs[i - 1].c - 1); return m; };
+/* How a coin moves with BTC over the last `days` days: beta (move per 1% of BTC) and correlation. */
+function withBtc(cs, btc, days = 90) {
+  const b = rets(btc), xs = [], ys = []; for (const [t, r] of [...rets(cs.slice(-days - 1))]) if (b.has(t)) { xs.push(b.get(t)); ys.push(r); }
+  const n = xs.length; if (n < 30) return null; const mx = xs.reduce((a, v) => a + v, 0) / n, my = ys.reduce((a, v) => a + v, 0) / n; let xy = 0, xx = 0, yy = 0;
+  for (let i = 0; i < n; i++) { xy += (xs[i] - mx) * (ys[i] - my); xx += (xs[i] - mx) ** 2; yy += (ys[i] - my) ** 2; }
+  return xx && yy ? { beta: xy / xx, corr: xy / Math.sqrt(xx * yy) } : null;
+}
+/* Holdings in, checked portfolio out.
+   h = {coin, side:'spot'|'long'|'short', qty, avg, lev, liq, margin}; px = live price per coin; D = closed daily candles per coin; cash in USD. */
+function scan(list, px, D, cash = 0) {
+  const rows = [];
+  for (const h of list) {
+    const p = px[h.coin]; if (!(p > 0) || !(h.qty > 0)) { rows.push({ ...h, px: null }); continue; }
+    const fut = h.side !== 'spot', dir = h.side === 'short' ? -1 : 1, size = h.qty * p, pnl = h.avg > 0 ? (p - h.avg) * h.qty * dir : null;
+    // what the holder owns: the coin itself, or for futures the margin plus the open result
+    const margin = fut ? (h.margin > 0 ? h.margin : (h.avg > 0 ? h.avg : p) * h.qty / Math.max(1, h.lev || 1)) : null, value = fut ? Math.max(0, margin + (pnl || 0)) : size;
+    const cs = D[h.coin], pl = cs ? plan(cs, h.side === 'short' ? 'short' : 'long') : null, r = { ...h, px: p, size, value, pnl, pnlPct: pnl == null ? null : pnl / (fut ? margin : h.avg * h.qty), margin, plan: pl, btc: cs && D.BTC ? withBtc(cs, D.BTC) : null };
+    if (pl) { r.toExit = (pl.exit / p - 1); r.broken = dir > 0 ? p <= pl.exit : p >= pl.exit; r.atExit = r.broken ? 0 : (pl.exit - p) * h.qty * dir; r.resultAtExit = h.avg > 0 ? (pl.exit - h.avg) * h.qty * dir : null;
+      if (fut && h.liq > 0) { r.toLiq = Math.abs(h.liq / p - 1); r.liqFirst = dir > 0 ? h.liq >= pl.exit : h.liq <= pl.exit; r.liqDays = Math.abs(p - h.liq) / pl.atr; } }
+    rows.push(r);
+  }
+  const ok = rows.filter(r => r.px), total = ok.reduce((s, r) => s + r.value, 0) + cash;
+  for (const r of ok) { r.weight = total ? r.value / total : 0; r.riskPct = r.plan && total ? -Math.max(-r.value, r.atExit) / total : null; }
+  ok.sort((a, b) => b.value - a.value);
+  const by = {}; for (const r of ok) by[r.coin] = (by[r.coin] || 0) + r.value; const big = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+  const known = ok.filter(r => r.pnl != null), drop = ok.reduce((s, r) => s + (r.side === 'short' ? -1 : 1) * r.size * Math.max(-1, -.2 * (r.coin === 'BTC' ? 1 : r.btc ? r.btc.beta : 1)), 0);
+  return { rows: ok, unknown: rows.filter(r => !r.px).map(r => r.coin), total, cash, cashPct: total ? cash / total : 0, exposure: ok.reduce((s, r) => s + r.size, 0),
+    pnl: known.length ? known.reduce((s, r) => s + r.pnl, 0) : null, pnlOf: known.length, top: big ? { coin: big[0], pct: big[1] / (total || 1) } : null,
+    weak: ok.filter(r => r.plan && r.side !== 'short' && (r.plan.state === 'out' || r.broken)), strong: ok.filter(r => r.plan && r.plan.state === 'in' && !r.broken),
+    risk: total ? ok.reduce((s, r) => s + (r.riskPct || 0), 0) : 0, btcDrop: total ? Math.max(-1, drop / total) : 0, danger: ok.filter(r => r.liqFirst) };
+}
+/* What each rule would have done with this mix of coins (weights by value, no re-balancing). Coins need at least a year after the warm-up. */
+function compare(rows, D, maxDays = 1460) {
+  const w = {}; for (const r of rows) if (r.side !== 'short') w[r.coin] = (w[r.coin] || 0) + r.size;
+  const all = Object.keys(w), use = all.filter(c => D[c] && D[c].length >= WARMUP + 365), skipped = all.filter(c => !use.includes(c)); if (!use.length) return { rules: null, skipped };
+  const end = Math.min(...use.map(c => D[c].at(-1).t)), from = Math.max(end - (maxDays - 1) * 864e5, ...use.map(c => D[c][WARMUP].t)), sum = use.reduce((s, c) => s + w[c], 0), rules = {}; let t = null;
+  for (const k of [...Object.keys(RULES), 'dca']) {
+    let tot = null;
+    for (const c of use) { const cs = D[c], a = cs.findIndex(x => x.t >= from); let b = cs.length - 1; while (cs[b].t > end) b--; const r = k === 'dca' ? dca(cs, a, b) : run(cs, k, a, b);
+      if (!tot) tot = new Array(r.curve.length).fill(0); if (!t) t = cs.slice(a, b + 1).map(x => x.t); for (let i = 0; i < tot.length; i++) tot[i] += w[c] / sum * (r.curve[i] ?? r.curve.at(-1)); }
+    const half = Math.floor(tot.length / 2), stat = (a, b) => { let top = 0, dd = 0; const base = a ? tot[a - 1] : 1; for (let i = a; i < b; i++) { top = Math.max(top, tot[i], base); dd = Math.max(dd, 1 - tot[i] / top); } return { ret: tot[b - 1] / base - 1, dd }; };
+    rules[k] = { ...stat(0, tot.length), h1: stat(0, half), h2: stat(half, tot.length), curve: tot };
+  }
+  return { rules, t, from, end, used: use, skipped };
+}
+
+return {FEE,sma,atr,hiC,loC,RULES,WARMUP,run,dca,OUT_DAYS,IN_DAYS,MIN_DAYS,plan,withBtc,scan,compare};
+})();
+const FP=(()=>{
+// Reads a portfolio out of text (a screenshot after text recognition) or a CSV file. Pure.
+// Nothing here is trusted blindly: every row goes to a review table first, and rows that could not be cross-checked are marked `check`.
+const CASH = ['USDT', 'USDC', 'FDUSD', 'BUSD', 'TUSD', 'DAI', 'USD', 'USD1', 'IDR', 'BIDR', 'IDRT'];
+const RUPIAH = new Set(['IDR', 'BIDR', 'IDRT']);
+const NAMES = { BITCOIN: 'BTC', ETHEREUM: 'ETH', SOLANA: 'SOL', RIPPLE: 'XRP', CARDANO: 'ADA', DOGECOIN: 'DOGE', AVALANCHE: 'AVAX', CHAINLINK: 'LINK', POLKADOT: 'DOT', TRON: 'TRX', LITECOIN: 'LTC', UNISWAP: 'UNI', TETHERUS: 'USDT', TETHER: 'USDT' };
+// words on exchange screens that are also tickers
+const WORDS = new Set('PNL ROI ALL COIN SPOT EARN NFT VIP ID AI USD ME NOT ACT GAS ONE FUN HOT OG IP WIN SUN TIME OPEN MOVE CITY PEOPLE HOME C S W T A G D F U HIGH LOW SIZE IN BUY SELL LONG SHORT ISO MARGIN TODAY'.split(' '));
+const QUOTE = 'USDT|USDC|FDUSD|BUSD|TUSD|USD|BIDR|IDRT|IDR';
+/* Which sign is the decimal one? 'id' = 1.234,56 · 'en' = 1,234.56 */
+function decimals(text) {
+  const id = (text.match(/\d\.\d{3},\d|(?:^|[^\d.,])0,\d|\d,\d{4,}|\d\.\d{3}\.\d{3}/g) || []).length, en = (text.match(/\d,\d{3}\.\d|(?:^|[^\d.,])0\.\d|\d\.\d{4,}|\d,\d{3},\d{3}/g) || []).length;
+  return id > en ? 'id' : 'en';
+}
+function toNum(s, fmt = 'en') {
+  let x = String(s).trim().replace(/\u2212|–/g, '-'); const k = /([KMB])$/i.exec(x), mul = k ? { K: 1e3, M: 1e6, B: 1e9 }[k[1].toUpperCase()] : 1; x = x.replace(/[^\d.,-]/g, ''); if (!/\d/.test(x)) return NaN;
+  const neg = x.startsWith('-'); x = x.replace(/-/g, '').replace(/[.,]+$/, '');
+  const d = x.lastIndexOf('.'), c = x.lastIndexOf(',');
+  if (d >= 0 && c >= 0) x = d > c ? x.replace(/,/g, '') : x.replace(/\./g, '').replace(',', '.');
+  else { const sep = d >= 0 ? '.' : c >= 0 ? ',' : ''; if (sep) { const parts = x.split(sep), group = parts.length > 2 || (sep === (fmt === 'id' ? '.' : ',') && parts[1].length === 3 && parts[0].length <= 3 && !/^0+$/.test(parts[0])); x = group ? parts.join('') : parts.join('.'); } }
+  return (neg ? -1 : 1) * parseFloat(x) * mul;
+}
+/* all numbers in a line, percentages and leverage ("125x") left out */
+function numbers(line, fmt) {
+  const out = [], re = /(?:(Rp\.?|IDR|US\$|\$)\s*)?([+\-\u2212]?\s?(?:Rp|\$)?\s?\d[\d.,]*)\s?([KMB]\b)?(\s?%|x\b|\/\d+)?/gi; let m;
+  while ((m = re.exec(line))) { const prev = line[m.index - 1]; if (prev && /[A-Za-z]/.test(prev) && /^\d/.test(m[0])) continue; const v = toNum(m[2] + (m[3] || ''), fmt); if (!isFinite(v) || m[4]) continue; const cur = (m[1] || '') + m[2]; out.push({ v: Math.abs(v), neg: v < 0, sign: /^[+\-\u2212]/.test(m[2].trim()), cur: /rp|idr/i.test(cur) ? 'IDR' : /\$/.test(cur) ? 'USD' : '' }); }
+  return out;
+}
+const LABELS = [['ratio', /margin ?rati?o|rasio ?margin/], ['liq', /li[qg]\w*\.?(?: ?price)?|(?:harga|est\.?) ?lik\w*/], ['avg', /entry ?price|harga ?(?:masuk|entri|beli|rata[\w-]*|modal)|(?:avg|average|rata-rata)\.? ?(?:cost|price|buy|harga)?(?: ?price)?|cost ?price|biaya ?rata\S*/], ['mark', /(?:mark|last|current) ?price|harga ?(?:tanda|mark|terakhir|pasar|saat ini)/],
+  ['pnl', /(?:unreali[sz]ed|today'?s?|unrealised)? ?p ?[&n]? ?l\b|laba[\w ]*rugi|roi|roe/], ['size', /\bsize\b|ukuran|\bamount\b|\bjumlah\b|quantity|\bqty\b/], ['margin', /\bmargin\b/]];
+function labels(line) { const s = line.toLowerCase(), hit = []; let rest = s; for (const [k, re] of LABELS) { const m = re.exec(rest); if (m) { const tail = line.slice(m.index + m[0].length, m.index + m[0].length + 14), u = /\(\s*([A-Z0-9]{2,8})\s*\)/i.exec(tail); hit.push({ k, at: m.index, unit: u && u[1].toUpperCase() }); rest = rest.slice(0, m.index) + ' '.repeat(m[0].length) + rest.slice(m.index + m[0].length); } } return hit.sort((a, b) => a.at - b.at); }
+function coinIn(line, known) {
+  const pair = new RegExp(`(?:^|[^A-Z0-9])([A-Z0-9]{1,12}?)\\s?[/\\-_]?\\s?(${QUOTE})(?![A-Z0-9])`).exec(line);
+  if (pair && known.has(pair[1]) && !CASH.includes(pair[1])) return { coin: pair[1], pair: true };
+  for (const w of line.split(/[^A-Za-z0-9]+/)) { if (/^[A-Z0-9]{2,12}$/.test(w) && /[A-Z]/.test(w) && !WORDS.has(w) && (known.has(w) || CASH.includes(w))) return { coin: w }; }
+  for (const w of line.toUpperCase().split(/[^A-Z]+/)) if (NAMES[w]) return { coin: NAMES[w], name: true };
+  return null;
+}
+/* text -> rows. px = live USD price per coin (also the list of known coins), idr = rupiah per dollar. */
+function fromText(text, px, idr = 0) {
+  const fmt = decimals(text), known = new Set(Object.keys(px)), lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean), blocks = []; let cur = null;
+  for (const line of lines) {
+    const lb = labels(line), c = coinIn(line.replace(/\([^)]*\)/g, ' '), known), cashLabel = c && CASH.includes(c.coin) && (lb.length || (cur && !/^[^A-Za-z]*(USDT|USDC|FDUSD|BUSD|TUSD|DAI|USD1|IDR|BIDR|IDRT)\b/.test(line)));
+    if (c && !cashLabel && !(lb.length && !c.pair) && !(cur && cur.coin === c.coin && cur.lines.length < 3 && !c.pair) && !(c.name && cur && cur.lines.length < 3)) { cur = { coin: c.coin, pair: c.pair, lines: [] }; blocks.push(cur); }
+    if (cur && cur.lines.length < 12) cur.lines.push(line);
+  }
+  const rows = [];
+  for (const b of blocks) {
+    const all = b.lines.join('\n'), lev = /(?:^|[^\d.])(\d{1,3})\s?[xX](?![a-z0-9])/.exec(all), fut = !!lev || /\bperp|\bliq|isolated|terisolasi/i.test(all), got = {}, free = [];
+    for (let i = 0; i < b.lines.length; i++) {
+      const lb = labels(b.lines[i]), here = numbers(b.lines[i].replace(new RegExp(`\\b${b.coin}\\b`, 'g'), ' '), fmt);
+      if (!lb.length) { free.push(...here); continue; }
+      let vals = here; if (vals.length < lb.length && b.lines[i + 1] && !labels(b.lines[i + 1]).length) { const nx = numbers(b.lines[i + 1], fmt); if (nx.length > vals.length) { vals = nx; i++; } }
+      if (vals.length >= lb.length || lb.length === 1) lb.forEach((l, j) => { if (vals[j]) got[l.k] = { ...vals[j], unit: l.unit }; }); else { const v = lb.filter(l => l.k !== 'ratio' && l.k !== 'pnl'); if (v.length === vals.length) v.forEach((l, j) => { got[l.k] = { ...vals[j], unit: l.unit }; }); }
+    }
+    const usd = x => x && (x.cur === 'IDR' && idr ? x.v / idr : x.v), p = px[b.coin];
+    if (CASH.includes(b.coin)) { const v = free.find(x => !x.sign && x.v > 0) || got.size; if (v) rows.push({ coin: b.coin, side: 'cash', qty: v.v, avg: null, check: false }); continue; }
+    if (!p) continue;
+    const near = (x, y) => Math.abs(x / y - 1) < .06; let qty = null, check = false;
+    if (fut) {
+      if (got.size) qty = got.size.unit && got.size.unit !== b.coin || near(got.size.v, (got.margin || {}).v * (lev ? +lev[1] : 1)) ? got.size.v / p : got.size.v;
+      if (got.size && !got.size.unit && got.margin && near(got.size.v * p, got.margin.v * (lev ? +lev[1] : 1))) qty = got.size.v; else if (!got.size || !got.size.unit) check = true;
+      if (!qty) { const v = free.find(x => !x.sign && x.v > 0); if (v) qty = v.v; check = true; }
+    } else {
+      const f = free.filter(x => !x.sign && x.v > 0);
+      out: for (const q of f) for (const v of f) if (q !== v && !q.cur && (near(q.v * p, v.v) || (idr && near(q.v * p * idr, v.v)))) { qty = q.v; break out; }
+      if (!qty) { const plain = f.find(x => !x.cur), money = f.find(x => x.cur); if (plain) qty = plain.v; else if (money) qty = usd(money) / p; else if (got.size) qty = got.size.v; check = true; }
+    }
+    if (!(qty > 0)) continue;
+    let avg = usd(got.avg) || null; if (avg && idr && avg > p * 300) avg /= idr; if (avg && (avg > p * 50 || avg < p / 50)) { avg = null; check = true; }
+    const side = fut ? (/\bshort\b|\bsell\b|\bjual\b/i.test(all) ? 'short' : 'long') : 'spot';
+    rows.push({ coin: b.coin, side, qty, avg, lev: lev ? +lev[1] : fut ? 1 : null, liq: fut && got.liq ? got.liq.v : null, margin: fut && got.margin ? got.margin.v : null, check: check || (fut && !/\b(long|short|buy|sell|beli|jual)\b/i.test(all)) });
+  }
+  return merge(rows);
+}
+function merge(rows) { const out = []; for (const r of rows) { const o = out.find(x => x.coin === r.coin && x.side === r.side); if (!o) out.push({ ...r }); else if (Math.abs(o.qty / r.qty - 1) > .001) o.check = true; } return out; }
+function split(line, d) { const out = []; let s = '', q = false; for (let i = 0; i < line.length; i++) { const c = line[i]; if (c === '"') { if (q && line[i + 1] === '"') { s += '"'; i++; } else q = !q; } else if (c === d && !q) { out.push(s.trim()); s = ''; } else s += c; } out.push(s.trim()); return out; }
+const HEAD = { coin: [/^(coin|asset|aset|koin|token|currency|base asset)$/, /^(symbol|simbol|pair|market|pasar|instrument|contracts?|kontrak|product)$/], qty: [/^executed( qty| amount)?$/, /^(change|perubahan)$/, /^(quantity|qty|kuantitas|holdings?|units?)/, /^(total|balance|saldo|size|ukuran)( ?\(?\w*\)?)?$/, /^(amount|jumlah)/, /^(free|available|tersedia)/], avg: [/(avg|average|rata|entry|cost price|buy price|harga (beli|modal|masuk))/, /^(price|harga)/], side: [/^(side|direction|sisi|arah|type|tipe|jenis)$/], lev: [/^(leverage|lev)$/], liq: [/liq|likuid/], date: [/date|time|tanggal|waktu/] };
+/* CSV of balances, open positions, or a list of trades / account changes (added up per coin). */
+function fromCsv(text, px, idr = 0) {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()), known = new Set(Object.keys(px)); let col = null, d = ',', at = -1;
+  for (let i = 0; i < Math.min(lines.length, 30) && at < 0; i++) for (const sep of [',', ';', '\t', '|']) {
+    const h = split(lines[i], sep).map(x => x.toLowerCase().replace(/\s+/g, ' ').trim()); if (h.length < 2) continue; const c = {}; for (const k in HEAD) for (const re of HEAD[k]) { const j = h.findIndex((x, n) => re.test(x) && !Object.values(c).includes(n)); if (j >= 0) { c[k] = j; break; } }
+    if (c.coin != null && c.qty != null) { col = c; col.names = h; d = sep; at = i; break; } }
+  if (!col) return { rows: [], kind: null };
+  const fmt = d === ';' ? 'id' : decimals(lines.slice(at + 1).map(l => split(l, d)[col.qty] || '').join(' ')), acc = {}, trades = col.date != null && col.side != null && col.avg != null && /executed|quantity|qty|amount|jumlah/.test(col.names[col.qty]), moves = /change|perubahan/.test(col.names[col.qty]), rows = []; const bad = [];
+  const sym = raw => { const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, ''), m = new RegExp(`^(\\w+?)(${QUOTE})(PERP)?$`).exec(s); if (m && known.has(m[1])) return { coin: m[1], quote: m[2] }; return known.has(s) || CASH.includes(s) ? { coin: s, quote: 'USDT' } : null; };
+  for (const l of lines.slice(at + 1)) { const f = split(l, d), s = sym(f[col.coin] || ''), q = toNum(f[col.qty], fmt); if (!s) { if (f[col.coin]) bad.push(f[col.coin]); continue; } if (!isFinite(q) || !q) continue;
+    let avg = col.avg != null ? toNum(f[col.avg], fmt) : NaN; if (!(avg > 0)) avg = null; if (avg && RUPIAH.has(s.quote)) avg = idr ? avg / idr : null;
+    const sd = col.side != null ? (f[col.side] || '') : '';
+    if (trades) { const a = acc[s.coin] = acc[s.coin] || { qty: 0, cost: 0 }; if (/sell|jual/i.test(sd)) { const part = Math.min(1, Math.abs(q) / (a.qty || 1e-12)); a.cost *= 1 - part; a.qty = Math.max(0, a.qty - Math.abs(q)); } else { a.qty += Math.abs(q); a.cost += Math.abs(q) * (avg || 0); if (!avg) a.miss = true; } }
+    else if (moves) { const a = acc[s.coin] = acc[s.coin] || { qty: 0, miss: true }; a.qty += q; }
+    else if (CASH.includes(s.coin)) rows.push({ coin: s.coin, side: 'cash', qty: Math.abs(q), avg: null, check: false });
+    else { const lev = col.lev != null ? toNum(f[col.lev]) : NaN, fut = lev > 0 || /long|short/i.test(sd) || col.liq != null; rows.push({ coin: s.coin, side: fut ? (/short|sell/i.test(sd) || q < 0 ? 'short' : 'long') : 'spot', qty: Math.abs(q), avg, lev: fut ? (lev > 0 ? lev : 1) : null, liq: col.liq != null ? toNum(f[col.liq], fmt) || null : null, margin: null, check: false }); } }
+  if (trades || moves) for (const c in acc) { const a = acc[c]; if (!(a.qty * (px[c] || 1) > 1)) continue; rows.push(CASH.includes(c) ? { coin: c, side: 'cash', qty: a.qty, avg: null, check: true } : { coin: c, side: 'spot', qty: +a.qty.toPrecision(12), avg: a.miss ? null : a.cost / a.qty, check: true }); }
+  return { rows: trades || moves ? rows : rows, kind: trades ? 'trades' : moves ? 'moves' : 'balance', bad: [...new Set(bad)] };
+}
+/* cash rows in dollars */
+const cashUsd = (rows, idr) => rows.filter(r => r.side === 'cash').reduce((s, r) => s + (RUPIAH.has(r.coin) ? (idr ? r.qty / idr : 0) : r.qty), 0);
+
+return {CASH,decimals,toNum,fromText,fromCsv,cashUsd};
+})();
+/* My portfolio, inside the Advisory panel: read a screenshot, a CSV or typed coins, check it, and show an exit plan and what each strategy did.
+   Runs inside the desk script (bxFetch, kl, pfmt, esc, toast, exToken). FO = folio/engine.mjs, FP = folio/parse.mjs. It never sends an order.
+   The picture is read on the phone; only coin names go to Binance's public price service. Saved in localStorage 'patronos.folio.v1', not in the cloud. */
+(function folio(){
+const q=s=>document.querySelector(s), T=(id,en)=>window.__obT?window.__obT(id,en):en, host=q('#pAI'), body=q('#foBody'); if(!host||!body) return;
+const KEY='patronos.folio.v1', DAY=864e5, loc=()=>T('id-ID','en-GB'), CASHY=FP.CASH;
+const load0=()=>{ try{ return JSON.parse(localStorage.getItem(KEY))||null; }catch(e){ return null; } };
+const F={rows:[],saved:load0(),px:null,idr:0,D:{},res:null,cmp:null,mode:'home',busy:'',err:'',note:'',pxT:0,run:0,open:new Set(),example:false};
+const usd=(v,s)=>{ const a=Math.abs(v), t='$'+a.toLocaleString('en-US',{maximumFractionDigits:a<100?2:0,minimumFractionDigits:a<100&&a?2:0}); return (v<0?'−':s?'+':'')+t; };
+const pc=(v,s,d)=>{ const a=Math.abs(v*100); return (v<0&&a>=.05?'−':s?'+':'')+a.toFixed(d!=null?d:a<10?1:0)+'%'; };
+const px=v=>v>=.01?pfmt(v):v.toPrecision(3), qtyF=v=>+v.toPrecision(6)+'', day=t=>new Date(t).toLocaleDateString(loc(),{day:'numeric',month:'short',year:'numeric'}), cls=v=>v>0?'up':v<0?'down':'';
+const RN={ breakout:()=>T('Ikut tren (55/20)','Follow the trend (55/20)'), trend:()=>T('Rata-rata 100 hari','100-day average'), trail:()=>T('Trailing stop 25%','25% trailing stop'), hold:()=>T('Simpan terus','Just hold'), dca:()=>T('Beli bertahap tiap minggu','Buy a little every week') };
+
+/* ---------- data ---------- */
+async function prices(){ if(F.px&&Date.now()-F.pxT<6e4) return; const all=await bxFetch('/api/v3/ticker/price',12000), m={}; for(const r of all){ if(r.symbol==='USDTIDR') F.idr=+r.price; if(/USDT$/.test(r.symbol)&&+r.price>0) m[r.symbol.slice(0,-4)]=+r.price; }
+  if(!m.BTC) throw new Error('prices'); for(const c of CASHY) delete m[c]; F.px=m; F.pxT=Date.now(); }
+async function daily(c){ const old=F.D[c]; if(old&&Date.now()-old.at(-1).t<2*DAY) return; const get=e=>bxFetch(`/api/v3/klines?symbol=${c}USDT&interval=1d&limit=1000${e?'&endTime='+e:''}`,12000), a=await get(); let k=a; if(a.length===1000) k=(await get(a[0][0]-1)).concat(a);
+  k=k.map(kl).filter(x=>x.t+DAY<=Date.now()); if(k.length) F.D[c]=k; }
+async function analyse(){ const id=++F.run; F.mode='busy'; F.err=''; F.busy=T('Mengambil harga harian dari Binance…','Getting daily prices from Binance…'); render();
+  try{ await prices(); const coins=[...new Set(['BTC',...F.rows.filter(r=>r.side!=='cash').map(r=>r.coin)])].filter(c=>F.px[c]); let n=0; const miss=[];
+    await Promise.all(Array.from({length:4},async()=>{ while(n<coins.length){ const c=coins[n++]; try{ await daily(c); }catch(e){ miss.push(c); } } })); if(id!==F.run) return;
+    F.res=FO.scan(F.rows.filter(r=>r.side!=='cash'),F.px,F.D,FP.cashUsd(F.rows,F.idr)); F.cmp=FO.compare(F.res.rows.filter(r=>r.side==='spot'),F.D); F.miss=miss; F.at=Date.now(); F.mode='result';
+  }catch(e){ if(id!==F.run) return; F.mode=F.rows.length?'review':'home'; F.err=T('Harga Binance belum bisa dimuat. Cek internet, lalu coba lagi.','Could not load Binance prices. Check your connection and try again.'); }
+  render(); }
+const save=()=>{ if(F.example) return; F.saved={t:Date.now(),rows:F.rows}; try{ localStorage.setItem(KEY,JSON.stringify(F.saved)); }catch(e){} };
+
+/* ---------- reading files ---------- */
+let W=null; const script=src=>new Promise((ok,no)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>no(new Error('ocr')); document.head.appendChild(s); });
+async function reader(){ if(W) return W; const at=new URL('vendor/ocr-7/',document.baseURI).href; if(!window.Tesseract) await script(at+'tesseract.min.js');
+  const w=await window.Tesseract.createWorker('eng',1,{workerPath:at+'worker.min.js',corePath:at+'tesseract-core-simd-lstm.wasm.js',langPath:at,workerBlobURL:false,cacheMethod:'none',logger:m=>{ if(m.status==='recognizing text'){ F.prog=m.progress; const b=q('#foProg'); if(b) b.style.width=Math.round(m.progress*100)+'%'; } }});
+  await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'}); return W=w; }
+/* Dark app screens come out badly in text recognition: make it dark text on white, coloured numbers included, and large enough. */
+async function clean(file){ const im=await createImageBitmap(file), k=Math.max(.5,Math.min(3,1800/im.width,Math.sqrt(16e6/(im.width*im.height)))), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+  const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(im,0,0,c.width,c.height); const d=x.getImageData(0,0,c.width,c.height), a=d.data; let s=0,n=0; for(let i=0;i<a.length;i+=400){ s+=a[i]*.3+a[i+1]*.6+a[i+2]*.1; n++; } const dark=s/n<120;
+  for(let i=0;i<a.length;i+=4){ const hi=Math.max(a[i],a[i+1],a[i+2]), lo=Math.min(a[i],a[i+1],a[i+2]); let v=dark?255-hi:lo; v=(v-70)*1.7; a[i]=a[i+1]=a[i+2]=v; } x.putImageData(d,0,0); return c; }
+async function take(files){ files=[...files].slice(0,6); if(!files.length) return; const id=++F.run; F.mode='busy'; F.err=''; F.example=false; F.busy=T('Menyiapkan…','Getting ready…'); render(); const got=[], bad=[]; let trades=false;
+  try{ await prices(); }catch(e){ if(id===F.run){ F.mode='home'; F.err=T('Harga Binance belum bisa dimuat. Cek internet, lalu coba lagi.','Could not load Binance prices. Check your connection and try again.'); render(); } return; }
+  for(let i=0;i<files.length;i++){ const f=files[i]; if(id!==F.run) return;
+    try{ if(/^image\//.test(f.type)||/\.(png|jpe?g|webp)$/i.test(f.name)){ F.busy=T(`Membaca gambar ${i+1} dari ${files.length}. Yang pertama perlu mengunduh pembaca teks (7 MB).`,`Reading picture ${i+1} of ${files.length}. The first one downloads the text reader (7 MB).`); F.prog=0; render(); const w=await reader(), r=await w.recognize(await clean(f)); F.lastText=r.data.text; got.push(...FP.fromText(r.data.text,F.px,F.idr)); }
+      else if(/\.(csv|tsv|txt)$/i.test(f.name)||/csv|text/.test(f.type)){ const r=FP.fromCsv(await f.text(),F.px,F.idr); if(r.kind==='trades'||r.kind==='moves') trades=true; got.push(...r.rows); if(!r.kind) bad.push(f.name); }
+      else bad.push(f.name); }catch(e){ bad.push(f.name); } }
+  if(id!==F.run) return; const rows=[]; for(const r of got){ const o=rows.find(x=>x.coin===r.coin&&x.side===r.side); if(!o) rows.push(r); else if(Math.abs(o.qty/r.qty-1)>.001){ o.check=true; } }
+  F.note=[bad.length?T(`Tidak bisa dibaca: ${bad.join(', ')}. Pakai screenshot (PNG/JPG) atau file CSV.`,`Could not read: ${bad.join(', ')}. Use a screenshot (PNG/JPG) or a CSV file.`):'',trades?T('Jumlah dihitung dari riwayat transaksi. Kalau filenya tidak lengkap, jumlahnya bisa salah.','Amounts were added up from a transaction history. If the file is not complete, they can be wrong.'):''].filter(Boolean).join(' ');
+  if(!rows.length){ F.mode='home'; F.err=(F.note?F.note+' ':'')+T('Belum ada koin yang terbaca. Coba screenshot halaman aset atau posisi yang menampilkan nama koin dan jumlahnya, atau isi manual.','No coins were found. Try a screenshot of the assets or positions page showing coin names and amounts, or type them in.'); F.note=''; }
+  else { F.rows=rows; F.mode='review'; } render(); }
+/* The Binance account that is already connected to Patronos: open futures positions, what the bot holds on Spot, and free USDT. */
+async function fromAccount(){ const id=++F.run; F.mode='busy'; F.err=''; F.example=false; F.busy=T('Mengambil posisi dari Binance…','Getting your positions from Binance…'); render();
+  try{ await prices(); const h={headers:{'x-exec-token':typeof exToken==='undefined'?'':exToken||''}}, get=async u=>{ const r=await fetch(u,h); if(!r.ok) throw new Error(r.status); return r.json(); }; const f=await get('/api/account'), s=await get('/api/account?market=spot&bot=1').catch(()=>null); if(id!==F.run) return; const base=x=>x.replace(/USDT$/,'');
+    const rows=(f.positions||[]).map(p=>({coin:base(p.symbol),side:p.amt<0?'short':'long',qty:Math.abs(p.amt),avg:p.entry,lev:p.leverage,liq:p.liq||null,margin:p.margin!=null?Math.max(0,p.marginType==='isolated'?p.margin-p.pnl:p.margin):null,check:false}));
+    ((s&&s.bot)||[]).forEach(p=>rows.push({coin:base(p.symbol),side:'spot',qty:p.qty,avg:p.entry,check:false}));
+    const used=rows.filter(r=>r.side!=='spot').reduce((a,r)=>a+(r.margin||0),0), cash=Math.max(0,f.balance.wallet-used)+((s&&s.balance&&s.balance.available)||0); if(cash>0) rows.push({coin:'USDT',side:'cash',qty:+cash.toFixed(2),avg:null,check:false});
+    if(!rows.some(r=>r.side!=='cash')){ F.mode='home'; F.err=T('Akun Binance yang tersambung sedang tidak punya posisi terbuka.','The connected Binance account has no open positions right now.'); }
+    else { F.rows=rows; F.mode='review'; F.note=f.testnet?T('Ini akun Binance Demo. Untuk portofolio asli, unggah screenshot.','This is the Binance Demo account. For your real portfolio, upload a screenshot.'):''; }
+  }catch(e){ if(id!==F.run) return; F.mode='home'; F.err=T('Akun belum bisa dibaca. Masuk dulu di menu Akun, atau unggah screenshot.','The account could not be read. Sign in first in the Account menu, or upload a screenshot.'); } render(); }
+
+/* ---------- screens ---------- */
+const errBox=()=>F.err?`<p class="fo-msg bad" role="alert">${esc(F.err)}</p>`:'';
+function home(){ return `<div class="fo-home"><h3>${T('Cek portofolio kamu','Check your portfolio')}</h3><p class="fo-lead">${T('Unggah screenshot halaman aset atau posisi. Kamu dapat batas keluar tiap koin dan strategi mana yang terbukti lebih baik untuk isinya.','Upload a screenshot of your assets or positions. You get an exit line for every coin and see which strategy did better for this mix.')}</p>${errBox()}
+  <label class="fo-drop" id="foDrop"><input type="file" id="foFile" accept="image/png,image/jpeg,image/webp,.csv,.tsv,text/csv" multiple><b>${T('Unggah screenshot atau CSV','Upload a screenshot or CSV')}</b><span>${T('Bisa beberapa gambar sekaligus, dari Binance atau bursa lain','Several pictures at once is fine, from Binance or another exchange')}</span></label>
+  <div class="fo-btns"><button type="button" class="btn" data-fo="account">${T('Ambil dari akun Binance','Get from my Binance account')}</button><button type="button" class="btn" data-fo="manual">${T('Isi manual','Type it in')}</button><button type="button" class="btn" data-fo="example">${T('Lihat contoh','See an example')}</button></div>
+  <p class="cap">${T('Gambar dibaca di HP kamu dan tidak dikirim ke mana pun. Daftar koinnya disimpan di perangkat ini saja. Bagian ini tidak bisa membuat order.','The picture is read on your phone and is not sent anywhere. The coin list is kept on this device only. This part cannot place orders.')}</p></div>`; }
+const busy=()=>`<div class="fo-busy" role="status"><p>${esc(F.busy)}</p><div class="fo-bar"><i id="foProg" style="width:${Math.round((F.prog||0)*100)}%"></i></div><button type="button" class="btn" data-fo="cancel">${T('Batalkan','Cancel')}</button></div>`;
+function review(){ const f=(i,k,l,v,ph)=>`<label><span>${l}</span><input data-i="${i}" data-k="${k}" inputmode="decimal" value="${v==null?'':esc(k==='qty'?qtyF(v):+(+v).toPrecision(8))}" placeholder="${ph||''}" autocomplete="off"></label>`;
+  const rows=F.rows.map((r,i)=>{ const cash=r.side==='cash', bad=!cash&&F.px&&r.coin&&!F.px[r.coin], v=cash?FP.cashUsd([r],F.idr):F.px&&F.px[r.coin]?F.px[r.coin]*r.qty:null; return `<li class="fo-row${r.check||bad?' chk':''}"><div class="fo-rh"><label class="fo-c"><span>${T('Koin','Coin')}</span><input data-i="${i}" data-k="coin" value="${esc(r.coin)}" autocapitalize="characters" autocomplete="off" placeholder="BTC"></label>
+    <label><span>${T('Jenis','Type')}</span><select data-i="${i}" data-k="side">${[['spot','Spot'],['long','Futures long'],['short','Futures short'],['cash',T('Uang tunai','Cash')]].map(o=>`<option value="${o[0]}"${o[0]===r.side?' selected':''}>${o[1]}</option>`).join('')}</select></label><button type="button" class="fo-x" data-fo="del" data-i="${i}" aria-label="${T('Hapus','Remove')} ${esc(r.coin)}">✕</button></div>
+    <div class="fo-rf">${f(i,'qty',T('Jumlah','Amount'),r.qty,'0')}${cash?'':f(i,'avg',T('Harga beli rata-rata ($)','Average buy price ($)'),r.avg,T('boleh kosong','optional'))}${r.side==='long'||r.side==='short'?f(i,'lev','Leverage',r.lev,'1')+f(i,'liq',T('Harga likuidasi ($)','Liquidation price ($)'),r.liq,T('boleh kosong','optional')):''}</div>
+    <p class="cap">${bad?T('Koin ini tidak ada di Binance, jadi tidak bisa dihitung.','This coin is not on Binance, so it cannot be checked.'):`${v!=null&&isFinite(v)?T('Sekitar ','About ')+usd(v):''}${r.check?` · <b>${T('Cek lagi angkanya','Please check the numbers')}</b>`:''}`}</p></li>`; }).join('');
+  const n=F.rows.filter(r=>r.check).length; return `<div class="fo-rev"><h3>${T('Sudah benar?','Is this right?')}</h3><p class="fo-lead">${n?T(`${n} baris perlu kamu cek. Bandingkan dengan aplikasi bursamu.`,`${n} rows need a look. Compare them with your exchange app.`):T('Bandingkan dengan aplikasi bursamu, lalu lanjut.','Compare with your exchange app, then continue.')}</p>${errBox()}${F.note?`<p class="fo-msg">${esc(F.note)}</p>`:''}
+  <ul class="fo-rows">${rows}</ul><div class="fo-btns"><button type="button" class="btn" data-fo="add">${T('Tambah koin','Add a coin')}</button><button type="button" class="btn" data-fo="home">${T('Mulai lagi','Start over')}</button><button type="button" class="btn solid fo-go" data-fo="scan">${T('Scan portofolio','Scan portfolio')}</button></div></div>`; }
+
+function headline(r){ const w=r.weak.length, n=r.rows.filter(x=>x.plan&&x.side!=='short').length; if(r.danger.length) return T(`${r.danger.map(x=>x.coin).join(', ')}: likuidasi lebih dekat daripada batas keluar`,`${r.danger.map(x=>x.coin).join(', ')}: liquidation is closer than the exit line`);
+  if(!n) return T('Belum cukup data untuk menilai tren','Not enough data to judge the trend'); return !w?T('Semua koin masih di atas batas keluar','Every coin is still above its exit line'):w===n?T('Semua koin sedang di luar tren naik','Every coin is out of its uptrend'):T(`${w} dari ${n} koin sudah keluar dari tren naik`,`${w} of ${n} coins have left their uptrend`); }
+function finds(r){ const L=[], add=(k,t)=>L.push(`<li class="${k}">${t}</li>`);
+  if(r.top&&r.top.pct>.4&&r.rows.length>1) add('w',T(`<b>${r.top.coin} mengisi ${pc(r.top.pct,0,0)}</b> dari total. Kalau koin ini jatuh, seluruh portofolio ikut.`,`<b>${r.top.coin} is ${pc(r.top.pct,0,0)}</b> of the total. If it falls, everything falls with it.`));
+  add(r.btcDrop<-.25?'w':'',T(`<b>Kalau BTC turun 20%</b>, portofolio ini kira-kira berubah ${pc(r.btcDrop,1,0)} (${usd(r.btcDrop*r.total,1)}), dihitung dari gerak 90 hari terakhir.`,`<b>If BTC falls 20%</b>, this portfolio would move about ${pc(r.btcDrop,1,0)} (${usd(r.btcDrop*r.total,1)}), based on the last 90 days.`));
+  if(r.risk>0) add(r.risk>.2?'w':'',T(`<b>Kalau semua koin menyentuh batas keluarnya</b>, kamu kehilangan sekitar ${usd(r.risk*r.total)} (${pc(r.risk,0,0)}).`,`<b>If every coin reaches its exit line</b>, you lose about ${usd(r.risk*r.total)} (${pc(r.risk,0,0)}).`));
+  add('',r.cashPct>.005?T(`<b>Uang tunai ${pc(r.cashPct,0,0)}</b> (${usd(r.cash)}).`,`<b>Cash is ${pc(r.cashPct,0,0)}</b> (${usd(r.cash)}).`):T('<b>Tidak ada uang tunai</b> di daftar ini, jadi tidak ada cadangan untuk beli saat turun.','<b>No cash</b> in this list, so there is nothing left to buy a dip with.'));
+  return `<ul class="fo-find">${L.join('')}</ul>`; }
+function ruler(r){ const p=r.plan, pts=[p.exit,r.px,p.back,r.avg,r.liq].filter(v=>v>0&&v<r.px*2.2&&v>r.px*.35), lo=Math.min(...pts), hi=Math.max(...pts), pad=(hi-lo)*.06||r.px*.02, x=v=>Math.max(0,Math.min(100,(v-lo+pad)/(hi-lo+2*pad)*100)), on=v=>v>0&&v<=hi&&v>=lo;
+  return `<div class="fo-rul" aria-hidden="true"><i class="z" style="${r.side==='short'?`left:${x(p.exit)}%;right:0`:`left:0;right:${100-x(p.exit)}%`}"></i>${on(r.liq)?`<u class="q" style="left:${x(r.liq)}%"></u>`:''}${on(r.avg)?`<u class="a" style="left:${x(r.avg)}%"></u>`:''}<u class="e" style="left:${x(p.exit)}%"></u>${p.back&&p.state==='out'&&on(p.back)?`<u class="b" style="left:${x(p.back)}%"></u>`:''}<u class="now" style="left:${x(r.px)}%"></u></div>
+   <div class="fo-key"><span><i class="e"></i>${T('batas keluar','exit line')}</span><span><i class="now"></i>${T('harga sekarang','price now')}</span>${on(r.avg)?`<span><i class="a"></i>${T('harga beli','your price')}</span>`:''}${p.back&&p.state==='out'&&on(p.back)?`<span><i class="b"></i>${T('tren naik mulai','uptrend starts')}</span>`:''}${on(r.liq)?`<span><i class="q"></i>${T('likuidasi','liquidation')}</span>`:''}</div>`; }
+function card(r){ const p=r.plan, fut=r.side!=='spot', sh=r.side==='short', id=r.coin+r.side, end=r.resultAtExit!=null?T(` Hasilnya dari harga belimu: <b class="${cls(r.resultAtExit)}">${usd(r.resultAtExit,1)}</b>.`,` Your result from your buy price would be <b class="${cls(r.resultAtExit)}">${usd(r.resultAtExit,1)}</b>.`):'';
+  let st,tx; if(!p){ st=['',T('Data kurang','Too new')]; tx=T('Koin ini belum punya 60 hari data harian, jadi batas keluarnya belum bisa dihitung.','This coin has less than 60 days of daily data, so there is no exit line yet.'); }
+  else if(r.liqFirst){ st=['down',T('Bahaya likuidasi','Liquidation risk')]; tx=T(`Likuidasi di <b>${px(r.liq)}</b> (${pc(r.toLiq)} dari harga sekarang) datang sebelum batas keluar ${px(p.exit)}. ${r.liqDays<1.5?'Gerak satu hari biasa sudah bisa menyentuhnya. ':''}Kecilkan posisi atau leverage, atau pasang stop loss sebelum harga likuidasi.`,`Liquidation at <b>${px(r.liq)}</b> (${pc(r.toLiq)} away) comes before the exit line ${px(p.exit)}. ${r.liqDays<1.5?'One ordinary day can reach it. ':''}Make the position or leverage smaller, or place a stop loss before the liquidation price.`); }
+  else if(sh){ st=r.broken?['down',T('Lewat batas','Past the line')]:['up',T('Masih searah','Still on track')]; tx=T(`Tutup short kalau harga tutup harian <b>di atas ${px(p.exit)}</b> (${pc(r.toExit,1)}).${end} Aturan ini belum diuji untuk short.`,`Close the short if a daily close is <b>above ${px(p.exit)}</b> (${pc(r.toExit,1)}).${end} This rule has not been tested for shorts.`); }
+  else if(p.state==='in'&&!r.broken){ st=['up',T('Tahan','Hold')]; tx=T(`Tahan selama harga tutup harian di atas batas keluar. <b>Jual kalau tutup di ${px(p.exit)} atau lebih rendah</b> (${pc(r.toExit,1)}).${end} Batas ini ikut naik saat harga naik.`,`Hold while the daily close stays above the exit line. <b>Sell if it closes at ${px(p.exit)} or lower</b> (${pc(r.toExit,1)}).${end} The line moves up as the price rises.`); }
+  else { st=['down',T('Tren lemah','Weak trend')]; const when=p.state==='out'&&p.since?T(` Aturan tren sudah keluar sejak ${day(p.since)}.`,` The trend rule has been out since ${day(p.since)}.`):''; tx=(r.broken?T(`<b>Harga sudah di bawah batas keluar ${px(p.exit)}.</b> Kalau hari ini juga tutup di bawahnya, aturannya: jual.`,`<b>The price is already below the exit line ${px(p.exit)}.</b> If today also closes below it, the rule says sell.`):T(`<b>Jual kalau tutup harian di ${px(p.exit)} atau lebih rendah</b> (${pc(r.toExit,1)}).${end}`,`<b>Sell if a day closes at ${px(p.exit)} or lower</b> (${pc(r.toExit,1)}).${end}`))+when+T(` Jangan tambah dulu: tren naik baru mulai lagi kalau tutup di ${px(p.back)} atau lebih tinggi.`,` Do not add yet: a new uptrend only starts with a close at ${px(p.back)} or higher.`); }
+  return `<li class="fo-card"><div class="fo-ch"><div><b class="fo-coin">${esc(r.coin)}</b><span class="cap">${fut?`${sh?'Short':'Long'} ${r.lev||1}x`:'Spot'} · ${pc(r.weight,0,0)}</span></div><span class="fo-st ${st[0]}">${st[1]}</span></div>
+   <div class="fo-n"><span><i>${T('Nilai','Value')}</i>${usd(r.value)}</span><span><i>${T('Harga','Price')}</i>${px(r.px)}</span><span><i>${T('Untung/rugi','Profit/loss')}</i>${r.pnl==null?'—':`<b class="${cls(r.pnl)}">${usd(r.pnl,1)}</b> ${pc(r.pnlPct,1)}`}</span></div>
+   ${p?ruler(r):''}<p class="fo-say">${tx}</p></li>`; }
+function strat(){ const c=F.cmp; if(!c) return ''; const sk=c.skipped.length?T(` Tidak ikut diuji karena datanya kurang dari setahun lebih: ${c.skipped.join(', ')}.`,` Left out, not enough history: ${c.skipped.join(', ')}.`):''; if(!c.rules) return F.res.rows.some(r=>r.side==='spot')?`<p class="cap">${sk}</p>`:'';
+  const R=c.rules, ks=['breakout','trail','trend','hold','dca'], win=R.breakout.ret>R.hold.ret, less=R.breakout.dd<R.hold.dd, yrs=((c.end-c.from)/DAY/365).toFixed(1).replace('.',T(',','.')), best=ks.reduce((a,b)=>R[b].ret>R[a].ret?b:a);
+  const W=640,H=190,Lx=4,Rx=4,l=v=>Math.log(Math.max(.02,v)), a=R.hold.curve,b=R.breakout.curve, lo=Math.min(...a.map(l),...b.map(l)), hi=Math.max(...a.map(l),...b.map(l)), y=v=>10+(hi-l(v))/((hi-lo)||1)*(H-34), x=i=>Lx+i/(a.length-1)*(W-Lx-Rx), st=Math.max(1,Math.floor(a.length/260)), path=v=>v.filter((_,i)=>i%st===0||i===v.length-1).map((z,j,arr)=>`${j?'L':'M'}${x(j===arr.length-1?v.length-1:j*st).toFixed(1)} ${y(z).toFixed(1)}`).join('');
+  return `<section class="fo-sec"><h3>${T('Strategi yang paling cocok','The strategy that fits best')}</h3><p class="fo-lead">${T(`<b>${RN.breakout()}</b> adalah pilihan terkuat di uji 40 koin: beli saat tutup tertinggi 55 hari, jual saat tutup terendah 20 hari.`,`<b>${RN.breakout()}</b> was the strongest choice in our 40-coin test: buy at a 55-day high close, sell at a 20-day low close.`)} ${win?T(`Untuk isi portofoliomu, ${yrs} tahun terakhir hasilnya ${pc(R.breakout.ret,1,0)}, dibanding ${pc(R.hold.ret,1,0)} kalau disimpan terus.`,`For your mix, the last ${yrs} years gave ${pc(R.breakout.ret,1,0)}, against ${pc(R.hold.ret,1,0)} for just holding.`):T(`Untuk isi portofoliomu, menyimpan terus justru lebih untung ${yrs} tahun terakhir (${pc(R.hold.ret,1,0)} dibanding ${pc(R.breakout.ret,1,0)})${less?', tetapi penurunannya lebih dalam':''}.`,`For your mix, just holding earned more over the last ${yrs} years (${pc(R.hold.ret,1,0)} against ${pc(R.breakout.ret,1,0)})${less?', but it fell deeper on the way':''}.`)}</p>
+   <figure class="fo-ch2"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${T('Pertumbuhan uang: ikut tren dibanding simpan terus','Growth of money: follow the trend against just holding')}"><line x1="0" x2="${W}" y1="${y(1)}" y2="${y(1)}" stroke="var(--rule)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/><path d="${path(a)}" fill="none" stroke="var(--muted)" stroke-width="1.6" vector-effect="non-scaling-stroke"/><path d="${path(b)}" fill="none" stroke="var(--amber)" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg><figcaption class="fo-key"><span><i class="l1"></i>${RN.breakout()}</span><span><i class="l2"></i>${RN.hold()}</span><span>${day(c.from)} – ${day(c.end)}</span></figcaption></figure>
+   <div class="scroll"><table class="fo-t"><thead><tr><th>${T('Strategi','Strategy')}</th><th class="r">${T('Hasil','Result')}</th><th class="r">${T('Turun terdalam','Deepest fall')}</th><th class="r">${T('Paruh 1','Half 1')}</th><th class="r">${T('Paruh 2','Half 2')}</th></tr></thead><tbody>${ks.map(k=>`<tr${k==='breakout'?' class="on"':''}><td>${RN[k]()}${k===best?` <small>${T('hasil tertinggi','highest result')}</small>`:''}</td><td class="r ${cls(R[k].ret)}">${pc(R[k].ret,1,0)}</td><td class="r">${pc(-R[k].dd,0,0)}</td><td class="r">${pc(R[k].h1.ret,1,0)}</td><td class="r">${pc(R[k].h2.ret,1,0)}</td></tr>`).join('')}</tbody></table></div>
+   <p class="cap">${T('Uji masa lalu dengan isi portofolio sekarang, biaya 0,1% per transaksi sudah dihitung. Koin yang kamu pegang hari ini cenderung yang bertahan, jadi hasil nyata bisa lebih buruk. Hasil lama tidak menjamin hasil berikutnya.','A test on past prices with today’s mix, 0.1% fee per trade included. Coins you hold today tend to be the survivors, so real results can be worse. Past results do not promise future ones.')}${sk}</p></section>`; }
+const how=()=>`<details class="fo-how"><summary>${T('Dari mana batas keluar ini?','Where does the exit line come from?')}</summary><p>${T('Kami menguji 7 cara keluar pada 40 koin, termasuk yang jatuh seperti LUNC dan FTT, sejak 2017. Batas keluar = harga tutup terendah 20 hari.','We tested 7 ways to exit on 40 coins, including ones that collapsed such as LUNC and FTT, since 2017. The exit line is the lowest daily close of 20 days.')}</p><p>${T('Sejak 2023, untuk koin yang sedang naik: 1 dari 10 kasus terburuk rugi 57% atau lebih dalam 180 hari kalau ditahan, dan 18% atau lebih dengan batas ini. Gantinya, kenaikan besar sering tidak tertangkap penuh: 1 dari 10 kasus terbaik untung 56% kalau ditahan dan 27% dengan batas ini. Untuk koin yang trennya lemah: terburuk rugi 51% dibanding 12%, terbaik untung 94% dibanding 12%.','Since 2023, for coins in an uptrend: the worst 1 in 10 cases lost 57% or more within 180 days when held, and 18% or more with this line. The price for that is missing part of the big rises: the best 1 in 10 gained 56% when held and 27% with this line. For coins in a weak trend: worst 51% against 12% lost, best 94% against 12% gained.')}</p><p>${T('Jual semua di target tetap dan stop yang tidak pernah digeser hasilnya lebih lemah. Mengambil untung setengah lebih awal tidak konsisten lebih baik, jadi tidak kami sarankan sebagai aturan.','Selling everything at a fixed target, and a stop that never moves, did worse. Taking half the profit early was not better in both periods, so it is not offered as a rule.')}</p></details>`;
+function result(){ const r=F.res; if(!r.rows.length) return `<div class="fo-rev"><p class="fo-msg bad">${T('Tidak ada koin yang bisa dihitung.','No coin could be checked.')}</p><div class="fo-btns"><button type="button" class="btn" data-fo="edit">${T('Ubah daftar','Edit the list')}</button></div></div>`;
+  const miss=[...new Set([...r.unknown,...(F.miss||[])])]; return `<div class="fo-res">${F.example?`<p class="fo-msg">${T('Ini contoh, bukan portofolio kamu.','This is an example, not your portfolio.')}</p>`:''}
+   <div class="fo-top"><div><p class="cap">${T('Nilai portofolio','Portfolio value')}</p><p class="fo-big">${usd(r.total)}</p><p class="cap">${r.pnl==null?T('Isi harga beli untuk melihat untung atau rugi','Add buy prices to see profit or loss'):`<b class="${cls(r.pnl)}">${usd(r.pnl,1)}</b> ${r.pnlOf<r.rows.length?T(`dari ${r.pnlOf} posisi yang punya harga beli`,`from the ${r.pnlOf} positions with a buy price`):T('belum direalisasi','not realised yet')}`}</p></div>
+   <div class="fo-btns"><button type="button" class="btn" data-fo="refresh">${T('Hitung ulang','Refresh')}</button>${F.example?'':`<button type="button" class="btn" data-fo="edit">${T('Ubah daftar','Edit the list')}</button>`}<button type="button" class="btn" data-fo="home">${F.example?T('Pakai punyaku','Use mine'):T('Unggah baru','New upload')}</button></div></div>
+   <h3 class="fo-h ${r.danger.length?'down':''}">${headline(r)}</h3>${finds(r)}${miss.length?`<p class="fo-msg">${T('Tidak ikut dihitung','Not included')}: ${esc(miss.join(', '))}</p>`:''}
+   <section class="fo-sec"><h3>${T('Rencana keluar tiap koin','Exit plan per coin')}</h3><ul class="fo-cards">${r.rows.map(card).join('')}</ul><p class="cap">${T(`Memakai harga tutup harian (07.00 WIB). Dihitung ${new Date(F.at).toLocaleTimeString(loc(),{hour:'2-digit',minute:'2-digit'})}. Kamu yang memasang order jualnya, aplikasi tidak menjual otomatis.`,`Uses daily closes (00:00 UTC). Worked out at ${new Date(F.at).toLocaleTimeString(loc(),{hour:'2-digit',minute:'2-digit'})}. You place the sell order yourself, the app does not sell for you.`)}</p></section>${strat()}${how()}</div>`; }
+function render(){ const keep=body.contains(document.activeElement)&&document.activeElement.dataset.k?[document.activeElement.dataset.i,document.activeElement.dataset.k]:null;
+  body.innerHTML=F.mode==='busy'?busy():F.mode==='review'?review():F.mode==='result'&&F.res?result():home(); if(keep){ const e=body.querySelector(`[data-i="${keep[0]}"][data-k="${keep[1]}"]`); if(e) e.focus({preventScroll:true}); } }
+const top=()=>{ const y=host.getBoundingClientRect().top; if(y<0) host.scrollIntoView({block:'start'}); };
+
+/* ---------- actions ---------- */
+const readRow=(e)=>{ const r=F.rows[+e.dataset.i], k=e.dataset.k; if(!r) return; const v=e.value.trim(); if(k==='coin'){ r.coin=v.toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^(.{2,})USDT$/,'$1'); if(CASHY.includes(r.coin)) r.side='cash'; else if(r.side==='cash') r.side='spot'; } else if(k==='side'){ r.side=v; if(v==='long'||v==='short') r.lev=r.lev||1; } else { const n=FP.toNum(v,FP.decimals(v)); r[k]=n>0?n:null; } r.check=false; };
+body.addEventListener('change',e=>{ if(e.target.id==='foFile'){ take(e.target.files); return; } if(e.target.dataset.k){ readRow(e.target); render(); } });
+body.addEventListener('click',e=>{ const b=e.target.closest('[data-fo]'); if(!b) return; const a=b.dataset.fo;
+  if(a==='account') fromAccount(); else if(a==='manual'){ F.example=false; F.rows=[{coin:'',side:'spot',qty:null,avg:null}]; F.note=''; F.err=''; F.mode='review'; render(); prices().then(()=>F.mode==='review'&&render(),()=>{}); const i=body.querySelector('[data-k="coin"]'); if(i) i.focus(); }
+  else if(a==='example'){ F.example=true; F.rows=[{coin:'BTC',side:'spot',qty:.05,avg:52000},{coin:'ETH',side:'spot',qty:.8,avg:2100},{coin:'SOL',side:'spot',qty:12,avg:80},{coin:'USDT',side:'cash',qty:600}]; analyse(); }
+  else if(a==='add'){ F.rows.push({coin:'',side:'spot',qty:null,avg:null}); render(); body.querySelectorAll('[data-k="coin"]')[F.rows.length-1].focus(); } else if(a==='del'){ F.rows.splice(+b.dataset.i,1); if(!F.rows.length) F.mode='home'; render(); }
+  else if(a==='scan'){ F.rows=F.rows.filter(r=>r.coin&&r.qty>0); if(!F.rows.some(r=>r.side!=='cash')){ F.err=T('Isi minimal satu koin beserta jumlahnya.','Add at least one coin with its amount.'); if(!F.rows.length) F.rows=[{coin:'',side:'spot',qty:null,avg:null}]; render(); return; } save(); analyse().then(top); }
+  else if(a==='refresh'){ F.pxT=0; analyse(); } else if(a==='edit'){ F.mode='review'; F.err=''; F.note=''; render(); top(); }
+  else if(a==='cancel'){ F.run++; F.mode=F.res?'result':'home'; render(); } else if(a==='home'){ F.err=''; F.note=''; F.mode='home'; F.example=false; render(); top(); } });
+body.addEventListener('dragover',e=>{ if(q('#foDrop')){ e.preventDefault(); } }); body.addEventListener('drop',e=>{ if(q('#foDrop')&&e.dataTransfer.files.length){ e.preventDefault(); take(e.dataTransfer.files); } });
+
+/* ---------- Portfolio | Forecast switch in the Advisory panel ---------- */
+const TK='patronos.advtab', tabs=q('#foTabs'); let started=false;
+tabs.innerHTML=`<button type="button" data-at="folio">${T('Portofolio saya','My portfolio')}</button><button type="button" data-at="cast">${T('Prediksi pasar','Market forecast')}</button>`;
+function tab(t,keep){ host.dataset.at=t; tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.at===t))); if(keep){ try{ localStorage.setItem(TK,t); }catch(e){} } if(t==='folio') start(); else dispatchEvent(new Event('patronos:view')); }
+tabs.addEventListener('click',e=>{ const b=e.target.closest('[data-at]'); if(b) tab(b.dataset.at,true); });
+function start(){ if(started||body.offsetParent===null) return; started=true; if(F.saved&&F.saved.rows&&F.saved.rows.length){ F.rows=F.saved.rows; analyse(); } else render(); }
+render(); tab((()=>{ try{ return localStorage.getItem(TK)==='cast'?'cast':'folio'; }catch(e){ return 'folio'; } })());
+new IntersectionObserver(es=>{ if(es.some(x=>x.isIntersecting)&&host.dataset.at==='folio') start(); }).observe(host);
+window.__folio={state:()=>F};
+})();
+/*/fo:js*/
 /*lt:js*/
 try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48).map(c=>c.c):null; }, hours:()=>S.nyOnly!==false?'ny':S.hoursMode==='sessions'?'sess:'+(window.__sessText?window.__sessText():''):'any', ext:()=>({news:EXT.news,cal:EXT.cal}), toast:t=>toast(t) }; }catch(e){}
 /*/lt:js*/
@@ -8093,10 +8457,11 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
     chart:'<path d="M4 20V4M4 20h16M8 16v-5M12 16V7M16 16v-3M20 16V9"/>',
     trade:'<path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4"/>',
-    bot:'<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>'
+    bot:'<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>',
+    advisory:'<path d="M12 3v9l7.5 5"/><circle cx="12" cy="12" r="9"/>'
   };
   var svg=function(p){ return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'; };
-  var TABS=[['home',function(){return T('Beranda','Home');}],['chart',function(){return 'Chart';}],['trade',function(){return 'Trade';}],['bot',function(){return 'Bot';}]];
+  var TABS=[['home',function(){return T('Beranda','Home');}],['chart',function(){return 'Chart';}],['trade',function(){return 'Trade';}],['bot',function(){return 'Bot';}],['advisory',function(){return T('Analisa','Advisory');}]];
 
   /* ---------- tag the desk's panels with the tab they belong to ---------- */
   function sec(el){ return el&&el.closest('main.desk>section'); }
@@ -8106,6 +8471,7 @@ try{ window.__ltData={ closes:s=>{ const m=M[s]; return m&&m.ltf?m.ltf.slice(-48
     var tr=q('#pTrade'); if(tr) tr.setAttribute('data-lt','trade');
     var ru=q('#pRules'); if(ru) ru.setAttribute('data-lt','bot');
     var po=q('#pPos'); if(po) po.setAttribute('data-lt','bot');
+    var ad=q('#pAI'); if(ad) ad.setAttribute('data-lt','advisory');
   }
 
   /* ---------- Lite header, home, bot hero, tab bar ---------- */

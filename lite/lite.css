@@ -18,7 +18,7 @@ body.lite .lttabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30
 /* the desk becomes one calm column, only the open tab's panels show */
 body.lite main.desk{display:flex!important;flex-direction:column;gap:24px;max-width:560px;margin:0 auto!important;padding:4px 20px 28px!important}
 body.lite main.desk>*{display:none!important}
-body.lite[data-ltab=home] main.desk>[data-lt~=home],body.lite[data-ltab=chart] main.desk>[data-lt~=chart],body.lite[data-ltab=trade] main.desk>[data-lt~=trade],body.lite[data-ltab=bot] main.desk>[data-lt~=bot]{display:block!important}
+body.lite[data-ltab=home] main.desk>[data-lt~=home],body.lite[data-ltab=chart] main.desk>[data-lt~=chart],body.lite[data-ltab=trade] main.desk>[data-lt~=trade],body.lite[data-ltab=bot] main.desk>[data-lt~=bot],body.lite[data-ltab=advisory] main.desk>[data-lt~=advisory]{display:block!important}
 body.lite main.desk>section.p{border-radius:10px}
 body.lite #ltHome,body.lite #ltBot{background:none;border:0;padding:0;order:-1}
 /* home */

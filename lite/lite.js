@@ -14,10 +14,11 @@
     home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
     chart:'<path d="M4 20V4M4 20h16M8 16v-5M12 16V7M16 16v-3M20 16V9"/>',
     trade:'<path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4"/>',
-    bot:'<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>'
+    bot:'<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>',
+    advisory:'<path d="M12 3v9l7.5 5"/><circle cx="12" cy="12" r="9"/>'
   };
   var svg=function(p){ return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'; };
-  var TABS=[['home',function(){return T('Beranda','Home');}],['chart',function(){return 'Chart';}],['trade',function(){return 'Trade';}],['bot',function(){return 'Bot';}]];
+  var TABS=[['home',function(){return T('Beranda','Home');}],['chart',function(){return 'Chart';}],['trade',function(){return 'Trade';}],['bot',function(){return 'Bot';}],['advisory',function(){return T('Analisa','Advisory');}]];
 
   /* ---------- tag the desk's panels with the tab they belong to ---------- */
   function sec(el){ return el&&el.closest('main.desk>section'); }
@@ -27,6 +28,7 @@
     var tr=q('#pTrade'); if(tr) tr.setAttribute('data-lt','trade');
     var ru=q('#pRules'); if(ru) ru.setAttribute('data-lt','bot');
     var po=q('#pPos'); if(po) po.setAttribute('data-lt','bot');
+    var ad=q('#pAI'); if(ad) ad.setAttribute('data-lt','advisory');
   }
 
   /* ---------- Lite header, home, bot hero, tab bar ---------- */
