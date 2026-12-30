@@ -31,6 +31,7 @@ const { riskGate, withFills, closedFromIncome, withPrices, exitPrice, firstFills
 const { redeem } = require('../lib/ticket');
 const botspot = require('../lib/botspot');
 const spotdca = require('../lib/spotdca');
+const limit = require('../lib/limit');
 
 const BUY = new Set(['buy', 'long', 'enter_long']), SELL = new Set(['sell', 'short', 'enter_short']), CLOSE = new Set(['close', 'exit', 'flat', 'close_all']);
 
@@ -168,6 +169,20 @@ async function handler(req, res, deps = {}) {
       return send(res, 200, { ok: true, testnet: cfg.testnet, dryRun: cfg.signal.dryRun, wallet: +u.balance || 0, available: +u.availableBalance || 0, oneWay: !mode.dualSidePosition, settings, open,
         // {closed: true}: the closed trades the app shows, how many rows Binance gave for them, and what $5,000 would sell / buy at now next to the mark
         ...(sig.closed ? { closed: withPrices(closedFromIncome(withFills(income, fills, since)), fills).slice(0, 50), rows: { income: income && income.length, fills: fills.length }, books } : {}) });
+    }
+    if (ticket && !spot && /^limit_(place|check|drop|probe)$/.test(String(sig.action))) { // the trial's waiting entry with its stop (lib/limit.js)
+      if (!cfg.testnet) return send(res, 403, { error: 'Waiting limit orders run on Binance Demo only.', testnet: false });
+      if (cfg.signal.dryRun) return send(res, 200, { dryRun: true, testnet: true });
+      const symbol = normSymbol(sig.symbol), what = sig.action.slice(6), q = { symbol, dir: +sig.dir, px: numOrNull(sig.px), sl: numOrNull(sig.sl), id: sig.id, algoId: sig.algoId, qty: numOrNull(sig.qty), leverage: numOrNull(sig.leverage), marginType: String(sig.marginType || '').toUpperCase(), drop: what === 'drop', fill: sig.fill === true };
+      if (!cfg.symbols.includes(symbol)) return send(res, 400, { error: `Symbol ${symbol || '(none)'} is not allowed.`, testnet: true });
+      if (what === 'place') {
+        q.sizing = cfg.ownSizing; if (!q.sizing) return send(res, 400, { error: 'A waiting order needs the loss at the stop (rules.lossUsd).', testnet: true });
+        const blocked = await riskGate({ symbol, side: q.dir > 0 ? 'BUY' : 'SELL', action: 'bracket', sl: q.sl }, cfg, client, { spot });
+        if (blocked) return send(res, blocked[0], { ...blocked[1], testnet: true });
+      }
+      const [code, out] = await (what === 'place' ? limit.place : what === 'probe' ? limit.probe : limit.check)(q, cfg, client);
+      if (what !== 'check' || out.status === 'FILLED') await say(`Limit ${what} ${symbol}: ${out.error || out.status || 'done'}`);
+      return send(res, code, { ...out, testnet: true });
     }
     const t = await translate(sig, cfg, client);
     if (t.error) { await say(`Rejected: ${t.error}`); return send(res, 400, { error: t.error, testnet: cfg.testnet }); }

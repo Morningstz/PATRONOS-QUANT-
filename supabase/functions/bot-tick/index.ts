@@ -139,6 +139,10 @@ Deno.serve(async (req) => {
   const ask = await req.json().catch(() => ({})); // {testPush: <user id>}: one test notification to that user's phones, nothing else
   if (ask?.testPush) return json({ ok: true, push: await phones(db, String(ask.testPush), { k: 'test', t: Date.now() }, {}) });
   if (ask?.dca === true) return json({ ok: true, dca: await runDca(db) }); // only the Spot DCA bot
+  if (ask?.limitTest) { // {limitTest: 'XRP', fill?: true}: one tiny waiting order on Binance Demo and back, to see what Binance accepts (lib/limit.js probe)
+    const { data: u } = await db.from('bot_config').select('user_id').eq('enabled', true).eq('binance', true).limit(1), r = u?.[0] ? await post(db, u[0].user_id, { action: 'limit_probe', symbol: String(ask.limitTest), fill: ask.fill === true }) : null;
+    return json({ status: r?.status ?? null, out: r ? await r.json().catch(() => null) : null });
+  }
   const dcaRun = ask?.trial === true ? null : runDca(db).catch((e) => [{ dca: String(e?.message || e) }]); // next to the main run, which never waits for it before trading
   const { data: rows, error } = await db.from('bot_config').select('*').eq('enabled', true).limit(500);
   if (error) { await dcaRun; return json({ error: error.message }, 500); }
