@@ -275,10 +275,10 @@ body{--cut:3px;--c0:#211d19;--c1:#171411;--c2:#100e0c;--hi:rgb(255 226 188/.17);
   box-shadow:inset 1px 1px 0 var(--hi),inset -1px 0 0 var(--lo),0 5px 0 -0px var(--edge),16px 26px 30px -20px rgb(0 0 0/.85)}
 body.lite main.desk>section.p:not(#ltHome):not(#ltBot),body.lite .ltcard,.pl body .desk>.p{margin-bottom:5px}
 /* the name plate of a slab has a slit of light instead of a dot */
-.pl .p h2::before,body.lite .p h2::before{border-radius:1px;width:3px;height:1.05em;box-shadow:0 0 10px color-mix(in srgb,var(--amber) 70%,transparent)}
+.pl body .p h2::before,body.lite .p h2::before{border-radius:1px;width:3px;height:1.05em;transform:none;rotate:none;box-shadow:0 0 10px color-mix(in srgb,var(--amber) 70%,transparent)}
 /* wells: what you type in is cut into the slab */
 body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){border-radius:2px;background-color:var(--well);border-color:transparent;box-shadow:inset 1px 2px 3px var(--lo),inset -1px -1px 0 var(--hi)}
-body :is(button,.btn,.chip-s,.seg,.ltseg,.ltico,.pill,.set-r){border-radius:var(--cut)}
+body :is(button,.btn,.chip-s,.pill,.seg,.ltseg,.ltico,.ltsw,.bs-who,.bf-style,.bf-style label,.bp-g i,.bp-h i,.pt-st i,.sb-st i):not(#_,.bs-seg i){border-radius:var(--cut)}
 body .seg,body .ltseg,body #foTabs{border-color:transparent;background-color:var(--well);box-shadow:inset 1px 2px 3px var(--lo),inset -1px -1px 0 var(--hi)}body .seg button,body .ltseg button{border-radius:2px}
 /* plain buttons are small blocks standing out of the wall, pressed they go in */
 body :is(.btn:not(.amber):not(.solid),.ltbtns button:not(.pri),.ltico){border-color:transparent;background-color:var(--c0);box-shadow:inset 1px 1px 0 var(--hi),0 3px 0 var(--edge)}
@@ -288,7 +288,7 @@ body :is(.btn,.ltbtns button,.ltico):active{box-shadow:inset 1px 2px 4px var(--l
 /* chosen = lit from below */
 .bp-g button[aria-pressed="true"]{border-color:transparent;background-color:var(--c1);box-shadow:inset 1px 1px 0 var(--hi),inset 0 -3px 0 var(--amber),inset 0 -46px 42px -34px color-mix(in srgb,var(--amber) 46%,transparent),0 5px 0 var(--edge)}
 /* switches: a block that slides in a slot */
-body .ltsw,body input[role=switch]{border-radius:var(--cut)}body .ltsw::after,body input[role=switch]::before,body input[role=switch]::after{border-radius:2px}
+body .ltsw::after{border-radius:2px}
 /* the menu is a beam; the light stands under the room you are in */
 body.lite .lttabs{border-radius:var(--cut);border-color:transparent;background-color:var(--c1);background-image:var(--slab),linear-gradient(170deg,var(--c0),var(--c2));background-size:288px,auto;box-shadow:inset 1px 1px 0 var(--hi),0 5px 0 var(--edge),0 24px 40px -8px rgb(0 0 0/.8)}
 .lttabs button,.cn-blob::before{border-radius:2px}.lttabs button[aria-current=page]{color:var(--amber)}
