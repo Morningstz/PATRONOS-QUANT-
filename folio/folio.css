@@ -28,3 +28,5 @@
 .fo-how summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:14px}.fo-how p{font-size:13.5px;line-height:1.55;max-width:66ch;margin-bottom:10px!important}
 #foBody .cap{font-size:12.5px;line-height:1.5}
 body.lite #pAI>header{display:none}
+@media(max-width:560px){.fo-t .h{display:none}.fo-t th:last-child,.fo-t td:nth-child(3){padding-right:0}}
+body.lite #pAI{padding-top:14px}

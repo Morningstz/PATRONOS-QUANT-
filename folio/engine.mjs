@@ -64,6 +64,7 @@ export function scan(list, px, D, cash = 0) {
     const margin = fut ? (h.margin > 0 ? h.margin : (h.avg > 0 ? h.avg : p) * h.qty / Math.max(1, h.lev || 1)) : null, value = fut ? Math.max(0, margin + (pnl || 0)) : size;
     const cs = D[h.coin], pl = cs ? plan(cs, h.side === 'short' ? 'short' : 'long') : null, r = { ...h, px: p, size, value, pnl, pnlPct: pnl == null ? null : pnl / (fut ? margin : h.avg * h.qty), margin, plan: pl, btc: cs && D.BTC ? withBtc(cs, D.BTC) : null };
     if (pl) { r.toExit = (pl.exit / p - 1); r.broken = dir > 0 ? p <= pl.exit : p >= pl.exit; r.atExit = r.broken ? 0 : (pl.exit - p) * h.qty * dir; r.resultAtExit = h.avg > 0 ? (pl.exit - h.avg) * h.qty * dir : null;
+      r.tooBig = fut && -r.atExit > value; // the loss at the exit line is more than this position is worth
       if (fut && h.liq > 0) { r.toLiq = Math.abs(h.liq / p - 1); r.liqFirst = dir > 0 ? h.liq >= pl.exit : h.liq <= pl.exit; r.liqDays = Math.abs(p - h.liq) / pl.atr; } }
     rows.push(r);
   }
@@ -75,7 +76,7 @@ export function scan(list, px, D, cash = 0) {
   return { rows: ok, unknown: rows.filter(r => !r.px).map(r => r.coin), total, cash, cashPct: total ? cash / total : 0, exposure: ok.reduce((s, r) => s + r.size, 0),
     pnl: known.length ? known.reduce((s, r) => s + r.pnl, 0) : null, pnlOf: known.length, top: big ? { coin: big[0], pct: big[1] / (total || 1) } : null,
     weak: ok.filter(r => r.plan && r.side !== 'short' && (r.plan.state === 'out' || r.broken)), strong: ok.filter(r => r.plan && r.plan.state === 'in' && !r.broken),
-    risk: total ? ok.reduce((s, r) => s + (r.riskPct || 0), 0) : 0, btcDrop: total ? Math.max(-1, drop / total) : 0, danger: ok.filter(r => r.liqFirst) };
+    risk: total ? ok.reduce((s, r) => s + (r.riskPct || 0), 0) : 0, btcDrop: total ? Math.max(-1, drop / total) : 0, danger: ok.filter(r => r.liqFirst || r.tooBig) };
 }
 /* What each rule would have done with this mix of coins (weights by value, no re-balancing). Coins need at least a year after the warm-up. */
 export function compare(rows, D, maxDays = 1460) {

@@ -32,4 +32,5 @@ test('no look-ahead: a signal is traded at the next open, fees are paid', async 
 test('scan: weights, cash, futures value is margin plus result, liquidation before the exit line', async () => { const { scan, compare } = await E;
   const D = { BTC: mk(i => 100 + i), ETH: mk(i => 1000 - i) }, s = scan([{ coin: 'BTC', side: 'spot', qty: 1, avg: 500 }, { coin: 'BTC', side: 'long', qty: 1, avg: 790, lev: 100, liq: 785 }, { coin: 'ETH', side: 'spot', qty: 1, avg: 400 }, { coin: 'NOPE', side: 'spot', qty: 1 }], { BTC: 800, ETH: 300 }, D, 100);
   near(s.total, 800 + 17.9 + 300 + 100); near(s.rows.reduce((a, r) => a + r.weight, 0) + s.cashPct, 1); assert.deepEqual(s.unknown, ['NOPE']); assert.equal(s.danger.length, 1); assert.equal(s.danger[0].side, 'long'); assert.deepEqual(s.weak.map(r => r.coin), ['ETH']); near(s.pnl, 300 + 10 - 100);
+  const big = scan([{ coin: 'BTC', side: 'long', qty: 1, avg: 800, lev: 125 }], { BTC: 800 }, D); assert.equal(big.danger.length, 1); assert.ok(big.rows[0].tooBig);
   const c = compare(s.rows, D); assert.ok(c.rules.breakout.dd < c.rules.hold.dd + 1e-9); assert.equal(c.t.length, c.rules.hold.curve.length); });
