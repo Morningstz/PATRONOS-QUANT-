@@ -1,7 +1,8 @@
 import json, numpy as np
+import os; SUF=os.environ.get("SUF","")
 MAJ={'BTC','ETH','BNB','LTC'}; MID=1671840000000; MO=8*365.25/30.4375
 def load(g):
-    d=json.load(open(f'/tmp/smart/{g}.json')); return d['ex'],[r for r in d['rows']]
+    d=json.load(open(f'/tmp/smart/{g}{SUF}.json')); return d['ex'],[r for r in d['rows']]
 def sim(rows,ex=0,mo=4,cap=150,exf=None,mult=None):
     """ex index per row or const; returns list (tclose,pnl,pos,row)"""
     op=[];out=[];day={}

@@ -90,8 +90,10 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       if (!wait && (c.o - pos.sl) * d <= 0) px = c.o;
       else if (!wait && (d > 0 ? c.l <= pos.sl : c.h >= pos.sl)) px = pos.sl;
       else if (pos.trail) {
-        pos.best = Math.max(pos.best || 0, d > 0 ? c.h - pos.entry : pos.entry - c.l); const on = pos.best >= pos.trail.from * pos.entry, k = pos.trail.lock, s = pos.entry + d * (on ? pos.best * pos.trail.keep : k ? k[1] * pos.entry : 0);
-        if ((on || k && pos.best >= k[0] * pos.entry) && (s - pos.sl) * d > 2e-4 * pos.entry && (L === undefined || L?.entry && e === m1.length - 1)) {
+        pos.best = Math.max(pos.best || 0, d > 0 ? c.h - pos.entry : pos.entry - c.l); const W = pos.trail, on = pos.best >= W.from * (W.r ? pos.R : pos.entry), k = W.lock;
+        const step = (W.steps || []).filter(q => pos.best >= q[0] * pos.R).pop(), up = step ? step[1] * pos.R + (step[1] < 1 ? G.fee * pos.entry : 0) : 0; // strategy.trial.chase: steps in times the first risk
+        const s = pos.entry + d * (W.steps ? Math.max(up, on ? pos.best * W.keep : 0) : on ? pos.best * W.keep : k ? k[1] * pos.entry : 0);
+        if ((on || step || k && pos.best >= k[0] * pos.entry) && (s - pos.sl) * d > 2e-4 * pos.entry && (L === undefined || L?.entry && e === m1.length - 1)) {
           const at = L ? L.entry * s / pos.entry : s; // the same share of the profit, counted from Binance's own entry
           if ((c.c - s) * d > 0 && (!L || (L.px - at) * d > 0)) { pos.was = { sl: pos.sl, be: !!pos.be }; pos.be = true; pos.sl = s; ev('stop', c, { dir: d, sl: at, why: 'trailing' }); }
           else if ((c.c - s) * d <= 0 && !(L && pos.exBe) && (!L || (L.px - real) * d > 0)) { px = c.c; why = 'Trailing stop'; } // already back through it: out now, while that is still a profit
