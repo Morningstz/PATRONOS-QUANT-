@@ -122,7 +122,7 @@
   cv.className='cn-orb'; cv.setAttribute('aria-hidden','true');
   var S={host:null,shape:null,on:false,raf:0,last:0,t:Math.random()*40,W:0,H:0,dpr:1,skip:0,hot:0,fade:1,
     lvl:-1.1,lvlTo:-1.1,ring:0,ringTo:1,arc:0,arcTo:1,amp:.05,tx:0,ty:0,vx:0,vy:0,gx:0,ex:0,ey:0,exTo:0,eyTo:0,zoom:0,zoomTo:0,dim:1,dimTo:0,beads:[],
-    scr:0,scrTo:0,agi:1,heat:0,mode:'',q:.66,k:1,fresh:0,act:0,tone:0,has:0,h:new Float32Array(64),hTo:new Float32Array(64),burst:0,bv:0,form:0,formTo:1,trav:0,travTo:0,turn:0,turnTo:0,body:0,bodyTo:0,blink:3,lid:0};
+    scr:0,scrTo:0,fly:0,agi:1,heat:0,mode:'',q:.66,k:1,fresh:0,act:0,tone:0,has:0,h:new Float32Array(64),hTo:new Float32Array(64),burst:0,bv:0,form:0,formTo:1,trav:0,travTo:0,turn:0,turnTo:0,body:0,bodyTo:0,blink:3,lid:0};
 
   /* ---------- casting the mark: outline -> smooth relief -> closed 3D body ---------- */
   function cast(){
@@ -183,12 +183,14 @@
     S.amp=damp(S.amp,.004,1.1,dt); S.ex=damp(S.ex,S.exTo,3.4,dt); S.ey=damp(S.ey,S.eyTo,3.4,dt); S.agi=damp(S.agi,.35+.65*S.ringTo,.8,dt); S.heat=damp(S.heat,0,.9,dt);
     S.bv+=(-S.burst*9-S.bv*3.2)*dt; S.burst=Math.max(0,S.burst+S.bv*dt); S.turn=damp(S.turn,S.turnTo,1.7,dt); S.body=damp(S.body,S.bodyTo,2.1,dt);
     if(S.mode==='ridge'){ S.act=damp(S.act,0,1.5,dt); for(var j=0;j<64;j++) S.h[j]=damp(S.h[j],S.hTo[j],2.6+j*.07,dt); }
+    S.fly=damp(S.fly,0,1.5,dt);
     S.blink-=dt; if(S.blink<-.16) S.blink=2.2+Math.random()*4.5; var shut=S.blink<0?Math.abs(S.blink+.08)/.08:1; S.lid=S.ring*Math.min(1,shut);
   }
   function use(P){ var u=P.u, sp=S.sp, z=S.z, k=S.k, W=S.W*k, H=S.H*k, D=S.dpr*k; gl.useProgram(P.p); gl.uniform2f(u.res,W,H); gl.uniform2f(u.mid,sp.x*W,(1-sp.y)*H-(z-1)*.30*sp.r*D); gl.uniform1f(u.R,sp.r*D*z); gl.uniform1f(u.t,S.t); gl.uniform1f(u.lvl,S.lvl); gl.uniform1f(u.amp,S.amp); gl.uniform1f(u.ring,S.ring); gl.uniform1f(u.arc,S.arc); gl.uniform1f(u.zoom,S.zoom); gl.uniform1f(u.dim,S.dim); gl.uniform1f(u.scr,S.scr); gl.uniform1f(u.fade,S.fade); gl.uniform2f(u.tilt,S.tx,S.ty); gl.uniform2f(u.eye,S.ex,S.ey);
     gl.uniform1f(u.yaw,S.body-S.ex*.95+.17*Math.sin(S.t*.33)+S.scr*.85); gl.uniform1f(u.pitch,S.ey*.42+.035*Math.sin(S.t*.41)+S.scr*.16); gl.uniform1f(u.turn,S.turn); gl.uniform1f(u.agi,S.agi); gl.uniform1f(u.form,S.form); gl.uniform1f(u.heat,S.heat); gl.uniform1f(u.burst,S.burst); gl.uniform1f(u.trav,S.trav+S.t*.012-S.scr*1.2-S.zoom*3.); gl.uniform1f(u.span,S.W/(sp.r*S.dpr*Math.max(1,z*.6))*1.15+.6); return u; }
   function draw(){
     if(!S.W) size(); if(!S.W||!gl) return; S.sp=S.shape?S.shape(S.W/S.dpr,S.H/S.dpr):{x:.5,y:.5,r:Math.min(S.W,S.H)/S.dpr*.4}; S.z=(1+Math.pow(S.zoom,2.2)*9)*(1+S.scr*.22); var u,i;
+    if(S.mode==='city'||S.mode==='orbit'){ if(!G.w) G.w=window.__cnWorlds({S:S,gl:function(){ return gl; },prog:prog,vao:vao,use:use,COMMON:COMMON+'\n',LAST:LAST+'\n',SKY:SKY+'\n',QUAD:QUAD}); S.z=1; var at=G.w[S.mode](); if(S.names) S.names(at); return; }
     if(S.mode==='ridge'){ gl.viewport(0,0,S.W,S.H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); u=use(G.rid); gl.uniform1fv(u.hs,S.h); gl.uniform1f(u.tip,S.sp.x); gl.uniform1f(u.act,S.act); gl.uniform1f(u.tone,S.tone); gl.uniform1f(u.has,S.has); gl.uniform1i(u.la,0); gl.uniform1i(u.lb,1); gl.bindVertexArray(G.ridV); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); gl.bindVertexArray(null); return; }
     small(); gl.depthMask(true);
     // while nothing much moves the far picture is good for two frames, so the figure itself can move at full speed
@@ -207,7 +209,7 @@
   function busy(){ return S.hot>0||Math.abs(S.lvl-S.lvlTo)>.004||Math.abs(S.zoom-S.zoomTo)>.005||S.dim>.02||S.form<1||Math.abs(S.trav-S.travTo)>.02||Math.abs(S.scr-S.scrTo)>.003||Math.abs(S.ex-S.exTo)>.01||S.burst>.01; }
   function frame(now){
     if(!S.on) return; S.raf=requestAnimationFrame(frame);
-    var raw=(now-S.last)/1000; if(raw<(S.mode==='ridge'&&!busy()&&S.act<.02?.030:.010)) return; // never more than the screen of a normal phone shows; the quiet ridge needs only half of that
+    var raw=(now-S.last)/1000; if(raw<(S.mode&&!busy()&&S.act<.02&&S.fly<.01?.030:.010)) return; // never more than the screen of a normal phone shows; the quiet pictures need only half of that
     var dt=Math.min(.05,raw); S.last=now; S.hot=Math.max(0,S.hot-dt); pace(raw); step(dt); draw();
   }
   // A phone that cannot keep up gets a slightly softer picture. A phone in battery saving mode also draws fewer frames, but
@@ -218,7 +220,7 @@
     if(L.base){ if(avg>L.base*.86){ S.dpr=L.old; L.tried=9; size(); } L.base=0; return; }
     if(avg>.040&&S.dpr>1.1){ L.base=avg; L.old=S.dpr; L.tried++; S.dpr=Math.max(1.1,S.dpr*.75); size(); }
   }
-  function run(){ var want=!!S.host&&S.host.isConnected&&S.seen!==false&&!document.hidden&&!dead&&S.host.clientWidth>0; if(RM.matches){ if(want){ S.lvl=S.lvlTo; S.ring=S.ringTo; S.dim=S.dimTo; S.zoom=S.zoomTo; S.arc=S.arcTo; S.form=1; S.h.set(S.hTo); S.fresh=0; S.trav=S.travTo; S.lid=S.ring; S.amp=0; size(); draw(); } return; } if(want&&!S.on){ S.on=true; S.last=performance.now(); size(); S.raf=requestAnimationFrame(frame); } else if(!want&&S.on){ S.on=false; cancelAnimationFrame(S.raf); } }
+  function run(){ var want=!!S.host&&S.host.isConnected&&S.seen!==false&&!document.hidden&&!dead&&S.host.clientWidth>0; if(RM.matches){ if(want){ S.lvl=S.lvlTo; S.ring=S.ringTo; S.dim=S.dimTo; S.zoom=S.zoomTo; S.arc=S.arcTo; S.form=1; S.h.set(S.hTo); S.fresh=0; S.trav=S.travTo; S.fly=0; S.lid=S.ring; S.amp=0; size(); draw(); } return; } if(want&&!S.on){ S.on=true; S.last=performance.now(); size(); S.raf=requestAnimationFrame(frame); } else if(!want&&S.on){ S.on=false; cancelAnimationFrame(S.raf); } }
   var io=new IntersectionObserver(function(es){ var e=es[es.length-1]; if(e.target===S.host){ S.seen=e.isIntersecting; run(); } });
   var ro=new ResizeObserver(function(){ size(); if(gl&&!dead&&(S.on||RM.matches)) draw(); run(); });
   var px=0,py=0,pt=0;
@@ -230,7 +232,7 @@
   try{ setup(); S.dpr=Math.min(devicePixelRatio||1,2); }catch(e){ dead=true; document.documentElement.classList.add('cn-flat'); if(window.console) console.warn('orb',e.message); }
   window.__orb={
     get dead(){ return dead; },
-    to:function(host,shape,mode){ if(S.host===host) { S.shape=shape; return; } S.mode=mode||''; S.fresh=0; S.last=performance.now(); if(mode==='ridge') S.h.fill(0); if(S.host){ io.unobserve(S.host); ro.unobserve(S.host); S.host.removeEventListener('pointermove',move); } S.host=host; S.shape=shape; S.seen=undefined; S.W=0; if(!host){ run(); return; } host.insertBefore(cv,host.firstChild); if(dead){ var pic=document.querySelector('.ilogo svg'); if(pic&&!host.querySelector('.cn-still')){ pic=pic.cloneNode(true); pic.setAttribute('class','cn-still'); pic.setAttribute('aria-hidden','true'); host.insertBefore(pic,cv); } } host.addEventListener('pointermove',move,{passive:true}); io.observe(host); ro.observe(host); run(); },
+    to:function(host,shape,mode){ if(S.host===host) { S.shape=shape; return; } S.mode=mode||''; S.fresh=0; S.last=performance.now(); if(mode==='ridge') S.h.fill(0); S.names=null; S.fly=mode==='city'&&!RM.matches?1:0; if(S.host){ io.unobserve(S.host); ro.unobserve(S.host); S.host.removeEventListener('pointermove',move); } S.host=host; S.shape=shape; S.seen=undefined; S.W=0; if(!host){ run(); return; } host.insertBefore(cv,host.firstChild); if(dead){ var pic=document.querySelector('.ilogo svg'); if(pic&&!host.querySelector('.cn-still')){ pic=pic.cloneNode(true); pic.setAttribute('class','cn-still'); pic.setAttribute('aria-hidden','true'); host.insertBefore(pic,cv); } } host.addEventListener('pointermove',move,{passive:true}); io.observe(host); ro.observe(host); run(); },
     set:function(o){ for(var k in o) S[k]=o[k]; if(RM.matches) run(); },
     // the price dune: 64 heights from 0 to 1; a new price sends one spark along the crest
     ridge:function(h,o){ for(var i=0;i<64;i++) S.hTo[i]=h[i]; for(var k in o) S[k]=o[k]; if(o&&o.snap) S.h.set(S.hTo); if(RM.matches) run(); },
