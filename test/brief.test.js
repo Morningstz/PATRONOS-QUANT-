@@ -40,3 +40,7 @@ test('a bot that only trades on paper is marked as a simulation; a flat price is
   const { makeBrief, botLine, briefSpeech } = await load(), b = makeBrief({ now, tz: 'Asia/Jakarta', trades: [], states: [], sim: true, tickers: [{ symbol: 'BTCUSDT', lastPrice: '47012', priceChangePercent: '-0.02' }] });
   assert.match(botLine(b, 'id'), /\(simulasi\)$/); assert.ok(briefSpeech(b, 'id').some(x => /Bitcoin hampir tidak berubah/.test(x.text)));
 });
+test('news topics: one subject per headline, Indonesian sources on their own', async () => {
+  const { topicOf } = await load(), k = (t, s = 'X') => topicOf({ t, s });
+  assert.deepEqual([k('Bitcoin exchange hacked for $5M'), k('SEC sues a Bitcoin fund'), k('Fed holds rates as Bitcoin slips'), k('Bitcoin near $47K'), k('Solana jumps'), k('Harga Bitcoin naik', 'CNBC Indonesia'), k('A quiet day')], ['safe', 'law', 'macro', 'btc', 'alt', 'id', 'more']);
+});

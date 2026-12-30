@@ -7,11 +7,12 @@ var lang = function () { return T('id', 'en'); }, acc = function () { return (wi
 var ST = { tickers: null, trades: null, states: null, open: null, sim: false, uid: '', tried: false, all: false, talking: false, html: '' }, seen = null, card = null;
 var synth = window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
 var VK = 'patronos.brief.style', AIOK = !!(window.Worker && window.WebAssembly && (window.AudioContext || window.webkitAudioContext)) && /^https?:$/.test(location.protocol) && !/claude|anthropic/.test(location.hostname);
-var style = function () { var v = ''; try { v = localStorage.getItem(VK); } catch (e) { /* default */ } return !AIOK ? 'phone' : v === 'phone' && synth ? v : 'jarvis'; }, canTalk = AIOK || !!synth;
+var style = function () { var v = ''; try { v = localStorage.getItem(VK); } catch (e) { /* default */ } return !AIOK ? 'phone' : v === 'phone' || v === 'friday' ? 'friday' : 'jarvis'; }, canTalk = AIOK || !!synth;
+var VOICES = [['jarvis', 'JARVIS'], ['friday', 'FRIDAY']];
 var got = function (v) { try { if (v) localStorage.setItem('patronos.voice.got', '1'); return localStorage.getItem('patronos.voice.got') === '1'; } catch (e) { return false; } };
 var voiceOn = function () { try { return localStorage.getItem(LS) !== '0'; } catch (e) { return true; } };
 
-/* ---------- voice: JARVIS (voice.js), or FRIDAY = the phone's own voice, British male where it has one ---------- */
+/* ---------- voice: JARVIS and FRIDAY (voice.js); the phone's own voice only where those cannot run ---------- */
 function voiceFor(l) {
   var vs = synth.getVoices(), own = vs.filter(function (v) { return v.lang.replace('_', '-').toLowerCase().indexOf(l === 'id' ? 'id' : 'en') === 0; });
   if (l === 'id') return own[0] || null;
@@ -19,18 +20,19 @@ function voiceFor(l) {
   return gb.find(function (v) { return /\b(male|daniel|george|ryan|arthur)\b|gb-x-(rjs|gbb|gbd)/i.test(v.name) && !/female/i.test(v.name); }) || gb[0] || own[0] || null;
 }
 var turn = 0;
-/* make(lang) gives the pieces. The assistant's own voice speaks English only. auto = nobody asked: never start the first download for it. */
-function speak(make, auto) {
-  var st = style(); if (st === 'phone' || auto && !got()) return phoneSpeak(make(lang()));
-  if (synth) synth.cancel(); var my = ++turn, alive = function () { return my === turn; }, done = function () { if (alive()) { ST.talking = ST.wait = false; paint(); } };
-  ST.talking = ST.wait = true; ST.load = 0; paint(); AIV.onload = function (p) { var v = Math.floor(p * 100); if (v !== ST.load) { ST.load = v; if (alive()) paint(); } };
-  aiSpeak(make('en').map(function (p) { return p.text; }), st, alive, function () { got(true); ST.wait = false; paint(); }).then(done, function (e) {
-    console.warn('voice', e); if (!alive()) return; ST.wait = false; if (!auto && window.__ltData && window.__ltData.toast) window.__ltData.toast(T('Suara ini belum bisa dimuat. Sekarang memakai FRIDAY.', 'This voice could not be loaded. Using FRIDAY for now.')); if (synth) phoneSpeak(make(lang())); else done(); });
+/* make(lang) gives the pieces. The assistants speak English only. auto = nobody asked: never start the first download for it.
+   ui: what the full screen wants to know (part, wait, load, end). */
+function speak(make, auto, ui) {
+  var st = style(); ui = ui || {}; var tell = function (k, a, b) { if (ui[k]) ui[k](a, b); }; if (st === 'phone' || auto && !got()) return phoneSpeak(make(lang()), tell);
+  if (synth) synth.cancel(); var my = ++turn, alive = function () { return my === turn; }, done = function () { if (alive()) { ST.talking = ST.wait = false; tell('end'); paint(); } };
+  ST.talking = ST.wait = true; ST.load = 0; paint(); AIV.onload = function (p) { var v = Math.floor(p * 100); if (v !== ST.load) { ST.load = v; if (alive()) { tell('load'); paint(); } } };
+  aiSpeak(make('en'), st, alive, { part: function (i, sec) { if (ST.wait) { ST.wait = false; paint(); } if (AIV.pool[0] && AIV.pool[0].up) got(true); tell('part', i, sec); }, wait: function () { ST.wait = true; tell('wait'); paint(); } }).then(done, function (e) {
+    console.warn('voice', e); if (!alive()) return; ST.wait = false; if (!auto && window.__ltData && window.__ltData.toast) window.__ltData.toast(T('Suara ini belum bisa dimuat. Sekarang memakai suara HP.', "This voice could not be loaded. Using the phone's own voice for now.")); if (synth) phoneSpeak(make(lang()), tell); else done(); });
 }
-function phoneSpeak(parts) {
-  if (!synth) return; synth.cancel(); var my = ++turn; ST.talking = true; paint();
-  var end = function () { if (my === turn) { ST.talking = false; paint(); } };
-  parts.forEach(function (p, i) { var u = new SpeechSynthesisUtterance(p.text), v = voiceFor(p.lang); if (v) u.voice = v; u.lang = v ? v.lang.replace('_', '-') : p.lang === 'id' ? 'id-ID' : 'en-GB'; u.rate = 1; u.pitch = 0.9; u.onerror = end; if (i === parts.length - 1) u.onend = end; ST.u = u; synth.speak(u); });
+function phoneSpeak(parts, tell) {
+  if (!synth) return; synth.cancel(); var my = ++turn; tell = tell || function () {}; ST.talking = true; ST.wait = false; paint();
+  var end = function () { if (my === turn) { ST.talking = false; tell('end'); paint(); } };
+  parts.forEach(function (p, i) { var u = new SpeechSynthesisUtterance(p.text), v = voiceFor(p.lang); if (v) u.voice = v; u.lang = v ? v.lang.replace('_', '-') : p.lang === 'id' ? 'id-ID' : 'en-GB'; u.rate = 1; u.pitch = 0.9; u.onstart = function () { if (my === turn) tell('part', i, Math.max(1, p.text.length * 0.07)); }; u.onerror = end; if (i === parts.length - 1) u.onend = end; (ST.us = ST.us || [])[i] = u; synth.speak(u); });
 }
 function hush() { turn++; aiStop(); if (synth) synth.cancel(); ST.talking = ST.wait = false; paint(); }
 
@@ -76,27 +78,33 @@ function lead(b) {
   if (Math.abs(c.ch) < 0.05) return T('Bitcoin hampir tidak berubah dalam 24 jam, sekarang ' + p + '.', 'Bitcoin is almost unchanged over 24 hours, now ' + p + '.');
   return T('Bitcoin ' + (c.ch >= 0 ? 'naik ' : 'turun ') + n + ' dalam 24 jam, sekarang ' + p + '.', 'Bitcoin is ' + (c.ch >= 0 ? 'up ' : 'down ') + n + ' in 24 hours, now ' + p + '.');
 }
+var TOPICS = [['all', 'Semua', 'All'], ['btc', 'Bitcoin', 'Bitcoin'], ['alt', 'Koin lain', 'Other coins'], ['macro', 'Ekonomi', 'Economy'], ['law', 'Aturan', 'Rules'], ['safe', 'Keamanan', 'Security'], ['id', 'Indonesia', 'Indonesia']];
+/* Everything of the last 24 hours: the most important first, in one subject the newest first. */
+function wire(x) { var k = (x.news ? x.news.length + (x.news[0] || {}).u : '') + Math.floor(Date.now() / 3e5); if (ST.wk !== k) { ST.wk = k; ST.wire = pickNews(x.news, Date.now(), 90, 0.6).map(function (n) { n.k = topicOf(n); return n; }); } return ST.wire; }
 function paint() {
-  if (!card) return; var b = brief(), x = window.__ltData && window.__ltData.ext ? window.__ltData.ext() : {}, l = lang(), list = ST.all ? b.news : b.news.slice(0, 3), bot = botLine(b, l);
-  var h = '<div class="bf-top"><button type="button" class="bf-orb" data-bf="say" aria-label="' + (ST.talking ? T('Berhenti bicara', 'Stop speaking') : T('Dengarkan briefing', 'Listen to the briefing')) + '"' + (canTalk ? '' : ' disabled') + '><svg viewBox="0 0 72 72" aria-hidden="true"><circle class="o1" cx="36" cy="36" r="32"/><circle class="o2" cx="36" cy="36" r="25"/><circle class="o3" cx="36" cy="36" r="17"/><g class="o4"><path d="M27 32v8M33 27v18M39 30v12M45 33v6"/></g></svg></button>' +
-    '<div><h2 id="bfT">' + greeting(b.now, TZ) + '.</h2><p>' + esc(lead(b)) + '</p></div></div>' +
-    '<div class="bf-act">' + (canTalk ? '<button type="button" class="pri" data-bf="say">' + (ST.wait ? (ST.load > 0 && ST.load < 100 && !got() ? T('Mengunduh suara ', 'Loading voice ') + ST.load + '%' : T('Menyiapkan…', 'One moment…')) : ST.talking ? T('Berhenti', 'Stop') : T('Dengarkan briefing', 'Listen')) + '</button><label><input type="checkbox" role="switch" data-bf="voice"' + (voiceOn() ? ' checked' : '') + '><span>' + T('Umumkan trade', 'Announce trades') + '</span></label>' + (AIOK ? (!synth ? '' : '<fieldset class="bf-style"><legend>' + T('Suara', 'Voice') + '</legend>' + [['jarvis', 'JARVIS'], ['phone', 'FRIDAY']].map(function (v) { return '<label><input type="radio" name="bfStyle" value="' + v[0] + '"' + (style() === v[0] ? ' checked' : '') + '><span>' + v[1] + '</span></label>'; }).join('') + '</fieldset>') + (style() !== 'phone' && !got() ? '<p>' + T('Pertama kali mengunduh sekitar 25 MB, setelah itu tersimpan di HP. Berbicara dalam bahasa Inggris.', 'Downloads about 25 MB the first time, then stays on the phone.') + '</p>' : '') : '') : '<p>' + T('Browser ini tidak punya suara.', 'This browser has no voice.') + '</p>') + '</div>' +
-    '<h3>' + T('Berita hari ini', "Today's news") + '</h3>' + (list.length ? '<ul class="bf-news">' + list.map(function (n) { return '<li><a href="' + esc(n.u) + '" target="_blank" rel="noopener noreferrer">' + esc(n.t) + '</a><small>' + esc(n.s) + ', ' + ago(n.at) + '</small></li>'; }).join('') + '</ul>' + (b.news.length > 3 ? '<button type="button" class="bf-more" data-bf="all">' + (ST.all ? T('Lebih sedikit', 'Show less') : T('Berita lainnya', 'More news')) + '</button>' : '') :
+  if (!card) return; var b = brief(), x = window.__ltData && window.__ltData.ext ? window.__ltData.ext() : {}, l = lang(), all = wire(x), tp = ST.topic || 'all', rows = tp === 'all' ? all : all.filter(function (n) { return n.k === tp; }).sort(function (a, c) { return c.at - a.at; }), list = rows.slice(0, ST.n || 6), bot = botLine(b, l), shown = SW.el && SW.el.open;
+  var g = greeting(b.now, TZ) + '.', ld = lead(b); if (q('#bfT').textContent !== g) q('#bfT').textContent = g; if (q('.bf-lead', card).textContent !== ld) q('.bf-lead', card).textContent = ld;
+  var h = '<div class="bf-act">' + (canTalk ? '<button type="button" class="pri" data-bf="say"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ST.talking && !shown ? 'M7 7h10v10H7z' : 'M8 5l11 7-11 7z') + '"/></svg>' + (ST.talking && !shown ? T('Berhenti', 'Stop') : T('Putar briefing', 'Play the briefing')) + '</button>' + (AIOK ? '<fieldset class="bf-style"><legend>' + T('Suara', 'Voice') + '</legend>' + VOICES.map(function (v) { return '<label><input type="radio" name="bfStyle" value="' + v[0] + '"' + (style() === v[0] ? ' checked' : '') + '><span>' + v[1] + '</span></label>'; }).join('') + '</fieldset>' : '') + '<label><input type="checkbox" role="switch" data-bf="voice"' + (voiceOn() ? ' checked' : '') + '><span>' + T('Umumkan trade dengan suara', 'Announce trades aloud') + '</span></label>' + (AIOK && !got() ? '<p>' + T('Pertama kali mengunduh sekitar 25 MB, setelah itu tersimpan di HP. Keduanya berbicara dalam bahasa Inggris.', 'Downloads about 25 MB the first time, then stays on the phone.') + '</p>' : '') : '<p>' + T('Browser ini tidak punya suara.', 'This browser has no voice.') + '</p>') + '</div>' +
+    '<h3>' + T('Berita 24 jam terakhir', 'News of the last 24 hours') + (all.length ? ' <span>' + all.length + '</span>' : '') + '</h3>' + (all.length ? '<div class="bf-chips" role="group" aria-label="' + T('Pilih topik berita', 'Choose a news topic') + '">' + TOPICS.filter(function (t) { return t[0] === 'all' || all.some(function (n) { return n.k === t[0]; }); }).map(function (t) { return '<button type="button" data-bf="topic" data-t="' + t[0] + '" aria-pressed="' + (tp === t[0]) + '">' + T(t[1], t[2]) + '</button>'; }).join('') + '</div>' +
+      '<ul class="bf-news">' + list.map(function (n, i) { return '<li style="--i:' + i % 12 + '"><a href="' + esc(n.u) + '" target="_blank" rel="noopener noreferrer">' + esc(n.t) + '</a><small>' + esc(n.s) + ', ' + ago(n.at) + '</small></li>'; }).join('') + '</ul>' + (rows.length > list.length ? '<button type="button" class="bf-more" data-bf="all">' + T('Tampilkan ' + Math.min(12, rows.length - list.length) + ' berita lagi', 'Show ' + Math.min(12, rows.length - list.length) + ' more') + '</button>' : '') :
       '<p class="bf-none">' + (x.news && x.news.length ? T('Belum ada berita baru dalam 24 jam.', 'No fresh headlines in the last 24 hours.') : ST.tried ? T('Berita belum bisa dimuat. Dicoba lagi otomatis.', 'The news could not be loaded. It retries by itself.') : T('Memuat berita…', 'Loading the news…')) + '</p>') +
     (b.events.length ? '<h3>' + T('Agenda ekonomi 24 jam ke depan', 'Economic events, next 24 hours') + '</h3><ul class="bf-ev">' + b.events.map(function (e) { return '<li><b>' + (e.i === 'Holiday' ? T('Libur', 'Holiday') : clock(e.at, TZ)) + '</b><span>' + esc(e.c + ' ' + e.t) + (e.f ? ' <small>' + T('perkiraan ', 'forecast ') + esc(e.f) + '</small>' : '') + '</span></li>'; }).join('') + '</ul>' : '') +
     (bot ? '<h3>' + T('Bot kamu', 'Your bot') + '</h3><p class="bf-bot">' + esc(bot) + '.</p>' : '');
-  card.classList.toggle('talk', ST.talking && !ST.wait); if (h === ST.html) return; ST.html = h;
-  var f = card.contains(document.activeElement) ? document.activeElement.dataset.bf || document.activeElement.name : ''; card.innerHTML = h; if (f) { var e = q('.bf-act [data-bf="' + f + '"]', card) || q('[data-bf="' + f + '"]', card) || q('[name="' + f + '"]:checked', card); if (e) e.focus({ preventScroll: true }); }
+  if (h === ST.html) return; ST.html = h; var body = q('.bf-body', card), a = document.activeElement, sel = card.contains(a) && a.dataset ? a.dataset.t ? '[data-t="' + a.dataset.t + '"]' : a.dataset.bf ? '[data-bf="' + a.dataset.bf + '"]' : a.name ? '[name="' + a.name + '"]:checked' : '' : '', sx = (q('.bf-chips', card) || {}).scrollLeft || 0;
+  body.innerHTML = h; var cp = q('.bf-chips', card); if (cp) cp.scrollLeft = sx; if (sel) { var e2 = q(sel, body); if (e2) e2.focus({ preventScroll: true }); }
 }
 function show() { var t = q('.lttabs [data-t="home"]'), v = q('.ltseg [data-v="lite"]'); if (v && !document.body.classList.contains('lite')) v.click(); if (t) t.click(); setTimeout(function () { if (card) card.scrollIntoView({ block: 'start' }); }, 80); }
 function start() {
   var hero = q('#ltHome .lthero'); if (!hero) return setTimeout(start, 200);
-  card = document.createElement('section'); card.id = 'ltBrief'; card.setAttribute('aria-labelledby', 'bfT'); hero.after(card);
-  card.addEventListener('click', function (e) { var a = e.target.closest('button[data-bf]'); if (!a) return; if (a.dataset.bf === 'all') { ST.all = !ST.all; paint(); } else if (ST.talking) hush(); else speak(function (k) { return briefSpeech(brief(), k); }); });
-  card.addEventListener('change', function (e) { if (e.target.name === 'bfStyle') { hush(); try { localStorage.setItem(VK, e.target.value); } catch (x) { /* private mode */ } paint(); speak(function (k) { return [{ lang: 'en', text: greeting(Date.now(), TZ) + '. Patronos is online.' }]; }); return; } if (e.target.dataset.bf !== 'voice') return; try { localStorage.setItem(LS, e.target.checked ? '1' : '0'); } catch (x) { /* private mode */ } });
+  card = document.createElement('section'); card.id = 'ltBrief'; card.setAttribute('aria-labelledby', 'bfT');
+  card.innerHTML = '<div class="bf-win"><div class="bf-hi"><h2 id="bfT"></h2><p class="bf-lead"></p></div></div><div class="bf-body"></div>'; hero.after(card); place(); SP.who(style() === 'jarvis' ? 0 : 1); SP.to(q('.bf-win', card)); SP.go(0);
+  q('.bf-win', card).addEventListener('click', function () { if (canTalk) { hush(); openShow(); } });
+  card.addEventListener('click', function (e) { var a = e.target.closest('button[data-bf]'); if (!a) return; var k = a.dataset.bf; if (k === 'all') { ST.n = (ST.n || 6) + 12; paint(); } else if (k === 'topic') { ST.topic = a.dataset.t; ST.n = 6; paint(); var ul = q('.bf-news', card); if (ul) ul.classList.add('in'); } else if (ST.talking) hush(); else openShow(); });
+  card.addEventListener('change', function (e) { if (e.target.name === 'bfStyle') { pickVoice(e.target.value); SP.set({ level: levels }); if (got()) speak(function () { return [{ lang: 'en', k: 'hi', text: greeting(Date.now(), TZ) + '.' }, { lang: 'en', k: 'hi', text: 'Patronos is online.' }]; }); return; } if (e.target.dataset.bf !== 'voice') return; try { localStorage.setItem(LS, e.target.checked ? '1' : '0'); } catch (x) { /* private mode */ } });
+  addEventListener('resize', place);
   if (synth) { synth.getVoices(); addEventListener('pagehide', function () { synth.cancel(); }); }
   var poll = function () { if (document.visibilityState !== 'visible') return; Promise.all([prices(), botData().catch(function () {})]).then(paint); };
-  paint(); poll(); setInterval(poll, 60000); setInterval(function () { if (document.visibilityState === 'visible') onBinance(); paint(); }, 5000); setTimeout(function () { ST.tried = true; paint(); }, 12000);
+  paint(); poll(); setInterval(poll, 60000); setInterval(function () { if (document.visibilityState === 'visible') onBinance(); paint(); prepare(); }, 5000); setTimeout(function () { ST.tried = true; paint(); }, 12000);
   addEventListener('patronos:bot', function () { botData().then(paint).catch(function () {}); });
   document.addEventListener('visibilitychange', poll);
   if (/[?&]brief=1/.test(location.search)) { show(); try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* stays in the address */ } }
