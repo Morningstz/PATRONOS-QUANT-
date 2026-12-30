@@ -7,9 +7,7 @@ const FEEDS = [
   ['Cointelegraph', 'https://cointelegraph.com/rss'],
   ['Decrypt', 'https://decrypt.co/feed'],
   ['The Block', 'https://www.theblock.co/rss.xml'],
-  ['Blockworks', 'https://blockworks.co/feed'],
   ['Bitcoin Magazine', 'https://bitcoinmagazine.com/feed'],
-  ['CryptoSlate', 'https://cryptoslate.com/feed/'],
   ['CryptoPotato', 'https://cryptopotato.com/feed/'],
   ['BeInCrypto', 'https://beincrypto.com/feed/'],
   ['U.Today', 'https://u.today/rss'],
@@ -19,8 +17,6 @@ const FEEDS = [
   ['Federal Reserve', 'https://www.federalreserve.gov/feeds/press_all.xml'],
   ['CNBC Indonesia', 'https://www.cnbcindonesia.com/market/rss'],
   ['BeInCrypto Indonesia', 'https://id.beincrypto.com/feed/'],
-  ['Coinvestasi', 'https://coinvestasi.com/feed'],
-  ['Blockchain Media', 'https://blockchainmedia.id/feed/'],
 ];
 const UA = ['patronos-desk/1.0', 'Mozilla/5.0 (compatible; patronos-desk/1.0)'];
 const unwrap = s => (s || '').replace(/^<!\[CDATA\[|\]\]>$/g, '').replace(/&amp;/g, '&').replace(/&#(x?)([0-9a-f]+);/gi, (m, h, n) => { const c = parseInt(n, h ? 16 : 10); return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : ' '; }).replace(/&nbsp;/g, ' ').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
