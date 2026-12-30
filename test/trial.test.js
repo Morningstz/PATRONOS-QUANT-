@@ -186,10 +186,12 @@ test('an order that was taken away is remembered with its reason; hold keeps it 
   assert.ok(go(TRIAL.wait, G, past).order); assert.equal(go(TRIAL.wait + 1, G, past).gone.why, 'time');
 });
 
-test('the charts show the nearest 15 minute levels on their own side of the price, and the break the bot reads its side from', async () => {
+test('the charts show the nearest levels of a time frame on their own side of the price, and the break the bot reads its side from', async () => {
   const [{ trialLevels }] = await load(), { htfContext, ATR } = await import('../bot/engine.mjs'), M15 = F.m15; let n = 0;
   for (let e = 400; e < M15.length; e += 37) { const h = M15.slice(e - 399, e + 1), v = trialLevels(h), px = h[399].c, cx = htfContext(h, 399);
     if (v.sup) { n++; assert.ok(v.sup.p < px && v.sup.n >= 2); assert.ok(h.slice(236).some(c => Math.abs(c.l - v.sup.p) <= 0.31 * ATR(h, 399) || Math.abs(c.h - v.sup.p) <= 0.31 * ATR(h, 399))); } if (v.res) { n++; assert.ok(v.res.p >= px && v.res.n >= 2); }
     if (cx.lastBreak) { assert.equal(v.bos.dir, cx.trend); assert.equal(v.bos.level, cx.lastBreak.level); const c = h.find(x => x.t === v.bos.t).c; assert.ok((c - v.bos.level) * v.bos.dir > 0); } }
-  assert.ok(n > 20); assert.equal(trialLevels(M15.slice(0, 20)), null);
+  assert.ok(n > 20); assert.equal(trialLevels(M15.slice(0, 20)), null); assert.equal(trialLevels([]), null);
+  /* any time frame, and against the price now instead of the last close; every touch lies on the level */
+  for (const h of [M1.slice(-400), F.h1.slice(-400)]) { const top = Math.max(...h.map(c => c.h)) * 1.01, v = trialLevels(h, top); assert.equal(v.res, null); assert.ok(v.sup.p < top); assert.equal(v.sup.at.length, v.sup.n); for (const q of v.sup.at) { const c = h.find(x => x.t === q.t); assert.ok(c.h === q.p || c.l === q.p); } }
 });

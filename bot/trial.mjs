@@ -105,14 +105,14 @@ export function trialMiss(m1, dir, mins = 120) {
   return null;
 }
 
-/* For the charts only: the nearest 15 minute support below and resistance above the last close, and the last break of structure.
-   A level = at least 2 swing points (3 candles each side) of the last 160 candles within 0.3 ATR of each other: {p: their average, n: how many}. bos = the break the bot
-   reads its side from: {dir, type 'BOS' (with the side before it) or 'CHoCH' (against it), level, t: the candle that closed beyond it}. m15: closed candles, oldest first. */
-export function trialLevels(m15) {
-  const i = m15.length - 1; if (i < 40) return null; const cx = read(m15, i), px = m15[i].c, w = 0.3 * cx.atr, P = [], out = { sup: null, res: null, bos: null };
-  for (let k = Math.max(3, i - 160); k <= i - 3; k++) for (const t of ['H', 'L']) if (isPiv(m15, k, t, i, 3)) P.push(t === 'H' ? m15[k].h : m15[k].l);
-  for (const q of P) { const g = P.filter(y => Math.abs(y - q) <= w), p = g.reduce((a, y) => a + y, 0) / g.length; if (g.length < 2) continue; const k = p < px ? 'sup' : 'res', o = out[k]; if (!o || Math.abs(p - px) < Math.abs(o.p - px)) out[k] = { p, n: g.length }; }
-  const b = cx.lastBreak; if (b) out.bos = { dir: b.dir, type: b.type, level: b.level, t: m15[b.k].t };
+/* For the charts only: the nearest support below and resistance above the price px (the last close when left out), and the last break of structure, on any time frame.
+   A level = at least 2 swing points (3 candles each side) of the last 160 candles within 0.3 ATR of each other: {p: their average, n: how many, at: [{t, p}] the touches, oldest first}. bos = the last
+   break (on 15 minute candles: the one the bot reads its side from): {dir, type 'BOS' (with the side before it) or 'CHoCH' (against it), level, t: the candle that closed beyond it}. cs: closed candles, oldest first. */
+export function trialLevels(cs, px = cs[cs.length - 1]?.c) {
+  const i = cs.length - 1; if (i < 40) return null; const cx = read(cs, i), w = 0.3 * cx.atr, P = [], out = { sup: null, res: null, bos: null };
+  for (let k = Math.max(3, i - 160); k <= i - 3; k++) for (const t of ['H', 'L']) if (isPiv(cs, k, t, i, 3)) P.push({ t: cs[k].t, p: t === 'H' ? cs[k].h : cs[k].l });
+  for (const q of P) { const g = P.filter(y => Math.abs(y.p - q.p) <= w), p = g.reduce((a, y) => a + y.p, 0) / g.length; if (g.length < 2) continue; const k = p < px ? 'sup' : 'res', o = out[k]; if (!o || Math.abs(p - px) < Math.abs(o.p - px)) out[k] = { p, n: g.length, at: g }; }
+  const b = cx.lastBreak; if (b) out.bos = { dir: b.dir, type: b.type, level: b.level, t: cs[b.k].t };
   return out;
 }
 

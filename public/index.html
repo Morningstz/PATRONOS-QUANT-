@@ -3914,6 +3914,10 @@ function chartBars(s,tf){
   if(cur) agg.push(cur); return hist.concat(agg);
 }
 function chartMemo(s,tf){ const m=mOf(s), k=`${s}|${tf}|${feed}|${m.ltf.length}|${m.price}|${(m.data[tf]||[]).length}`; if(CH.memo.k!==k){ CH.memo={k,v:chartBars(s,tf)}; } return CH.memo.v; }
+/* Support, resistance and the last break of structure (SB.trialLevels) from the closed candles of one time frame, against the price now. Counted again once a second at most. map: a chart's bar to {t,o,h,l,c}. */
+const TFL={};
+function tfLevels(s,tf,bars,map,px){ const n=bars.length, k=s+tf, m=TFL[k], now=Date.now(); if(n<42) return null; const last=bars[n-1], id=`${last.t||last.time}|${n}`; if(m&&m.id===id&&now-m.at<1000) return m.v;
+  let v=null; try{ v=SB.trialLevels(bars.slice(-401,-1).map(map),px||map(last).c); }catch(e){} TFL[k]={id,at:now,v}; return v; }
 function emaArr(a,n){ const k=2/(n+1); let v=a[0]; return a.map((x,i)=>i?(v=x*k+v*(1-k)):v); }
 /* Candles of the chart-only coin on screen, read every 3 seconds (the live stream carries only the engine's coins). */
 let xBusy='';
@@ -4053,10 +4057,12 @@ reg('cvSetup',(o,t)=>{
   /* where the entry would be in the newest gap: its exact middle. Not an order: the orange line above is one */
   const tc=tm&&tm.gaps&&!tl&&posLinesOn()&&CH.off===0&&!exP.length?tm.gaps.filter(g=>g.open).pop()||tm.gaps[tm.gaps.length-1]:null; if(tc&&tm.dir){ const T=(id,en)=>window.__obT?window.__obT(id,en):en, s=tm.dir>0?'LONG':'SHORT', c2=tc.bot1?POS_OR:'#8E4FC7', sh=tc.bot1?T(`${s} DISIAPKAN`,`${s} NEXT`):T(`CALON ${s}`,`${s} PLAN`), l=`${sh} ${pfmt(tc.mid)} · ${tc.bot1?T('order sedang dibuat','order being placed'):tm.gone&&Math.abs(tc.mid/tm.gone-1)<1e-6?T('order dibatalkan','order cancelled'):tc.open?T('belum aktif','not active yet'):T('sudah tersentuh','already touched')}`; if(tc.mid>lo&&tc.mid<hi) lvl(tc.mid,c2,l,l,[5,4],pad.l+(xr-pad.l)*.3,1.8); else edge(tc.mid,c2,sh); }
   if(tn){ const T=(id,en)=>window.__obT?window.__obT(id,en):en, side=tn.dir>0?'LONG':'SHORT', sh=T(`PEMICU ${side}`,`${side} TRIGGER`)+(tn.broken?' ✓':''), l=`${sh} ${pfmt(tn.px)}`; if(tn.px>lo&&tn.px<hi) lvl(tn.px,C.flow,sh,l,[2,5],pad.l+(xr-pad.l)*.4,1.8); else edge(tn.px,C.flow,sh); }
-  /* 15 minute support, resistance and the last break of structure, for information: thin lines, their names stay clear of the ones above */
-  if(tm&&tm.lv&&posLinesOn()&&CH.off===0) [[tm.lv.sup&&tm.lv.sup.p,C.up,tm.lv.sup&&`SUPPORT ×${tm.lv.sup.n}`,0],[tm.lv.res&&tm.lv.res.p,C.down,tm.lv.res&&`RESISTANCE ×${tm.lv.res.n}`,0],[tm.lv.bos&&tm.lv.bos.level,C.muted,tm.lv.bos&&`${tm.lv.bos.type} ${tm.lv.bos.dir>0?'▲':'▼'} 15m`,tm.lv.bos&&tm.lv.bos.t]].forEach(([v,c2,l,t0])=>{ if(!v||!(v>lo&&v<hi)) return;
-    const y=Y(v), x0=t0?Math.max(pad.l,Math.min(X(Math.floor((t0-view[0].t)/ms)),xr-70)):pad.l; ctx.save(); ctx.font='700 9px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+8, hit=(x,yy)=>lUsed.some(u=>x<u.x2+3&&x+tw>u.x1-3&&Math.abs(u.y-yy)<14)||yy<pad.t+78&&x<pad.l+300; let lx=null, ly=y; for(const yy of [y,y+14]) for(let x=xr-tw-4;x>=pad.l+2&&lx==null;x-=24) if(!hit(x,yy)){ lx=x; ly=yy; }
-    if(lx!=null){ lUsed.push({y:ly,x1:lx,x2:lx+tw}); ctx.strokeStyle=A(c2,.75); ctx.lineWidth=1.2; ctx.setLineDash(t0?[2,3]:[9,4]); ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(xr,y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle=A(C.paper,.8); rr(ctx,lx,ly-13,tw,12,3); ctx.fill(); text(ctx,l,lx+4,ly-4,c2,9,'left',700); } ctx.restore(); });
+  /* support, resistance and the last break of structure of the time frame on screen, for information: thin lines with a dot on every touch. Their names stay clear of the ones above; a level outside the view is named at the edge */
+  const lv=posLinesOn()&&CH.off===0?tfLevels(sel,tf,all,x=>x,m.price):null, tn2=tfLab(tf); if(lv) [[lv.sup&&lv.sup.p,C.up,lv.sup&&`SUPPORT ×${lv.sup.n} ${tn2}`,0,lv.sup&&lv.sup.at],[lv.res&&lv.res.p,C.down,lv.res&&`RESISTANCE ×${lv.res.n} ${tn2}`,0,lv.res&&lv.res.at],[lv.bos&&lv.bos.level,C.muted,lv.bos&&`${lv.bos.type} ${lv.bos.dir>0?'▲':'▼'} ${tn2}`,lv.bos&&lv.bos.t]].forEach(([v,c2,l,t0,at])=>{ if(!v) return; if(!(v>lo&&v<hi)){ if(at) edge(v,c2,`${l} ${pfmt(v)}`); return; }
+    (at||[]).forEach(q=>{ const x=X((q.t-view[0].t)/ms); if(x<pad.l||x>xr) return; ctx.beginPath(); ctx.arc(x,Y(q.p),3,0,7); ctx.fillStyle=c2; ctx.fill(); ctx.strokeStyle=C.paper; ctx.lineWidth=1; ctx.stroke(); });
+    const y=Y(v), x0=t0?Math.max(pad.l,Math.min(X(Math.floor((t0-view[0].t)/ms)),xr-70)):pad.l; ctx.save(); ctx.font='700 9px "Geist Mono",monospace'; const tw=ctx.measureText(l).width+8, hit=(x,yy)=>lUsed.some(u=>x<u.x2+3&&x+tw>u.x1-3&&Math.abs(u.y-yy)<14)||yy<pad.t+78&&x<pad.l+300; let lx=null, ly=y; for(const yy of [y,y+14,y-14,y+28,y-28]) for(let x=xr-tw-4;x>=pad.l+2&&lx==null;x-=24) if(!hit(x,yy)){ lx=x; ly=yy; }
+    if(at||lx!=null){ ctx.strokeStyle=A(c2,.75); ctx.lineWidth=1.2; ctx.setLineDash(t0?[2,3]:[9,4]); ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(xr,y); ctx.stroke(); ctx.setLineDash([]); }
+    if(lx!=null){ lUsed.push({y:ly,x1:lx,x2:lx+tw}); ctx.fillStyle=A(C.paper,.8); rr(ctx,lx,ly-13,tw,12,3); ctx.fill(); text(ctx,l,lx+4,ly-4,c2,9,'left',700); } ctx.restore(); });
   exP.forEach(p=>{ const {pnl}=exLivePnl(p), long=p.amt>0, tag=p.tag, side=p.spot?'SPOT BUY':`${long?'LONG':'SHORT'} ${p.leverage}×`, roe=p.margin?pnl/p.margin*100:0;
     const rows=[[p.entry,POS_OR,`${side} ${sgn(pnl)}`,`${tag} ${side} · ${qfmt(Math.abs(p.amt))} · ENTRY ${pfmt(p.entry)} · ${sgn(pnl)} (${roe>=0?'+':''}${roe.toFixed(1)}%)`,[]]];
     p.stops.forEach(s=>{ const tp=/TAKE/.test(s.type), tr=/TRAIL/.test(s.type); rows.push([s.trigger,tp?C.up:C.down,tr?'TRAIL':tp?(s.n?'TP'+s.n:'TP'):'SL',`${tag} ${tr?'TRAILING STOP':tp?'TAKE PROFIT'+(s.n?' '+s.n:''):'STOP LOSS'} ${pfmt(s.trigger)} · ${sgn((s.trigger-p.entry)*p.amt)}`,[7,4]]); });
@@ -4882,7 +4888,7 @@ function pcMarkers(){ if(!PC.main||!PC.bars.length) return; const base=PC.sym.re
     if(tm&&tm.gaps&&!ex.length) tm.gaps.slice(-1).forEach(g=>{ const c=g.bot1?POS_OR:'#B57EDC'; L(g.top,c,`FVG 1m${g.bot1?' ✓':''} ▼`,1,1); L(g.bot,c,`FVG 1m${g.bot1?' ✓':''} ▲`,1,1); });
     const tc=tm&&tm.gaps&&tm.dir&&!tl&&!ex.length?tm.gaps.filter(g=>g.open).pop()||tm.gaps[tm.gaps.length-1]:null; if(tc){ const s=tm.dir>0?'LONG':'SHORT'; L(tc.mid,tc.bot1?POS_OR:'#B57EDC',tc.bot1?T(`${s} DISIAPKAN`,`${s} NEXT`):tm.gone&&Math.abs(tc.mid/tm.gone-1)<1e-6?T(`CALON ${s}, order batal`,`${s} PLAN, cancelled`):tc.open?T(`CALON ${s}, belum aktif`,`${s} PLAN, not active`):T(`CALON ${s}, sudah tersentuh`,`${s} PLAN, touched`),2,2); }
     const tn=tm&&!tl&&!ex.length?tm.next:null; if(tn) L(tn.px,'#5B8DEF',T(`PEMICU ${tn.dir>0?'LONG':'SHORT'}`,`${tn.dir>0?'LONG':'SHORT'} TRIGGER`)+(tn.broken?' ✓':''),1,1);
-    if(tm&&tm.lv){ const N=(v,c,t)=>{ if(v) PC.posLines.push(PC.main.createPriceLine({price:v,color:c,lineWidth:1,lineStyle:3,axisLabelVisible:true,title:t})); }, {sup,res,bos}=tm.lv; if(sup) N(sup.p,'#26A269',`SUPPORT ×${sup.n}`); if(res) N(res.p,'#E0453D',`RESISTANCE ×${res.n}`); if(bos) N(bos.level,'#8A8F98',`${bos.type} ${bos.dir>0?'▲':'▼'} 15m`); }
+    const lv=tfLevels(PC.sym,PC.tf,b,x=>({t:x.time*1e3,o:x.open,h:x.high,l:x.low,c:x.close})); if(lv){ const N=(v,c,t)=>PC.posLines.push(PC.main.createPriceLine({price:v,color:c,lineWidth:1,lineStyle:3,axisLabelVisible:true,title:`${t} ${PC.tf}`})), {sup,res,bos}=lv; if(sup) N(sup.p,'#26A269',`SUPPORT ×${sup.n}`); if(res) N(res.p,'#E0453D',`RESISTANCE ×${res.n}`); if(bos) N(bos.level,'#8A8F98',`${bos.type} ${bos.dir>0?'▲':'▼'}`); }
     const mm=M[base], pl=!tm&&!pp.length&&!oo.length&&!ex.length&&mm&&mm.an&&mm.an.setup;
     if(pl){ L(pl.entry,POS_OR,`PLAN ${pl.dir>0?'BUY':'SELL'}`,2,1); L(pl.tp,'#26A269',`PLAN TP`,2,1); L(pl.sl,'#E0453D','PLAN SL',2,1); } } }
 function pcLegend(param){ const b=PC.bars; if(!b.length) return; let x=b[b.length-1]; if(param&&param.time){ const f=b.find(y=>y.time===param.time); if(f) x=f; } const ch=(x.close/x.open-1)*100;
@@ -6344,14 +6350,14 @@ function trialMiss(m1, dir, mins = 120) {
   return null;
 }
 
-/* For the charts only: the nearest 15 minute support below and resistance above the last close, and the last break of structure.
-   A level = at least 2 swing points (3 candles each side) of the last 160 candles within 0.3 ATR of each other: {p: their average, n: how many}. bos = the break the bot
-   reads its side from: {dir, type 'BOS' (with the side before it) or 'CHoCH' (against it), level, t: the candle that closed beyond it}. m15: closed candles, oldest first. */
-function trialLevels(m15) {
-  const i = m15.length - 1; if (i < 40) return null; const cx = read(m15, i), px = m15[i].c, w = 0.3 * cx.atr, P = [], out = { sup: null, res: null, bos: null };
-  for (let k = Math.max(3, i - 160); k <= i - 3; k++) for (const t of ['H', 'L']) if (isPiv(m15, k, t, i, 3)) P.push(t === 'H' ? m15[k].h : m15[k].l);
-  for (const q of P) { const g = P.filter(y => Math.abs(y - q) <= w), p = g.reduce((a, y) => a + y, 0) / g.length; if (g.length < 2) continue; const k = p < px ? 'sup' : 'res', o = out[k]; if (!o || Math.abs(p - px) < Math.abs(o.p - px)) out[k] = { p, n: g.length }; }
-  const b = cx.lastBreak; if (b) out.bos = { dir: b.dir, type: b.type, level: b.level, t: m15[b.k].t };
+/* For the charts only: the nearest support below and resistance above the price px (the last close when left out), and the last break of structure, on any time frame.
+   A level = at least 2 swing points (3 candles each side) of the last 160 candles within 0.3 ATR of each other: {p: their average, n: how many, at: [{t, p}] the touches, oldest first}. bos = the last
+   break (on 15 minute candles: the one the bot reads its side from): {dir, type 'BOS' (with the side before it) or 'CHoCH' (against it), level, t: the candle that closed beyond it}. cs: closed candles, oldest first. */
+function trialLevels(cs, px = cs[cs.length - 1]?.c) {
+  const i = cs.length - 1; if (i < 40) return null; const cx = read(cs, i), w = 0.3 * cx.atr, P = [], out = { sup: null, res: null, bos: null };
+  for (let k = Math.max(3, i - 160); k <= i - 3; k++) for (const t of ['H', 'L']) if (isPiv(cs, k, t, i, 3)) P.push({ t: cs[k].t, p: t === 'H' ? cs[k].h : cs[k].l });
+  for (const q of P) { const g = P.filter(y => Math.abs(y.p - q.p) <= w), p = g.reduce((a, y) => a + y.p, 0) / g.length; if (g.length < 2) continue; const k = p < px ? 'sup' : 'res', o = out[k]; if (!o || Math.abs(p - px) < Math.abs(o.p - px)) out[k] = { p, n: g.length, at: g }; }
+  const b = cx.lastBreak; if (b) out.bos = { dir: b.dir, type: b.type, level: b.level, t: cs[b.k].t };
   return out;
 }
 
@@ -6881,7 +6887,7 @@ async function scan(){ if(Date.now()-at<55000) return; at=Date.now(); const m15s
       const b=SB.trialBias(tf,now), cx=htfContext(tf.m15,tf.m15.length-1), px=m15[m15.length-1].c, ins=cx.fvgs.filter(g=>px<=g.top&&px>=g.bot), one=v=>cx.fvgs.filter(g=>g.dir===v).sort((x,y)=>Math.abs(x.mid-px)-Math.abs(y.mid-px))[0], both=ins.some(g=>g.dir>0)&&ins.some(g=>g.dir<0);
       const day=m15.slice(-5), low=Math.min(...day.map(c=>c.l)), high=Math.max(...day.map(c=>c.h)), tr=cx.trend||0; // yesterday's low or high taken and won back in the last hour
       const swept=tr>0?cx.pdl!=null&&low<=cx.pdl&&px>cx.pdl:tr<0?cx.pdh!=null&&high>=cx.pdh&&px<cx.pdh:false;
-      read[s]={...b,lv:SB.trialLevels(tf.m15),mo:SB.trialMonth(tf.h1,now),px,both,tr,swept,at:!!tr&&(swept||ins.some(g=>g.dir===tr)),side:both||!ins.length?0:ins[0].dir,up:one(1),dn:one(-1)}; }catch(e){ read[s]={err:true}; } })); const w=SB.trialBest(m15s,Date.now()); COINS.forEach(s=>{ if(read[s]&&!read[s].err){ read[s].best=Object.keys(m15s).length===COINS.length?w:null; read[s].pick=!!(read[s].best&&read[s].tr&&w[read[s].tr>0?0:1]===s); } }); if(d.open) paint(); }
+      read[s]={...b,mo:SB.trialMonth(tf.h1,now),px,both,tr,swept,at:!!tr&&(swept||ins.some(g=>g.dir===tr)),side:both||!ins.length?0:ins[0].dir,up:one(1),dn:one(-1)}; }catch(e){ read[s]={err:true}; } })); const w=SB.trialBest(m15s,Date.now()); COINS.forEach(s=>{ if(read[s]&&!read[s].err){ read[s].best=Object.keys(m15s).length===COINS.length?w:null; read[s].pick=!!(read[s].best&&read[s].tr&&w[read[s].tr>0?0:1]===s); } }); if(d.open) paint(); }
 const arrow=v=>v>0?`<b class="up">▲ ${T('Naik','Up')}</b>`:v<0?`<b class="dn">▼ ${T('Turun','Down')}</b>`:'<span>–</span>';
 function plan(r){ if(!r) return T('Membaca chart…','Reading the charts…'); if(r.err) return T('Data harga belum bisa dimuat.','Prices could not be loaded.');
   if(!r.tr) return T('Tren 15 menit belum jelas. Bot menunggu.','The 15-minute trend is not clear yet. The bot waits.');
@@ -8263,7 +8269,7 @@ const TM={}; window.__trialMark=sym=>{ const m=TM[sym]; if(m&&Date.now()-m.at<10
 function trialMark(sym){ const G=SB.TRIAL, B=window.__srvBot(); const act=B&&(B.trial||B.both); if(!B||!G.coins.includes(sym)||!act&&!(PT.st&&PT.st[sym]&&PT.st[sym].pos)) return null;
   const st=(ptState()||{})[sym]||{}, pos=st.pos||null, w=!pos&&act&&B.on&&st.order||null, rows=act?trialCheck(asTrial(B),sym).rows:[], day=Date.now()-864e5, R=w?Math.abs(w.entry-w.sl):0;
   const past=(acc().trades||[]).filter(x=>x.symbol===sym&&String(x.why||'').endsWith(G.tag)&&x.opened_at&&Date.parse(x.closed_at)>day);
-  return {...(w&&window.__trialGaps?{gaps:window.__trialGaps(sym,w.dir,w.t0)}:pos||w||!act?{}:trialWait(asTrial(B),sym,rows)),lv:act&&window.__trialRead?(window.__trialRead(sym)||{}).lv||null:null,met:rows.filter(x=>x[0]===true).length,of:rows.length,pos:pos&&{dir:pos.dir,entry:pos.entry,sl:pos.sl,be:!!pos.be,tps:[pos.took?null:pos.tp,pos.tp2].filter(Boolean),t:pos.openT,sim:!!(B.bx&&pos.noEx)},
+  return {...(w&&window.__trialGaps?{gaps:window.__trialGaps(sym,w.dir,w.t0)}:pos||w||!act?{}:trialWait(asTrial(B),sym,rows)),met:rows.filter(x=>x[0]===true).length,of:rows.length,pos:pos&&{dir:pos.dir,entry:pos.entry,sl:pos.sl,be:!!pos.be,tps:[pos.took?null:pos.tp,pos.tp2].filter(Boolean),t:pos.openT,sim:!!(B.bx&&pos.noEx)},
     order:w&&{dir:w.dir,entry:w.entry,sl:w.sl,tps:(B.s&&B.s.trial.trail?[]:w.at||[]).map(k=>w.entry+w.dir*k*R),t:w.t0,until:w.t0+G.wait*6e4},
     marks:[...past.flatMap(x=>[{k:'in',t:Date.parse(x.opened_at),px:+x.entry,dir:x.dir},{k:'out',t:Date.parse(x.closed_at),px:+x.exit,dir:x.dir,pnl:+x.pnl}]),...(pos?[{k:'in',t:pos.openT,px:pos.entry,dir:pos.dir,now:true}]:[])].sort((a,b)=>a.t-b.t)}; }
 /* Why there is no order now: the bot's last order was taken away (state.gone, saved by the bot), or the last break gave none (trialMiss). The later one counts, for two hours. */
