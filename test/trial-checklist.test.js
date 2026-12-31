@@ -7,7 +7,7 @@ const path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '../onboard/server-bot.js'), 'utf8');
 const i = src.indexOf('const PT={at:0'), j = src.indexOf('window.__srvCheck=sym=>', i);
 assert.ok(i > 0 && j > i);
-async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, tr: -1, best: ['SOL', 'ETH'], pick: true, at: true }, held = [], on = true, sym = 'ETH', today = 0, loaded = true, losses = 3, maxOpen = 2, one = false } = {}) {
+async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, tr: -1, best: ['SOL', 'ETH'], pick: true, at: true }, held = [], on = true, sym = 'ETH', today = 0, loaded = true, losses = 3, maxOpen = 2, one = false, gap = 1 } = {}) {
   const { TRIAL } = await import('../bot/spec.mjs');
   const { nyDay } = await import('../bot/engine.mjs');
   const rows = Object.entries(states).map(([s, state]) => ({ symbol: s + ':PT', state }));
@@ -15,7 +15,7 @@ async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, tr: -1,
   const A = { sb: { from: () => q }, user: { id: 'u' }, trades };
   const window = { __trialRead: () => read, __trialPlan: () => 'plan', __demoOpen: () => held, __demoNav: () => ({ wallet: 5000 + today, pnl: { today } }), __obAcct: { trades: async () => {} } };
   const f = new Function('window', 'document', 'acc', 'SB', 'T', 'pfmt', 'nyDay', 'sends', 'size', src.slice(i, j) + '\nreturn trialCheck;')(window, { hidden: false }, () => A, { TRIAL }, (id, en) => en, String, nyDay, () => 'Demo', () => '$100');
-  const B = { on, bx: true, trial: true, limits: { dayPct: 5 }, s: { trial: { losses, maxOpen, one } } }; f(B, sym); await new Promise(r => setTimeout(r, 5));
+  const B = { on, bx: true, trial: true, limits: { dayPct: 5 }, s: { trial: { losses, maxOpen, one, gap } } }; f(B, sym); await new Promise(r => setTimeout(r, 5));
   const c = f(B, sym); return { ...c, all: c.rows.every(r => r[0] === true), ok: c.rows.map(r => r[0]) };
 }
 const idle = { BTC: { pos: null, order: null }, ETH: { pos: null, order: null } };
@@ -41,6 +41,11 @@ test('one direction only: a position or order the other way on another coin show
   const row = async (o, tr = -1) => (await check({ states: { ...idle, ...o }, one: true, read: { d1: 1, h4: 1, tr, best: ['ETH', 'ETH'], pick: true, at: true } })).rows[2];
   assert.equal((await row({ BTC: { pos } }))[0], false); assert.match((await row({ BTC: { pos } }))[2], /BTC is still long, so the bot opens no short on ETH/); assert.match((await row({ BTC: { order } }))[2], /BTC is waiting for a long/);
   assert.equal((await row({ BTC: { pos } }, 1))[0], true); assert.equal((await row({ BTC: { pos: { ...pos, noEx: true } } }))[0], true); assert.equal((await row({}))[0], true); assert.equal((await row({ BTC: { pos }, ETH: { order: { ...order, dir: -1 } } }))[0], true);
+});
+test('15 minute gap: one row for the new gap, and the order may wait 5 hours', async () => {
+  const c = await check({ states: idle, gap: 15 }); assert.equal(c.tf, '15m'); assert.equal(c.rows.length, 7); assert.equal(c.rows[2][1], 'A new FVG on 15 minutes'); assert.equal(c.rows[2][0], false); assert.match(c.rows[2][2], /15-minute candle that leaves an FVG/);
+  const t0 = Date.now(), w = await check({ states: { ...idle, ETH: { order: { ...order, t0, gap: 15, wait: 300, lim: true } } }, gap: 15 }), end = new Date(t0 + 300 * 6e4).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); assert.equal(w.rows[2][0], true); assert.ok(w.rows[3][2].includes(`until ${end}`), w.rows[3][2]);
+  const g = await check({ states: { ...idle, BTC: { order } }, gap: 15, one: true }); assert.equal(g.rows[2][0], true); // another coin's waiting order does not hold this one back
 });
 test('each limit of the bot shows as not met', async () => {
   const limit = async o => (await check(o)).ok[6];
