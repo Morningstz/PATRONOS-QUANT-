@@ -37,3 +37,5 @@ James wants many trades. `often.py` lowers the score a signal needs and shrinks 
 
 The bot's own code with the 10% day stop, 207 weeks of 2023-26: +100% in 9% of weeks, profit in 41%, average +6.0%, middle -5%, at the 30% floor in 4%, about 77 trades a week. 12 weeks in a row: middle -11%, below half 26%, doubled 24%. With 0.10% worse fills the average is about +2.6%.
 `bot/week-demo.mjs` sends the same decisions to Binance Demo; not every coin of the list exists there, so expect somewhat fewer trades. Switch: `strategy.learn` in bot_config.
+
+More risk for a better chance of +100% (`odds.py`; the bot's own code through `RISK=.015 replay.py`, 10% day stop, 2023-26): 1.5% a trade with a 50% floor reached +100% in 17% of weeks, average +9.5%, middle -7%, 12 weeks in a row below half 37%; 3% with a 50% floor 24%, +9.2%, -20%, 53%. replay.py needs much memory: two parts at a time.
