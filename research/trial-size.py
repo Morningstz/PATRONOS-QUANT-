@@ -26,6 +26,18 @@ def run(T,m,cap,val,maxopen,days=365,daystop=.1):
     return dict(end=b,dd=dd,low=low,dead=dead is not None or b<500,n=n,worst=worst,stop=len(stopdays),t=dead and (dead-t0)/DAY)
 starts=[]; y,mo=2019,2
 while (y,mo)<=(2025,12): starts.append(D.datetime(y,mo,1,tzinfo=D.timezone.utc).timestamp()*1e3); mo+=1; y,mo=(y+1,1) if mo>12 else (y,mo)
+q=lambda a,p:sorted(a)[int(p*(len(a)-1))]
+import sys
+if len(sys.argv)>1: # how much money a margin needs: python3 research/trial-size.py 2000
+    M=float(sys.argv[1])
+    for mxo in (1,4):
+      for nm,cap in (('loss cap 75% of margin',M*.75),('no loss cap',0)):
+        for mult in (3.2,5,10,15,20,25,30,40,50,75,100):
+            B0=M*mult; R=[]
+            for s in starts: R.append(run(TR[next(i for i,t in enumerate(TR) if t['o']>=s):],M,cap,0,mxo))
+            e=[r['end'] for r in R]; dd=[r['dd'] for r in R]
+            print(f"max {mxo} {nm:24s} start {B0:8.0f} | ran out {sum(r['dead'] for r in R):2d} | under half {sum(r['low']<B0/2 for r in R):2d} | under 70% {sum(r['low']<B0*.7 for r in R):2d} | loss year {sum(x<B0 for x in e)} | end median {S.median(e)/B0-1:+.0%} 10% {q(e,.1)/B0-1:+.0%} | drop median {S.median(dd):.0f} max {max(dd):.0f} worst trade {min(r['worst'] for r in R):.0f}")
+    sys.exit()
 CASES=[('$200 margin (now)',200,150,0),('$1000 margin, loss x5',1000,750,0),('$1000 margin, no loss cap',1000,0,0),('$1000 margin, max $150 lost',1000,150,0),('$1000 position',0,0,1000)]
 q=lambda a,p:sorted(a)[int(p*(len(a)-1))]
 for mxo in (1,4):
