@@ -32,7 +32,7 @@ From the article "Grok Bot: The Rules, 9 Prompts and the Math Behind Them" (@AI_
 
 # Ten student contest repos (Dec 31 2026)
 
-The repos in the Reading tab (IMC Prosperity, Jane Street ETC, UChicago) were downloaded and read, not run: they only talk to contest exchanges that are closed. Their ideas were written again from scratch in `contest.mjs` (prices: `contest-fetch.mjs`, and `contest-fetch.mjs old`). Results: `contest.json`. Costs: 0.07% a side at market, 0.02% with a waiting order, 0.1% on spot. Rules are chosen on the first part and judged on the last part.
+The ten repos (listed in Explore until Dec 31 17:10 WIB, when James had that tab removed; IMC Prosperity, Jane Street ETC, UChicago) were downloaded and read, not run: they only talk to contest exchanges that are closed. Their ideas were written again from scratch in `contest.mjs` (prices: `contest-fetch.mjs`, and `contest-fetch.mjs old`). Results: `contest.json`. Costs: 0.07% a side at market, 0.02% with a waiting order, 0.1% on spot. Rules are chosen on the first part and judged on the last part.
 
 - Pairs (45 pairs of 10 coins, 540 rules, hourly, 2021-23 / 2024-26): the ten best made $207 from $100, then $115, once down 29%. The same search on 12 sets of made-up random coins gives $117 to $124 in the middle (from $18 to $266), so $115 is not evidence of an edge.
 - Around a rolling fair price (200 rules): $243, then $75.
