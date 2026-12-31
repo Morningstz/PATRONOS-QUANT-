@@ -14,3 +14,20 @@ Run: `python3 fetch.py; python3 scan.py; python3 pool.py; python3 week.py; pytho
 6. exits with the model, 2023-26, R a trade: steps 0.312, target 1:4 0.254, swing 0.135, 5 ATR 0.106, target 1:2 0.086, pattern trail 0.046.
 
 The model's design was run once and not tuned; the way out and coin count were compared on the same years, so expect less live.
+
+## Second round: an honest coin list, betting under a floor, and the bot (Dec 31 2026)
+- `universe.py` + `fetch.py universe`: 455 coins that were ever among the 40 most traded, 202 removed pairs were looked at too. A coin counts only while it is in the list.
+- `pool2.py`, `model2.py`: every signal counts, also on 15 minutes. Kept fifth, result per trade in units of risk, target 1:4, 30 coins, 2021 to 2026: .231 .183 .086 .224 .147 .143; all signals together about 0. With twice the cost .094, three times .041. 74% of the profit comes from the best 10 weeks.
+- `sizing.py`, `sizing2.py`, `chain.py`: ways to bet under a hard floor, also many weeks in a row. The setup was chosen on 2021-22 by growth over the weeks: 2% of the week's start a trade plus a fifth of the week's profit, 12 trades at most, target 1:4.
+- `parity.py`, `replay.py`, `test/week-bot.test.js`: bot/week.mjs gives the same signals, scores and, over 311 weeks, the same money as the research code.
+- `train.py`: writes bot/week-model.json. Refit every 13 weeks.
+
+The bot's own code, one week each, 2023-26 (207 weeks, not used to choose anything):
+
+| most it can lose in a week | reached +100% | weeks with profit | average week | middle week | ended at the floor | 12 weeks in a row, middle | 12 weeks: below half |
+|---|---|---|---|---|---|---|---|
+| 30% (used) | 12% | 32% | +5.6% | -13% | 21% | -33% | 41% |
+| 50% | 16% | 44% | +8.0% | -9% | 7% | -34% | 44% |
+
+With 0.10% worse fills the average week falls to about +1.7% (30%) and +1.3% (50%). In 2021-22, where it was chosen, 21% of weeks doubled: expect the lower figure.
+A fair coin-flip game that stops at -30% or +100% doubles 23% of the time only if nobody stops the clock and nothing costs money.

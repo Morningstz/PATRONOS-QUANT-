@@ -1,0 +1,70 @@
+// PATRONOS KEJAR 100: the learning breakout with one goal, double the money within seven days, on paper.
+// The same rules as research/weekly (engine.py, pool2.py, sizing.py): signals on closed candles, a model scores each one, a hard floor under the week.
+// Pure functions only: candles in, decisions out. supabase/functions/week-bot runs them. It never sends an order anywhere.
+export const RULES = ['don20_volume', 'momentum_roc', 'donchian120', 'donchian20', 'don20_lively', 'keltner', 'rsi_thrust', 'strong_candle', 'don55_trend200', 'obv_breakout', 'bb_squeeze', 'macd', 'supertrend'];
+export const COST = 0.0010, FUND = 0.0003, STOP_ATR = 3, M15 = 9e5, WEEK = 7 * 864e5;
+const N = NaN, mk = (n, v = N) => new Float64Array(n).fill(v);
+export function ewm(x, a) { const o = mk(x.length); let y = x[0]; o[0] = y; for (let i = 1; i < x.length; i++) { y = a * x[i] + (1 - a) * y; o[i] = y; } return o; }
+const ema = (x, n) => ewm(x, 2 / (n + 1)), rma = (x, n) => ewm(x, 1 / n);
+/* Rolling values over the last n candles, NaN until n clean values are there (as pandas does). */
+export function roll(x, n, f) { const o = mk(x.length); for (let i = n - 1; i < x.length; i++) { let ok = true; for (let j = i - n + 1; j <= i; j++) if (!Number.isFinite(x[j])) { ok = false; break; } if (ok) o[i] = f(x, i - n + 1, i); } return o; }
+const mean = (x, a, b) => { let s = 0; for (let i = a; i <= b; i++) s += x[i]; return s / (b - a + 1); };
+const std = (x, a, b) => { const m = mean(x, a, b); let s = 0; for (let i = a; i <= b; i++) s += (x[i] - m) ** 2; return Math.sqrt(s / (b - a)); };
+const max = (x, a, b) => { let m = -Infinity; for (let i = a; i <= b; i++) if (x[i] > m) m = x[i]; return m; }, min = (x, a, b) => { let m = Infinity; for (let i = a; i <= b; i++) if (x[i] < m) m = x[i]; return m; };
+const quant = q => (x, a, b) => { const s = Array.from(x.slice(a, b + 1)).sort((p, r) => p - r), k = (s.length - 1) * q, f = Math.floor(k); return s[f] + (s[Math.min(f + 1, s.length - 1)] - s[f]) * (k - f); };
+const shift = (x, k = 1) => { const o = mk(x.length); for (let i = k; i < x.length; i++) o[i] = x[i - k]; return o; }, map = (n, f) => { const o = mk(n); for (let i = 0; i < n; i++) o[i] = f(i); return o; };
+/* Every rule on one coin and time frame. b = {t,o,h,l,c,v (dollars),tb} of CLOSED candles. sig[rule][i] is +1 / -1 on the candle where the rule first turned true. */
+export function signals(b) {
+  const { o, h, l, c, v, tb } = b, n = c.length, pc = map(n, i => c[Math.max(0, i - 1)]), A = rma(map(n, i => Math.max(h[i] - l[i], Math.abs(h[i] - pc[i]), Math.abs(l[i] - pc[i]))), 14), sig = {};
+  const edge = (u, d) => { const s = new Int8Array(n); for (let i = 250; i < n; i++) s[i] = (u(i) && !u(i - 1) ? 1 : 0) - (d(i) && !d(i - 1) ? 1 : 0); return s; };
+  const hh = k => shift(roll(h, k, max)), ll = k => shift(roll(l, k, min)), don = k => { const a = hh(k), z = ll(k); return [i => c[i] > a[i], i => c[i] < z[i]]; }, both = (d, u, w = u) => edge(i => d[0](i) && u(i), i => d[1](i) && w(i));
+  const d20 = don(20), d55 = don(55), d120 = don(120); sig.donchian20 = edge(...d20); sig.donchian120 = edge(...d120);
+  const m = roll(c, 20, mean), s = roll(c, 20, std), bw = map(n, i => s[i] / m[i]), lo5 = roll(bw, 5, min), q15 = roll(bw, 120, quant(.15)); sig.bb_squeeze = both(d20, i => lo5[i] <= q15[i]);
+  const e20 = ema(c, 20); sig.keltner = edge(i => c[i] > e20[i] + 2 * A[i], i => c[i] < e20[i] - 2 * A[i]);
+  const A10 = rma(map(n, i => Math.max(h[i] - l[i], Math.abs(h[i] - pc[i]), Math.abs(l[i] - pc[i]))), 10), st = mk(n, 1); for (let i = 1, up = 0, dn = 0; i < n; i++) { const mid = (h[i] + l[i]) / 2, u = mid + 3 * A10[i], w = mid - 3 * A10[i]; up = i === 1 || u < up || c[i - 1] > up ? u : up; dn = i === 1 || w > dn || c[i - 1] < dn ? w : dn; st[i] = c[i] > up ? 1 : c[i] < dn ? -1 : st[i - 1]; } sig.supertrend = edge(i => st[i] > 0, i => st[i] < 0);
+  const e12 = ema(c, 12), e26 = ema(c, 26), mc = map(n, i => e12[i] - e26[i]), sg = ema(mc, 9); sig.macd = edge(i => mc[i] > sg[i], i => mc[i] < sg[i]);
+  const dc = map(n, i => i ? c[i] - c[i - 1] : 0), gu = rma(map(n, i => Math.max(dc[i], 0)), 14), gd = rma(map(n, i => Math.max(-dc[i], 0)), 14), rs = map(n, i => 100 - 100 / (1 + gu[i] / gd[i])); sig.rsi_thrust = edge(i => rs[i] > 70, i => rs[i] < 30);
+  const up = map(n, i => i ? h[i] - h[i - 1] : 0), dw = map(n, i => i ? l[i - 1] - l[i] : 0), pd = rma(map(n, i => up[i] > dw[i] && up[i] > 0 ? up[i] : 0), 14), md = rma(map(n, i => dw[i] > up[i] && dw[i] > 0 ? dw[i] : 0), 14), adx = rma(map(n, i => { const a = Math.abs(pd[i] - md[i]) / (pd[i] + md[i]) * 100; return Number.isFinite(a) ? a : 0; }), 14);
+  const v96 = shift(roll(v, 96, mean)), rv = map(n, i => v[i] / v96[i]); sig.don20_volume = both(d20, i => rv[i] > 2.5);
+  const a200 = roll(A, 200, mean), aa = map(n, i => A[i] / a200[i]); sig.don20_lively = both(d20, i => aa[i] >= 1);
+  const ob = mk(n); for (let i = 0, x = 0; i < n; i++) { x += Math.sign(dc[i]) * v[i]; ob[i] = x; } const oh = shift(roll(ob, 55, max)), ol = shift(roll(ob, 55, min)); sig.obv_breakout = edge(i => ob[i] > oh[i] && d20[0](i), i => ob[i] < ol[i] && d20[1](i));
+  const roc = map(n, i => i >= 24 ? c[i] / c[i - 24] - 1 : N), rs3 = roll(roc, 300, std), rz = map(n, i => roc[i] / rs3[i]); sig.momentum_roc = edge(i => rz[i] > 2, i => rz[i] < -2);
+  const tr = ema(c, 200); sig.don55_trend200 = both(d55, i => c[i] > tr[i], i => c[i] < tr[i]);
+  const big = i => Math.abs(c[i] - o[i]) > .7 * (h[i] - l[i]) && h[i] - l[i] > 1.5 * A[i]; sig.strong_candle = both(d20, big);
+  const w200 = roll(bw, 200, mean);
+  const F = (i, dir) => ({ f_ext: (c[i] - e20[i]) / A[i] * dir, f_trend: (c[i] - tr[i]) / A[i] * dir, f_roc: rz[i] * dir, f_body: (c[i] - o[i]) / (h[i] - l[i]) * dir, f_flow: (tb[i] / v[i] - .5) * dir, f_rsi: (rs[i] - 50) * dir, f_adx: adx[i], f_relvol: rv[i], f_lively: aa[i], f_width: bw[i] / w200[i], f_long: dir });
+  return { sig, A, F };
+}
+/* The trained model: gradient boosted trees, exported by research/weekly/train.py. */
+export function score(M, f) { let y = M.base; const x = M.features.map(k => { const z = f[k]; return z == null || !Number.isFinite(z) ? N : Math.fround(z); });
+  for (const T of M.trees) { let i = 0; for (;;) { const k = T[i]; if (k.length === 1) { y += k[0]; break; } const z = x[k[0]]; i = Number.isNaN(z) ? (k[2] ? k[3] : k[4]) : z <= k[1] ? k[3] : k[4]; } } return y; }
+/* One open trade over one closed 15m candle; `turn` = the candle that closed its own time frame. Stop first, then target; then the stop may move. Returns R when it closed. */
+export function manage(p, k, turn) {
+  const s = p.dir, r = p.r; if (s * (k.o - p.stop) <= 0) return exit(p, k.o, k.t); if (s > 0 ? k.l <= p.stop : k.h >= p.stop) return exit(p, p.stop, k.t);
+  const ext = s > 0 ? k.h : k.l; if (p.tp != null && s * (ext - p.tp) >= 0) return exit(p, p.tp, k.t); if (s * (ext - p.best) > 0) p.best = ext;
+  if (turn && p.tp == null) { const g = s * (p.best - p.e) / r, x = g >= 8 ? Math.max(4, .7 * g) : g >= 6 ? 3 : g >= 3 ? .1 : null; if (x != null) { const z = p.e + s * r * x; if (s * (z - p.stop) > 0) p.stop = z; } }
+  p.t = k.t; return null;
+}
+export const costR = (p, t) => (COST + (p.dir > 0 ? FUND * Math.max(0, t - p.t0) / 864e5 : 0)) / (p.r / p.e);
+function exit(p, px, t) { return { px, t: t + M15, R: p.dir * (px - p.e) / p.r - costR(p, t) }; }
+export const openR = (p, px, t) => Math.max(-1.4, p.dir * (px - p.e) / p.r - costR(p, t));
+/* How much of the week's starting money the next trade may lose, all in shares of that money. The floor always holds back what every open stop could still take. */
+export function stake(C, eq, open, lev, sf) { let cu = eq - C.floor - open; let r = C.mode === 'share' ? C.a * eq : C.mode === 'cushion' ? C.a * cu : C.mode === 'deadline' ? Math.min(C.a * cu, (1 + C.goal - eq) / 3.8) : C.b + C.a * Math.max(0, eq - 1); r = Math.min(r, cu / 1.15, Math.max(0, C.lev * eq - lev) * sf); return r > .002 ? r : 0; }
+/* The week itself. S = saved state in dollars; one round lasts seven days and ends early at the goal or at the floor. Then the bot waits for the seven days to pass. */
+export const WB = { name: 'PATRONOS KEJAR 100', start: 6431, places: 30, tfs: [15, 30, 60, 240], goal: 1,
+  // chosen on the weeks of 2021-22 (research/weekly/chain.py): 2% of the week's start a trade, plus a fifth of the week's profit; at most 30% down in a week; target 1:4
+  cfg: { mode: 'house', a: .2, b: .02, mx: 12, floor: .7, goal: 1, lev: 20, rr: 4 } };
+export const fresh = (usd, t) => ({ cash: usd, base: usd, first: usd, round: 1, t0: t, over: null, pos: [], rounds: [], trades: [], curve: [[t, Math.round(usd)]], seen: {}, ideas: 0, taken: 0 });
+export const risked = S => S.pos.reduce((a, p) => a + p.usd * Math.max(0, p.dir * (p.e - p.stop) / p.r + costR(p, p.t0)), 0); // what every open stop could still take, in dollars
+export const equity = (S, px, t) => S.cash + S.pos.reduce((a, p) => a + p.usd * openR(p, px[p.c] ?? p.last ?? p.e, t), 0);
+function close(S, p, x, why) { const usd = p.usd * x.R; S.cash += usd; S.trades.unshift({ c: p.c, dir: p.dir, tf: p.tf, rule: p.rule, e: p.e, x: x.px, t0: p.t0, t1: x.t, R: +x.R.toFixed(3), usd: +usd.toFixed(2), risk: +p.usd.toFixed(2), p: p.p, why, best: p.best }); S.trades.length = Math.min(S.trades.length, 200); return { k: 'close', ...S.trades[0] }; }
+/* Closed 15m candles for the open trades: candles[c] = [{t,o,h,l,c}] */
+export function advance(S, candles) { const ev = []; for (const p of [...S.pos]) for (const k of candles[p.c] || []) { if (k.t < p.t0 || k.t <= p.t) continue; const x = manage(p, k, (k.t + M15) % (p.tf * 6e4) === 0); p.last = k.c; if (x) { S.pos = S.pos.filter(q => q !== p); ev.push(close(S, p, x, p.tp != null && x.R > 0 ? 'target' : p.stop === p.stop0 ? 'stop' : 'trail')); break; } } return ev; }
+/* Goal, floor or seven days: everything is closed at the price now. */
+export function settle(S, C, px, t) { const q = equity(S, px, t), sh = q / S.base, ev = []; if (S.over) { if (t >= S.t0 + WEEK) { S.round++; S.t0 = t; S.base = S.cash; S.over = null; ev.push({ k: 'round', n: S.round, usd: S.base }); } return ev; }
+  const why = sh >= 1 + C.goal ? 'goal' : sh <= C.floor + .004 ? 'floor' : t >= S.t0 + WEEK ? 'time' : null; if (!why) return ev;
+  for (const p of [...S.pos]) { const z = px[p.c] ?? p.last ?? p.e; ev.push(close(S, p, { px: z, t, R: openR(p, z, t) }, why)); } S.pos = []; S.rounds.unshift({ n: S.round, from: S.t0, to: t, a: +S.base.toFixed(2), b: +S.cash.toFixed(2), why }); S.over = why; ev.push({ k: 'end', ...S.rounds[0] }); if (why === 'time') ev.push(...settle(S, C, px, t)); return ev; }
+/* New signals, best score first. ideas = [{c,dir,tf,rule,p,atr,px}] where px is the open of the candle that has just begun. */
+export function enter(S, C, ideas, px, t) { const ev = []; if (S.over) return ev; for (const x of [...ideas].sort((a, b) => b.p - a.p)) { S.ideas++; if (!(x.p > C.min) || S.pos.length >= C.mx || S.pos.some(p => p.c === x.c)) continue;
+    const r = Math.max(STOP_ATR * x.atr, x.px * .0015), sf = r / x.px; if (!(sf <= .6)) continue; const q = Math.min(equity(S, px, t), S.cash) / S.base, open = risked(S) / S.base, lev = S.pos.reduce((a, p) => a + p.usd / (p.r / p.e), 0) / S.base, f = stake(C, q, open, lev, sf); if (!f) continue;
+    const p = { c: x.c, dir: x.dir, tf: x.tf, rule: x.rule, p: +x.p.toFixed(3), e: x.px, r, stop: x.px - x.dir * r, tp: C.rr ? x.px + x.dir * r * C.rr : null, best: x.px, t0: t, t: t - 1, last: x.px, usd: f * S.base }; p.stop0 = p.stop; S.pos.push(p); S.taken++; ev.push({ k: 'open', ...p }); } return ev; }

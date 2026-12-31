@@ -96,11 +96,11 @@ EX={'target 1:1.5':(0,2,1.5,0),'target 1:2':(0,2,2,0),'target 1:4':(0,3,4,0),'br
  'percent trail 2%':(3,2,.02,0),'percent trail 5%':(3,3,.05,0),'swing trail 10':(4,3,10,0),'swing trail 20':(4,3,20,0),'steps 3-6-8 (chase)':(5,3,0,0),'half 1:4, trail swing':(6,3,4,10),
  'pattern trail':(7,3,3,1),'tightening trail':(8,3,3,0)}
 @njit(cache=True)
-def run(sig,A,nx,bo,bh,bl,bc,t,o,h,l,c,kind,k,p1,p2,cost,maxbars):
+def run(sig,A,nx,bo,bh,bl,bc,t,o,h,l,c,kind,k,p1,p2,cost,maxbars,every=False):
     n=len(sig); m=len(c); T=np.zeros((n,7)); w=0; i=0
     while i<n:
         if sig[i]==0 or nx[i]>=m or not A[i]>0: i+=1; continue
-        s=float(sig[i]); j=nx[i]; e=o[j]; r=k*A[i]; 
+        i0=i; s=float(sig[i]); j=nx[i]; e=o[j]; r=k*A[i]; 
         if r/e<.0015: r=e*.0015
         if r/e>.6: i+=1; continue
         st=e-s*r; best=e; q=1.; got=0.; b=i+1; x=0.; done=False
@@ -137,9 +137,10 @@ def run(sig,A,nx,bo,bh,bl,bc,t,o,h,l,c,kind,k,p1,p2,cost,maxbars):
         if not done: x=c[m-1]; j=m
         R=got+q*s*(x-e)/r; days=(t[j-1]-t[nx[i]])/864e5
         T[w,0]=t[nx[i]]; T[w,1]=t[j-1]+9e5; T[w,2]=s; T[w,3]=e; T[w,4]=r/e; T[w,5]=R-(cost+(.0003*days if s>0 else 0.))/(r/e); T[w,6]=i; w+=1
+        if every: i=i0+1; continue
         i=max(b-1,i+1)
         while i<n and nx[i]<j: i+=1
     return T[:w]
-def trades(a,b,sig,A,ex,cost=None,maxbars=2000):
+def trades(a,b,sig,A,ex,cost=None,maxbars=2000,every=False):
     kd,k,p1,p2=EX[ex]
-    return run(sig,A,b['nx'],b['o'],b['h'],b['l'],b['c'],a[:,0],a[:,1],a[:,2],a[:,3],a[:,4],kd,float(k),float(p1),float(p2),COST if cost is None else cost,maxbars)
+    return run(sig,A,b['nx'],b['o'],b['h'],b['l'],b['c'],a[:,0],a[:,1],a[:,2],a[:,3],a[:,4],kd,float(k),float(p1),float(p2),COST if cost is None else cost,maxbars,every)
