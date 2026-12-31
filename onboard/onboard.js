@@ -216,6 +216,11 @@ async function syncNow(full){ if(!AC.sb||!AC.user||AC.busy) return; AC.busy=true
     if(changed&&mayReload()&&markReload()){ toast(T('Data akun kamu dimuat dari cloud. Memuat ulang…','Your account data was loaded from the cloud. Reloading…')); setTimeout(()=>location.reload(),1200); }
   }catch(e){ AC.err=String(e.message||e); }
   finally{ AC.busy=false; if(q('#dlgAcct').open) acRender(); } }
+/* What went wrong with the 3D pictures on this device (and errors of the app itself), one small row in the owner's own account, so a fault on a phone can be read back. No prices, no trades, no text the person typed. */
+let fxT=0; const fxSend=()=>{ clearTimeout(fxT); fxT=setTimeout(async()=>{ try{ if(!AC.sb||!AC.user||!window.__cnFx) return; const l=JSON.parse(localStorage.getItem('cn.log')||'[]'), at=l.length?l[l.length-1].t:0; if(!at||store.get('fx.sent',0)===at) return; let id=store.get('fx.dev',''); if(!id){ id=Math.random().toString(36).slice(2,10); store.set('fx.dev',id); }
+  const {error}=await AC.sb.from('user_state').upsert({user_id:AC.user.id,key:'fx:'+id,value:{log:l,chip:window.__orb?__orb.chip():'',light:__cnFx.light,ms:__cnFx.ms||0,w:innerWidth,h:innerHeight,dpr:devicePixelRatio,mem:navigator.deviceMemory||0,ua:navigator.userAgent.slice(0,140)},updated_at:new Date().toISOString()}); if(!error) store.set('fx.sent',at); }catch(e){} },2500); };
+addEventListener('cn:log',fxSend); addEventListener('patronos:bot',fxSend);
+let fxErr=0; addEventListener('error',e=>{ if(e.message&&fxErr++<5&&window.__cnFx) __cnFx.log('error',(String(e.message)+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno).slice(0,160)); });
 async function botLoad(){ if(!AC.sb||!AC.user) return;
   const [c,t]=await Promise.all([AC.sb.from('bot_config').select('*').maybeSingle(),AC.sb.from('bot_trades').select('*').order('closed_at',{ascending:false}).limit(200)]);
   AC.bot=c.data||null; AC.trades=t.data||[]; acctLabel(); srvToResults();

@@ -25,3 +25,10 @@ test('screens that slide in never make the page wider, and the opening answers t
   assert.match(rd('cine/cine.js'), /setTimeout\(O\.warm,/);
   const sw = rd('public/sw.js'); assert.match(sw, /badge: '\/icons\/badge-96\.png'/); assert.ok(fs.existsSync(path.join(__dirname, '../public/icons/badge-96.png')));
 });
+
+test('when the phone throws a 3D picture away, a still picture stays on the screen', () => {
+  const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), orb = rd('cine/orb.js'), sw = rd('public/sw.js');
+  for (const m of ['home', 'ridge', 'fort', 'orbit', 'swarm']) { assert.ok(fs.statSync(path.join(__dirname, `../public/art/${m}.webp`)).size > 3000, m); assert.ok(sw.includes(`/art/${m}.webp`), m); }
+  assert.match(orb, /'webglcontextlost',function\(e\)\{[^}]*gone\('lost'\)/); assert.match(orb, /function gone\(why\)\{[^\n]*hold\(\)/); assert.match(orb, /function flat\(e\)\{[^\n]*gone\(/);
+  assert.match(orb, /if\(dead\) hold\(\); else drop\(\)/); assert.match(rd('cine/cine.css'), /\.cn-snap\{position:absolute/);
+});

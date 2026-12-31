@@ -144,6 +144,8 @@ html.cn-swap::view-transition-new(root){animation:cnSweep .75s cubic-bezier(.6,0
 /* no WebGL: the same scene, painted */
 .cn-flat .cn-orb{display:none}
 .cn-flat .lthero,.cn-flat .cnpro,.cn-flat .cn-stage{background:#080706}
+.cn-snap{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;pointer-events:none;transition:opacity .4s}.cn-snap.off{opacity:0}.cn-stage>.cn-snap{z-index:0}.xp-st>.cn-snap{z-index:-1}
+.cn-hold .cnnm{visibility:hidden}
 .cn-still{position:absolute;z-index:-2;left:50%;top:6%;height:52%;width:auto;transform:translateX(-50%);color:#E0932B}
 .cnpro .cn-still{left:auto;right:7%;top:8%;height:84%;transform:none}
 @media (prefers-reduced-motion:reduce){.cn-ch,.cn-blob.go::before,body.lite main.desk.ltenter>[data-lt],.intro.gone{animation:none}.cn-blob,.ltbrand .lv svg+svg{transition:none}.intro.gone{opacity:0;visibility:hidden}.iname .mo-ch{transform:none}.iname,.iact,.itag{opacity:1}}

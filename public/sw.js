@@ -1,8 +1,8 @@
 /* Patronos service worker: makes the desk installable and opens it when the network is slow.
    Pages: network first, cached copy as fallback. /api/* and /bx/* (market data relay) are never cached (orders and account data are always live). */
-const CACHE = 'patronos-v7';
+const CACHE = 'patronos-v8';
 const SEEN = 'patronos-push'; // the latest notification this phone really showed (Settings reads it)
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge-96.png'];
+const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge-96.png', '/art/home.webp', '/art/ridge.webp', '/art/fort.webp', '/art/orbit.webp', '/art/swarm.webp'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== SEEN).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

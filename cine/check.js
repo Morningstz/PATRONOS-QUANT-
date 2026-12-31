@@ -72,8 +72,8 @@
   function wake(){ if(!seen||document.hidden) return; if(gl===null&&(lost>4||!init())){ el.classList.add('flat'); seen=false; return; } if(RM.matches){ draw(0); return; } if(!raf){ last=performance.now(); raf=requestAnimationFrame(loop); } }
   if('IntersectionObserver' in window) new IntersectionObserver(function(e){ vis=e[e.length-1].isIntersecting; seen=vis&&!el.classList.contains('flat'); if(seen) wake(); },{rootMargin:'60px'}).observe(el);
   document.addEventListener('visibilitychange',wake); addEventListener('resize',function(){ if(RM.matches) wake(); });
-  cv.addEventListener('webglcontextlost',function(e){ e.preventDefault(); lost++; gl=null; seen=false; setTimeout(function(){ if(!gl&&!seen) el.classList.add('flat'); },2500); });
-  cv.addEventListener('webglcontextrestored',function(){ if(lost>4) return; el.classList.remove('flat'); seen=vis; wake(); });
+  cv.addEventListener('webglcontextlost',function(e){ e.preventDefault(); lost++; cv.style.visibility='hidden'; if(!document.hidden) __cnFx.log('lost','checklist'); gl=null; seen=false; setTimeout(function(){ if(!gl&&!seen) el.classList.add('flat'); },2500); });
+  cv.addEventListener('webglcontextrestored',function(){ if(lost>4) return; cv.style.visibility=''; el.classList.remove('flat'); seen=vis; wake(); });
   // touching a stone shows its line in the list
   function at(e){ var r=cv.getBoundingClientRect(), x=((e.clientX-r.left)/r.width*2-1)/.93, b=-1, m=9; u.forEach(function(v,i){ var d=Math.abs(v-x); if(d<m){ m=d; b=i; } }); return b; }
   el.addEventListener('pointermove',function(e){ if(e.pointerType==='mouse') pxTo=((e.clientX-el.getBoundingClientRect().left)/el.clientWidth-.5)*1.6; }); el.addEventListener('pointerleave',function(){ pxTo=0; });

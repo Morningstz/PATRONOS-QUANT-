@@ -90,9 +90,9 @@ precision mediump float; in vec4 col; out vec4 o; void main(){ float d=length(gl
   function run() { var want = !dead && S.host && S.host.isConnected && S.seen && !document.hidden; if (RM.matches) { if (want) { size(); S.m = 1; S.A = S.B; S.open = S.openTo; S.hs.set(S.hTo); S.hand = S.handTo || 0; S.burst = 0; S.zm = S.zmTo; step(0); draw(); } return; } if (want && !S.on) { S.on = true; S.last = performance.now(); size(); S.raf = requestAnimationFrame(frame); } else if (!want && S.on) { S.on = false; cancelAnimationFrame(S.raf); } }
   function go(k) { if (k === S.B && S.m >= 1) return; if (S.m < 1 && S.m > 0.02) { S.next = k; return; } S.B = k; S.m = 0; S.next = null; if (RM.matches) run(); }
   var io = new IntersectionObserver(function (es) { var e = es[es.length - 1]; if (e.target === S.host) { S.seen = e.isIntersecting; run(); } }), ro = new ResizeObserver(function () { size(); if (S.on || RM.matches) draw(); });
-  document.addEventListener('visibilitychange', run); var lost = 0; cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); lost++; dead = true; run(); });
+  document.addEventListener('visibilitychange', run); var lost = 0; cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); lost++; dead = true; cv.style.visibility = 'hidden'; if (window.__cnFx && !document.hidden) __cnFx.log('lost', 'briefing'); run(); });
   // a phone that ran out of picture memory gives it back a moment later: build the grains again and go on where they were
-  cv.addEventListener('webglcontextrestored', function () { if (lost > 4) return; try { setup(); dead = false; S.W = 0; S.count = Math.max(4000, Math.round(S.count * 0.7)); if (S.A === 6 || S.B === 6) { S.A = S.B = 0; S.m = 1; S.next = null; } size(); run(); } catch (e) { console.warn('spirit', e.message); } });
+  cv.addEventListener('webglcontextrestored', function () { if (lost > 4) return; try { setup(); dead = false; cv.style.visibility = ''; S.W = 0; S.count = Math.max(4000, Math.round(S.count * 0.7)); if (S.A === 6 || S.B === 6) { S.A = S.B = 0; S.m = 1; S.next = null; } size(); run(); } catch (e) { console.warn('spirit', e.message); } });
   return window.__spirit = {
     get dead() { return dead; }, S: S, go: go,
     to: function (host, full) {

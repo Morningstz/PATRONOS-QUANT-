@@ -130,19 +130,35 @@
      It then throws the picture away, or closes the whole page. So: never ask for more dots than needed, build the picture again when it was thrown away
      (smaller each time), and when the page was closed twice while it was opening, open with the light picture. */
   var FX=window.__cnFx=(function(){ var get=function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, put=function(k,v){ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} };
-    var n=+get('cn.boot')||0, saved=get('cn.fx'), auto=n>=2, done=false, ok=function(){ if(!done){ done=true; put('cn.boot',null); } }; put('cn.boot',n+1); if(auto) put('cn.auto',Date.now());
+    var n=+get('cn.boot')||0, big=function(){ return FX.light?9e5:matchMedia('(pointer:coarse)').matches?1.6e6:2.4e6; }, saved=get('cn.fx'), auto=n>=2, done=false, ok=function(){ if(!done){ done=true; put('cn.boot',null); } }; put('cn.boot',n+1); if(auto) put('cn.auto',Date.now());
     addEventListener('pagehide',ok); document.addEventListener('visibilitychange',function(){ if(document.hidden) ok(); }); setTimeout(ok,12000);
     var a=+get('cn.auto')||0; if(!auto&&a&&Date.now()-a<3*864e5) auto=true;
-    return {light:saved?saved==='light':auto,off:n>=5,budget:0,set:function(v){ put('cn.fx',v); put('cn.auto',null); FX.light=v==='light'; FX.budget=FX.light?9e5:2.4e6; dispatchEvent(new Event('cn:fx')); },
+    return {light:saved?saved==='light':auto,off:n>=5,budget:0,set:function(v){ saved=v; put('cn.fx',v); put('cn.auto',null); FX.light=v==='light'; FX.budget=big(); dispatchEvent(new Event('cn:fx')); },
+      // the phone could not hold the picture: the light one from now on, and for three days unless the person chose the full one
+      weak:function(){ if(saved!=='full') put('cn.auto',Date.now()); FX.light=true; FX.budget=Math.min(FX.budget,9e5); }, big:big,
+      // what went wrong with the pictures on this device, newest last; onboard.js keeps a copy in the owner's own account
+      log:function(k,d){ var l; try{ l=JSON.parse(get('cn.log')||'[]'); }catch(e){ l=[]; } l.push({t:Date.now(),k:k,d:d}); put('cn.log',JSON.stringify(l.slice(-25))); dispatchEvent(new Event('cn:log')); },
       // how sharp a picture of w by h may be
-      dpr:function(w,h,max){ return Math.max(.6,Math.min(max,FX.light?1.1:9,Math.sqrt(FX.budget/Math.max(1,w*h)))); }}; })(); FX.budget=FX.light?9e5:2.4e6;
+      dpr:function(w,h,max){ return Math.max(.6,Math.min(max,FX.light?1.1:9,Math.sqrt(FX.budget/Math.max(1,w*h)))); }}; })(); FX.budget=FX.big(); if(+(function(){ try{ return localStorage.getItem('cn.boot'); }catch(e){ return 0; } })()>1) FX.log('closed','the last opening ended within 12 seconds');
   function canvas(){ cv=document.createElement('canvas'); cv.className='cn-orb'; cv.setAttribute('aria-hidden','true');
-    cv.addEventListener('webglcontextlost',function(e){ if(e.target!==cv) return; e.preventDefault(); lost++; FX.budget*=.6; dead=true; run(); clearTimeout(wait); wait=setTimeout(again,1800); });
-    cv.addEventListener('webglcontextrestored',function(e){ if(e.target===cv) build(); }); }
+    cv.addEventListener('webglcontextlost',function(e){ if(e.target!==cv) return; e.preventDefault(); gone('lost'); });
+    cv.addEventListener('webglcontextrestored',function(e){ if(e.target===cv&&lost<4) build(); }); }
+  /* Whatever goes wrong, the screen keeps a picture: the last one drawn there, or the painted one from /art. The living picture fades back in over it.
+     A phone that throws the picture away while the app is open gets the light picture from then on, and after the fourth time the still one stays. */
+  var veil=null, snaps={}, shownAt=0, slow=0, AGAIN=[600,2500,8000];
+  function key(){ return S.mode+'|'+(S.host?S.host.className.split(' ')[0]+'|'+(S.host.clientWidth/Math.max(1,S.host.clientHeight)).toFixed(1):''); }
+  function hold(){ var h=S.host, k=key(), c=snaps[k]; if(!h) return; if(veil&&veil.parentNode===h&&veil.k===k){ veil.classList.remove('off'); return; } drop();
+    if(!c){ c=new Image(); c.alt=''; c.onerror=function(){ if(c===veil){ document.documentElement.classList.add('cn-flat'); still(); } }; c.src='/art/'+(S.mode||'home')+'.webp'; } c.k=k; c.className='cn-snap'; c.setAttribute('aria-hidden','true'); veil=c; if(cv.parentNode===h) cv.after(c); else h.insertBefore(c,h.firstChild); document.documentElement.classList.toggle('cn-hold',!snaps[k]); }
+  function drop(){ if(veil){ veil.remove(); veil=null; } document.documentElement.classList.remove('cn-hold'); }
+  function lift(){ var c=veil; if(!c||c.classList.contains('off')) return; c.classList.add('off'); document.documentElement.classList.remove('cn-hold'); setTimeout(function(){ if(veil===c&&c.classList.contains('off')) drop(); },450); }
+  // a small copy in ordinary memory, once per screen, when the picture stands still
+  function snap(){ var k=key(); if(snaps[k]||!S.W) return; var w=Math.min(420,S.W), c=document.createElement('canvas'), x; c.width=w; c.height=Math.round(w*S.H/S.W); x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(cv,0,0,c.width,c.height); snaps[k]=c; }
+  function gone(why){ var bg=document.hidden||performance.now()-shownAt<2500; dead=true; run(); hold(); FX.log(why,(S.mode||'home')+(bg?' background':'')); clearTimeout(wait); if(!bg||why!=='lost'){ lost++; FX.weak(); } if(!document.hidden) retry(); }
+  function retry(){ clearTimeout(wait); if(lost<4) wait=setTimeout(again,AGAIN[Math.max(0,lost-1)]); }
   // not given back by the browser: try with a new canvas once the page is looked at
-  function again(){ if(!dead||document.hidden) return; if(lost>4){ flat(); return; } var old=cv; canvas(); if(old.parentNode) old.parentNode.replaceChild(cv,old); if(!build()){ lost++; clearTimeout(wait); if(lost<=4) wait=setTimeout(again,4000); } }
+  function again(){ if(!dead||document.hidden||lost>3) return; var old=cv; canvas(); if(old.parentNode) old.parentNode.replaceChild(cv,old); build(); }
   function build(){ clearTimeout(wait); try{ G={}; S.W=0; S.fresh=0; gl=null; setup(); dead=false; document.documentElement.classList.remove('cn-flat'); document.querySelectorAll('.cn-still').forEach(function(x){ x.remove(); }); size(); run(); return true; }catch(e){ flat(e); return false; } }
-  function flat(e){ dead=true; run(); document.documentElement.classList.add('cn-flat'); still(); if(e&&window.console) console.warn('orb',e.message); }
+  function flat(e){ if(window.console) console.warn('orb',e.message); gone(String(e.message||e).slice(0,140)); }
   function still(){ var host=S.host, pic=document.querySelector('.ilogo svg'); if(!host||!pic||host.querySelector('.cn-still')) return; pic=pic.cloneNode(true); pic.setAttribute('class','cn-still'); pic.setAttribute('aria-hidden','true'); host.insertBefore(pic,host.firstChild); }
   canvas();
   var S={host:null,shape:null,on:false,raf:0,last:0,t:Math.random()*40,W:0,H:0,dpr:1,sharp:1,skip:0,hot:0,fade:1,
@@ -217,8 +233,8 @@
     use(G.sp); gl.bindVertexArray(G.spV); gl.bindBuffer(gl.ARRAY_BUFFER,G.spB); gl.bufferSubData(gl.ARRAY_BUFFER,0,P.buf.subarray(0,P.n*7)); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.drawArrays(gl.POINTS,0,P.n); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); }
   function small(){ var w=Math.max(2,Math.round(S.W*S.q)), h=Math.max(2,Math.round(S.H*S.q)); if(G.sw===w&&G.sh===h) return;
     ['smF','smR'].forEach(function(k){ if(G[k]) gl.deleteFramebuffer(G[k]); }); ['smC','smD'].forEach(function(k){ if(G[k]) gl.deleteRenderbuffer(G[k]); }); if(G.smT) gl.deleteTexture(G.smT);
-    G.sw=w; G.sh=h; G.smF=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,G.smF); G.smC=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,G.smC); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,gl.RGBA8,w,h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,G.smC);
-    G.smD=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,G.smD); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,gl.DEPTH_COMPONENT24,w,h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,G.smD);
+    G.sw=w; G.sh=h; G.smF=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,G.smF); G.smC=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,G.smC); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,FX.light?2:4,gl.RGBA8,w,h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,G.smC);
+    G.smD=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,G.smD); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,FX.light?2:4,gl.DEPTH_COMPONENT24,w,h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,G.smD);
     G.smR=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,G.smR); G.smT=gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,G.smT); gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h); [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(function(p){ gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE); }); [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER].forEach(function(p){ gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR); }); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,G.smT,0); gl.bindFramebuffer(gl.FRAMEBUFFER,null); S.fresh=0; }
   function size(){ if(!S.host||!gl) return; var w=S.host.clientWidth, h=S.host.clientHeight; if(!w||!h) return; S.dpr=FX.dpr(w,h,S.sharp); var W=Math.round(w*S.dpr), H=Math.round(h*S.dpr); if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; } S.W=W; S.H=H; }
   function damp(a,b,k,dt){ return a+(b-a)*(1-Math.exp(-k*dt)); }
@@ -264,13 +280,13 @@
   function frame(now){
     if(!S.on) return; S.raf=requestAnimationFrame(frame);
     var raw=(now-S.last)/1000; if(raw<(S.mode&&S.mode!=='swarm'&&!busy()&&S.act<.02&&S.fly<.01?.030:.010)) return; // never more than the screen of a normal phone shows; the quiet pictures need only half of that
-    var dt=Math.min(.05,raw); S.last=now; S.hot=Math.max(0,S.hot-dt); pace(raw); step(dt); try{ if(warm.go){ var w=warm.go; warm.go=null; if(!S.mode) corner(w); S.last=performance.now(); } draw(); }catch(e){ flat(e); }
+    var dt=Math.min(.05,raw); S.last=now; S.hot=Math.max(0,S.hot-dt); pace(raw); step(dt); try{ if(warm.go){ var w=warm.go; warm.go=null; if(!S.mode) try{ corner(w); }catch(e){ WARM=[]; } S.last=performance.now(); } draw(); if(veil) lift(); else if(!busy()&&now-S.at>1500) snap(); }catch(e){ flat(e); }
   }
   // A phone that cannot keep up gets a slightly softer picture. A phone in battery saving mode also draws fewer frames, but
   // there a softer picture wins nothing, so the sharpness comes back when lowering it did not help.
   var L={n:0,sum:0,base:0,tried:0};
   function pace(raw){
-    if(L.tried>2||S.host.className==='cn-stage'||raw>.25) return; L.n++; L.sum+=raw; if(L.n<45) return; var avg=L.sum/L.n; L.n=L.sum=0;
+    if(S.host.className==='cn-stage') return; slow=Math.max(0,slow+(raw>.12?1:-.25)); if(slow>60){ lost=9; gone('too slow'); return; } if(L.tried>2||raw>.25) return; L.n++; L.sum+=raw; if(L.n<45) return; var avg=L.sum/L.n; L.n=L.sum=0; FX.ms=Math.round(avg*1000);
     if(L.base){ if(avg>L.base*.86){ S.sharp=L.old; L.tried=9; size(); } L.base=0; return; }
     if(avg>(S.mode&&S.mode!=='swarm'?.040:.024)&&S.dpr>1.1){ L.base=avg; L.old=S.sharp; L.tried++; S.sharp=Math.max(1.1,S.dpr*.75); size(); }
   }
@@ -281,11 +297,12 @@
   function push(x,y){ S.vx+=Math.max(-1.6,Math.min(1.6,x)); S.vy+=Math.max(-1.2,Math.min(1.2,y)); S.amp=Math.min(.075,S.amp+.012*(Math.abs(x)+Math.abs(y))); S.hot=2.5; }
   function move(e){ var n=performance.now(); if(n-pt<200&&S.W) push((e.clientX-px)*-.018,(e.clientY-py)*.010); px=e.clientX; py=e.clientY; pt=n; var r=cv.getBoundingClientRect(); S.exTo=((e.clientX-r.left)/r.width-.5)*-1; S.eyTo=((e.clientY-r.top)/r.height-.5); }
   addEventListener('deviceorientation',function(e){ if(e.gamma==null||RM.matches) return; var g=Math.max(-1,Math.min(1,e.gamma/45)); S.gx=-g*.26; S.exTo=-g*.45; if(e.beta!=null) S.eyTo=Math.max(-.4,Math.min(.4,(e.beta-45)/90)); },{passive:true});
-  document.addEventListener('visibilitychange',function(){ run(); if(dead&&!document.hidden&&lost&&lost<=4){ clearTimeout(wait); wait=setTimeout(again,500); } }); addEventListener('cn:fx',function(){ S.sharp=Math.min(devicePixelRatio||1,2); lost=0; L.tried=0; if(dead) again(); else size(); }); RM.addEventListener&&RM.addEventListener('change',run);
-  S.sharp=Math.min(devicePixelRatio||1,2); if(FX.off){ lost=9; flat(new Error('switched off after five failed openings')); } else build();
+  // Out of sight the picture gives its memory back after a moment: Android closes the apps that hold the most
+  var rest=0; document.addEventListener('visibilitychange',function(){ clearTimeout(rest); if(document.hidden){ run(); rest=setTimeout(function(){ if(!document.hidden||dead) return; hold(); cv.width=cv.height=4; S.W=0; },1500); return; } shownAt=S.at=performance.now(); if(dead) retry(); run(); }); addEventListener('cn:fx',function(){ S.sharp=Math.min(devicePixelRatio||1,2); lost=0; slow=0; L.tried=0; if(dead) again(); else size(); }); RM.addEventListener&&RM.addEventListener('change',run);
+  S.sharp=Math.min(devicePixelRatio||1,2); S.at=0; if(FX.off){ lost=9; dead=true; } else build();
   window.__orb={
-    get dead(){ return dead; },
-    to:function(host,shape,mode){ if(S.host===host) { S.shape=shape; return; } S.mode=mode||''; S.fresh=0; S.last=performance.now(); if(mode==='ridge') S.h.fill(0); S.names=null; S.fly=mode==='fort'&&!RM.matches?1:0; if(S.host){ io.unobserve(S.host); ro.unobserve(S.host); S.host.removeEventListener('pointermove',move); } S.host=host; S.shape=shape; S.seen=undefined; S.W=0; if(!host){ run(); return; } host.insertBefore(cv,host.firstChild); if(dead&&document.documentElement.classList.contains('cn-flat')) still(); host.addEventListener('pointermove',move,{passive:true}); io.observe(host); ro.observe(host); run(); },
+    get dead(){ return dead; }, chip:function(){ try{ var x=gl.getExtension('WEBGL_debug_renderer_info'); return x?String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)).slice(0,80):''; }catch(e){ return ''; } },
+    to:function(host,shape,mode){ if(S.host===host) { S.shape=shape; return; } S.mode=mode||''; S.at=performance.now(); S.fresh=0; S.last=performance.now(); if(mode==='ridge') S.h.fill(0); S.names=null; S.fly=mode==='fort'&&!RM.matches?1:0; if(S.host){ io.unobserve(S.host); ro.unobserve(S.host); S.host.removeEventListener('pointermove',move); } S.host=host; S.shape=shape; S.seen=undefined; S.W=0; if(!host){ run(); return; } host.insertBefore(cv,host.firstChild); if(dead) hold(); else drop(); host.addEventListener('pointermove',move,{passive:true}); io.observe(host); ro.observe(host); run(); },
     set:function(o){ for(var k in o) S[k]=o[k]; if(RM.matches) run(); }, warm:warm, warmed:function(){ return !WARM.length&&!warm.go; },
     // the price dune: 64 heights from 0 to 1; a new price sends one spark along the crest
     ridge:function(h,o){ for(var i=0;i<64;i++) S.hTo[i]=h[i]; for(var k in o) S[k]=o[k]; if(o&&o.snap) S.h.set(S.hTo); if(RM.matches) run(); },
