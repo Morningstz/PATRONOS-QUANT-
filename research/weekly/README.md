@@ -31,3 +31,9 @@ The bot's own code, one week each, 2023-26 (207 weeks, not used to choose anythi
 
 With 0.10% worse fills the average week falls to about +1.7% (30%) and +1.3% (50%). In 2021-22, where it was chosen, 21% of weeks doubled: expect the lower figure.
 A fair coin-flip game that stops at -30% or +100% doubles 23% of the time only if nobody stops the clock and nothing costs money.
+
+## Trading often, on Binance Demo (Dec 31 2026)
+James wants many trades. `often.py` lowers the score a signal needs and shrinks each bet with it. Chosen on 2021-22 among setups with at least 9 trades a day: best 30% of the signals, 0.75% of the week's start plus a tenth of the week's profit, 24 places. Keeping more signals makes each one worth less: average result per trade 0.17R at the best 10%, 0.15R at 20%, 0.13R at 30%, 0.11R at 40%, 0.07R at 60%.
+
+The bot's own code with the 10% day stop, 207 weeks of 2023-26: +100% in 9% of weeks, profit in 41%, average +6.0%, middle -5%, at the 30% floor in 4%, about 77 trades a week. 12 weeks in a row: middle -11%, below half 26%, doubled 24%. With 0.10% worse fills the average is about +2.6%.
+`bot/week-demo.mjs` sends the same decisions to Binance Demo; not every coin of the list exists there, so expect somewhat fewer trades. Switch: `strategy.learn` in bot_config.

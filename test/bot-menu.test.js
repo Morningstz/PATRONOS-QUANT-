@@ -46,3 +46,8 @@ test("any margin and leverage on the trial: the two tested sizes keep their rule
   for (const m of [5, 50, 150, 200, 500, 1000]) for (const l of [1, 20, 33, 100, 125]) for (const d of [0.0025, 0.004, 0.007, 0.02, 0.05]) {
     const t = z(m, l), size = SB.trialRisk(t, 100, 100 - 100 * d) / d; assert.ok(size <= m * l + 0.1); assert.ok(size * (d + SB.TRIAL.fee) <= 100.1); }
 });
+test('the learning breakout: its switch and its two sizes change nothing else, and it only counts with the 30 minute breakout', async () => {
+  const { SB, apply } = await load(), c = saved(SB), was = apply(c, {}); assert.equal(was.s.learn.on, false); assert.deepEqual(paths(was, apply(c, { learn: '1' })), ['s.learn.on']);
+  const on = { ...c, s: SB.normSpec({ ...c.s, learn: { on: true } }) }, l = on.s.learn; assert.deepEqual([l.on, l.risk, l.floor], [true, 0.75, 30]);
+  assert.deepEqual(paths(apply(on, {}), apply(on, { lrisk: '1.5' })), ['s.learn.risk']); assert.deepEqual(paths(apply(on, {}), apply(on, { lfloor: '20' })), ['s.learn.floor']); assert.equal(SB.normSpec({ entry: { type: 'cross' }, learn: { on: true } }).learn.on, false);
+});

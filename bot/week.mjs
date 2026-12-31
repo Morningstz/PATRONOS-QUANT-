@@ -52,19 +52,25 @@ export const openR = (p, px, t) => Math.max(-1.4, p.dir * (px - p.e) / p.r - cos
 export function stake(C, eq, open, lev, sf) { let cu = eq - C.floor - open; let r = C.mode === 'share' ? C.a * eq : C.mode === 'cushion' ? C.a * cu : C.mode === 'deadline' ? Math.min(C.a * cu, (1 + C.goal - eq) / 3.8) : C.b + C.a * Math.max(0, eq - 1); r = Math.min(r, cu / 1.15, Math.max(0, C.lev * eq - lev) * sf); return r > .002 ? r : 0; }
 /* The week itself. S = saved state in dollars; one round lasts seven days and ends early at the goal or at the floor. Then the bot waits for the seven days to pass. */
 export const WB = { name: 'PATRONOS KEJAR 100', start: 6431, places: 30, tfs: [15, 30, 60, 240], goal: 1,
-  // chosen on the weeks of 2021-22 (research/weekly/chain.py): 2% of the week's start a trade, plus a fifth of the week's profit; at most 30% down in a week; target 1:4
-  cfg: { mode: 'house', a: .2, b: .02, mx: 12, floor: .7, goal: 1, lev: 20, rr: 4 } };
+  // chosen on the weeks of 2021-22 among the setups with 9 or more trades a day (research/weekly/often.py), as James wants many trades: 0.75% of the week's start a trade, plus a tenth of the week's profit; at most 30% down in a week; target 1:4. day = no new trade once a UTC day has lost that share, 0 = off
+  cfg: { mode: 'house', a: .1, b: .0075, mx: 24, floor: .7, day: 0, goal: 1, lev: 20, rr: 4 } };
 export const fresh = (usd, t) => ({ cash: usd, base: usd, first: usd, round: 1, t0: t, over: null, pos: [], rounds: [], trades: [], curve: [[t, Math.round(usd)]], seen: {}, ideas: 0, taken: 0 });
 export const risked = S => S.pos.reduce((a, p) => a + p.usd * Math.max(0, p.dir * (p.e - p.stop) / p.r + costR(p, p.t0)), 0); // what every open stop could still take, in dollars
-export const equity = (S, px, t) => S.cash + S.pos.reduce((a, p) => a + p.usd * openR(p, px[p.c] ?? p.last ?? p.e, t), 0);
+export const equity = (S, px, t) => S.cash + S.pos.reduce((a, p) => a + (p.pnl ?? p.usd * openR(p, px[p.c] ?? p.last ?? p.e, t)), 0); // p.pnl: what Binance shows (week-demo.mjs)
 function close(S, p, x, why) { const usd = p.usd * x.R; S.cash += usd; S.trades.unshift({ c: p.c, dir: p.dir, tf: p.tf, rule: p.rule, e: p.e, x: x.px, t0: p.t0, t1: x.t, R: +x.R.toFixed(3), usd: +usd.toFixed(2), risk: +p.usd.toFixed(2), p: p.p, why, best: p.best }); S.trades.length = Math.min(S.trades.length, 200); return { k: 'close', ...S.trades[0] }; }
 /* Closed 15m candles for the open trades: candles[c] = [{t,o,h,l,c}] */
 export function advance(S, candles) { const ev = []; for (const p of [...S.pos]) for (const k of candles[p.c] || []) { if (k.t < p.t0 || k.t <= p.t) continue; const x = manage(p, k, (k.t + M15) % (p.tf * 6e4) === 0); p.last = k.c; if (x) { S.pos = S.pos.filter(q => q !== p); ev.push(close(S, p, x, p.tp != null && x.R > 0 ? 'target' : p.stop === p.stop0 ? 'stop' : 'trail')); break; } } return ev; }
+export const verdict = (S, C, q, t) => { const sh = q / S.base; return sh >= 1 + C.goal ? 'goal' : sh <= C.floor + .004 ? 'floor' : t >= S.t0 + WEEK ? 'time' : null; };
+export function finish(S, why, t) { S.rounds.unshift({ n: S.round, from: S.t0, to: t, a: +S.base.toFixed(2), b: +S.cash.toFixed(2), why }); S.over = why; return { k: 'end', ...S.rounds[0] }; }
 /* Goal, floor or seven days: everything is closed at the price now. */
-export function settle(S, C, px, t) { const q = equity(S, px, t), sh = q / S.base, ev = []; if (S.over) { if (t >= S.t0 + WEEK) { S.round++; S.t0 = t; S.base = S.cash; S.over = null; ev.push({ k: 'round', n: S.round, usd: S.base }); } return ev; }
-  const why = sh >= 1 + C.goal ? 'goal' : sh <= C.floor + .004 ? 'floor' : t >= S.t0 + WEEK ? 'time' : null; if (!why) return ev;
-  for (const p of [...S.pos]) { const z = px[p.c] ?? p.last ?? p.e; ev.push(close(S, p, { px: z, t, R: openR(p, z, t) }, why)); } S.pos = []; S.rounds.unshift({ n: S.round, from: S.t0, to: t, a: +S.base.toFixed(2), b: +S.cash.toFixed(2), why }); S.over = why; ev.push({ k: 'end', ...S.rounds[0] }); if (why === 'time') ev.push(...settle(S, C, px, t)); return ev; }
+export function settle(S, C, px, t) { const q = equity(S, px, t), ev = []; if (S.over) { if (t >= S.t0 + WEEK) { S.round++; S.t0 = t; S.base = S.cash; S.over = null; ev.push({ k: 'round', n: S.round, usd: S.base }); } return ev; }
+  const why = verdict(S, C, q, t); if (!why) return ev;
+  for (const p of [...S.pos]) { const z = px[p.c] ?? p.last ?? p.e; ev.push(close(S, p, { px: z, t, R: openR(p, z, t) }, why)); } S.pos = []; ev.push(finish(S, why, t)); if (why === 'time') ev.push(...settle(S, C, px, t)); return ev; }
+/* The loss stop of a UTC day, measured from the balance at the first look of that day. */
+export function dayStop(S, C, px, t) { const d = Math.floor(t / 864e5), q = equity(S, px, t); if (S.day?.d !== d) S.day = { d, q }; return C.day > 0 && q <= S.day.q * (1 - C.day); }
+/* One signal -> the trade it would become, or null when there is no room or no money for it. */
+export function plan(S, C, x, px, t) { if (!(x.p > C.min) || S.pos.length >= C.mx || S.pos.some(p => p.c === x.c)) return null;
+    const r = Math.max(STOP_ATR * x.atr, x.px * .0015), sf = r / x.px; if (!(sf <= .6)) return null; const q = Math.min(equity(S, px, t), S.cash) / S.base, open = risked(S) / S.base, lev = S.pos.reduce((a, p) => a + p.usd / (p.r / p.e), 0) / S.base, f = stake(C, q, open, lev, sf); if (!f) return null;
+    const p = { c: x.c, dir: x.dir, tf: x.tf, rule: x.rule, p: +x.p.toFixed(3), e: x.px, r, stop: x.px - x.dir * r, tp: C.rr ? x.px + x.dir * r * C.rr : null, best: x.px, t0: t, t: t - 1, last: x.px, usd: f * S.base }; p.stop0 = p.stop; return p; }
 /* New signals, best score first. ideas = [{c,dir,tf,rule,p,atr,px}] where px is the open of the candle that has just begun. */
-export function enter(S, C, ideas, px, t) { const ev = []; if (S.over) return ev; for (const x of [...ideas].sort((a, b) => b.p - a.p)) { S.ideas++; if (!(x.p > C.min) || S.pos.length >= C.mx || S.pos.some(p => p.c === x.c)) continue;
-    const r = Math.max(STOP_ATR * x.atr, x.px * .0015), sf = r / x.px; if (!(sf <= .6)) continue; const q = Math.min(equity(S, px, t), S.cash) / S.base, open = risked(S) / S.base, lev = S.pos.reduce((a, p) => a + p.usd / (p.r / p.e), 0) / S.base, f = stake(C, q, open, lev, sf); if (!f) continue;
-    const p = { c: x.c, dir: x.dir, tf: x.tf, rule: x.rule, p: +x.p.toFixed(3), e: x.px, r, stop: x.px - x.dir * r, tp: C.rr ? x.px + x.dir * r * C.rr : null, best: x.px, t0: t, t: t - 1, last: x.px, usd: f * S.base }; p.stop0 = p.stop; S.pos.push(p); S.taken++; ev.push({ k: 'open', ...p }); } return ev; }
+export function enter(S, C, ideas, px, t) { const ev = []; if (S.over || dayStop(S, C, px, t)) return ev; for (const x of [...ideas].sort((a, b) => b.p - a.p)) { S.ideas++; const p = plan(S, C, x, px, t); if (!p) continue; S.pos.push(p); S.taken++; ev.push({ k: 'open', ...p }); } return ev; }

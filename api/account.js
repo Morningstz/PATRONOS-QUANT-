@@ -51,7 +51,7 @@ async function handler(req, res, deps = {}) {
   }
   if (q.get('trade')) {
     const sym = q.get('trade'), t = +q.get('t'), open = +q.get('open') || null;
-    if (!cfg.symbols.includes(sym) || !(t > 0) || (open && open > t)) return send(res, 400, { error: 'Unknown trade.' });
+    if (!(cfg.symbols.includes(sym) || cfg.testnet && /^[A-Z0-9]{2,15}USDT$/.test(sym)) || !(t > 0) || (open && open > t)) return send(res, 400, { error: 'Unknown trade.' });
     try { return send(res, 200, { testnet: cfg.testnet, ...await closeDetail(bx, sym, t, open) }); } catch (e) { return send(res, 502, { error: e.message, code: e.code }); }
   }
   try {

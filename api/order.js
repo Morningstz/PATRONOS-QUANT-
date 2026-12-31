@@ -209,6 +209,7 @@ async function manage(b, cfg, deps) {
   const symbol = String(b.symbol || '').toUpperCase(), pct = b.percent == null ? 100 : +b.percent;
   if (b.action === 'dca') return spotdca.byHand(b, Object.create(cfg, { signal: { value: { ...cfg.signal, dryRun: false } } }), deps.spot || createSpotClient(cfg));
   if (!['close', 'tpsl'].includes(b.action)) return [400, { error: 'Only close and tpsl are allowed here.' }];
+  if (b.market !== 'spot' && cfg.testnet && !cfg.symbols.includes(symbol) && /^[A-Z0-9]{2,15}USDT$/.test(symbol) && await positionAmt(deps.client || createClient(cfg), symbol)) cfg = Object.create(cfg, { symbols: { value: [...cfg.symbols, symbol] } }); // Demo: the learning breakout trades coins outside the list; what is open there can be closed or get a new stop
   if (!cfg.symbols.includes(symbol)) return [400, { error: `Symbol ${symbol || '(none)'} is not allowed.` }];
   if (!(pct >= 1 && pct <= 100)) return [400, { error: 'percent must be between 1 and 100.' }];
   if (b.market !== 'spot') return manual.futures({ action: b.action, symbol, percent: pct, sl: b.sl, tp: b.tp }, cfg, deps.client || createClient(cfg));
