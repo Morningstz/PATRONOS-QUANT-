@@ -15,3 +15,7 @@ Every live-rule trade of 8 years (trial-scalp/pairs.py, three scripts one after 
 
 Opposite pairs opened within an hour of each other (276 on A): both win 1-2%, one wins 45%, none 54%; average +$159 / +$69 a pair, median below zero.
 Literature: in crypto the evidence for long winners / short losers is weak, for following a coin's own trend strong (Time Series and Cross Sectional Momentum in the Cryptocurrency Market, acfr.aut.ac.nz 918729).
+
+## Built on Dec 31 2026
+
+`strategy.trial.one`: nothing opens against the side another coin holds or waits for, and a waiting order is taken away once the other side is open. Its numbers in trial.json come from `ONE=1 node research/trial-full.mjs`: +$1,624 a month in 2018-22 and +$2,162 in 2022-26, deepest drop $30,267 and $19,487. That run compares filled trades only. The live bot also holds back a setup while another coin's order waits the other way, so it can trade a little less.
