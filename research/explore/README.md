@@ -29,3 +29,16 @@ From the article "Grok Bot: The Rules, 9 Prompts and the Math Behind Them" (@AI_
 - The entry filter did not help: without it the average is -5.2%.
 - Re-entering for two weeks: 13,336 trades, average -0.75%.
 - Not tested, because Binance does not show it: holders, dev wallet, locked liquidity, contract. New coins on Solana or Base cost more to trade and can go to zero, so this is not a test of that market.
+
+# Ten student contest repos (Dec 31 2026)
+
+The repos in the Reading tab (IMC Prosperity, Jane Street ETC, UChicago) were downloaded and read, not run: they only talk to contest exchanges that are closed. Their ideas were written again from scratch in `contest.mjs` (prices: `contest-fetch.mjs`, and `contest-fetch.mjs old`). Results: `contest.json`. Costs: 0.07% a side at market, 0.02% with a waiting order, 0.1% on spot. Rules are chosen on the first part and judged on the last part.
+
+- Pairs (45 pairs of 10 coins, 540 rules, hourly, 2021-23 / 2024-26): the ten best made $207 from $100, then $115, once down 29%. The same search on 12 sets of made-up random coins gives $117 to $124 in the middle (from $18 to $266), so $115 is not evidence of an edge.
+- Around a rolling fair price (200 rules): $243, then $75.
+- BTC leads, the coin lags (1 minute, 12 months): 0 of 40 rules cover the costs in the last 6 months.
+- Jump comes back (16 rules): the best two made 0.01% to 0.07% a trade in the last 6 months. On 3 earlier years untouched: 15 minutes -0.03%, +0.33%, +0.43% a trade, but 5 crash days of 609 give 343 of the 350 points. Real fills on such days are not modelled.
+- Market making, orders renewed every minute, filled only when the price trades through: best distance 0.4%, $118 then $90; 0.1% and tighter lose everything. A bot that renews orders faster was not tested.
+- Triangles on the live spot book (3,334 loops, 150 snapshots in 5 minutes): the best gap is usually 0.047%, three fees of 0.1% cost 0.3%; 1 of 500,100 checks was above the fees.
+- Ten most traded coins since 2021, chosen again every quarter: left alone $101, evenly every week $70, every month $94, by calmness $125, Black-Litterman with 60-day returns as the view $230 (2024-26: $110, BTC $113; once down 86%), BTC $171.
+- Not modelled: funding, order queue, size.
