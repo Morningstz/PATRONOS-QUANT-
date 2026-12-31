@@ -22,7 +22,7 @@ import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, trialSide
 import { stepTrial, trialBest } from './trial.mjs';
 import { limitBefore, limitAfter } from './limit.mjs';
 import { stepGold, goldRule, GOLD } from './gold.mjs';
-import { sendPush, pushText } from './push.mjs';
+import { pushRun, deliver } from './push.mjs';
 import { DCA, normDca, dcaView, dcaDecide, dcaNext, dayOf } from './dca.mjs';
 import { reached, flatOn, syncFlat, liveOn, beResult } from './sync.mjs';
 
@@ -73,17 +73,12 @@ async function onBinance(db: any, user: string) {
 async function openOnBinance(db: any, user: string, market?: string) {
   try { const r = await post(db, user, { action: 'check', ...(market ? { market } : {}) }); return r?.ok ? await r.json() : null; } catch (_) { return null; }
 }
-/* Phone notifications: every device the user switched on (user_state rows "push:<device>"). Never blocks the bot.
-   What the push service answered is logged and kept in the row as `last`, so Settings can show whether a message went out. */
-async function phones(db: any, user: string, ev: any, ex: any) {
-  const out: unknown[] = [];
-  try { const { data } = await db.from('user_state').select('key,value').eq('user_id', user).like('key', 'push:%').limit(5);
-    await Promise.all((data || []).map(async (d: any) => { const m = ev.k === 'test' ? { title: 'Patronos', body: d.value?.lang === 'en' ? 'Test from the 24/7 bot. Position messages arrive the same way.' : 'Tes dari bot 24 jam. Pesan posisi masuk dengan cara yang sama.', tag: `test-${ev.t}` } : d.value?.ev?.[ev.k === 'gone' ? 'close' : ev.k] === false ? null : pushText(ev, d.value?.lang, ex); if (!m) return;
-      const r: any = await sendPush(d.value, m).catch((e: any) => ({ ok: false, status: 0, gone: false, err: String(e?.message || e).slice(0, 120) }));
-      const last = { t: Date.now(), title: m.title, ok: r.ok, status: r.status, ...(r.err ? { err: r.err } : {}) }; out.push({ device: d.key.slice(5, 13), ...last }); console.log('push', JSON.stringify(out[out.length - 1]));
-      if (r.gone) await db.from('user_state').delete().eq('user_id', user).eq('key', d.key);
-      else await db.from('user_state').update({ value: { ...d.value, last } }).eq('user_id', user).eq('key', d.key).eq('value->>endpoint', d.value.endpoint); })); } catch (e) { console.log('push failed', String((e as Error)?.message || e)); /* the trade is saved either way */ }
-  return out;
+/* Phone notifications: every device the user switched on (push.mjs). Never blocks the bot. */
+const phones = (db: any, user: string, ev: any, ex: any) => deliver(db, user, (v: any) => ev.k === 'test' ? { title: 'Patronos', body: v.lang === 'en' ? 'Test from the 24/7 bot. Position messages arrive the same way.' : 'Tes dari bot 24 jam. Pesan posisi masuk dengan cara yang sama.', tag: `test-${ev.t}` } : pushRun([{ ev, ex }], v.lang, v.ev));
+/* What Binance paid for a position that was closed there, fees included (undefined when it cannot be read). Only for the message. */
+async function paidOn(db: any, user: string, sym: string, from: number) {
+  if (!(from > 0)) return undefined;
+  try { const r = await post(db, user, { action: 'check', history: true }), l = r?.ok ? ((await r.json()).trades || []).filter((x: any) => x.symbol === sym && x.time >= from && Number.isFinite(x.pnl)) : []; return l.length ? +l.reduce((a: number, x: any) => a + x.pnl, 0).toFixed(2) : undefined; } catch (_) { return undefined; }
 }
 /* SPOT DCA BOT ETH DAN BTC (dca.mjs): its own switch and settings in user_state 'spotDca', next to the futures bots and also while those are off.
    One decision per coin after each daily close (00:00 UTC). A failed order is tried again on the next run; the server places at most one buy and one sell per coin a day. */
@@ -286,7 +281,7 @@ Deno.serve(async (req) => {
           const r = syncFlat(x.st, flatOn(`${x.s}USDT`, fut, spot, x.spot), Date.now(), x.tfMs); if (!r.changed) continue;
           await db.from('bot_state').update({ state: r.st, updated_at: new Date().toISOString() }).eq('user_id', cfg.user_id).eq('symbol', x.key);
           if (r.dropped) { notes.push(`${x.s}: closed on Binance, looking for a new setup`); console.log('closed on Binance', x.s);
-            await phones(db, cfg.user_id, { k: 'gone', t: Date.now(), sym: x.s, dir: x.st.pos.dir, ...(x.by ? { by: x.by } : {}) }, {}); }
+            await phones(db, cfg.user_id, { k: 'gone', t: Date.now(), sym: x.s, dir: x.st.pos.dir, pnl: await paidOn(db, cfg.user_id, `${x.s}USDT`, +x.st.pos.openT), ...(x.by ? { by: x.by } : {}) }, {}); }
         }
       }
     } catch (e) { notes.push('error: ' + String((e as Error).message || e)); }

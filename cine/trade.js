@@ -51,8 +51,15 @@
   var T0=Date.now(), seen=null, src='', mo=null, timer=0;
   function closed(){ var c=safe(function(){ return window.__demoClosed&&window.__demoClosed(); },null); return c?{src:'bx',l:c}:{src:'own',l:safe(function(){ return D().closed(); },[])}; }
   function watch(){ if(document.hidden||(window.__pxIntro&&window.__pxIntro())) return; var c=closed(), ids=c.l.map(function(x){ return x.id; }); if(!seen||src!==c.src){ src=c.src; seen=new Set(ids); return; } var f=c.l.filter(function(x){ return !seen.has(x.id)&&x.t>=T0-6e4&&isFinite(x.pnl); }); ids.forEach(function(i){ seen.add(i); }); if(f.length) moment(f); }
-  function moment(f){ var sum=f.reduce(function(a,x){ return a+x.pnl; },0), win=sum>0, who=f.length>1?f.length+T(' trade ditutup',' trades closed'):f[0].sym+T(' ditutup',' closed'); if(!mo){ mo=document.createElement('div'); mo.className='cnmo'; mo.setAttribute('role','status'); document.body.appendChild(mo); mo.addEventListener('click',function(){ mo.className='cnmo'; mo.innerHTML=''; }); }
-    clearTimeout(timer); mo.className='cnmo'; var m=safe(function(){ return D().sgn(sum); },sum.toFixed(2)); mo.innerHTML='<div class="in"><p>'+esc(who)+(win?T(' dengan untung',' in profit'):'')+'</p><b>'+esc(m)+'</b></div>'; void mo.offsetWidth; var big=win&&tab()!=='trade'&&!q('dialog[open]')&&!/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||''); mo.classList.add(big?'win':win?'good':'loss'); if(win) O.set({heat:1,act:1,hot:3}); timer=setTimeout(function(){ mo.className='cnmo'; mo.innerHTML=''; },big?3600:4200); }
+  // The bot can close many trades within a minute. What closes while a moment is on screen waits and is told together after it,
+  // and the big picture comes at most once in three minutes; in between a win is one small line.
+  var queue=[], bigAt=0;
+  function moment(f){ queue=queue.concat(f); if(!timer) play(); }
+  function play(){ timer=0; var f=queue; queue=[]; if(!f.length) return; var sum=f.reduce(function(a,x){ return a+x.pnl; },0), win=sum>0, who=f.length>1?f.length+T(' trade ditutup',' trades closed'):f[0].sym+T(' ditutup',' closed');
+    if(!mo){ mo=document.createElement('div'); mo.className='cnmo'; mo.setAttribute('role','status'); document.body.appendChild(mo); mo.addEventListener('click',function(){ clearTimeout(timer); done(); }); }
+    var m=safe(function(){ return D().sgn(sum); },sum.toFixed(2)), big=win&&Date.now()-bigAt>18e4&&tab()!=='trade'&&!q('dialog[open]')&&!/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||''); if(big) bigAt=Date.now();
+    mo.className='cnmo'; mo.innerHTML='<div class="in"><p>'+esc(who)+(win?T(' dengan untung',' in profit'):'')+'</p><b>'+esc(m)+'</b></div>'; void mo.offsetWidth; mo.classList.add(big?'win':win?'good':'loss'); if(win) O.set({heat:1,act:1,hot:3}); timer=setTimeout(done,big?3600:4200); }
+  function done(){ mo.className='cnmo'; mo.innerHTML=''; timer=setTimeout(play,250); }
 
   var proT=null;
   window.__cnTrade={host:mk,tick:tick,
@@ -60,5 +67,16 @@
     shape:function(w){ return {x:w>620?.80:.77,y:.5,r:100}; },
     mount:function(desk,pro){ desk.insertBefore(mine,desk.firstChild); desk.insertBefore(mk,desk.firstChild); var p=q('#ltPos'); if(p) p.before(homeT); proT=document.createElement('div'); proT.className='cntrips'; proT.hidden=true; pro.after(proT);
       document.addEventListener('click',function(e){ var b=e.target.closest('.cntrip'); if(!b) return; safe(function(){ D().follow(b.dataset.s); }); if(tab()==='home'||tab()==='trade'){ var c=q('.lttabs [data-t=chart]'); if(c) c.click(); } });
-      setInterval(tick,500); setInterval(watch,1500); tick(); }};
+      setInterval(tick,500); setInterval(watch,1500); tick(); fromPush(); }};
+
+  /* ---------- a tap on a phone notification: /?pos=SUI shows that position on the chart, /?pos=1 the list of positions ---------- */
+  function fromPush(){ var want=null, at=0, find=function(u){ var m=/[?&]pos=([A-Z0-9]{1,15})(?:&|$)/.exec(u||''); return m&&m[1]; };
+    var go=function(){ if(!want) return; if(window.__pxIntro&&window.__pxIntro()) return void setTimeout(go,400); var s=want, isOpen=s!=='1'&&trips().concat(safe(function(){ return D().live(); },[])).some(function(p){ return p.s===s; });
+      // the positions come from Binance a moment after the app opens
+      if(s!=='1'&&!isOpen&&Date.now()-at<9000) return void setTimeout(go,700); want=null; document.querySelectorAll('dialog[open]').forEach(function(d){ if(d.id!=='dlgWelcome'&&d.id!=='dlgMode') d.close(); });
+      if(isOpen) safe(function(){ D().follow(s); }); if(document.body.classList.contains('lite')){ var c=q('.lttabs [data-t='+(isOpen?'chart':'home')+']'); if(c&&c.getAttribute('aria-current')!=='page') c.click(); }
+      if(!isOpen||!document.body.classList.contains('lite')) setTimeout(function(){ var l=document.body.classList.contains('lite')?q('#ltPos'):q('#pPos'); if(l) l.scrollIntoView({block:'center',behavior:RM.matches?'auto':'smooth'}); },700); };
+    var take=function(u){ var s=find(u); if(!s) return; want=s; at=Date.now(); go(); };
+    take(location.search); if(want||find(location.search)) try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){}
+    if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',function(e){ take(e.data&&e.data.patronosOpen); }); }
 })();

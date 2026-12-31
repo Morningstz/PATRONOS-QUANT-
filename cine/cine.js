@@ -59,7 +59,7 @@
       // the camera moves the way you went: a screen further right comes in from the right. Chart and Trade share one dune, which stays
       var two=function(x){ return x==='lchart'||x==='ltrade'; }; desk.style.setProperty('--dir',order.indexOf(k)<order.indexOf(last)?-1:1); desk.classList.toggle('cn-stay',two(k)&&two(last)); last=k; if(k==='lchart'){ var s=q('#symTabs [aria-pressed=true]'); if(s) s.parentNode.scrollLeft=s.offsetLeft-s.parentNode.offsetLeft-20; } blob(); home(); speak(); };
     new MutationObserver(on).observe(document.body,{attributes:true,attributeFilter:['class','data-ltab']}); last=lite()?'l'+document.body.getAttribute('data-ltab'):'p';
-    var intro=document.getElementById('intro'); if(intro) new MutationObserver(function(m,o){ if(!intro.classList.contains('gone')) return; o.disconnect(); html.classList.remove('cn-dive'); home(); if(!RM.matches) O.set({zoom:.9}); O.set({zoomTo:0}); speak(); }).observe(intro,{attributes:true,attributeFilter:['class']});
+    var intro=document.getElementById('intro'); if(intro) new MutationObserver(function(m,o){ if(!intro.classList.contains('gone')) return; o.disconnect(); html.classList.remove('cn-dive'); home(); if(!RM.matches) O.set({zoom:.9}); O.set({zoomTo:0}); speak(); setTimeout(O.warm,1600); }).observe(intro,{attributes:true,attributeFilter:['class']});
   }
   init();
 })();

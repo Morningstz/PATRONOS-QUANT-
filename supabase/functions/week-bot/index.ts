@@ -5,7 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { signals, score, advance, settle, enter, equity, fresh, WB, RULES, M15 } from './week.mjs';
 import { demo } from './week-demo.mjs';
 import { normSpec, trialSolo, TRIAL } from '../bot-tick/spec.mjs';
-import { sendPush, pushText } from '../bot-tick/push.mjs';
+import { pushRun, deliver } from '../bot-tick/push.mjs';
 const HOST = 'https://data-api.binance.vision/api/v3/', MIN = 6e4;
 const PEG = new Set('USDC BUSD TUSD USDP PAX DAI FDUSD USDS USDSB UST USTC SUSD EUR GBP AUD TRY BRL PAXG XAUT AEUR EURI USD1 BFUSD USDE XUSD WBTC WBETH BNSOL VAI RLUSD U RWUSD KGST USDSOLD MUB'.split(' '));
 const SIGNAL_URL = Deno.env.get('SIGNAL_URL') || 'https://patronos-quant-bot.vercel.app/api/signal';
@@ -13,9 +13,12 @@ const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('
 /* One message with a one-time ticket, as bot-tick does. null = no answer (the order may be there). */
 const sender = (db: any, user: string) => async (msg: unknown) => { const body = JSON.stringify(msg), { data: ticket } = await db.rpc('signal_ticket_new', { u: user, h: await sha(body) }); if (!ticket) return { code: 403, body: { error: 'this account may not use the Binance keys' } };
   try { const r = await fetch(SIGNAL_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-bot-ticket': ticket }, signal: AbortSignal.timeout(20000), body }); return { code: r.status, body: await r.json().catch(() => ({})) }; } catch (_) { return null; } };
-async function phones(db: any, user: string, evs: any[]) { const l = evs.filter((e) => e.k === 'open' || e.k === 'close'); if (!l.length) return; try { const { data } = await db.from('user_state').select('key,value').eq('user_id', user).like('key', 'push:%').limit(5);
-  for (const e of l) { const x = e.k === 'open' ? { k: 'fill', t: e.t0, sym: e.c, dir: e.dir, px: e.e, sl: e.stop, tp: e.tp, by: 'Breakout' } : { k: 'close', t: e.t1, sym: e.c, dir: e.dir, px: null, R: e.R, pnl: e.usd, why: ({ target: 'Take profit', stop: 'Stop loss', time: 'Time exit' } as any)[e.why] || '', by: 'Breakout' };
-    await Promise.all((data || []).map(async (d: any) => { if (d.value?.ev?.[x.k] === false) return; const m = pushText(x, d.value?.lang, { fut: 'sent' }); if (m) await sendPush(d.value, m).catch(() => null); })); } } catch (e) { console.log('push failed', String(e)); } }
+/* Everything this run opened and closed goes out as one message per phone (push.mjs). */
+const WHY: Record<string, string> = { target: 'Take profit', stop: 'Stop loss', time: 'Time exit', hand: 'By hand', goal: 'Goal', floor: 'Floor' };
+async function phones(db: any, user: string, evs: any[]) {
+  const items = evs.map((e) => e.k === 'open' ? { ev: { k: 'fill', t: e.t0, sym: e.c, dir: e.dir, px: e.e, sl: e.stop, tp: e.tp, by: 'Breakout' }, ex: { fut: e.unsure ? 'unsure' : 'sent' } } : e.k === 'close' ? { ev: { k: 'close', t: e.t1, sym: e.c, dir: e.dir, px: null, R: e.R, pnl: e.usd, why: WHY[e.why] || '', by: 'Breakout' }, ex: { fut: 'nothing to close' } } : e.k === 'end' ? { ev: { k: 'end', t: e.to, a: e.a, b: e.b, why: e.why, by: 'Breakout' }, ex: {} } : null).filter(Boolean);
+  if (items.length) await deliver(db, user, (v: any) => pushRun(items as any, v.lang, v.ev));
+}
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 async function get(path: string) { for (let i = 0; i < 3; i++) { try { const r = await fetch(HOST + path, { signal: AbortSignal.timeout(8000) }); if (r.ok) return await r.json(); if (r.status === 400) return []; } catch (_) { /* again */ } await new Promise((z) => setTimeout(z, 400 * (i + 1))); } throw new Error('Binance ' + path.slice(0, 60)); }
 async function pool<T, R>(l: T[], n: number, f: (x: T) => Promise<R>) { const o: R[] = new Array(l.length); let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < l.length) { const k = i++; o[k] = await f(l[k]); } })); return o; }

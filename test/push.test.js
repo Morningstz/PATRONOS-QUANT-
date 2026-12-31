@@ -27,7 +27,7 @@ test('push: signed for the right push service; dead subscriptions are reported; 
 });
 test('push: open and close texts', async () => {
   const { pushText } = await load();
-  assert.deepEqual(pushText({ k: 'fill', t: 1, sym: 'SOL', dir: 1, px: 57.316, sl: 56.94, tp: 58.84 }, 'id', { fut: 'sent', spot: 'refused: Account has insufficient balance' }), { tag: 'SOL-1-fill', title: 'SOL Long dibuka', body: 'Masuk 57.316 · SL 56.94 · TP 58.84\nFutures: order terkirim\nSpot: ditolak, Account has insufficient balance' });
+  assert.deepEqual(pushText({ k: 'fill', t: 1, sym: 'SOL', dir: 1, px: 57.316, sl: 56.94, tp: 58.84 }, 'id', { fut: 'sent', spot: 'refused: Account has insufficient balance' }), { tag: 'SOL-1-fill', title: 'SOL Long dibuka', body: 'Masuk 57.316 · SL 56.94 · TP 58.84\nFutures: order terkirim\nSpot: ditolak, Account has insufficient balance', url: '/?pos=SOL' });
   assert.equal(pushText({ k: 'close', t: 2, sym: 'BTC', dir: -1, px: 46000, R: -1.05, pnl: -2.6, why: 'Stop loss' }, 'id', { fut: 'nothing to close' }).title, 'BTC Short ditutup: rugi -$2.60');
   assert.match(pushText({ k: 'close', t: 2, sym: 'BTC', dir: -1, px: 46000, R: 3.9, pnl: 9, why: 'Take profit 4R' }, 'en').body, /Hit the take profit .*\+3\.90R\nPaper/);
   assert.equal(pushText({ k: 'skip' }), null); assert.equal(pushText({ k: 'stop' }), null);
@@ -46,4 +46,26 @@ test('pushText: a position closed on Binance outside the bot gets its own messag
   const m = pushText({ k: 'gone', t: 1, sym: 'BTC', dir: 1 }, 'en');
   assert.equal(m.title, 'BTC Long is closed on Binance'); assert.match(m.body, /Binance history/);
   assert.match(pushText({ k: 'gone', t: 1, sym: 'TRX', dir: -1, by: 'Tren' }, 'id').title, /^TRX \(Tren\) Short sudah tertutup/);
+});
+
+test('pushText: no empty price, an honest reason, and what Binance paid', async () => {
+  const { pushText } = await load();
+  assert.equal(pushText({ k: 'close', t: 1, sym: 'ZEC', dir: 1, px: null, R: -.253, pnl: -12.17, why: 'By hand', by: 'Breakout' }, 'id', { fut: 'nothing to close' }).body, 'Ditutup di Binance sebelum stop atau target · -0.25R\nFutures: sudah tertutup');
+  assert.equal(pushText({ k: 'gone', t: 1, sym: 'XRP', dir: -1, pnl: -3.4 }, 'id').title, 'XRP Short ditutup di Binance: rugi -$3.40');
+  assert.match(pushText({ k: 'fill', t: 1, sym: 'SUI', dir: -1, px: 1, sl: 2, tp: .5 }, 'id', { fut: 'unsure' }).body, /belum ada jawaban dari Binance/);
+  assert.equal(pushText({ k: 'end', t: 1, a: 6437, b: 12880, why: 'goal', by: 'Breakout' }, 'id').title, 'Breakout: target minggu ini tercapai +$6443.00');
+});
+test('pushRun: everything of one run is one message, and the switches of the phone count', async () => {
+  const { pushRun } = await load(), c = (sym, pnl) => ({ ev: { k: 'close', t: 5, sym, dir: -1, px: null, R: 0, pnl, by: 'Breakout' }, ex: {} }), o = (sym, dir = -1) => ({ ev: { k: 'fill', t: 9, sym, dir, px: 1, sl: 2, tp: .5, by: 'Breakout' }, ex: { fut: 'sent' } });
+  const all = [c('ZEC', -12.17), c('AVAX', 6.73), c('WLD', 14.33), o('SUI'), o('HBAR')], [m, ...more] = pushRun(all, 'id');
+  assert.equal(more.length, 0); assert.equal(m.title, 'Breakout: 3 ditutup +$8.89, 2 dibuka'); assert.equal(m.body, 'Ditutup: ZEC -$12.17, AVAX +$6.73, WLD +$14.33\nDibuka Short: SUI, HBAR');
+  assert.equal(pushRun(all, 'id', { close: false })[0].title, 'Breakout: 2 dibuka'); assert.deepEqual(pushRun(all, 'id', { close: false, fill: false }), []);
+  assert.equal(pushRun([o('SUI')], 'en')[0].title, 'SUI (Breakout) Short opened'); assert.match(pushRun([o('SUI'), o('ETH', 1)], 'en')[0].body, /Opened: SUI Short, ETH Long/);
+  assert.equal(pushRun([...all, { ev: { k: 'end', t: 9, a: 100, b: 200, why: 'goal', by: 'Breakout' } }], 'id').length, 2);
+});
+test('deliver: the answer is kept in the row, a dead phone loses its row, and nothing is thrown', async () => {
+  const { deliver } = await load(), done = [], db = { from: () => { const q = { op: 'read', select: () => q, like: () => q, limit: async () => ({ data: [{ key: 'push:aaaaaaaa', value: { endpoint: 'a' } }, { key: 'push:bbbbbbbb', value: { endpoint: 'b' } }] }), update: v => (q.op = 'update', q.v = v, q), delete: () => (q.op = 'delete', q), eq: (k, v) => { if (k === 'key') done.push([q.op, v, q.v?.value.last?.status]); return q; } }; return q; } };
+  const out = await deliver(db, 'u', () => [{ title: 'x' }], async sub => sub.endpoint === 'a' ? { ok: true, status: 201 } : { ok: false, status: 410, gone: true });
+  assert.equal(out.length, 2); assert.deepEqual(done.sort(), [['delete', 'push:bbbbbbbb', undefined], ['update', 'push:aaaaaaaa', 201]]);
+  assert.deepEqual(await deliver({ from() { throw new Error('off'); } }, 'u', () => []), []);
 });

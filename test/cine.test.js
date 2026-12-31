@@ -17,3 +17,11 @@ test('the page carries the current cine files and they never call the server', (
   const slab = 'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, '../cine/concrete.webp')).toString('base64');
   for (const f of ['cine.css', 'orb.js', 'worlds.js', 'check.js', 'stage.js', 'cine.js']) { const s = fs.readFileSync(path.join(__dirname, '../cine', f), 'utf8').replace('__CONCRETE__', slab); assert.ok(page.includes(s), f); assert.ok(!/\/api\/|XMLHttpRequest|\bfetch\(/.test(s), f); }
 });
+
+test('screens that slide in never make the page wider, and the opening answers the first press without 3D', () => {
+  const fs = require('node:fs'), path = require('node:path'), rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.match(rd('cine/cine.css'), /html:has\(body\.lite\)\{overflow-x:clip\}/);
+  assert.match(rd('cine/stage.js'), /if\(calm\|\|O\.dead\)\{ setTimeout\(/);
+  assert.match(rd('cine/cine.js'), /setTimeout\(O\.warm,/);
+  const sw = rd('public/sw.js'); assert.match(sw, /badge: '\/icons\/badge-96\.png'/); assert.ok(fs.existsSync(path.join(__dirname, '../public/icons/badge-96.png')));
+});

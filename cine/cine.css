@@ -150,6 +150,11 @@ html.cn-swap::view-transition-new(root){animation:cnSweep .75s cubic-bezier(.6,0
 /* messages float above the tab bar */
 body.lite .toasts{left:14px;right:14px;justify-items:center;bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 .toast{border-radius:14px;font-size:14px;padding:12px 16px}
+/* a screen that slides in starts 44px to the side. Without this the page grew that much wider, and the phone zoomed out and pushed the menu below the edge until the slide was over */
+html:has(body.lite){overflow-x:clip}
+/* messages leave the way they came, and at most three stand on screen */
+.toast{transition:opacity .22s,transform .22s}.toast.bye{opacity:0;transform:translateY(8px) scale(.98)}
+@media (prefers-reduced-motion:reduce){.toast{animation:none;transition:none}}
 body.lite main.desk .p>header{background:none;border-bottom-color:color-mix(in srgb,var(--rule) 70%,transparent)}
 .lthero.why,.lthero.why:has(#ltSplit:not([hidden])){min-height:min(98svh,790px)}
 

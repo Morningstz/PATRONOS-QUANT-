@@ -105,7 +105,10 @@ window.__cnWorlds=function(K){
   ' vec3 air=vec3(.150,.068,.025)*(.20+.80*on)*exp(-P.x*P.x*.035); float f=1.-exp(-max(0.,d-6.)*.085); f=max(f,smoothstep(.30,.95,du)*exp(-max(0.,foot)*1.5)*.85); c=mix(c,air*(1.+.9*exp(-max(0.,foot)*2.)),clamp(f,0.,1.)); o=fin(c,1.); }'].join('\n');
   // the walker: on Bot the shader above, here the same person in front of the monument
   var HMV='uniform vec4 man; in vec2 a; out vec2 U; void main(){ U=a; float g=ground(man.xz); vec4 c=cam(vec3(man.x+a.x*.34*man.y,g+(a.y*.5+.49)*man.y,man.z)); c.y+=HZ*R*2./res.y*c.w; gl_Position=c; }';
+  function orb0(){ Q=K.prog(K.QUAD,K.COMMON+K.LAST+K.SKY+ORB); Q.v=K.vao(Q,[{data:quad,stride:2,at:[['a',2,0]]}]); }
   return {
+    // hands a scene's shaders to the phone before it is needed; ready: they can be used without waiting
+    prep:{fort:function(){ if(!C.w) fort(); },orbit:function(){ if(!Q) orb0(); }}, list:{fort:function(){ return [C.w,C.d,C.g,C.s,C.a,C.m]; },orbit:function(){ return [Q]; }},
     manSetup:function(M){ var P=K.prog(K.COMMON+M+K.SAND+HMV,K.COMMON+'uniform vec4 man;\n'+K.LAST+MF); P.v=K.vao(P,[{data:quad,stride:2,at:[['a',2,0]]}]); return P; },
     gateSetup:function(M){ var d=gate(), P=K.prog(K.COMMON+M+GTV,K.COMMON+K.LAST+GTF); P.n=d.length/8; P.v=K.vao(P,[{data:d,stride:8,at:[['a',3,0],['n',3,3],['m',2,6]]}]); return P; },
     fort:function(){ var gl=K.gl(); if(!C.w) fort(); if(S.fly==null) S.fly=0; var E=eyeAt(), T=towers(E), u, fl=[].concat(T[0],T[1],T[2]), key=E.fat.toFixed(3)+T[2][0].toFixed(3); (S.lights||[0,0,0]).forEach(function(v,i){ light[i]+=(v-light[i])*(RMq()?1:.045); });
@@ -116,7 +119,7 @@ window.__cnWorlds=function(K){
       gl.viewport(0,0,S.W,S.H); gl.clear(gl.DEPTH_BUFFER_BIT); go(C.w); gl.bindVertexArray(C.wv); gl.drawArrays(gl.TRIANGLES,0,C.n); go(C.g); gl.bindVertexArray(C.gv); gl.drawElements(gl.TRIANGLES,C.gn,gl.UNSIGNED_INT,0); go(C.m); gl.bindVertexArray(C.mv); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       gl.depthFunc(gl.LEQUAL); go(C.s); gl.bindVertexArray(C.sv); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); gl.depthFunc(gl.LESS); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(C.av); [13,8.3,6.1].forEach(function(d){ go(C.a); gl.uniform1f(u.at,d); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); }); gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
       return T.map(function(p){ return onto(E,p); }); },
-    orbit:function(){ var gl=K.gl(), u; if(!Q){ Q=K.prog(K.QUAD,K.COMMON+K.LAST+K.SKY+ORB); Q.v=K.vao(Q,[{data:quad,stride:2,at:[['a',2,0]]}]); } var o=planets(), a=new Float32Array(28), c=new Float32Array(28), r=new Float32Array(7), R=S.sp.r; o.l.forEach(function(p,i){ var q=S.planets[i]; a.set([p.x,p.y,p.s,p.z],i*4); c.set(q.col.concat(q.pnl||0),i*4); r[i]=p.r; });
+    orbit:function(){ var gl=K.gl(), u; if(!Q) orb0(); var o=planets(), a=new Float32Array(28), c=new Float32Array(28), r=new Float32Array(7), R=S.sp.r; o.l.forEach(function(p,i){ var q=S.planets[i]; a.set([p.x,p.y,p.s,p.z],i*4); c.set(q.col.concat(q.pnl||0),i*4); r[i]=p.r; });
       gl.viewport(0,0,S.W,S.H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); u=K.use(Q); gl.uniform4fv(u.pl,a); gl.uniform4fv(u.pc,c); gl.uniform1fv(u.rr,r); gl.uniform1f(u.inc,o.inc); gl.uniform1i(u.n,o.n); gl.uniform1i(u.la,0); gl.uniform1i(u.lb,1); gl.bindVertexArray(Q.v); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); gl.bindVertexArray(null);
       var w=S.W/S.dpr, h=S.H/S.dpr; return o.l.map(function(p){ return [S.sp.x*w+p.x*R,S.sp.y*h-p.y*R,p.s*R,p.z]; }); }
   };

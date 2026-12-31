@@ -252,11 +252,19 @@
       for(i=-1;i<2;i+=2){ gl.uniform4f(u.ei,i*.165,.035,pass?.24:.092,pass?.12:.004); gl.uniform1f(u.sx,i); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); } }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(S.mode==='swarm') glow(); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,110); gl.bindVertexArray(null); if(S.names) S.names(S);
   }
+  /* ---------- the other pictures, prepared ahead ----------
+     The first look at Chart, Bot or Analysis made the phone build that picture while the screen was still sliding in. Now each one is built once in the
+     background while the home screen stands still, and drawn once into a corner that the home picture covers in the same frame. Not in the light picture. */
+  var WARM=['ridge','fort','orbit'];
+  function warm(){ if(!WARM.length||warm.t) return; warm.t=setTimeout(function(){ warm.t=0; if(FX.light||lost||RM.matches){ WARM=[]; return; } if(!S.on||dead||!G.lit||busy()||S.mode||S.pz>.01||document.querySelector('html.cn-swap,dialog[open]')){ warm(); return; }
+      var m=WARM[0], ext=gl.getExtension('KHR_parallel_shader_compile'); try{ if(m!=='ridge') G.w.prep[m](); }catch(e){ WARM=[]; return; }
+      var l=m==='ridge'?[G.rid]:G.w.list[m](); if(ext&&l.some(function(P){ return !gl.getProgramParameter(P.p,ext.COMPLETION_STATUS_KHR); })){ warm(); return; } warm.go=WARM.shift(); warm(); },700); }
+  function corner(m){ var k={W:S.W,H:S.H,mode:S.mode,shape:S.shape,names:S.names,planets:S.planets,scr:S.scr}; S.W=S.H=24; S.mode=m; S.names=null; S.shape=function(){ return {x:.5,y:.5,r:10}; }; if(!S.planets) S.planets=[]; try{ draw(); }finally{ for(var i in k) S[i]=k[i]; S.fresh=0; gl.activeTexture(gl.TEXTURE2); } }
   function busy(){ return S.hot>0||Math.abs(S.lvl-S.lvlTo)>.004||Math.abs(S.zoom-S.zoomTo)>.005||S.dim>.02||S.form<1||Math.abs(S.trav-S.travTo)>.02||Math.abs(S.scr-S.scrTo)>.003||Math.abs(S.ex-S.exTo)>.01||S.burst>.01; }
   function frame(now){
     if(!S.on) return; S.raf=requestAnimationFrame(frame);
     var raw=(now-S.last)/1000; if(raw<(S.mode&&S.mode!=='swarm'&&!busy()&&S.act<.02&&S.fly<.01?.030:.010)) return; // never more than the screen of a normal phone shows; the quiet pictures need only half of that
-    var dt=Math.min(.05,raw); S.last=now; S.hot=Math.max(0,S.hot-dt); pace(raw); step(dt); try{ draw(); }catch(e){ flat(e); }
+    var dt=Math.min(.05,raw); S.last=now; S.hot=Math.max(0,S.hot-dt); pace(raw); step(dt); try{ if(warm.go){ var w=warm.go; warm.go=null; if(!S.mode) corner(w); S.last=performance.now(); } draw(); }catch(e){ flat(e); }
   }
   // A phone that cannot keep up gets a slightly softer picture. A phone in battery saving mode also draws fewer frames, but
   // there a softer picture wins nothing, so the sharpness comes back when lowering it did not help.
@@ -264,7 +272,7 @@
   function pace(raw){
     if(L.tried>2||S.host.className==='cn-stage'||raw>.25) return; L.n++; L.sum+=raw; if(L.n<45) return; var avg=L.sum/L.n; L.n=L.sum=0;
     if(L.base){ if(avg>L.base*.86){ S.sharp=L.old; L.tried=9; size(); } L.base=0; return; }
-    if(avg>.040&&S.dpr>1.1){ L.base=avg; L.old=S.sharp; L.tried++; S.sharp=Math.max(1.1,S.dpr*.75); size(); }
+    if(avg>(S.mode&&S.mode!=='swarm'?.040:.024)&&S.dpr>1.1){ L.base=avg; L.old=S.sharp; L.tried++; S.sharp=Math.max(1.1,S.dpr*.75); size(); }
   }
   function run(){ var want=!!S.host&&S.host.isConnected&&S.seen!==false&&!document.hidden&&!dead&&S.host.clientWidth>0; if(RM.matches){ if(want){ S.lvl=S.lvlTo; S.ring=S.ringTo; S.dim=S.dimTo; S.zoom=S.zoomTo; S.arc=S.arcTo; S.form=1; S.h.set(S.hTo); S.fresh=0; S.trav=S.travTo; S.fly=0; S.lid=S.ring; S.amp=0; size(); try{ draw(); }catch(e){ flat(e); } } return; } if(want&&!S.on){ S.on=true; S.last=performance.now(); size(); S.raf=requestAnimationFrame(frame); } else if(!want&&S.on){ S.on=false; cancelAnimationFrame(S.raf); } }
   var io=new IntersectionObserver(function(es){ var e=es[es.length-1]; if(e.target===S.host){ S.seen=e.isIntersecting; run(); } });
@@ -278,7 +286,7 @@
   window.__orb={
     get dead(){ return dead; },
     to:function(host,shape,mode){ if(S.host===host) { S.shape=shape; return; } S.mode=mode||''; S.fresh=0; S.last=performance.now(); if(mode==='ridge') S.h.fill(0); S.names=null; S.fly=mode==='fort'&&!RM.matches?1:0; if(S.host){ io.unobserve(S.host); ro.unobserve(S.host); S.host.removeEventListener('pointermove',move); } S.host=host; S.shape=shape; S.seen=undefined; S.W=0; if(!host){ run(); return; } host.insertBefore(cv,host.firstChild); if(dead&&document.documentElement.classList.contains('cn-flat')) still(); host.addEventListener('pointermove',move,{passive:true}); io.observe(host); ro.observe(host); run(); },
-    set:function(o){ for(var k in o) S[k]=o[k]; if(RM.matches) run(); },
+    set:function(o){ for(var k in o) S[k]=o[k]; if(RM.matches) run(); }, warm:warm, warmed:function(){ return !WARM.length&&!warm.go; },
     // the price dune: 64 heights from 0 to 1; a new price sends one spark along the crest
     ridge:function(h,o){ for(var i=0;i<64;i++) S.hTo[i]=h[i]; for(var k in o) S[k]=o[k]; if(o&&o.snap) S.h.set(S.hTo); if(RM.matches) run(); },
     get:function(k){ return S[k]; }, splash:function(){ if(!RM.matches){ push((Math.random()<.5?-1:1)*1.5,.9); S.amp=.06; S.agi=2.3; S.heat=1; S.bv=3.4; S.turnTo+=6.2832; S.blink=0; } },
