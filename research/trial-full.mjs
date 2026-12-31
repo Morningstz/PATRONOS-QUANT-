@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { stepTrial, trialBest } from '../bot/trial.mjs';
 import { TRIAL, trialOf, trialRisk, trialRule } from '../bot/spec.mjs';
 import { nyDay } from '../bot/engine.mjs';
-const MID = 1671840000000, WARM = 45 * 864e5, COINS = TRIAL.coins, SETS = TRIAL.sizes.flatMap(z => [4, 3].map(rr => ({ usd: 100, ...z, rr }))).concat([0, 1, 2].flatMap(often => TRIAL.sizes.map(z => ({ usd: 100, ...z, rr: 4, trail: true, often }))), TRIAL.sizes.map(z => ({ usd: 100, ...z, rr: 4, trail: true, often: 2, month: true })), [1, 2, 3].flatMap(chase => [false, true].map(month => ({ ...TRIAL.sizes[TRIAL.sizes.length - 1], rr: 4, trail: true, often: 2, month, chase })))).flatMap(z => z.chase ? [z, { ...z, one: true }, { ...z, gap: 15 }, { ...z, one: true, gap: 15 }] : [z]).filter(z => !process.env.ONE || z.one && !z.gap).filter(z => !process.env.GAP || z.gap).filter(z => !process.env.CHASE || z.chase === +process.env.CHASE);
+const MID = 1671840000000, WARM = 45 * 864e5, COINS = TRIAL.coins, SETS = TRIAL.sizes.flatMap(z => [4, 3].map(rr => ({ usd: 100, ...z, rr }))).concat([0, 1, 2].flatMap(often => TRIAL.sizes.map(z => ({ usd: 100, ...z, rr: 4, trail: true, often }))), TRIAL.sizes.map(z => ({ usd: 100, ...z, rr: 4, trail: true, often: 2, month: true })), [1, 2, 3].flatMap(chase => [false, true].map(month => ({ ...TRIAL.sizes[TRIAL.sizes.length - 1], rr: 4, trail: true, often: 2, month, chase })))).flatMap(z => z.chase ? [z, { ...z, one: true }, { ...z, gap: 15 }, { ...z, one: true, gap: 15 }] : [z]).filter(z => !process.env.ONE || z.one && !z.gap).filter(z => !process.env.GAP || z.gap).filter(z => !process.env.DUMP || z.gap && z.one && z.chase === 1 && !z.month).filter(z => !process.env.CHASE || z.chase === +process.env.CHASE);
 const read = (s, from, to) => { const b = readFileSync(new URL(`./data/${s}-1m.bin`, import.meta.url)), f = new Float64Array(b.buffer, b.byteOffset, b.length / 8), out = []; for (let i = 0; i < f.length; i += 6) if (f[i] >= from && f[i] < to) out.push({ t: f[i], o: f[i + 1], h: f[i + 2], l: f[i + 3], c: f[i + 4], v: f[i + 5] }); return out; };
 const agg = (cs, ms) => { const out = []; let k = null; for (const c of cs) { const b = Math.floor(c.t / ms) * ms; if (!k || k.t !== b) out.push(k = { t: b, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v }); else { k.h = Math.max(k.h, c.h); k.l = Math.min(k.l, c.l); k.c = c.c; k.v += c.v; } } return out; };
 if (!isMainThread) {
@@ -22,6 +22,7 @@ if (!isMainThread) {
   for (const c of m15.BTC) { const t = c.t + 9e5, h = {}; for (const s of COINS) { const i = at[s].get(c.t); if (i >= 287) h[s] = m15[s].slice(i - 287, i + 1); } best.set(t / 9e5, trialBest(h, t)); }
   const jobs = COINS.flatMap(coin => [1, 0].map(half => ({ coin, half, best }))), all = SETS.map(() => []);
   await Promise.all([0, 1, 2, 3].map(async () => { let j; while ((j = jobs.shift())) (await run(j)).forEach((ts, i) => all[i].push(...ts)); }));
+  if (process.env.DUMP) { writeFileSync(process.env.DUMP, JSON.stringify(all[0].sort((a, b) => a.o - b.o))); process.exit(0); } // DUMP=file: every trade of the live rules since Dec 31 2026, before the limits, for research/trial-size.py
   // the bot's own limits over the four coins
   const limited = (ts, maxOpen, losses, one) => {
     const open = [], out = [], day = {};
