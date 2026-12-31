@@ -61,3 +61,21 @@ test('every choice in the app menu has a test number, and the bot-tick copy of t
   const j = JSON.parse(fs.readFileSync(path.join(__dirname, '../research/spot-dca.json'))); assert.equal(Object.keys(j).length, 72); assert.ok(j['5000|50|7|0.5']);
   const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); assert.equal(rd('bot/dca.mjs'), rd('supabase/functions/bot-tick/dca.mjs')); assert.ok(rd('public/index.html').includes('const SDCA=(()=>{'));
 });
+const order = require('../api/order');
+async function hand(body, spot, env = DEMO, user = '38831852-ee44-4874-b882-286ebe22755e') { const r = res();
+  await order({ method: 'POST', headers: { authorization: 'Bearer ' + 'a'.repeat(30) + user.slice(0, 4) }, body: { manage: true, market: 'spot', action: 'dca', ...body } }, r, { cfg: config(env), spot, client: { positions: () => assert.fail('futures used') }, fetch: async () => ({ ok: true, json: async () => ({ id: user, email: 'a@b.c' }) }) });
+  return { code: r.statusCode, ...r.body }; }
+test('spot dca by hand: buy and sell land in the same book, one tap is one order, the owner\'s own coins stay', async () => {
+  const x = exchange(), id = Date.now(), a = await hand({ side: 'buy', symbol: 'BTCUSDT', usd: 100, id }, x); assert.equal(a.code, 200); assert.equal(a.qty, 0.002);
+  const b = await hand({ side: 'buy', symbol: 'BTCUSDT', usd: 100, id }, x); assert.equal(b.orderId, a.orderId); assert.equal(x.orders.length, 2);
+  await bot({ action: 'dca_buy', symbol: 'BTC', usd: 50, day: today }, x); x.px.BTCUSDT = 60000;
+  const c = (await bot({ action: 'dca_check' }, x)).coins.BTC; assert.equal(c.buys, 2); assert.equal(c.cost, 150); assert.deepEqual(c.log.map(l => !!l.man), [true, false]);
+  const s = await hand({ side: 'sell', symbol: 'BTCUSDT', percent: 100, id: id + 1 }, x); assert.equal(s.code, 200); assert.equal(s.qty, 0.00299); assert.ok(x.w.BTC >= 1);
+  const r = res(); await account({ method: 'GET', url: '/api/account?market=spot&bot=1', headers: { 'x-exec-token': 'tok' } }, r, { cfg: config({ ...DEMO, EXEC_TOKEN: 'tok' }), spot: x }); assert.equal(r.body.closed[0].why, 'dcam'); assert.equal(r.body.dca.BTC.log.length, 3);
+});
+test('spot dca by hand: refused for strangers, real money, other coins, an old tap, too much, and nothing to sell', async () => {
+  const x = exchange(), B = { side: 'buy', symbol: 'BTCUSDT', usd: 50, id: Date.now() }, LIVE = { BINANCE_API_KEY: 'k', BINANCE_API_SECRET: 's', BINANCE_SPOT_API_KEY: 'k', BINANCE_SPOT_API_SECRET: 's', BINANCE_TESTNET: 'false', LIVE_TRADING_CONFIRM: 'I_UNDERSTAND_REAL_MONEY', EXEC_OWNERS: 'a@b.c' };
+  assert.ok((await hand(B, x, DEMO, '99999999-ee44-4874-b882-286ebe22755e')).code >= 401); assert.equal((await hand(B, x, LIVE)).code, 403);
+  for (const o of [{ symbol: 'SOLUSDT' }, { id: Date.now() - 36e5 }, { id: undefined }, { usd: 2001 }, { usd: -5 }, { usd: 1 }, { side: 'short' }, { side: 'sell', percent: 100 }, { side: 'sell', percent: 101 }]) assert.equal((await hand({ ...B, ...o }, x)).code, 400, JSON.stringify(o));
+  assert.equal(x.orders.length, 1);
+});
