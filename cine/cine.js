@@ -54,7 +54,7 @@
     var hh=q('.lth-hint',hero), w1=document.createElement('p'), w2=document.createElement('button'); w1.className='cn-st'; w2.className='cn-why'; w2.type='button'; q('.lth-day',hero).after(w1); hh.before(w2); hero.appendChild(hh); hero.appendChild(w2); w2.addEventListener('click',function(){ legend=!legend; hint(); });
     depth(); hint(); blob(); home(); read(); setInterval(function(){ if(!document.hidden) read(); },1500);
     var tap=function(e){ if(e.target.closest('button,a')) return; O.splash(); }; hero.addEventListener('click',tap); pro.addEventListener('click',function(){ O.splash(); });
-    var last='', order=['lhome','lchart','ltrade','lbot','ladvisory'], on=function(){ var k=lite()?'l'+document.body.getAttribute('data-ltab'):'p'; if(k===last) return;
+    var last='', order=['lhome','lchart','ltrade','lbot','lexplore','ladvisory'], on=function(){ var k=lite()?'l'+document.body.getAttribute('data-ltab'):'p'; if(k===last) return;
       // the camera moves the way you went: a screen further right comes in from the right. Chart and Trade share one dune, which stays
       var two=function(x){ return x==='lchart'||x==='ltrade'; }; desk.style.setProperty('--dir',order.indexOf(k)<order.indexOf(last)?-1:1); desk.classList.toggle('cn-stay',two(k)&&two(last)); last=k; if(k==='lchart'){ var s=q('#symTabs [aria-pressed=true]'); if(s) s.parentNode.scrollLeft=s.offsetLeft-s.parentNode.offsetLeft-20; } blob(); home(); speak(); };
     new MutationObserver(on).observe(document.body,{attributes:true,attributeFilter:['class','data-ltab']}); last=lite()?'l'+document.body.getAttribute('data-ltab'):'p';
