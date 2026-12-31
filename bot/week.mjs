@@ -7,31 +7,32 @@ const N = NaN, mk = (n, v = N) => new Float64Array(n).fill(v);
 export function ewm(x, a) { const o = mk(x.length); let y = x[0]; o[0] = y; for (let i = 1; i < x.length; i++) { y = a * x[i] + (1 - a) * y; o[i] = y; } return o; }
 const ema = (x, n) => ewm(x, 2 / (n + 1)), rma = (x, n) => ewm(x, 1 / n);
 /* Rolling values over the last n candles, NaN until n clean values are there (as pandas does). */
-export function roll(x, n, f) { const o = mk(x.length); for (let i = n - 1; i < x.length; i++) { let ok = true; for (let j = i - n + 1; j <= i; j++) if (!Number.isFinite(x[j])) { ok = false; break; } if (ok) o[i] = f(x, i - n + 1, i); } return o; }
+export function roll(x, n, f, from = 0) { const o = mk(x.length); for (let i = Math.max(n - 1, from); i < x.length; i++) { let ok = true; for (let j = i - n + 1; j <= i; j++) if (!Number.isFinite(x[j])) { ok = false; break; } if (ok) o[i] = f(x, i - n + 1, i); } return o; }
 const mean = (x, a, b) => { let s = 0; for (let i = a; i <= b; i++) s += x[i]; return s / (b - a + 1); };
 const std = (x, a, b) => { const m = mean(x, a, b); let s = 0; for (let i = a; i <= b; i++) s += (x[i] - m) ** 2; return Math.sqrt(s / (b - a)); };
 const max = (x, a, b) => { let m = -Infinity; for (let i = a; i <= b; i++) if (x[i] > m) m = x[i]; return m; }, min = (x, a, b) => { let m = Infinity; for (let i = a; i <= b; i++) if (x[i] < m) m = x[i]; return m; };
 const quant = q => (x, a, b) => { const s = Array.from(x.slice(a, b + 1)).sort((p, r) => p - r), k = (s.length - 1) * q, f = Math.floor(k); return s[f] + (s[Math.min(f + 1, s.length - 1)] - s[f]) * (k - f); };
 const shift = (x, k = 1) => { const o = mk(x.length); for (let i = k; i < x.length; i++) o[i] = x[i - k]; return o; }, map = (n, f) => { const o = mk(n); for (let i = 0; i < n; i++) o[i] = f(i); return o; };
-/* Every rule on one coin and time frame. b = {t,o,h,l,c,v (dollars),tb} of CLOSED candles. sig[rule][i] is +1 / -1 on the candle where the rule first turned true. */
-export function signals(b) {
-  const { o, h, l, c, v, tb } = b, n = c.length, pc = map(n, i => c[Math.max(0, i - 1)]), A = rma(map(n, i => Math.max(h[i] - l[i], Math.abs(h[i] - pc[i]), Math.abs(l[i] - pc[i]))), 14), sig = {};
+/* Every rule on one coin and time frame. b = {t,o,h,l,c,v (dollars),tb} of CLOSED candles. sig[rule][i] is +1 / -1 on the candle where the rule first turned true.
+   last = how many of the newest candles must be right (0 = all). The server only acts on the newest one, and working out the other thousand each time is what its CPU limit does not allow. */
+export function signals(b, last = 0) {
+  const { o, h, l, c, v, tb } = b, n = c.length, R = (x, k, f, more = 0) => roll(x, k, f, last ? n - last - more : 0), pc = map(n, i => c[Math.max(0, i - 1)]), A = rma(map(n, i => Math.max(h[i] - l[i], Math.abs(h[i] - pc[i]), Math.abs(l[i] - pc[i]))), 14), sig = {};
   const edge = (u, d) => { const s = new Int8Array(n); for (let i = 250; i < n; i++) s[i] = (u(i) && !u(i - 1) ? 1 : 0) - (d(i) && !d(i - 1) ? 1 : 0); return s; };
-  const hh = k => shift(roll(h, k, max)), ll = k => shift(roll(l, k, min)), don = k => { const a = hh(k), z = ll(k); return [i => c[i] > a[i], i => c[i] < z[i]]; }, both = (d, u, w = u) => edge(i => d[0](i) && u(i), i => d[1](i) && w(i));
+  const hh = k => shift(R(h, k, max)), ll = k => shift(R(l, k, min)), don = k => { const a = hh(k), z = ll(k); return [i => c[i] > a[i], i => c[i] < z[i]]; }, both = (d, u, w = u) => edge(i => d[0](i) && u(i), i => d[1](i) && w(i));
   const d20 = don(20), d55 = don(55), d120 = don(120); sig.donchian20 = edge(...d20); sig.donchian120 = edge(...d120);
-  const m = roll(c, 20, mean), s = roll(c, 20, std), bw = map(n, i => s[i] / m[i]), lo5 = roll(bw, 5, min), q15 = roll(bw, 120, quant(.15)); sig.bb_squeeze = both(d20, i => lo5[i] <= q15[i]);
+  const m = R(c, 20, mean, 200), s = R(c, 20, std, 200), bw = map(n, i => s[i] / m[i]), lo5 = R(bw, 5, min), q15 = R(bw, 120, quant(.15)); sig.bb_squeeze = both(d20, i => lo5[i] <= q15[i]);
   const e20 = ema(c, 20); sig.keltner = edge(i => c[i] > e20[i] + 2 * A[i], i => c[i] < e20[i] - 2 * A[i]);
   const A10 = rma(map(n, i => Math.max(h[i] - l[i], Math.abs(h[i] - pc[i]), Math.abs(l[i] - pc[i]))), 10), st = mk(n, 1); for (let i = 1, up = 0, dn = 0; i < n; i++) { const mid = (h[i] + l[i]) / 2, u = mid + 3 * A10[i], w = mid - 3 * A10[i]; up = i === 1 || u < up || c[i - 1] > up ? u : up; dn = i === 1 || w > dn || c[i - 1] < dn ? w : dn; st[i] = c[i] > up ? 1 : c[i] < dn ? -1 : st[i - 1]; } sig.supertrend = edge(i => st[i] > 0, i => st[i] < 0);
   const e12 = ema(c, 12), e26 = ema(c, 26), mc = map(n, i => e12[i] - e26[i]), sg = ema(mc, 9); sig.macd = edge(i => mc[i] > sg[i], i => mc[i] < sg[i]);
   const dc = map(n, i => i ? c[i] - c[i - 1] : 0), gu = rma(map(n, i => Math.max(dc[i], 0)), 14), gd = rma(map(n, i => Math.max(-dc[i], 0)), 14), rs = map(n, i => 100 - 100 / (1 + gu[i] / gd[i])); sig.rsi_thrust = edge(i => rs[i] > 70, i => rs[i] < 30);
   const up = map(n, i => i ? h[i] - h[i - 1] : 0), dw = map(n, i => i ? l[i - 1] - l[i] : 0), pd = rma(map(n, i => up[i] > dw[i] && up[i] > 0 ? up[i] : 0), 14), md = rma(map(n, i => dw[i] > up[i] && dw[i] > 0 ? dw[i] : 0), 14), adx = rma(map(n, i => { const a = Math.abs(pd[i] - md[i]) / (pd[i] + md[i]) * 100; return Number.isFinite(a) ? a : 0; }), 14);
-  const v96 = shift(roll(v, 96, mean)), rv = map(n, i => v[i] / v96[i]); sig.don20_volume = both(d20, i => rv[i] > 2.5);
-  const a200 = roll(A, 200, mean), aa = map(n, i => A[i] / a200[i]); sig.don20_lively = both(d20, i => aa[i] >= 1);
-  const ob = mk(n); for (let i = 0, x = 0; i < n; i++) { x += Math.sign(dc[i]) * v[i]; ob[i] = x; } const oh = shift(roll(ob, 55, max)), ol = shift(roll(ob, 55, min)); sig.obv_breakout = edge(i => ob[i] > oh[i] && d20[0](i), i => ob[i] < ol[i] && d20[1](i));
-  const roc = map(n, i => i >= 24 ? c[i] / c[i - 24] - 1 : N), rs3 = roll(roc, 300, std), rz = map(n, i => roc[i] / rs3[i]); sig.momentum_roc = edge(i => rz[i] > 2, i => rz[i] < -2);
+  const v96 = shift(R(v, 96, mean)), rv = map(n, i => v[i] / v96[i]); sig.don20_volume = both(d20, i => rv[i] > 2.5);
+  const a200 = R(A, 200, mean), aa = map(n, i => A[i] / a200[i]); sig.don20_lively = both(d20, i => aa[i] >= 1);
+  const ob = mk(n); for (let i = 0, x = 0; i < n; i++) { x += Math.sign(dc[i]) * v[i]; ob[i] = x; } const oh = shift(R(ob, 55, max)), ol = shift(R(ob, 55, min)); sig.obv_breakout = edge(i => ob[i] > oh[i] && d20[0](i), i => ob[i] < ol[i] && d20[1](i));
+  const roc = map(n, i => i >= 24 ? c[i] / c[i - 24] - 1 : N), rs3 = R(roc, 300, std), rz = map(n, i => roc[i] / rs3[i]); sig.momentum_roc = edge(i => rz[i] > 2, i => rz[i] < -2);
   const tr = ema(c, 200); sig.don55_trend200 = both(d55, i => c[i] > tr[i], i => c[i] < tr[i]);
   const big = i => Math.abs(c[i] - o[i]) > .7 * (h[i] - l[i]) && h[i] - l[i] > 1.5 * A[i]; sig.strong_candle = both(d20, big);
-  const w200 = roll(bw, 200, mean);
+  const w200 = R(bw, 200, mean);
   const F = (i, dir) => ({ f_ext: (c[i] - e20[i]) / A[i] * dir, f_trend: (c[i] - tr[i]) / A[i] * dir, f_roc: rz[i] * dir, f_body: (c[i] - o[i]) / (h[i] - l[i]) * dir, f_flow: (tb[i] / v[i] - .5) * dir, f_rsi: (rs[i] - 50) * dir, f_adx: adx[i], f_relvol: rv[i], f_lively: aa[i], f_width: bw[i] / w200[i], f_long: dir });
   return { sig, A, F };
 }
