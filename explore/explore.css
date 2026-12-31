@@ -1,4 +1,4 @@
-/* Explore: the market as a wall of blocks, an octopus that holds the six named coins, and a slab that cracks when an idea fails. */
+/* Explore: the living logo among the coins of Binance, a list of them, and a slab that cracks when an idea fails. */
 body:not(.lite) main.desk>#xpl{grid-column:1/-1}
 body.lite[data-ltab=explore] main.desk>[data-lt~=explore]{display:block!important}
 body.lite[data-ltab=explore] main.desk{max-width:1120px}
@@ -10,16 +10,30 @@ body.lite main.desk>#xpl>.xp-h{display:block;margin:0;padding:6px 0 0;border:0;b
 .xpl button:focus-visible,.xp-dlg button:focus-visible,.xpl a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .xp-lead{font:400 17px/1.5 var(--sans);color:var(--ink);max-width:60ch}.xp-c{font-size:14px;line-height:1.5;color:var(--muted);max-width:68ch;margin-top:6px!important}.xp-c.bad{color:var(--down)}
 
-/* the wall */
-.xp-st{position:relative;margin:0 calc(50% - 50vw);padding:0;background:#0b0907;overflow:hidden;isolation:isolate}
-.xp-st>canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
-.xp-grid{--ink:#EFE6D6;display:grid;grid-template:repeat(var(--r,9),68px)/repeat(var(--c,6),minmax(0,1fr));gap:0;min-height:612px}
-.xp-grid button{position:relative;margin:2px;padding:0 2px;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;color:var(--ink);cursor:pointer;background-color:#1b1713;background-image:linear-gradient(color-mix(in srgb,var(--k) calc(var(--h)*62%),transparent),color-mix(in srgb,var(--k) calc(var(--h)*62%),transparent)),var(--slab);background-size:auto,288px;box-shadow:inset 1px 1px 0 rgb(255 226 188/.14),inset -1px -2px 0 rgb(0 0 0/.5);animation:xpIn .5s var(--out) both;animation-delay:var(--d)}
-.xp-grid .up{--k:#2d8a58}.xp-grid .dn{--k:#a83e35}
-.xp-grid b{font:600 13px/1.1 var(--sans);max-width:100%;overflow:hidden;text-overflow:ellipsis}.xp-grid b.l{font-size:10.5px}.xp-grid b.xl{font-size:8.6px;letter-spacing:-.03em}.xp-grid span{font:500 11.5px/1.1 var(--mono);color:#F3EADB}
-.xp-grid .own{z-index:1;box-shadow:inset 0 0 0 1.5px #E9A34A99,inset 0 -3px 0 #E9A34A}.xp-grid .sel{box-shadow:inset 0 0 0 2px #E9A34A,0 0 26px -4px #E9A34A}
+/* the stage: the octopus, six slabs at different depths, and a spark per coin */
+.xp-st{position:relative;height:clamp(400px,58svh,600px);margin:0 calc(50% - 50vw);background:#080706;overflow:hidden;isolation:isolate;touch-action:pan-y;user-select:none;-webkit-user-select:none;perspective:900px;cursor:grab}
+.xp-st>.cn-orb{z-index:-1}.xp-st>.cn-still{top:16%;height:62%}
+.xp-sl{--k:#8a7a63;position:absolute;width:clamp(84px,23vw,132px);min-height:74px;padding:10px 10px 12px;border:0;display:flex;flex-direction:column;gap:3px;text-align:left;color:#EFE6D6;cursor:pointer;background:linear-gradient(158deg,rgb(58 49 41/.82),rgb(20 16 13/.86));box-shadow:inset 1px 1px 0 rgb(255 226 188/.26),inset 0 -3px 0 var(--k),0 18px 26px -14px #000;border-radius:3px;will-change:transform;opacity:0;visibility:hidden;transition:opacity .6s}.xp-sl.on{opacity:1;visibility:visible}
+.xp-sl.up{--k:#2d8a58}.xp-sl.dn{--k:#a83e35}.xp-sl small{font:500 12.5px/1.2 var(--sans);color:#C9BBA3}.xp-sl b{font:600 17px/1.15 var(--sans);overflow:hidden;text-overflow:ellipsis}.xp-sl b.l{font-size:12.5px;line-height:1.5}.xp-sl b.xl{font-size:10.5px;letter-spacing:-.02em;line-height:1.8}.xp-sl span{font:500 13px/1.1 var(--mono);color:#F3EADB}
+.xp-sl[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px #E9A34A,inset 0 -3px 0 #E9A34A,0 0 34px -6px #E9A34A}.xp-sl[aria-pressed=true] small{color:#F2C283}
+.xp-sl.s0{left:4%;top:9%}.xp-sl.s1{right:4%;top:14%}.xp-sl.s2{left:2.5%;top:38%}.xp-sl.s3{right:2.5%;top:43%}.xp-sl.s4{left:5%;top:67%}.xp-sl.s5{right:5%;top:72%}
+.xp-tag{--k:#2d8a58;position:absolute;left:0;top:0;padding:7px 12px;border:0;font:500 14px var(--mono);color:#F6EFE2;background:rgb(12 10 8/.88);box-shadow:inset 0 -2px 0 var(--k);border-radius:3px;pointer-events:none;white-space:nowrap}.xp-tag.dn{--k:#a83e35}.xp-tag b{font:600 15px var(--sans);margin-right:5px}
+.xpl .xp-hint{margin-top:10px;font-size:14px;color:var(--muted)}
+
+/* the list */
+.xp-mk{margin-top:30px;scroll-margin-top:64px}.xpl .xp-load{margin:6px 0 14px;font-size:14px;line-height:1.5;color:var(--muted)}.xp-load.bad{color:var(--ink)}.xp-load .btn{margin-left:8px;min-height:44px}
+.xp-fl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end}.xp-so{flex:1 1 300px;display:flex;background:var(--well);border-radius:var(--cut);box-shadow:inset 1px 2px 3px var(--lo),inset -1px -1px 0 var(--hi)}
+.xp-so button{flex:1;min-height:44px;padding:0 6px;border:0;background:none;color:var(--muted);font:600 14px var(--sans);cursor:pointer}.xp-so button[aria-pressed=true]{color:var(--ink);background:var(--c0);box-shadow:inset 0 -3px 0 var(--amber),inset 1px 1px 0 var(--hi)}
+.xp-find{flex:1 1 170px;display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;background:var(--well);border-radius:var(--cut);box-shadow:inset 1px 2px 3px var(--lo),inset -1px -1px 0 var(--hi)}.xp-find span{font:500 14px var(--sans);color:var(--muted);white-space:nowrap}.xpl .xp-find input{min-height:0;margin:0;padding:0;background-image:none!important;flex:1;min-width:0;width:100%;height:44px;border:0;background:none;color:var(--ink);font:600 16px var(--sans);text-transform:uppercase;outline:0;box-shadow:none!important}.xp-find input::placeholder{color:var(--muted);opacity:.6}.xp-find:focus-within{outline:2px solid var(--amber);outline-offset:2px}
+.xp-li{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:0 32px}.xp-li .no{padding:22px 0;color:var(--muted);font-size:15px}
+.xp-li button{--k:var(--up);width:100%;min-height:66px;display:grid;grid-template-columns:minmax(0,1fr) minmax(48px,.8fr) 98px 76px;align-items:center;gap:12px;padding:8px 0;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer;animation:xpIn .5s var(--out) both;animation-delay:calc(var(--i)*28ms)}.xp-li .dn{--k:var(--down)}
+@media (hover:hover){.xp-li button:hover{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--k) 12%,transparent))}}
+.xp-li b{display:block;font:600 17px/1.2 var(--sans);overflow:hidden;text-overflow:ellipsis}.xp-li b.l{font-size:14.5px}.xp-li b.xl{font-size:11.5px;letter-spacing:-.01em}.xp-li small{display:block;margin-top:2px;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.xp-li em{font-style:normal;color:var(--amber)}
+.xp-li svg{width:100%;height:32px;overflow:visible}.xp-li path{fill:none;stroke:var(--k);stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}.xp-li path.f{stroke:none;fill:var(--k);opacity:.13}
+.xp-li .pr{font:500 14.5px var(--mono);text-align:right}.xp-li .pr.new{animation:xpNew 1s}@keyframes xpNew{from{color:var(--amber)}}
+.xp-li .g{padding:7px 0;text-align:center;font:600 13.5px var(--mono);color:var(--k);background:color-mix(in srgb,var(--k) 15%,transparent);border-radius:3px}
+.xpl .xp-more{width:100%;min-height:48px;margin-top:16px;justify-content:center}
 @keyframes xpIn{from{opacity:0;transform:translateY(12px)}}
-.xp-load{margin:0 0 10px!important;font-size:14px;line-height:1.5;color:var(--muted)}.xp-load.bad{color:var(--ink)}.xp-load .btn{margin-left:8px;min-height:44px}
 .xp-say{min-height:78px;padding:16px 0 12px;border-bottom:1px solid var(--rule)}.xp-say p{font:400 20px/1.3 var(--serif)}.xp-say b{font-weight:500}.xp-say button{border:0;background:none;padding:4px 2px;color:var(--amber);font:500 20px/1.3 var(--serif);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;cursor:pointer}.xp-say .w{font:400 14.5px/1.4 var(--sans);color:var(--muted)}
 .xp-six{margin-top:26px}.xp-six>button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 78px;align-items:center;gap:14px;padding:13px 12px;margin-top:0;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer;border-radius:0}.xp-six>.xp-c{margin-bottom:12px!important}
 .xp-six>button[aria-pressed=true]{background:linear-gradient(90deg,color-mix(in srgb,var(--amber) 16%,transparent),transparent 80%);box-shadow:inset 3px 0 0 var(--amber)}
@@ -52,10 +66,10 @@ dialog.xp-dlg:not(#bfShow){width:min(400px,calc(100vw - 32px));max-height:88svh;
 .xp-seven{margin:20px 0 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 28px}.xp-seven div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--rule)}.xp-seven dt{font-size:14px;color:var(--muted)}.xp-seven dd{margin:0;text-align:right;font:600 14px var(--sans);font-variant-numeric:tabular-nums}
 .xp-gr{margin-top:40px}.xp-gr ul{list-style:none;margin:10px 0 0;padding:0}
 .xp-books{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 28px}.xp-books a{display:flex;align-items:center;gap:16px;min-height:64px;padding:9px 0;border-bottom:1px solid var(--rule);color:var(--ink);text-decoration:none}.xp-books i{flex:none;width:34px;text-align:center;font:300 34px/1 var(--serif);color:var(--amber);font-variant-numeric:lining-nums}.xp-books span{min-width:0}.xp-books b{display:block;font:600 15px/1.35 var(--sans);overflow-wrap:anywhere}.xp-books small{font-size:13px;color:var(--muted)}.xp-books a:hover b{text-decoration:underline;text-underline-offset:3px}
-@media (max-width:640px){body:not(.lite) .xp-st{margin-inline:-12px}}
-@media (min-width:641px){.xp-grid{grid-template-rows:repeat(var(--r,7),76px);min-height:0}.xp-grid b{font-size:14.5px}.xp-grid b.l{font-size:12.5px}.xp-grid b.xl{font-size:11px}.xp-grid span{font-size:12.5px}}
+@media (max-width:640px){.xp-sl{padding:9px 8px 11px}.xp-sl small{font-size:11.5px}.xp-sl b.xl{font-size:9.4px}body:not(.lite) .xp-st{margin-inline:-12px}}
+@media (min-width:641px){.xp-sl.s0,.xp-sl.s4{left:12%}.xp-sl.s1,.xp-sl.s5{right:12%}.xp-sl.s2{left:6%}.xp-sl.s3{right:6%}}
 @media (min-width:960px){body .xp-st{margin-inline:0;border-radius:3px}}
 body:not(.lite) .xp-st{margin-inline:0}
-@media (prefers-reduced-motion:reduce){.xp-grid button,.xp-dlg[open] .xp-card,.xp-slab .v,.xp-slab.hit,.xp-slab.hit path:last-child{animation:none}}
+@media (prefers-reduced-motion:reduce){.xp-li button,.xp-li .pr.new,.xp-dlg[open] .xp-card,.xp-slab .v,.xp-slab.hit,.xp-slab.hit path:last-child{animation:none}}
 /* six rooms in the menu */
 @media (max-width:480px){body.lite .lttabs button{font-size:11px}}
