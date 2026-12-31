@@ -22,6 +22,7 @@ const { createSpotClient, avgFill } = require('../lib/spot');
 const { plan, followBinance, sendWithin } = require('../lib/margin');
 const manual = require('../lib/manual');
 const botspot = require('../lib/botspot');
+const spotdca = require('../lib/spotdca');
 
 const SIDES = new Set(['BUY', 'SELL']);
 const opposite = s => (s === 'BUY' ? 'SELL' : 'BUY');
@@ -202,9 +203,11 @@ async function handle(body, cfg, bx) {
 }
 
 /* { manage:true, market, action:'close'|'tpsl', symbol, percent?, sl?, tp? }: one open position. Futures = the whole position on the coin;
-   spot = only what the bot bought (lib/botspot.js), never the owner's own coins. */
+   spot = only what the bot bought (lib/botspot.js), never the owner's own coins.
+   action:'dca', side, symbol, usd|percent, id: buy or sell BTC / ETH by hand inside the Spot DCA bot, Binance Demo only (lib/spotdca.js). */
 async function manage(b, cfg, deps) {
   const symbol = String(b.symbol || '').toUpperCase(), pct = b.percent == null ? 100 : +b.percent;
+  if (b.action === 'dca') return spotdca.byHand(b, Object.create(cfg, { signal: { value: { ...cfg.signal, dryRun: false } } }), deps.spot || createSpotClient(cfg));
   if (!['close', 'tpsl'].includes(b.action)) return [400, { error: 'Only close and tpsl are allowed here.' }];
   if (!cfg.symbols.includes(symbol)) return [400, { error: `Symbol ${symbol || '(none)'} is not allowed.` }];
   if (!(pct >= 1 && pct <= 100)) return [400, { error: 'percent must be between 1 and 100.' }];
@@ -218,7 +221,7 @@ async function handler(req, res, deps = {}) {
   if (req.method === 'GET') return send(res, 200, status(cfg));
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
   /* Demo only: the desk owner's signed-in account may manage what is already open there (close it, move its stop or target).
-     It can never open a position this way, and with live keys the list is empty. */
+     The only thing it can buy this way is BTC or ETH for the Spot DCA bot, with practice money; with live keys the list is empty. */
   const owner = cfg.configured && (await allowed(req, cfg, deps.fetch)).ok, viewers = cfg.testnet ? cfg.demoViewers || [] : [];
   if (owner || (cfg.hasKeys && viewers.length && (await allowed(req, cfg, deps.fetch, viewers)).ok)) {
     let b; try { b = req.body = await readJson(req); } catch (e) { return send(res, 400, { error: 'Invalid JSON' }); }

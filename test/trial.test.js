@@ -34,11 +34,37 @@ test('trial: takes longs and shorts; the 1 day and 4 hour rule still works when 
 });
 test('trial: settings, one position per coin, and its own limit of positions', async () => {
   const [, { normSpec, slotFree, applyPreset, TRIAL }] = await load(), s = normSpec({ ...applyPreset({}, 'any'), trial: { on: true, usd: 9999, rr: 3 } }), c = ['BTC', 'ETH', 'SOL', 'XRP'], p = { pos: {} };
-  assert.deepEqual(s.trial, { on: true, usd: 500, margin: 200, lev: 100, rr: 3, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0, month: false, chase: 0 }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0, month: false, chase: 0 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
+  assert.deepEqual(s.trial, { on: true, usd: 500, margin: 200, lev: 100, rr: 3, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0, month: false, chase: 0, one: false, gap: 1 }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0, month: false, chase: 0, one: false, gap: 1 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
   const k = x => x + TRIAL.suffix;
   assert.equal(slotFree(s, c, { BTC: p }, k('BTC'), true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC', true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC:DT', true), false);
   assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'ETH', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('ETH'), true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p, [k('ETH')]: p }, k('SOL'), true), false);
   assert.equal(slotFree(s, c, { [k('BTC')]: { pos: { noEx: true } } }, 'BTC', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('BTC'), true), true);
+});
+test('trial: strategy.trial.one opens nothing against the side another coin holds or waits for', async () => {
+  const [{ stepTrial }, { normSpec, trialSides, TRIAL }] = await load(), z = one => normSpec({ entry: { type: 'breakout30' }, trial: { on: true, one } }), k = c => c + TRIAL.suffix, on = z(true);
+  assert.equal(z(undefined).trial.one, false); assert.equal(trialSides(z(false), { [k('ETH')]: { pos: { dir: 1 } } }, k('BTC'), true), null);
+  const all = { [k('BTC')]: { pos: { dir: -1 } }, [k('ETH')]: { pos: { dir: 1 } }, [k('SOL')]: { pos: { dir: -1, noEx: true } }, [k('XRP')]: { lim: { order: { dir: -1 } }, order: { dir: -1 } }, ETH: { pos: { dir: -1 } } };
+  assert.deepEqual(trialSides(on, all, k('BTC'), true), { open: [1], wait: [-1] }); assert.deepEqual(trialSides(on, all, k('BTC'), false), { open: [1, -1], wait: [-1] }); assert.deepEqual(trialSides(on, { [k('BTC')]: null }, k('ETH'), true), { open: [], wait: [] });
+  const run = sides => stepTrial(M1, F, from(60000), { riskUsd: 25, sides }, { ...TRIAL, losses: 1e9, trades: 1e9 }).events, dirs = ev => [...new Set(ev.filter(e => e.k === 'order').map(e => e.dir))].sort();
+  assert.deepEqual(dirs(run({ open: [], wait: [] })), [-1, 1]); assert.deepEqual(run({ open: [], wait: [] }), run(null));
+  for (const x of [{ open: [1], wait: [] }, { open: [], wait: [1] }]) { const e = run(x); assert.deepEqual(dirs(e), [1]); assert.ok(e.filter(q => q.k === 'skip' && q.why === 'other direction open').every(q => q.dir === -1)); }
+  assert.deepEqual(dirs(run({ open: [1, -1], wait: [] })), []); // both sides are open already: nothing new until one side is closed
+  const last = M1[M1.length - 1], st = lim => ({ ...from(60000), lastT: M1[M1.length - 2].t, order: { dir: -1, entry: last.c * (lim ? 1.05 : 0.999), sl: last.c * 1.1, leg: last.c * 0.5, t0: last.t, at: [4], ...(lim ? { lim: true } : {}) } }), go = (lim, sides) => stepTrial(M1, F, st(lim), { riskUsd: 25, sides });
+  for (const lim of [true, false]) { const r = go(lim, { open: [1], wait: [] }); assert.equal(r.st.order, null); assert.equal(r.st.pos, null); assert.equal(r.events[0].why, 'other direction open'); }
+  assert.ok(go(true, { open: [-1], wait: [1] }).st.order); // the same side, or the other one still waiting: it stays
+});
+test('trial: strategy.trial.gap 15 waits up to 5 hours at the middle of a new 15 minute gap', async () => {
+  const [{ stepTrial, trialGaps15 }, { trialRule, normSpec }] = await load(), z = gap => normSpec({ entry: { type: 'breakout30' }, trial: { on: true, often: 2, gap } }).trial, G = { ...trialRule(z(15)), losses: 1e9, trades: 1e9 }, ctx = { riskUsd: 25, sym: 'BTC', best: () => ['BTC', 'BTC'] };
+  assert.equal(z(undefined).gap, 1); assert.equal(z(7).gap, 1); assert.equal(G.wait, 300); assert.equal(trialRule(z(1)).wait, 20); assert.equal(trialRule(z(1)).gap, undefined);
+  const all = stepTrial(M1, F, from(60000), ctx, G).events.filter(e => e.k === 'order'); assert.ok(all.length > 20); assert.deepEqual([...new Set(all.map(e => e.dir))].sort(), [-1, 1]);
+  for (const o of all) { const t = o.t + 6e4, k = Math.floor(t / 9e5) * 9e5, i = F.m15.findIndex(c => c.t + 9e5 === k), a = F.m15[i], b = F.m15[i - 2]; assert.ok(t - k <= 12e4); assert.equal(o.px, o.dir > 0 ? (a.l + b.h) / 2 : (b.l + a.h) / 2); assert.ok((o.dir > 0 ? a.l > b.h : a.h < b.l) && (o.px - o.sl) * o.dir >= G.minStop * o.px * 0.999);
+    const g = trialGaps15(F.m15.slice(0, i + 1), o.dir, t); assert.equal(g.length, 1); assert.equal(g[0].mid, o.px); assert.ok(g[0].bot1); }
+  assert.equal(new Set(all.map(o => Math.floor((o.t + 6e4) / 9e5))).size, all.length); // one order a gap
+  const e = M1.length - 1, go = (mins, ord, H = G) => stepTrial(M1, F, { ...from(60000), lastT: M1[e - 1].t, order: { dir: 1, entry: M1[e].l * 0.9, sl: M1[e].l * 0.8, leg: M1[e].h * 2, at: [4, 5], t0: M1[e].t + 6e4 - mins * 6e4, lim: true, ...ord } }, ctx, H).st;
+  const o15 = { gap: 15, wait: 300 }, one = trialRule(z(1)); assert.ok(go(300, o15).order); assert.equal(go(301, o15).gone.wait, 300); assert.ok(go(300, o15, one).order); // it keeps the wait it was made with
+  assert.ok(go(20, {}).order); assert.equal(go(21, {}).gone.why, 'time'); // an order from the 1 minute gap still ends after 20 minutes
+  const waits = stepTrial(M1, F, from(60000), { ...ctx, sides: { open: [], wait: [1, -1] } }, G).events, held = stepTrial(M1, F, from(60000), { ...ctx, sides: { open: [1], wait: [] } }, G).events; assert.ok(waits.some(x => x.k === 'order' && x.dir > 0) && waits.some(x => x.k === 'order' && x.dir < 0)); assert.ok(held.filter(x => x.k === 'order').every(x => x.dir > 0));
+  for (const x of trialGaps15(F.m15, 1)) assert.ok(x.top > x.bot && !x.bot1); assert.deepEqual(trialGaps15(F.m15.slice(0, 20), 1), []);
 });
 test('trial: margin x leverage, at most the set loss with fees, and one target at 3 or 4 times the stop', async () => {
   const [{ stepTrial }, { trialRisk, trialRule, TRIAL }] = await load(), Z = m => ({ usd: 100, ...m });

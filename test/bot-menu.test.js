@@ -12,7 +12,7 @@ test('each control changes only its own setting', async () => {
   const { SB, apply } = await load(), c = saved(SB), was = apply(c, {}), ch = e => paths(was, apply(c, e)).sort();
   assert.deepEqual(was, { s: c.s, b: c.b });
   for (const [e, want] of [[{ loss: 100 }, ['s.size.cap']], [{ margin: 100 }, ['b.margin_usd']], [{ lev: 50 }, ['b.leverage']], [{ rr: 3 }, ['s.brk.rr']], [{ open: 2 }, ['s.limits.maxOpen']], [{ losses: 3 }, ['s.limits.losses']], [{ x_trend: '0' }, ['s.trend.on']],
-    [{ hours: 'any' }, ['s.days', 's.hours']], [{ hours: 'ny' }, ['s.hours']], [{ hours: 'ln' }, []], [{ tmargin: '150' }, ['s.trial.margin']], [{ tlev: 33.4 }, ['s.trial.lev']], [{ trr: '3' }, ['s.trial.rr']], [{ tout: '0' }, ['s.trial.trail']], [{ tloss: '5' }, ['s.trial.losses']], [{ topen: '4' }, ['s.trial.maxOpen']], [{ day: 5 }, ['s.limits.dayPct']], [{ week: 20 }, ['s.limits.weekPct']], [{ use: 'main' }, ['s.trial.on']], [{ use: 'both' }, ['s.trial.beside', 's.trial.since']], [{ use: 'trial' }, []]])
+    [{ hours: 'any' }, ['s.days', 's.hours']], [{ hours: 'ny' }, ['s.hours']], [{ hours: 'ln' }, []], [{ tmargin: '150' }, ['s.trial.margin']], [{ tlev: 33.4 }, ['s.trial.lev']], [{ trr: '3' }, ['s.trial.rr']], [{ tout: '0' }, ['s.trial.trail']], [{ tloss: '5' }, ['s.trial.losses']], [{ topen: '4' }, ['s.trial.maxOpen']], [{ tone: '1' }, ['s.trial.one']], [{ tgap: '15' }, ['s.trial.gap']], [{ day: 5 }, ['s.limits.dayPct']], [{ week: 20 }, ['s.limits.weekPct']], [{ use: 'main' }, ['s.trial.on']], [{ use: 'both' }, ['s.trial.beside', 's.trial.since']], [{ use: 'trial' }, []]])
     assert.deepEqual(ch(e), want, JSON.stringify(e));
 });
 test('the hours that are saved show as one of the choices', async () => {

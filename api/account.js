@@ -29,7 +29,7 @@ async function handler(req, res, deps = {}) {
         const [hist, dc, pos] = await Promise.all([closedWeek(sx, cfg.symbols), cfg.testnet && sx.allOrders ? spotdca.state(sx).catch(() => null) : null,
           Promise.all(positionsFrom(open).map(async p => { const [mark, book] = await Promise.all([sx.price(p.symbol), sx.depth ? sx.depth(p.symbol).catch(() => null) : null]); return { ...p, mark, exit: exitPrice(book, p.qty), pnl: +((mark - p.entry) * p.qty).toFixed(2), notional: +(mark * p.qty).toFixed(2) }; }))]);
         bot = pos; closed = hist;
-        if (dc) { dca = Object.fromEntries(Object.entries(dc).map(([c, { closed: _c, ...b }]) => [c, b])); closed = [...hist, ...spotdca.closedOf(dc)].sort((a, b) => b.time - a.time); } // coins the Spot DCA bot holds, and its sells
+        if (dc) { dca = Object.fromEntries(Object.entries(dc).map(([c, { closed: _c, ...b }]) => [c, { ...b, log: b.log.slice(-200) }])); closed = [...hist, ...spotdca.closedOf(dc)].sort((a, b) => b.time - a.time); } // coins the Spot DCA bot holds, and its sells
       }
       return send(res, 200, {
         testnet: cfg.testnet, market: 'spot', bot, closed, dca,

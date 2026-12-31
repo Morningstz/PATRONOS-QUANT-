@@ -65,8 +65,25 @@ function fullSetup(m1, e, cx, G, best, sym, rr, h1) {
   let s = setupAt(m1, e, cx, { ...G, mode: EARLY });
   if (!s) { s = setupAt(m1, e, cx, { ...G, mode: { ...EARLY, needReact: false } }); const l = s && (s.dir > 0 ? cx.pdl : cx.pdh); if (!s || !(G.often > 1) && (l == null || (s.ext - l) * s.dir > 0 || (s.entry - l) * s.dir <= 0)) return; }
   if (!s.big && !G.often || s.dir !== cx.trend) return; // G.often: strategy.trial.often in spec.mjs
-  const next = [...cx.fvgs.filter(g => g.dir === -s.dir).map(g => g.mid), s.dir > 0 ? cx.pdh : cx.pdl].filter(x => x != null).map(x => (x - s.entry) * s.dir / s.R).filter(x => x >= rr).sort((a, b) => a - b)[0];
-  return { ...s, at: [rr, +Math.max(Math.min(next ?? rr, 15), rr + 0.01).toFixed(4)] };
+  return { ...s, at: goals(cx, s, rr) };
+}
+const goals = (cx, s, rr) => { const next = [...cx.fvgs.filter(g => g.dir === -s.dir).map(g => g.mid), s.dir > 0 ? cx.pdh : cx.pdl].filter(x => x != null).map(x => (x - s.entry) * s.dir / s.R).filter(x => x >= rr).sort((a, b) => a - b)[0]; return [rr, +Math.max(Math.min(next ?? rr, 15), rr + 0.01).toFixed(4)]; };
+/* strategy.trial.gap 15: the 15 minute candle that has just closed left a gap with the trend -> an order at its exact middle, stop just outside its three candles. Looked at for 3 minutes
+   after the close, so a candle that arrives late or a run that was missed costs nothing; px = the price now, which must still be on the far side of the entry. The key keeps it to one order a gap. */
+function gap15(h, i, now, px, cx, G, best, sym, rr, h1) {
+  const d = cx.trend, a = h[i], b = h[i - 2]; if (!d || !best || best[d > 0 ? 0 : 1] !== sym || now - a.t - M15 > 12e4 || G.month && trialMonth(h1, now) !== d) return;
+  const [top, bot] = d > 0 ? [a.l, b.h] : [b.l, a.h]; if (top - bot < 0.08 * cx.atr) return;
+  const entry = (top + bot) / 2, w = [b, h[i - 1], a], far = d > 0 ? Math.min(...w.map(c => c.l)) - 0.1 * cx.atr : Math.max(...w.map(c => c.h)) + 0.1 * cx.atr, sl = (entry - far) * d < G.minStop * entry ? entry * (1 - d * G.minStop) : far;
+  const s = { dir: d, entry, sl, R: Math.abs(entry - sl), beLevel: d > 0 ? Math.max(...w.map(c => c.h)) : Math.min(...w.map(c => c.l)), key: a.t };
+  return (px - entry) * d > 0 ? { ...s, at: goals(cx, s, rr) } : undefined;
+}
+/* For the charts only: the 15 minute gaps on the side dir, like trialGaps. at = the time an order was prepared: only that order's gap (bot1). Without it: up to two gaps of the last 5 hours whose
+   middle no candle has touched, for information; the bot takes a gap only at the moment it is new. m15: closed 15 minute candles, oldest first. */
+export function trialGaps15(m15, dir, at) {
+  const out = [], from = at ? closedAt(m15, M15, at) : m15.length - 1; if (from < 40 || !dir) return out;
+  for (let k = from; k >= (at ? from : from - 19) && out.length < 2; k--) { const [top, bot] = dir > 0 ? [m15[k].l, m15[k - 2].h] : [m15[k - 2].l, m15[k].h], mid = (top + bot) / 2; if (top - bot < 0.08 * read(m15, k).atr) continue;
+    if (at || !m15.slice(k + 1).some(c => (dir > 0 ? c.l <= mid : c.h >= mid))) out.unshift({ top, bot, mid, t: m15[k - 1].t, bot1: !!at, open: true, tf: '15m' }); }
+  return out;
 }
 
 /* For the chart only, the bot itself does not use it: what the 1 minute chart still has to do before there is an entry price. dir = the side that may trade now (15 minute trend).
@@ -126,7 +143,7 @@ const rsis = new WeakMap(); // RSI(14) per closed 15 minute candle
 function rsi(h, i) { let a = rsis.get(h); if (!a) { a = []; let u = 0, w = 0; for (let k = 1; k < h.length; k++) { const x = h[k].c - h[k - 1].c, n = Math.min(k, 14); u += (Math.max(x, 0) - u) / n; w += (Math.max(-x, 0) - w) / n; a[k] = u + w ? 100 * u / (u + w) : 50; } rsis.set(h, a); } return a[i]; }
 
 /* m1: closed 1 minute candles; tf: closed candles {m15, h1, h4, d1}; st: saved state or null;
-   ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sym, rr?, now?, best?(time) for G.full, live?}. Events as in spec.mjs stepBreakout. */
+   ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sides? (trialSides in spec.mjs), sym, rr?, now?, best?(time) for G.full, live?}. Events as in spec.mjs stepBreakout. */
 /* live: the open position on Binance (liveOn in bot/sync.mjs), left out for a paper trade. Binance Demo can be 0.1% away from the candles read here, so with it the
    stop goes to Binance's own entry price plus fees, and only while the price there is already past that. pos.exBe = Binance accepted that stop: from then on
    Binance closes the trade there, and a candle that touches the entry here closes nothing while the position is still open. */
@@ -172,31 +189,32 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       if (px != null) shut(c, px, why);
       continue;
     }
-    const cold = ctx.canOpen === false || ctx.slotFree === false || (ctx.now && ctx.now - now > G.late);
+    const foe = !!order && !!ctx.sides?.open.includes(-order.dir), cold = foe || ctx.canOpen === false || ctx.slotFree === false || (ctx.now && ctx.now - now > G.late);
     if (order) {
       const d = order.dir, hit = d > 0 ? c.l <= order.entry : c.h >= order.entry, rest = G.limit && !order.late; // late: Binance did not take this one as a waiting order
-      if (order.lim ? ctx.canOpen === false || ctx.slotFree === false : hit) { // order.lim: it waits on Binance, which alone says when it filled (bot/limit.mjs)
+      if (order.lim ? foe || ctx.canOpen === false || ctx.slotFree === false : hit) { // order.lim: it waits on Binance, which alone says when it filled (bot/limit.mjs)
         const px = !rest ? c.c : (c.o - order.entry) * d < 0 ? c.o : order.entry, R = (px - order.sl) * d; // without a waiting order: buys at the close of the candle that touched the price
         if (!cold && !order.lim && R >= G.minStop * px * 0.6) {
           pos = openPos(order, px, c.t, ctx.riskOf ? ctx.riskOf(px, order.sl) : ctx.riskUsd || 0, G);
           ev('fill', c, { dir: d, px, sl: pos.sl, tp: pos.tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1, ...(pos.tp2 ? { tpPart: 50, tp2: pos.tp2 } : {}) });
           if (rest && (d > 0 ? c.l <= pos.sl : c.h >= pos.sl)) shut(c, pos.sl, 'Stop loss'); // touched and stopped in one candle
-        } else ev('cancel', c, { why: cold ? 'no room or paused' : 'price ran to the stop' });
+        } else ev('cancel', c, { why: foe ? 'other direction open' : cold ? 'no room or paused' : 'price ran to the stop' });
         order = null; if (pos) continue;
-      } else { const old = now - order.t0 > G.wait * 6e4; if (old || !G.hold && (c.c - order.leg) * d > 0 && now - order.t0 > 6e4 * 5) { gone = { dir: d, entry: order.entry, t0: order.t0, t: now, why: old ? 'time' : 'ran' }; order = null; } } // gone: for the charts, why the last order was taken away. G.hold: price running on does not end the wait
+      } else { const old = now - order.t0 > (order.wait || (G.gap ? TRIAL.wait : G.wait)) * 6e4; if (old || !G.hold && (c.c - order.leg) * d > 0 && now - order.t0 > 6e4 * 5) { gone = { dir: d, entry: order.entry, t0: order.t0, t: now, why: old ? 'time' : 'ran', ...(order.wait ? { wait: order.wait } : {}) }; order = null; } } // gone: for the charts, why the last order was taken away. G.hold: price running on does not end the wait
     }
     if (order || ctx.canOpen === false) continue;
     const p = m1[e - 1], q = m1[e - 2], r = m1[e - 3]; // cheap check first: a gap within the last candles
-    if (!(c.l > q.h || c.h < q.l || p.l > r.h || p.h < r.l || q.l > m1[e - 4].h || q.h < m1[e - 4].l)) continue;
+    if (G.gap ? now % M15 > 12e4 : !(c.l > q.h || c.h < q.l || p.l > r.h || p.h < r.l || q.l > m1[e - 4].h || q.h < m1[e - 4].l)) continue;
     const i = closedAt(tf.m15, M15, now); if (i < 40) continue; const cx = read(tf.m15, i); if (!cx.fvgs.length) continue;
     if (G.hoursOk && !G.hoursOk(now)) continue;
-    const s = G.full ? fullSetup(m1, e, cx, G, ctx.best && ctx.best(now), ctx.sym, ctx.rr || 4, tf.h1) : G.find ? G.find(c.t, () => setupAt(m1, e, cx, G)) : setupAt(m1, e, cx, G);
+    const s = G.gap ? gap15(tf.m15, i, now, c.c, cx, G, ctx.best && ctx.best(now), ctx.sym, ctx.rr || 4, tf.h1) : G.full ? fullSetup(m1, e, cx, G, ctx.best && ctx.best(now), ctx.sym, ctx.rr || 4, tf.h1) : G.find ? G.find(c.t, () => setupAt(m1, e, cx, G)) : setupAt(m1, e, cx, G);
     if (!s || used.includes(s.key)) continue; used.push(s.key);
     const b = trialBias(tf, now); if (!allowed(G.dir, b, s.dir)) { ev('skip', c, { dir: s.dir, why: 'against the direction of the day' }); continue; }
     const day = nyDay(now), td = history.slice(-40).filter(t => now - t.t < 2 * D1 && nyDay(t.t) === day);
     if (td.filter(t => t.R < -0.5).length >= G.losses || td.length >= G.trades) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
     if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
-    gone = null; order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: s.at || (G.exit === 'levels' ? trialTargets(tf.m15, i, s.dir, s.entry, s.R) : [ctx.rr || 4]) };
+    if (ctx.sides && (ctx.sides.open.includes(-s.dir) || !G.gap && ctx.sides.wait.includes(-s.dir))) { ev('skip', c, { dir: s.dir, why: 'other direction open' }); continue; }
+    gone = null; order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: s.at || (G.exit === 'levels' ? trialTargets(tf.m15, i, s.dir, s.entry, s.R) : [ctx.rr || 4]), ...(G.gap ? { gap: G.gap, wait: G.wait } : {}) }; // G.gap: two coins may wait on different sides for hours, the first to open takes the other's order away
     ev('order', c, { dir: s.dir, px: s.entry, sl: s.sl });
   }
   return { st: { engine: 'trial', tf: '1m', lastT, order, pos, used: used.slice(-60), ...(st.lim ? { lim: st.lim } : {}), ...(gone ? { gone } : {}) }, closed, events };

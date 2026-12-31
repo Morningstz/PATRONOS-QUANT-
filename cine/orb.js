@@ -83,11 +83,13 @@
   // wind lifts a thin veil of sand off the far crests
   ' float veil=vn(vec2(P.x*.55-t*.42,d*.8))*vn(vec2(P.x*1.7-t*.9,d*2.1+4.)); c+=vec3(.42,.20,.075)*veil*smoothstep(4.,12.,d)*.34*on; vec3 air=vec3(.115,.050,.017)*(.16+.84*on)*exp(-P.x*P.x/(d*d)*.9); c=mix(c,air,1.-exp(-max(0.,d-3.)*.052)); o=fin(c,1.); }'].join('\n');
   // the figure. Arms swim, the crown floats, and everything turns as one body
-  var MOVE=['uniform float yaw,pitch,turn,agi;',
+  var MOVE=['uniform float yaw,pitch,turn,agi; uniform vec3 pull,hit;',
   'vec3 deform(vec3 p,float crown){',
   ' if(crown>.5){ float a=turn+.10*sin(t*.55), c=cos(a), s=sin(a); p.y+=.012*sin(t*.9+.6); return vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c); }',
   ' float r=length(p.xy-vec2(0.,-.14)), w=smoothstep(.14,.95,r)*smoothstep(.0,-.18,p.y), a=atan(p.x,-(p.y+.14)), f=r*5.6-t*1.35+a*1.8;',
-  ' p.x+=w*agi*.055*sin(f); p.y+=w*agi*.040*cos(f*.9+a); p.z+=w*(.30*cos(a*2.7)+agi*.12*sin(f*.85+a*2.)); p*=1.+.010*sin(t*1.15)*(1.-w); return p; }',
+  ' p.x+=w*agi*.055*sin(f); p.y+=w*agi*.040*cos(f*.9+a); p.z+=w*(.30*cos(a*2.7)+agi*.12*sin(f*.85+a*2.)); p*=1.+.010*sin(t*1.15)*(1.-w);',
+  // a finger near it: the arms bend towards it, the near ones most, and a tap runs through the whole body as a wave
+  ' vec2 g=pull.xy-p.xy; float l=length(g)+.001; float k=w*pull.z*smoothstep(-.9,.7,dot(normalize(p.xy-vec2(0.,-.1)),normalize(pull.xy-vec2(0.,-.1)+.001)))/(.85+l*l*.45); vec2 to=pull.xy-vec2(0.,-.1); p.xy+=mix(to/(length(to)+.05)*.60,g,.34)*k; p.z+=k*.36; vec2 h=p.xy-hit.xy; float hd=length(h)+.05; p.xy+=h/hd*sin(hd*9.-hit.z*12.)*exp(-hit.z*2.4)*min(1.,hit.z*8.)*.05*(.22+w); return p; }',
   'vec3 place(vec3 p){ float c=cos(yaw), s=sin(yaw); p=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c); c=cos(pitch); s=sin(pitch); p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c); p.y+=.012*sin(t*.8); return p; }',
   'vec4 cam(vec3 p){ float w=1.-p.z/F; vec2 m=mid/res*2.-1.; return vec4(p.xy*R*2./res+m*w,-p.z*.2*w,w); }'].join('\n');
   var FIGV=['in vec4 a; in vec3 n; out vec3 P,N; out vec2 Q; out float th;',
@@ -119,6 +121,10 @@
   var DUV=['in vec4 i; uniform float burst; out float al; out float hu; void main(){ float k=i.z; vec3 p=vec3(fract(i.x+t*(.012+.030*k)*(.6+.8*i.w)+eye.x*.03*k+burst*.10*(i.w-.3))*2.-1.,0.,k*2.6-1.2); p.x*=span*(1.-p.z/F); p.y=-.95+pow(i.y,1.8)*2.5+.05*sin(t*(.5+i.w)+i.x*30.)-scr*.12*k+burst*.25*i.w; vec4 q=cam(p); gl_Position=vec4(q.xy,0.,q.w); float near=smoothstep(.72,1.,k); gl_PointSize=max(1.5,R*mix(.009+.009*i.w,.13*(.5+i.w),near)); al=mix(.50,.045,near)*(.5+.5*sin(t*(.5+i.w)+i.x*40.)); hu=i.w; }'].join('\n');
   var DUF='in float al,hu; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; float g=smoothstep(1.,.55,d); vec3 c=mix(vec3(.85,.72,.55),vec3(1.,.56,.20),step(.35,hu)); o=vec4(c*g*al*(1.-dim)*(.25+.75*ring)*(1.-smoothstep(.2,.6,zoom)),0.); }';
 
+  // one spark per coin on Binance: green up, red down, larger = more traded
+  var SPV='in vec4 a; in vec3 m; out vec3 K; void main(){ K=m; vec4 c=cam(a.xyz); gl_Position=c; gl_PointSize=max(3.,R*a.w/c.w); }';
+  var SPF='in vec3 K; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; if(d>1.) discard; float g=1.-d; o=vec4((K*(g*g*.42+smoothstep(.36,.20,d)*.95)+vec3(1.,.9,.75)*smoothstep(.20,.05,d)*.55)*(1.-dim)*(.2+.8*arc),0.); }';
+
   var cv=null, gl=null, dead=false, G={}, mesh=null, lost=0, wait=0;
   /* ---------- a phone may run out of picture memory ----------
      It then throws the picture away, or closes the whole page. So: never ask for more dots than needed, build the picture again when it was thrown away
@@ -141,7 +147,7 @@
   canvas();
   var S={host:null,shape:null,on:false,raf:0,last:0,t:Math.random()*40,W:0,H:0,dpr:1,sharp:1,skip:0,hot:0,fade:1,
     lvl:-1.1,lvlTo:-1.1,ring:0,ringTo:1,arc:0,arcTo:1,amp:.05,tx:0,ty:0,vx:0,vy:0,gx:0,ex:0,ey:0,exTo:0,eyTo:0,zoom:0,zoomTo:0,dim:1,dimTo:0,beads:[],
-    scr:0,scrTo:0,fly:0,agi:1,heat:0,mode:'',q:.66,k:1,fresh:0,act:0,tone:0,has:0,h:new Float32Array(64),hTo:new Float32Array(64),burst:0,bv:0,form:0,formTo:1,trav:0,travTo:0,turn:0,turnTo:0,body:0,bodyTo:0,blink:3,lid:0};
+    scr:0,scrTo:0,fly:0,agi:1,heat:0,mode:'',q:.66,k:1,fresh:0,act:0,tone:0,has:0,h:new Float32Array(64),hTo:new Float32Array(64),burst:0,bv:0,form:0,formTo:1,trav:0,travTo:0,turn:0,turnTo:0,body:0,bodyTo:0,blink:3,lid:0,px:0,py:-1,pz:0,pxTo:0,pyTo:-1,pzTo:0,hx:0,hy:0,ha:9,near:null};
 
   /* ---------- casting the mark: outline -> smooth relief -> closed 3D body ---------- */
   function cast(){
@@ -193,8 +199,22 @@
     var gx=120,gy=270,tv=[],ti=[],y,x; for(y=0;y<=gy;y++) for(x=0;x<=gx;x++) tv.push(x/gx*2-1,y/gy); for(y=0;y<gy;y++) for(x=0;x<gx;x++){ i=y*(gx+1)+x; ti.push(i,i+1,i+gx+1,i+1,i+gx+2,i+gx+1); }
     G.ter=prog(COMMON+MOVE+SAND+TERV,COMMON+LAST+SAND+TERF); G.terV=vao(G.ter,[{data:new Float32Array(tv),stride:2,at:[['a',2,0]]}],new Uint32Array(ti)); G.terN=ti.length; G.near=prog(COMMON+MOVE+SAND+TERV,COMMON+COMP); G.nearV=vao(G.near,[{data:new Float32Array(tv),stride:2,at:[['a',2,0]]}],new Uint32Array(ti)); G.nearN=Math.round(gy*.47)*gx*6;
     G.w=window.__cnWorlds({S:S,gl:function(){ return gl; },prog:prog,vao:vao,use:use,COMMON:COMMON+'\n',LAST:LAST+'\n',SKY:SKY+'\n',SAND:SAND+'\n',DUNE:SAND.slice(0,SAND.indexOf('float ground'))+'\n',QUAD:QUAD}); G.gate=G.w.gateSetup(MOVE+'\n'); G.man=G.w.manSetup(MOVE+'\n');
-    var du=[]; for(i=0;i<110;i++) du.push(rnd(),rnd(),i<102?rnd()*.7:.75+rnd()*.25,rnd()); G.du=prog(COMMON+MOVE+DUV,COMMON+DUF); G.duV=vao(G.du,[{data:new Float32Array(du),stride:4,at:[['i',4,0]]}]);
+    var du=[]; for(i=0;i<110;i++) du.push(rnd(),rnd(),i<102?rnd()*.7:.75+rnd()*.25,rnd()); G.du=prog(COMMON+MOVE+DUV,COMMON+DUF); G.duV=vao(G.du,[{data:new Float32Array(du),stride:4,at:[['i',4,0]]}]); G.sp=null;
   }
+  /* ---------- the sparks ---------- */
+  var P={n:0,max:160,buf:new Float32Array(160*7),k:[]};
+  function sparks(l){ P.n=Math.min(P.max,l.length); for(var i=0;i<P.n;i++){ var c=l[i], k=P.k[i]||(P.k[i]={x:0,y:0,vx:0,vy:0,a:i*2.39996,s:((i*7919)%997)/997}); k.up=Math.max(-1,Math.min(1,c.ch/.10)); k.v=Math.max(0,Math.min(1,(Math.log10(c.v)-6)/3.6)); } }
+  function swim(dt){ var hw=S.W/2/((S.sp?S.sp.r:100)*S.dpr), sx=Math.min(1,hw/1.75), yaw=-S.ex*.95+S.scr*.5, cy=Math.cos(yaw), sy=Math.sin(yaw), t=S.t, near=null, best=1e9, B=P.buf, on=S.pz>.8;
+    for(var i=0;i<P.n;i++){ var k=P.k[i], q=.95+1.05*Math.sqrt(k.s)+.10*Math.sin(t*.4+i), a=k.a+t*.16/q, z=q*Math.sin(a)*.85, x=q*Math.cos(a)*sx, y=.12+Math.sin(a+i*.7)*.30+(((i*31)%17)/17-.42)*1.5+.09*Math.sin(t*.8+i*1.7)+.06*Math.sin(x*4.+t*.6);
+      var X=x*cy+z*sy, Z=-x*sy+z*cy, w=1-Z/4.6, px=(X+k.x)/w, py=(y+k.y)/w, dx=S.px-px, dy=S.py-py, d=Math.hypot(dx,dy)+.05;
+      // they gather round a finger and circle it; let go, they swim back to their own path
+      var f=on?Math.min(9,2.6/(d*d+.12))*S.pz:0; k.vx+=(dx/d*f*Math.min(1,(d-.16)*5)-dy/d*f*.55-k.x*5)*dt; k.vy+=(dy/d*f*Math.min(1,(d-.16)*5)+dx/d*f*.55-k.y*5)*dt; var fr=Math.exp(-2.6*dt); k.vx*=fr; k.vy*=fr; k.x+=k.vx*dt; k.y+=k.vy*dt;
+      if(on&&d<best&&d<.55){ best=d; near=[i,px,py]; }
+      var j=i*7, u=Math.abs(k.up), g=.30+.70*u; B[j]=X+k.x; B[j+1]=y+k.y; B[j+2]=Z; B[j+3]=.050+.085*k.v+.02*Math.sin(t*2+i*3); B[j+4]=k.up>=0?.55-.37*u:1.05*g+.2; B[j+5]=k.up>=0?.42+.50*u:.42-.18*u; B[j+6]=k.up>=0?.26+.12*u:.24-.06*u; }
+    // the one closest to the finger lights up and tells its name
+    S.near=null; if(near){ var n=near[0]*7; B[n+3]*=2.1; B[n+4]*=1.5; B[n+5]*=1.5; B[n+6]*=1.5; var D=S.sp.r*(S.z||1); S.near=[near[0],S.sp.x*S.W/S.dpr+near[1]*D,S.sp.y*S.H/S.dpr-near[2]*D]; } }
+  function glow(){ if(!P.n) return; if(!G.sp){ G.sp=prog(COMMON+MOVE+SPV,COMMON+SPF); G.spB=gl.createBuffer(); G.spV=gl.createVertexArray(); gl.bindVertexArray(G.spV); gl.bindBuffer(gl.ARRAY_BUFFER,G.spB); gl.bufferData(gl.ARRAY_BUFFER,P.buf.byteLength,gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(LOC.a); gl.vertexAttribPointer(LOC.a,4,gl.FLOAT,false,28,0); gl.enableVertexAttribArray(LOC.m); gl.vertexAttribPointer(LOC.m,3,gl.FLOAT,false,28,16); }
+    use(G.sp); gl.bindVertexArray(G.spV); gl.bindBuffer(gl.ARRAY_BUFFER,G.spB); gl.bufferSubData(gl.ARRAY_BUFFER,0,P.buf.subarray(0,P.n*7)); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.drawArrays(gl.POINTS,0,P.n); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); }
   function small(){ var w=Math.max(2,Math.round(S.W*S.q)), h=Math.max(2,Math.round(S.H*S.q)); if(G.sw===w&&G.sh===h) return;
     ['smF','smR'].forEach(function(k){ if(G[k]) gl.deleteFramebuffer(G[k]); }); ['smC','smD'].forEach(function(k){ if(G[k]) gl.deleteRenderbuffer(G[k]); }); if(G.smT) gl.deleteTexture(G.smT);
     G.sw=w; G.sh=h; G.smF=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,G.smF); G.smC=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,G.smC); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,gl.RGBA8,w,h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,G.smC);
@@ -208,11 +228,11 @@
     S.amp=damp(S.amp,.004,1.1,dt); S.ex=damp(S.ex,S.exTo,3.4,dt); S.ey=damp(S.ey,S.eyTo,3.4,dt); S.agi=damp(S.agi,.35+.65*S.ringTo,.8,dt); S.heat=damp(S.heat,0,.9,dt);
     S.bv+=(-S.burst*9-S.bv*3.2)*dt; S.burst=Math.max(0,S.burst+S.bv*dt); S.turn=damp(S.turn,S.turnTo,1.7,dt); S.body=damp(S.body,S.bodyTo,2.1,dt);
     if(S.mode==='ridge'){ S.act=damp(S.act,0,1.5,dt); for(var j=0;j<64;j++) S.h[j]=damp(S.h[j],S.hTo[j],2.6+j*.07,dt); }
-    S.fly=damp(S.fly,0,1.5,dt);
+    S.fly=damp(S.fly,0,1.5,dt); S.px=damp(S.px,S.pxTo,4.5,dt); S.py=damp(S.py,S.pyTo,4.5,dt); S.pz=damp(S.pz,S.mode==='swarm'?S.pzTo:0,3.6,dt); S.ha=Math.min(9,S.ha+dt); if(S.mode==='swarm') swim(dt);
     S.blink-=dt; if(S.blink<-.16) S.blink=2.2+Math.random()*4.5; var shut=S.blink<0?Math.abs(S.blink+.08)/.08:1; S.lid=S.ring*Math.min(1,shut);
   }
   function use(P){ var u=P.u, sp=S.sp, z=S.z, k=S.k, W=S.W*k, H=S.H*k, D=S.dpr*k; gl.useProgram(P.p); gl.uniform2f(u.res,W,H); gl.uniform2f(u.mid,sp.x*W,(1-sp.y)*H-(z-1)*.30*sp.r*D); gl.uniform1f(u.R,sp.r*D*z); gl.uniform1f(u.t,S.t); gl.uniform1f(u.lvl,S.lvl); gl.uniform1f(u.amp,S.amp); gl.uniform1f(u.ring,S.ring); gl.uniform1f(u.arc,S.arc); gl.uniform1f(u.zoom,S.zoom); gl.uniform1f(u.dim,S.dim); gl.uniform1f(u.scr,S.scr); gl.uniform1f(u.fade,S.fade); gl.uniform2f(u.tilt,S.tx,S.ty); gl.uniform2f(u.eye,S.ex,S.ey);
-    gl.uniform1f(u.yaw,S.body-S.ex*.95+.17*Math.sin(S.t*.33)+S.scr*.85); gl.uniform1f(u.pitch,S.ey*.42+.035*Math.sin(S.t*.41)+S.scr*.16); gl.uniform1f(u.turn,S.turn); gl.uniform1f(u.agi,S.agi); gl.uniform1f(u.form,S.form); gl.uniform1f(u.heat,S.heat); gl.uniform1f(u.burst,S.burst); gl.uniform1f(u.trav,S.trav+S.t*.012-S.scr*1.2-S.zoom*3.); gl.uniform1f(u.span,S.W/(sp.r*S.dpr*Math.max(1,z*.6))*1.15+.6); return u; }
+    gl.uniform1f(u.yaw,S.body-S.ex*.95+.17*Math.sin(S.t*.33)+S.scr*.85); gl.uniform1f(u.pitch,S.ey*.42+.035*Math.sin(S.t*.41)+S.scr*.16); gl.uniform1f(u.turn,S.turn); gl.uniform1f(u.agi,S.agi); gl.uniform1f(u.form,S.form); gl.uniform1f(u.heat,S.heat); gl.uniform1f(u.burst,S.burst); if(u.pull){ gl.uniform3f(u.pull,S.px/Math.max(.6,Math.cos(S.ex*.95)),S.py,S.pz); gl.uniform3f(u.hit,S.hx,S.hy,S.ha); } gl.uniform1f(u.trav,S.trav+S.t*.012-S.scr*1.2-S.zoom*3.); gl.uniform1f(u.span,S.W/(sp.r*S.dpr*Math.max(1,z*.6))*1.15+.6); return u; }
   function draw(){
     if(!S.W) size(); if(!S.W||!gl) return; if(!G.lit) lens(G.f); S.sp=S.shape?S.shape(S.W/S.dpr,S.H/S.dpr):{x:.5,y:.5,r:Math.min(S.W,S.H)/S.dpr*.4}; S.z=(1+Math.pow(S.zoom,2.2)*9)*(1+S.scr*.22); var u,i;
     if(S.mode==='fort'||S.mode==='orbit'){ S.z=1; var at=G.w[S.mode](); if(S.names) S.names(at); return; }
@@ -230,12 +250,12 @@
     if(S.zoom<.04&&S.form>=1){ u=use(G.man); gl.uniform4f(u.man,-.86+.05*Math.sin(S.t*.05),.135,.55-((S.t*.004)%1)*.9,1); gl.bindVertexArray(G.man.v); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); }
     for(var pass=0;pass<2;pass++){ if(pass){ gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(Math.cos(S.body-S.ex*.95+S.scr*.85)<.2) break; } u=use(G.eye); gl.bindVertexArray(G.eyeV); gl.uniform1f(u.glow,pass); gl.uniform1f(u.lid,S.lid); gl.uniform2f(u.look,-S.ex*2,-S.ey*2);
       for(i=-1;i<2;i+=2){ gl.uniform4f(u.ei,i*.165,.035,pass?.24:.092,pass?.12:.004); gl.uniform1f(u.sx,i); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); } }
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,110); gl.bindVertexArray(null);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(S.mode==='swarm') glow(); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,110); gl.bindVertexArray(null); if(S.names) S.names(S);
   }
   function busy(){ return S.hot>0||Math.abs(S.lvl-S.lvlTo)>.004||Math.abs(S.zoom-S.zoomTo)>.005||S.dim>.02||S.form<1||Math.abs(S.trav-S.travTo)>.02||Math.abs(S.scr-S.scrTo)>.003||Math.abs(S.ex-S.exTo)>.01||S.burst>.01; }
   function frame(now){
     if(!S.on) return; S.raf=requestAnimationFrame(frame);
-    var raw=(now-S.last)/1000; if(raw<(S.mode&&!busy()&&S.act<.02&&S.fly<.01?.030:.010)) return; // never more than the screen of a normal phone shows; the quiet pictures need only half of that
+    var raw=(now-S.last)/1000; if(raw<(S.mode&&S.mode!=='swarm'&&!busy()&&S.act<.02&&S.fly<.01?.030:.010)) return; // never more than the screen of a normal phone shows; the quiet pictures need only half of that
     var dt=Math.min(.05,raw); S.last=now; S.hot=Math.max(0,S.hot-dt); pace(raw); step(dt); try{ draw(); }catch(e){ flat(e); }
   }
   // A phone that cannot keep up gets a slightly softer picture. A phone in battery saving mode also draws fewer frames, but
@@ -264,6 +284,9 @@
     get:function(k){ return S[k]; }, splash:function(){ if(!RM.matches){ push((Math.random()<.5?-1:1)*1.5,.9); S.amp=.06; S.agi=2.3; S.heat=1; S.bv=3.4; S.turnTo+=6.2832; S.blink=0; } },
     // the whole figure turns once, for the moments that deserve it
     spin:function(){ if(!RM.matches){ S.bodyTo+=6.2832; S.agi=2; S.hot=3; } }, dpr:function(){ return S.dpr; },
+    // Explore: the coins as sparks, where the arms reach (in page points inside the host), and a tap
+    swarm:function(l){ sparks(l); if(RM.matches){ swim(0); run(); } }, pull:function(x,y,k){ var s=S.shape&&S.host?S.shape(S.host.clientWidth,S.host.clientHeight):null; if(!s||!s.r) return; S.pzTo=k; if(k){ S.pxTo=(x-s.x*S.host.clientWidth)/s.r; S.pyTo=(s.y*S.host.clientHeight-y)/s.r; if(k<1){ S.exTo=-(x/S.host.clientWidth-.5)*.55; S.eyTo=(y/S.host.clientHeight-.5)*.4; } } },
+    hit:function(x,y){ if(RM.matches) return; var s=S.shape(S.host.clientWidth,S.host.clientHeight); S.hx=(x-s.x*S.host.clientWidth)/s.r; S.hy=(s.y*S.host.clientHeight-y)/s.r; S.ha=0; S.agi=2.4; S.heat=1; S.amp=.06; S.bv=3.4; S.blink=0; S.turnTo+=3.1416; S.hot=2.5; for(var i=0;i<P.n;i++){ var k=P.k[i], a=Math.atan2(P.buf[i*7+1]-S.hy,P.buf[i*7]-S.hx); k.vx+=Math.cos(a)*(2.2+k.s*2); k.vy+=Math.sin(a)*(2.2+k.s*2); } },
     // for tests: advance by hand and draw
     step:function(dt){ step(dt); size(); draw(); }, freeze:function(){ S.on=false; cancelAnimationFrame(S.raf); dead=false; run=function(){}; }
   };
