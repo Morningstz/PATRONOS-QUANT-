@@ -6,7 +6,7 @@ const sent = r => r && r.code < 300 && r.body && !r.body.dryRun, sym = c => c + 
 /* What Binance says about the trades we hold. A trade that is gone is booked with what it really paid, fees and funding included. */
 export function reconcile(S, chk, hist, px, t) {
   const ev = []; for (const p of [...S.pos]) { const b = (chk.open || []).find(x => x.symbol === sym(p.c) && x.amt * p.dir > 0);
-    if (b) { p.flat = 0; p.unsure = false; if (b.entry > 0) { p.e = b.entry; p.r = Math.max(Math.abs(p.e - p.stop0), p.e * 1e-4); p.usd = Math.abs(b.amt) * p.r; } p.last = px[p.c] = b.entry + b.pnl / b.amt; p.pnl = +b.pnl.toFixed(2); continue; }
+    if (b) { p.flat = 0; p.unsure = false; if (b.entry > 0) { p.e = b.entry; p.r = Math.max(Math.abs(p.e - p.stop0), p.e * 1e-4); p.q = Math.max(p.q || 0, Math.abs(b.amt)); p.usd = p.q * p.r; p.dust = Math.abs(b.amt) < p.q * .05; } p.last = px[p.c] = b.entry + b.pnl / b.amt; p.pnl = +b.pnl.toFixed(2); continue; }
     const l = (hist || []).filter(x => x.symbol === sym(p.c) && x.time >= p.at - 6e4); if (!l.length && (p.flat = (p.flat || 0) + 1) < 3) continue; // the list on Binance can lag a little
     const usd = l.length ? l.reduce((a, x) => a + x.pnl, 0) : p.unsure ? 0 : p.pnl || 0, R = usd / p.usd; S.pos = S.pos.filter(q => q !== p); S.cash += usd;
     const x = { c: p.c, dir: p.dir, tf: p.tf, rule: p.rule, e: p.e, t0: p.t0, t1: l.length ? Math.max(...l.map(z => z.time)) : t, R: +R.toFixed(3), usd: +usd.toFixed(2), risk: +p.usd.toFixed(2), p: p.p, why: p.closing || (R > 3 ? 'target' : R < -.7 ? 'stop' : 'hand'), ...(l.length ? {} : { guess: true }) };
@@ -18,6 +18,7 @@ export async function demo(S, C, { send, ideas, px, t, coins, skip = new Set(), 
   let chk = r.body; if (!S.base || S.over && t >= S.t0 + WEEK && !S.pos.length) { const again = !!S.base; if (again) { S.round++; ev.push({ k: 'round', n: S.round, usd: chk.wallet }); } else S.first = chk.wallet; S.cash = S.base = chk.wallet; S.t0 = t; S.over = null; S.day = null; }
   const book = async () => { const gone = S.pos.some(p => !(chk.open || []).some(x => x.symbol === sym(p.c) && x.amt * p.dir > 0)), h = gone ? await send({ action: 'check', history: true }) : null; ev.push(...reconcile(S, chk, sent(h) ? h.body.trades : null, px, t)); };
   await book();
+  for (const p of S.pos) if (p.dust && !p.flat) await send({ symbol: p.c, action: 'close', learn: true, id: `learn-${p.c}-${t}-rest` }); // closed by hand but not quite: the rest would keep the coin busy
   if (!S.over) S.ending = S.ending || verdict(S, C, equity(S, px, t), t);
   if (S.ending && S.pos.length) { for (const p of S.pos) { p.closing = S.ending; if (!p.flat) await send({ symbol: p.c, action: 'close', learn: true, id: `learn-${p.c}-${t}-close` }); } await keep(S); const q = await ask(); if (sent(q) && q.body.ok) { chk = q.body; await book(); } }
   if (S.ending && !S.pos.length) { ev.push(finish(S, S.ending, t)); if (S.ending === 'time') { S.round++; S.base = S.cash; S.t0 = t; S.over = null; S.day = null; ev.push({ k: 'round', n: S.round, usd: S.base }); } S.ending = null; }
@@ -26,6 +27,6 @@ export async function demo(S, C, { send, ideas, px, t, coins, skip = new Set(), 
   for (const x of [...ideas].sort((a, b) => b.p - a.p)) { S.ideas++; if (n >= ROOM || busy.has(sym(x.c)) || skip.has(x.c) || !chk.settings?.[sym(x.c)]) continue; const p = plan(S, C, x, px, t); if (!p) continue; busy.add(sym(x.c)); n++; p.at = now();
     const a = await send({ symbol: x.c, action: p.dir > 0 ? 'buy' : 'sell', sl: p.stop, tp: p.tp ?? undefined, marginUsd: +(p.usd / (p.r / p.e) / LEV).toFixed(4), leverage: LEV, marginType: 'CROSSED', learn: true, rules: { lossUsd: +p.usd.toFixed(2), dayPct: +(C.day * 100).toFixed(2), weekPct: 0, noExtra: true }, id: `learn-${x.c}-${t}` });
     if (a && !sent(a)) { refused.push(`${x.c}: ${a.body?.dryRun ? 'dry run' : a.body?.error || a.code}`.slice(0, 160)); if (a.body?.risk) break; continue; }
-    if (a && a.body.avgPrice > 0) { p.e = a.body.avgPrice; p.r = Math.abs(p.e - p.stop); p.usd = a.body.executedQty * p.r; } else p.unsure = true; // no answer: the next look at Binance settles it
+    if (a && a.body.avgPrice > 0) { p.e = a.body.avgPrice; p.r = Math.abs(p.e - p.stop); p.q = a.body.executedQty; p.usd = p.q * p.r; } else p.unsure = true; // no answer: the next look at Binance settles it
     S.pos.push(p); S.taken++; ev.push({ k: 'open', ...p }); await keep(S); }
   return { ev, refused }; }
