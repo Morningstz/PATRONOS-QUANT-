@@ -27,6 +27,6 @@ export async function demo(S, C, { send, ideas, px, t, coins, skip = new Set(), 
   for (const x of [...ideas].sort((a, b) => b.p - a.p)) { S.ideas++; if (n >= ROOM || busy.has(sym(x.c)) || skip.has(x.c) || !chk.settings?.[sym(x.c)]) continue; const p = plan(S, C, x, px, t); if (!p) continue; busy.add(sym(x.c)); n++; p.at = now();
     const a = await send({ symbol: x.c, action: p.dir > 0 ? 'buy' : 'sell', sl: p.stop, tp: p.tp ?? undefined, marginUsd: +(p.usd / (p.r / p.e) / LEV).toFixed(4), leverage: LEV, marginType: 'CROSSED', learn: true, rules: { lossUsd: +p.usd.toFixed(2), dayPct: +(C.day * 100).toFixed(2), weekPct: 0, noExtra: true }, id: `learn-${x.c}-${t}` });
     if (a && !sent(a)) { refused.push(`${x.c}: ${a.body?.dryRun ? 'dry run' : a.body?.error || a.code}`.slice(0, 160)); if (a.body?.risk) break; continue; }
-    if (a && a.body.avgPrice > 0) { p.e = a.body.avgPrice; p.r = Math.abs(p.e - p.stop); p.q = a.body.executedQty; p.usd = p.q * p.r; } else p.unsure = true; // no answer: the next look at Binance settles it
+    if (a && a.body.avgPrice > 0) { p.e = a.body.avgPrice; p.r = Math.abs(p.e - p.stop); p.q = a.body.executedQty; p.usd = p.q * p.r; } else { p.unsure = true; if (a && !a.body.capped) p.q = p.usd / p.r; } // Demo often answers before the fill: remember the size sent. With no answer: the next look at Binance settles it
     S.pos.push(p); S.taken++; ev.push({ k: 'open', ...p }); await keep(S); }
   return { ev, refused }; }
