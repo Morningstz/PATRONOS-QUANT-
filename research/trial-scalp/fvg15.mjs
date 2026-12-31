@@ -2,6 +2,7 @@
 // 8 years, 1 minute candles, the bot's own code with one hook for the entry. node research/trial-scalp/fvg15.mjs [names]   B=1: BNB LTC ADA LINK, never used to choose
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { TRIAL, trialOf, trialRisk, trialRule } from '../../bot/spec.mjs';
 import { nyDay, pxStrategy, htfContext, MODES } from '../../bot/engine.mjs';
 const BOT = new URL('../../bot/', import.meta.url).href, M15 = 9e5, MID = 1671840000000, WARM = 45 * 864e5;
@@ -37,7 +38,7 @@ if (!isMainThread) {
       return stepTrial(m1, tf, { engine: 'trial', lastT: m1[i0].t, order: null, pos: null, used: [] }, { riskUsd: 100, rr: 4, sym: coin, best: t => best.get(Math.floor(t / 9e5)) }, G).closed.map(t => ({ sym: coin, t: t.t, o: t.opened, R: t.R, e: t.entry, s: t.sl0, d: t.dir })); }));
   }
 } else {
-  let src = readFileSync(new URL('../../bot/trial.mjs', import.meta.url), 'utf8'); const put = (a, b) => { if (src.split(a).length !== 2) throw new Error('hook ' + a); src = src.replace(a, b); };
+  let src = execSync('git show 58f214f:bot/trial.mjs', { cwd: new URL('.', import.meta.url), encoding: 'utf8' }); /* the bot's code before it had this itself */ const put = (a, b) => { if (src.split(a).length !== 2) throw new Error('hook ' + a); src = src.replace(a, b); };
   put("from './engine.mjs'", `from '${BOT}engine.mjs'`); put("from './spec.mjs'", `from '${BOT}spec.mjs'`);
   put('    if (!(c.l > q.h ||', '    if (!G.alt && !(c.l > q.h ||'); put('    const s = G.full ?', '    if (G.alt && now % 3e5) continue; let s = G.alt ? G.alt(now, cx, i, ctx.best(now)) : G.full ?'); put('    if (!s || used.includes(s.key)) continue;', '    if (s && G.fix) s = G.fix(s, cx);\n    if (!s || used.includes(s.key)) continue;');
   mkdirSync('/tmp/fvg15', { recursive: true }); const file = `/tmp/fvg15/trial-${process.pid}.mjs`; writeFileSync(file, src);
