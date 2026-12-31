@@ -7,7 +7,7 @@ const path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '../onboard/server-bot.js'), 'utf8');
 const i = src.indexOf('const PT={at:0'), j = src.indexOf('window.__srvCheck=sym=>', i);
 assert.ok(i > 0 && j > i);
-async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, tr: -1, best: ['SOL', 'ETH'], pick: true, at: true }, held = [], on = true, sym = 'ETH', today = 0, loaded = true, losses = 3, maxOpen = 2 } = {}) {
+async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, tr: -1, best: ['SOL', 'ETH'], pick: true, at: true }, held = [], on = true, sym = 'ETH', today = 0, loaded = true, losses = 3, maxOpen = 2, one = false } = {}) {
   const { TRIAL } = await import('../bot/spec.mjs');
   const { nyDay } = await import('../bot/engine.mjs');
   const rows = Object.entries(states).map(([s, state]) => ({ symbol: s + ':PT', state }));
@@ -15,7 +15,7 @@ async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, tr: -1,
   const A = { sb: { from: () => q }, user: { id: 'u' }, trades };
   const window = { __trialRead: () => read, __trialPlan: () => 'plan', __demoOpen: () => held, __demoNav: () => ({ wallet: 5000 + today, pnl: { today } }), __obAcct: { trades: async () => {} } };
   const f = new Function('window', 'document', 'acc', 'SB', 'T', 'pfmt', 'nyDay', 'sends', 'size', src.slice(i, j) + '\nreturn trialCheck;')(window, { hidden: false }, () => A, { TRIAL }, (id, en) => en, String, nyDay, () => 'Demo', () => '$100');
-  const B = { on, bx: true, trial: true, limits: { dayPct: 5 }, s: { trial: { losses, maxOpen } } }; f(B, sym); await new Promise(r => setTimeout(r, 5));
+  const B = { on, bx: true, trial: true, limits: { dayPct: 5 }, s: { trial: { losses, maxOpen, one } } }; f(B, sym); await new Promise(r => setTimeout(r, 5));
   const c = f(B, sym); return { ...c, all: c.rows.every(r => r[0] === true), ok: c.rows.map(r => r[0]) };
 }
 const idle = { BTC: { pos: null, order: null }, ETH: { pos: null, order: null } };
@@ -36,6 +36,11 @@ test('a prepared order ticks the turn but still waits for the middle of the new 
 test('everything is ticked once the position is open, also when the chart has moved on', async () => {
   const c = await check({ states: { ...idle, ETH: { pos } }, read: { d1: 1, h4: -1, tr: 0, best: null }, held: [{ s: 'ETH', dir: 1, entry: 1590 }] });
   assert.equal(c.all, true); assert.equal(c.open, true);
+});
+test('one direction only: a position or order the other way on another coin shows as not met', async () => {
+  const row = async (o, tr = -1) => (await check({ states: { ...idle, ...o }, one: true, read: { d1: 1, h4: 1, tr, best: ['ETH', 'ETH'], pick: true, at: true } })).rows[2];
+  assert.equal((await row({ BTC: { pos } }))[0], false); assert.match((await row({ BTC: { pos } }))[2], /BTC is still long, so the bot opens no short on ETH/); assert.match((await row({ BTC: { order } }))[2], /BTC is waiting for a long/);
+  assert.equal((await row({ BTC: { pos } }, 1))[0], true); assert.equal((await row({ BTC: { pos: { ...pos, noEx: true } } }))[0], true); assert.equal((await row({}))[0], true); assert.equal((await row({ BTC: { pos }, ETH: { order: { ...order, dir: -1 } } }))[0], true);
 });
 test('each limit of the bot shows as not met', async () => {
   const limit = async o => (await check(o)).ok[6];

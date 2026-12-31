@@ -126,7 +126,7 @@ const rsis = new WeakMap(); // RSI(14) per closed 15 minute candle
 function rsi(h, i) { let a = rsis.get(h); if (!a) { a = []; let u = 0, w = 0; for (let k = 1; k < h.length; k++) { const x = h[k].c - h[k - 1].c, n = Math.min(k, 14); u += (Math.max(x, 0) - u) / n; w += (Math.max(-x, 0) - w) / n; a[k] = u + w ? 100 * u / (u + w) : 50; } rsis.set(h, a); } return a[i]; }
 
 /* m1: closed 1 minute candles; tf: closed candles {m15, h1, h4, d1}; st: saved state or null;
-   ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sym, rr?, now?, best?(time) for G.full, live?}. Events as in spec.mjs stepBreakout. */
+   ctx: {riskUsd | riskOf(entry, stop), tradesToday: [{t, R}], canOpen, slotFree, sides? (trialSides in spec.mjs), sym, rr?, now?, best?(time) for G.full, live?}. Events as in spec.mjs stepBreakout. */
 /* live: the open position on Binance (liveOn in bot/sync.mjs), left out for a paper trade. Binance Demo can be 0.1% away from the candles read here, so with it the
    stop goes to Binance's own entry price plus fees, and only while the price there is already past that. pos.exBe = Binance accepted that stop: from then on
    Binance closes the trade there, and a candle that touches the entry here closes nothing while the position is still open. */
@@ -172,16 +172,16 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
       if (px != null) shut(c, px, why);
       continue;
     }
-    const cold = ctx.canOpen === false || ctx.slotFree === false || (ctx.now && ctx.now - now > G.late);
+    const foe = !!order && !!ctx.sides?.open.includes(-order.dir), cold = foe || ctx.canOpen === false || ctx.slotFree === false || (ctx.now && ctx.now - now > G.late);
     if (order) {
       const d = order.dir, hit = d > 0 ? c.l <= order.entry : c.h >= order.entry, rest = G.limit && !order.late; // late: Binance did not take this one as a waiting order
-      if (order.lim ? ctx.canOpen === false || ctx.slotFree === false : hit) { // order.lim: it waits on Binance, which alone says when it filled (bot/limit.mjs)
+      if (order.lim ? foe || ctx.canOpen === false || ctx.slotFree === false : hit) { // order.lim: it waits on Binance, which alone says when it filled (bot/limit.mjs)
         const px = !rest ? c.c : (c.o - order.entry) * d < 0 ? c.o : order.entry, R = (px - order.sl) * d; // without a waiting order: buys at the close of the candle that touched the price
         if (!cold && !order.lim && R >= G.minStop * px * 0.6) {
           pos = openPos(order, px, c.t, ctx.riskOf ? ctx.riskOf(px, order.sl) : ctx.riskUsd || 0, G);
           ev('fill', c, { dir: d, px, sl: pos.sl, tp: pos.tp, riskUsd: pos.riskUsd, conf: 0.5, mult: 1, ...(pos.tp2 ? { tpPart: 50, tp2: pos.tp2 } : {}) });
           if (rest && (d > 0 ? c.l <= pos.sl : c.h >= pos.sl)) shut(c, pos.sl, 'Stop loss'); // touched and stopped in one candle
-        } else ev('cancel', c, { why: cold ? 'no room or paused' : 'price ran to the stop' });
+        } else ev('cancel', c, { why: foe ? 'other direction open' : cold ? 'no room or paused' : 'price ran to the stop' });
         order = null; if (pos) continue;
       } else { const old = now - order.t0 > G.wait * 6e4; if (old || !G.hold && (c.c - order.leg) * d > 0 && now - order.t0 > 6e4 * 5) { gone = { dir: d, entry: order.entry, t0: order.t0, t: now, why: old ? 'time' : 'ran' }; order = null; } } // gone: for the charts, why the last order was taken away. G.hold: price running on does not end the wait
     }
@@ -196,6 +196,7 @@ export function stepTrial(m1, tf, st, ctx = {}, G = TRIAL) {
     const day = nyDay(now), td = history.slice(-40).filter(t => now - t.t < 2 * D1 && nyDay(t.t) === day);
     if (td.filter(t => t.R < -0.5).length >= G.losses || td.length >= G.trades) { ev('skip', c, { dir: s.dir, why: 'daily trade limit' }); continue; }
     if (ctx.slotFree === false) { ev('skip', c, { dir: s.dir, why: 'max open positions' }); continue; }
+    if (ctx.sides && (ctx.sides.open.includes(-s.dir) || ctx.sides.wait.includes(-s.dir))) { ev('skip', c, { dir: s.dir, why: 'other direction open' }); continue; }
     gone = null; order = { dir: s.dir, entry: s.entry, sl: s.sl, leg: s.beLevel, t0: now, at: s.at || (G.exit === 'levels' ? trialTargets(tf.m15, i, s.dir, s.entry, s.R) : [ctx.rr || 4]) };
     ev('order', c, { dir: s.dir, px: s.entry, sl: s.sl });
   }

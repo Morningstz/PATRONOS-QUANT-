@@ -34,11 +34,24 @@ test('trial: takes longs and shorts; the 1 day and 4 hour rule still works when 
 });
 test('trial: settings, one position per coin, and its own limit of positions', async () => {
   const [, { normSpec, slotFree, applyPreset, TRIAL }] = await load(), s = normSpec({ ...applyPreset({}, 'any'), trial: { on: true, usd: 9999, rr: 3 } }), c = ['BTC', 'ETH', 'SOL', 'XRP'], p = { pos: {} };
-  assert.deepEqual(s.trial, { on: true, usd: 500, margin: 200, lev: 100, rr: 3, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0, month: false, chase: 0 }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0, month: false, chase: 0 }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
+  assert.deepEqual(s.trial, { on: true, usd: 500, margin: 200, lev: 100, rr: 3, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0, month: false, chase: 0, one: false }); assert.deepEqual(normSpec({ ...s, trial: { on: true } }).trial, { on: true, usd: 100, margin: 200, lev: 100, rr: 4, losses: 3, maxOpen: 2, beside: false, since: 0, trail: true, often: 0, altLev: 0, month: false, chase: 0, one: false }); assert.equal(normSpec({ trial: { on: true } }).trial.on, false); assert.equal(normSpec({}).trial.on, false);
   const k = x => x + TRIAL.suffix;
   assert.equal(slotFree(s, c, { BTC: p }, k('BTC'), true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC', true), false); assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'BTC:DT', true), false);
   assert.equal(slotFree(s, c, { [k('BTC')]: p }, 'ETH', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('ETH'), true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p, [k('ETH')]: p }, k('SOL'), true), false);
   assert.equal(slotFree(s, c, { [k('BTC')]: { pos: { noEx: true } } }, 'BTC', true), true); assert.equal(slotFree(s, c, { [k('BTC')]: p }, k('BTC'), true), true);
+});
+test('trial: strategy.trial.one opens nothing against the side another coin holds or waits for', async () => {
+  const [{ stepTrial }, { normSpec, trialSides, TRIAL }] = await load(), z = one => normSpec({ entry: { type: 'breakout30' }, trial: { on: true, one } }), k = c => c + TRIAL.suffix, on = z(true);
+  assert.equal(z(undefined).trial.one, false); assert.equal(trialSides(z(false), { [k('ETH')]: { pos: { dir: 1 } } }, k('BTC'), true), null);
+  const all = { [k('BTC')]: { pos: { dir: -1 } }, [k('ETH')]: { pos: { dir: 1 } }, [k('SOL')]: { pos: { dir: -1, noEx: true } }, [k('XRP')]: { lim: { order: { dir: -1 } }, order: { dir: -1 } }, ETH: { pos: { dir: -1 } } };
+  assert.deepEqual(trialSides(on, all, k('BTC'), true), { open: [1], wait: [-1] }); assert.deepEqual(trialSides(on, all, k('BTC'), false), { open: [1, -1], wait: [-1] }); assert.deepEqual(trialSides(on, { [k('BTC')]: null }, k('ETH'), true), { open: [], wait: [] });
+  const run = sides => stepTrial(M1, F, from(60000), { riskUsd: 25, sides }, { ...TRIAL, losses: 1e9, trades: 1e9 }).events, dirs = ev => [...new Set(ev.filter(e => e.k === 'order').map(e => e.dir))].sort();
+  assert.deepEqual(dirs(run({ open: [], wait: [] })), [-1, 1]); assert.deepEqual(run({ open: [], wait: [] }), run(null));
+  for (const x of [{ open: [1], wait: [] }, { open: [], wait: [1] }]) { const e = run(x); assert.deepEqual(dirs(e), [1]); assert.ok(e.filter(q => q.k === 'skip' && q.why === 'other direction open').every(q => q.dir === -1)); }
+  assert.deepEqual(dirs(run({ open: [1, -1], wait: [] })), []); // both sides are open already: nothing new until one side is closed
+  const last = M1[M1.length - 1], st = lim => ({ ...from(60000), lastT: M1[M1.length - 2].t, order: { dir: -1, entry: last.c * (lim ? 1.05 : 0.999), sl: last.c * 1.1, leg: last.c * 0.5, t0: last.t, at: [4], ...(lim ? { lim: true } : {}) } }), go = (lim, sides) => stepTrial(M1, F, st(lim), { riskUsd: 25, sides });
+  for (const lim of [true, false]) { const r = go(lim, { open: [1], wait: [] }); assert.equal(r.st.order, null); assert.equal(r.st.pos, null); assert.equal(r.events[0].why, 'other direction open'); }
+  assert.ok(go(true, { open: [-1], wait: [1] }).st.order); // the same side, or the other one still waiting: it stays
 });
 test('trial: margin x leverage, at most the set loss with fees, and one target at 3 or 4 times the stop', async () => {
   const [{ stepTrial }, { trialRisk, trialRule, TRIAL }] = await load(), Z = m => ({ usd: 100, ...m });

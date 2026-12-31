@@ -17,7 +17,7 @@
 // one-time ticket. The Vercel server keeps its own rails: Binance Demo unless both live switches are set there.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
-import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, exactRisk, pxSpec, PX, goalSpec, goalState, goalRisk, GOAL, TREND, TRIAL, trialRisk, trialRule, trialOf, trialSolo, trendSpec, stepTrend, TF_MS } from './spec.mjs';
+import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, trialSides, exactRisk, pxSpec, PX, goalSpec, goalState, goalRisk, GOAL, TREND, TRIAL, trialRisk, trialRule, trialOf, trialSolo, trendSpec, stepTrend, TF_MS } from './spec.mjs';
 import { stepTrial, trialBest } from './trial.mjs';
 import { limitBefore, limitAfter } from './limit.mjs';
 import { stepGold, goldRule, GOLD } from './gold.mjs';
@@ -216,7 +216,7 @@ Deno.serve(async (req) => {
         if (isPx && prev?.order && !(free && spec!.px.on && !solo)) prev = { ...prev, order: null }; // the coin was taken while its limit order was waiting
         const go = isGoal ? goNow() : null, tf = isPt2 ? { m15: h, h1: candles[`${s}|1h`], h4: candles[`${s}|4h`], d1: candles[`${s}|1d`] } : null;
         if (tf && ![tf.h1, tf.h4, tf.d1].every(Array.isArray)) { notes.push(`${key}: no higher charts`); continue; }
-        const ctx = go ? { riskUsd: 0, marginUsd: 0, lev, riskOf: (e: number, sl: number) => goalRisk(spec!.goal, go.left, e, sl), tradesToday: [], canOpen: spec!.goal.on && spec!.goal.start > 0 && !go.done, slotFree: free, sym: s } : isPt2 ? { riskUsd: 0, riskOf: (e: number, sl: number) => trialRisk(trialOf(spec!.trial, s), e, sl), rr: spec!.trial.rr, best, tradesToday: historyPt, canOpen: spec!.trial.on, slotFree: free, sym: s } : isPx ? { riskUsd: pxRisk, marginUsd: 0, lev, maxRiskUsd: pxRisk, tradesToday: historyPx, canOpen: equity > 0 && spec!.px.on && !solo, slotFree: free, sym: s } : { riskUsd, marginUsd: isGold ? spec!.gold.marginUsd : Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * (isGold || !spec ? 2 : spec.size.maxPct) / 100, tradesToday: isTr ? [] : history, canOpen: equity > 0 && (isGold || !solo) && (!isTr || spec!.trend.on), slotFree: free, sym: s };
+        const ctx = go ? { riskUsd: 0, marginUsd: 0, lev, riskOf: (e: number, sl: number) => goalRisk(spec!.goal, go.left, e, sl), tradesToday: [], canOpen: spec!.goal.on && spec!.goal.start > 0 && !go.done, slotFree: free, sym: s } : isPt2 ? { riskUsd: 0, riskOf: (e: number, sl: number) => trialRisk(trialOf(spec!.trial, s), e, sl), rr: spec!.trial.rr, best, tradesToday: historyPt, canOpen: spec!.trial.on, slotFree: free, sides: trialSides(spec!, now, key, toEx), sym: s } : isPx ? { riskUsd: pxRisk, marginUsd: 0, lev, maxRiskUsd: pxRisk, tradesToday: historyPx, canOpen: equity > 0 && spec!.px.on && !solo, slotFree: free, sym: s } : { riskUsd, marginUsd: isGold ? spec!.gold.marginUsd : Number(cfg.margin_usd) || 0, lev, maxRiskUsd: equity * (isGold || !spec ? 2 : spec.size.maxPct) / 100, tradesToday: isTr ? [] : history, canOpen: equity > 0 && (isGold || !solo) && (!isTr || spec!.trend.on), slotFree: free, sym: s };
         if (isPt2 && toEx && prev?.pos && !prev.pos.noEx) (ctx as any).live = liveOn(`${s}USDT`, await openOnBinance(db, cfg.user_id), prev.pos.dir); // the stop only goes to the entry while the trade is in profit there
         let closed: any[], st: any, evs: any[] = [], text: string[] = [];
         if (isGold) {
