@@ -13,9 +13,19 @@ Data: daily candles of every coin that traded against USDT on Binance spot, remo
 
 From a post on X that claims $75 became $2,701 in 12 hours. The post does not state its rule, so `many.mjs` tries five plain rules (chase, fade, 4-hour trend, unusual volume, 24-hour breakout) and coin flips, each holding 15 minutes, 1 hour or 4 hours.
 
-Data: 15-minute candles of the last 12 months, the 100 most traded coins chosen each day from the 30 days before it (310 coins in all, removed ones included), `many-fetch.mjs`. Results: `many.json`. Entry at the next open, 1/20 of the money per trade. Costs per trade in and out: 0.14% at market (fee 0.05% a side plus slippage), 0.04% with limit orders that always fill.
+Data: 15-minute candles of the last 12 months, the 100 most traded coins chosen each day from the 30 days before it (291 coins in all, tokenised stocks left out, removed ones included), `many-fetch.mjs`. Results: `many.json`. Entry at the next open, 1/20 of the money per trade. Costs per trade in and out: 0.14% at market (fee 0.05% a side plus slippage), 0.04% with limit orders that always fill.
 
 - Every rule loses at every holding time after costs, at market and with limit orders.
 - Fading the last 15 minutes is the only rule with a gain before costs: 0.013% a trade when held 15 minutes, against 0.14% costs.
-- 34,877 starting points of 12 hours per rule (they overlap), leverage 1 to 125: only the breakout rule at 125 times ever turned $75 into $2,701, from 31 starting points (0.09%); its middle outcome was $7. No other rule or leverage got there. See `half`.
+- 34,877 starting points of 12 hours per rule (they overlap), leverage 1 to 125: only the breakout rule at 125 times ever turned $75 into $2,701, from 27 starting points (0.08%); its middle outcome was $8. No other rule or leverage got there. See `half`.
 - Not modelled: funding, liquidation inside a candle, whether each coin had a futures market. Prices are spot. The author's own rule may differ.
+
+# BrainAI's memecoin rules on coins new on Binance (Dec 31 2026)
+
+From the article "Grok Bot: The Rules, 9 Prompts and the Math Behind Them" (@AI__Brain). Its size simulation assumes half of all trades win 60%. `brain.mjs` runs the exact rules on the first hour of every coin that opened against USDT on Binance spot since 2019 (467 coins, removed ones included, coins that already traded against BTC there left out, `new-fetch.mjs`). Entry: scan every 30 minutes, price under 3 times the launch price, more bought than sold in both of the last two 15-minute candles. Exit: half at +60%, stop to entry, rest at +150% or 25% under the high, stop -30%, closed after 6 hours when within 10%. Costs 0.3% in and out. Results: `brain.json`.
+
+- 157 trades: 29% won, average -5.3%, also negative without costs. Only 5 reached +60%. 81% ended at the 6-hour rule.
+- $100 at 20% a trade ends at $17, at 10% at $42, at 40% at $2.
+- The entry filter did not help: without it the average is -5.2%.
+- Re-entering for two weeks: 13,336 trades, average -0.75%.
+- Not tested, because Binance does not show it: holders, dev wallet, locked liquidity, contract. New coins on Solana or Base cost more to trade and can go to zero, so this is not a test of that market.

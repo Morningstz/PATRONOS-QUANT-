@@ -1,9 +1,10 @@
 // 15-minute candles, 12 months, of every coin that was among the 100 most traded on any day (chosen from the 30 days before that day).
 // Needs research/data/daily.json (fetch.mjs). Output: research/data/m15.bin + m15.json (not in git).
 import { readFileSync, writeFileSync } from 'node:fs';
+import { isCoin } from '../../explore/engine.mjs';
 const D = new URL('../data/', import.meta.url), daily = JSON.parse(readFileSync(new URL('daily.json', D)));
 const END = Math.floor(Date.now() / 864e5), START = END - 365, B = 'https://data-api.binance.vision/api/v3/', Q = 9e5;
-const names = Object.keys(daily), vol = names.map(n => { const a = new Float64Array(END + 1 - START + 31); for (const r of daily[n].k) { const i = r[0] - START + 31; if (i >= 0 && i < a.length) a[i] = r[5]; } return a; });
+const names = Object.keys(daily).filter(isCoin), vol = names.map(n => { const a = new Float64Array(END + 1 - START + 31); for (const r of daily[n].k) { const i = r[0] - START + 31; if (i >= 0 && i < a.length) a[i] = r[5]; } return a; });
 const top = [], used = new Set();
 for (let d = 0; d < 365; d++) { const s = names.map((n, i) => { let v = 0, c = 0; for (let j = 1; j <= 30; j++) { const x = vol[i][d + 31 - j]; if (x) { v += x; c++; } } return [i, c >= 30 ? v : 0]; }).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 100).map(x => names[x[0]]); top.push(s); s.forEach(x => used.add(x)); }
 const list = [...used], N = 365 * 96, W = 5, buf = new Float32Array(list.length * N * W).fill(NaN), t0 = START * 864e5;
