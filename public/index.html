@@ -7247,8 +7247,19 @@ function plan(r){ if(!r) return T('Membaca chart…','Reading the charts…'); i
 const table=()=>COINS.map(s=>{ const r=read[s]||{}; return `<div class="pt-c"><b class="pt-s">${s}</b><dl><div><dt>${T('1 hari','1 day')}</dt><dd>${arrow(r.d1)}</dd></div><div><dt>${T('4 jam','4 hours')}</dt><dd>${arrow(r.h4)}</dd></div><div><dt>${T('1 jam','1 hour')}</dt><dd>${arrow(r.h1)}</dd></div></dl><p>${plan(read[s])}</p></div>`; }).join('');
 function result(){ const t=(ACX().trades||[]).filter(x=>String(x.why||'').endsWith(SB.TRIAL.tag)); if(!t.length) return T('Belum ada trade yang selesai.','No finished trades yet.');
   const p=t.reduce((a,x)=>a+(+x.pnl||0),0), w=t.filter(x=>+x.pnl>0).length; return T(`${t.length} trade selesai, ${w} untung, hasil <b class="${p<0?'dn':'up'}">${usd0(p)}</b> menurut catatan bot. Hasil dari Binance ada di Results.`,`${t.length} finished trades, ${w} won, result <b class="${p<0?'dn':'up'}">${usd0(p)}</b> in the bot's own record. Binance's figures are in Results.`); }
+/* The learning Breakout keeps its trades in week_bot, not in bot_trades, and a position closed by hand is in neither for the trial. So next to the learning Breakout the
+   table counts Binance's own closed trades since that bot's week began: a trade is Breakout's when its record has it or when the trial does not trade that coin. */
+const WK={at:0,t0:0,own:new Set(),busy:false}, keyOf=(c,t)=>c+Math.floor(t/6e4);
+async function weekLoad(){ const A=ACX(); if(!A.sb||!A.user||WK.busy||Date.now()-WK.at<6e4) return; WK.busy=true; WK.at=Date.now();
+  try{ const {data}=await A.sb.from('week_bot').select('t0:state->t0,trades:state->trades').maybeSingle(); if(data&&+data.t0){ WK.t0=+data.t0; WK.own=new Set((data.trades||[]).map(x=>keyOf(x.c,+x.t1))); } }catch(e){} WK.busy=false; }
+function weekCompare(){ weekLoad(); const all=window.__demoClosed&&window.__demoClosed(), d0=new Date().setHours(0,0,0,0);
+  if(!all||!WK.t0) return `<p class="cap">${T('Perbandingan dua bot sedang dibaca dari Binance.','Reading the comparison of the two bots from Binance.')}</p>`;
+  const l=all.filter(x=>x.t>=WK.t0&&Math.abs(x.pnl)>=.01&&x.sym!=='XAU'), br=x=>WK.own.has(keyOf(x.sym,x.t))||!SB.TRIAL.coins.includes(x.sym), sum=a=>a.reduce((v,x)=>v+x.pnl,0);
+  const m=a=>{ const p=sum(a); return a.length?`<b class="${p<0?'dn':'up'}">${p<0?'−':'+'}$${num0(p)}</b>`:'–'; }, row=(n,a)=>`<tr><th scope="row">${n}</th><td>${a.length}</td><td>${a.length?Math.round(100*a.filter(x=>x.pnl>0).length/a.length)+'%':'–'}</td><td>${m(a.filter(x=>x.t>=d0))}</td><td>${m(a)}</td></tr>`;
+  const day=new Date(WK.t0).toLocaleString(T('id-ID','en-GB'),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  return `<table class="bot-cmp"><caption>${T(`Perbandingan sejak ${day}`,`Comparison since ${day}`)}</caption><thead><tr><th scope="col">Bot</th><th scope="col">Trade</th><th scope="col">${T('Untung','Won')}</th><th scope="col">${T('Hari ini','Today')}</th><th scope="col">Total</th></tr></thead><tbody>${row('Breakout',l.filter(br))}${row('Day Trade Trial',l.filter(x=>!br(x)))}</tbody></table><p class="cap">${T(`Hasil dari Binance sesudah biaya, termasuk posisi yang kamu tutup sendiri. Trade manual di ${SB.TRIAL.coins.join(', ')} ikut terhitung di Day Trade Trial.`,`Binance's results after fees, including positions you closed yourself. Manual trades in ${SB.TRIAL.coins.join(', ')} count under Day Trade Trial.`)}</p>`; }
 /* Breakout (with its 4-hour trend) and the trial next to each other, from the moment both were switched on. Only trades opened and closed since then. */
-window.__botCompare=()=>{ const c=cfg(), from=c?c.s.trial.since:0; if(!from) return ''; const t=(ACX().trades||[]).filter(x=>x.opened_at&&Date.parse(x.opened_at)>=from), end=(x,k)=>String(x.why||'').endsWith(k);
+window.__botCompare=()=>{ const c=cfg(); if(c&&c.s.learn.on&&c.b.binance) return weekCompare(); const from=c?c.s.trial.since:0; if(!from) return ''; const t=(ACX().trades||[]).filter(x=>x.opened_at&&Date.parse(x.opened_at)>=from), end=(x,k)=>String(x.why||'').endsWith(k);
   const pt=t.filter(x=>end(x,SB.TRIAL.tag)), br=t.filter(x=>x.symbol!=='XAU'&&![SB.TRIAL.tag,SB.PX.tag,SB.GOAL.tag].some(k=>end(x,k)));
   const row=(n,a)=>{ const p=a.reduce((v,x)=>v+(+x.pnl||0),0), w=a.filter(x=>+x.pnl>0).length; return `<tr><th scope="row">${n}</th><td>${a.length}</td><td>${a.length?w+' ('+Math.round(100*w/a.length)+'%)':'–'}</td><td>${a.length?`<b class="${p<0?'dn':'up'}">${p<0?'−':'+'}$${num0(p)}</b>`:'–'}</td></tr>`; };
   const day=new Date(from).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -7319,7 +7330,8 @@ function marks(){ const put=(id,host)=>{ if(!host) return; let e=q('#'+id); if(!
   const p=q('[data-botpick]'); put('ptPro',p&&p.parentNode?p:null); put('ptLite',q('#ltBot .ltbtns')); }
 function choose(id){ if(window.__botMenu&&window.__botMenu(id)) return; if(id==='trial') return show(); const b=q('#sbBtn'); if(b) b.click(); }
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-ptpick]'); if(b) choose(b.dataset.ptpick); });
-addEventListener('patronos:bot',()=>{ marks(); if(d.open) paint(); }); setInterval(()=>{ if(!document.hidden) marks(); },2000); setTimeout(marks,0);
+const cmpIn=()=>{ const e=q('.bm-cmp'); if(!e||!isBoth()) return; const h=window.__botCompare(); if(e._h!==h){ e._h=h; e.innerHTML=h; } }; // Bot settings is drawn once, Binance's answer comes later
+addEventListener('patronos:bot',()=>{ marks(); if(d.open) paint(); }); setInterval(()=>{ if(!document.hidden) { marks(); cmpIn(); } },2000); setTimeout(marks,0);
 })();
 /* Bot settings: one menu for the two bots, Patronos Breakout and Patronos Day Trade Trial. Shows only what changes how one of them trades; every other field of
    bot_config.strategy keeps its saved value. Used when the server bot runs the 30m breakout (one of the two, or both next to each other). Everyone else keeps the older dialogs
@@ -8282,6 +8294,7 @@ async function load(force){ const A=OBA.get()||{}; if(!onHost()||!A.user||D.busy
 async function loadHist(){ if(!onHost()||!(OBA.get()||{}).user||!D.d||D.hBusy||D.h&&Date.now()-D.h.at<6e5) return; D.hBusy=true;
   try{ const r=await fetch('/api/account?history=1',{headers:{'x-exec-token':exToken||''}}), j=await r.json(); if(r.ok&&j.trades){ D.h={at:Date.now(),live:!j.testnet,trades:j.trades,moves:j.moves.map(m=>({t:m.time,amt:m.amt}))}; D.hErr=''; if(D.d) keepClosed(); } else D.hErr=j.error||r.status; }catch(e){ D.hErr='x'; }
   D.hBusy=false; const q=document.querySelector('#dlgRes'); if(q&&q.open) resRender(); }
+window.__demoClosed=()=>{ loadHist(); return D.h&&D.d&&D.h.live===!D.d.testnet&&D.c?D.c.filter(x=>x.mk==='futures'):null; }; // closed futures trades from Binance, for the two bots side by side (builder/trial.js)
 window.__demoHist=()=>{ loadHist(); return {moves:D.h?D.h.moves:null,err:D.hErr}; };
 /* Closed Binance trades for the history list. Kept on this device too, because Binance is only asked about the last 7 days. */
 function keepClosed(){ const key='bxClosed.'+(D.d.testnet?'demo':'live'), had=store.get(key,[])||[], by=new Map(had.map(x=>[x.id,x]));

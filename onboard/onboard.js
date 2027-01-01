@@ -636,6 +636,7 @@ async function load(force){ const A=OBA.get()||{}; if(!onHost()||!A.user||D.busy
 async function loadHist(){ if(!onHost()||!(OBA.get()||{}).user||!D.d||D.hBusy||D.h&&Date.now()-D.h.at<6e5) return; D.hBusy=true;
   try{ const r=await fetch('/api/account?history=1',{headers:{'x-exec-token':exToken||''}}), j=await r.json(); if(r.ok&&j.trades){ D.h={at:Date.now(),live:!j.testnet,trades:j.trades,moves:j.moves.map(m=>({t:m.time,amt:m.amt}))}; D.hErr=''; if(D.d) keepClosed(); } else D.hErr=j.error||r.status; }catch(e){ D.hErr='x'; }
   D.hBusy=false; const q=document.querySelector('#dlgRes'); if(q&&q.open) resRender(); }
+window.__demoClosed=()=>{ loadHist(); return D.h&&D.d&&D.h.live===!D.d.testnet&&D.c?D.c.filter(x=>x.mk==='futures'):null; }; // closed futures trades from Binance, for the two bots side by side (builder/trial.js)
 window.__demoHist=()=>{ loadHist(); return {moves:D.h?D.h.moves:null,err:D.hErr}; };
 /* Closed Binance trades for the history list. Kept on this device too, because Binance is only asked about the last 7 days. */
 function keepClosed(){ const key='bxClosed.'+(D.d.testnet?'demo':'live'), had=store.get(key,[])||[], by=new Map(had.map(x=>[x.id,x]));
