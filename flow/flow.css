@@ -1,0 +1,6 @@
+.chartflow #cvSetup{background:#07111f;border-radius:10px}
+.chartflow #cvSetup~.legend,body:not(.chartflow) .fllegend{display:none}
+.fllegend{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.fllegend b{color:var(--ink);font-weight:600}
+#czFlow{font-weight:700}
+@media (max-width:720px){ body.chartflow:not(.chartbig) .cchart{height:440px} }

@@ -46,8 +46,19 @@ export function profile(b, i, dir, n = VP.look, rows = VP.rows) {
   const top = a => a.reduce((m, x, k) => (x > a[m] ? k : m), 0), x = (top(p) + .5) / rows, y = (top(q) + .5) / rows; if (!(p[top(p)] > 0)) return null;
   return { poc: lo + x * (hi - lo), pos: dir > 0 ? x : 1 - x, climb: dir > 0 ? y - x : x - y };
 }
-/* The signals one account may use: only its coins, and with vp only breakouts that have the volume behind them. */
-export const usable = (ideas, coins, vp) => ideas.filter(x => (!coins || coins.includes(x.c)) && (!vp || x.pos > VP.near));
+/* Value area (research/weekly/balance.py): the prices around the POC that hold 70% of the volume of the 96 candles before candle i. A close inside it = price is still in balance, a close outside = the balance is over. */
+export const VA = { look: 96, rows: 24, share: .7 };
+export function value(b, i, n = VA.look, rows = VA.rows) {
+  if (i < n) return null; let hi = -Infinity, lo = Infinity; for (let j = i - n; j < i; j++) { if (b.h[j] > hi) hi = b.h[j]; if (b.l[j] < lo) lo = b.l[j]; }
+  const w = (hi - lo) / rows; if (!(w > 0)) return null; const p = new Float64Array(rows), row = x => Math.floor(Math.min(rows - 1, (x - lo) / w)); let sum = 0;
+  for (let j = i - n; j < i; j++) { const rg = b.h[j] - b.l[j]; for (let k = row(b.l[j]), z = row(b.h[j]); k <= z; k++) p[k] += b.v[j] * (rg <= 0 ? 1 : Math.max(0, Math.min(b.h[j], lo + (k + 1) * w) - Math.max(b.l[j], lo + k * w)) / rg); }
+  let m = 0; for (let k = 0; k < rows; k++) { sum += p[k]; if (p[k] > p[m]) m = k; } if (!(sum > 0)) return null;
+  let a = m, z = m, s = p[m]; while (s < sum * VA.share && (a > 0 || z < rows - 1)) { const up = z < rows - 1 ? p[z + 1] : -1, dn = a > 0 ? p[a - 1] : -1; if (up >= dn) s += p[++z]; else s += p[--a]; }
+  return { low: lo + a * w, poc: lo + (m + .5) * w, high: lo + (z + 1) * w };
+}
+export const outside = (b, i, dir) => { const a = value(b, i); return !!a && (dir > 0 ? b.c[i] > a.high : b.c[i] < a.low); };
+/* The signals one account may use: only its coins, with vp 'poc' only breakouts that have the volume behind them, with vp 'value' only breakouts that closed outside the value area. */
+export const usable = (ideas, coins, vp) => ideas.filter(x => (!coins || coins.includes(x.c)) && (!vp || (vp === 'value' ? x.out === true : x.pos > VP.near)));
 /* The trained model: gradient boosted trees, exported by research/weekly/train.py. */
 export function score(M, f) { let y = M.base; const x = M.features.map(k => { const z = f[k]; return z == null || !Number.isFinite(z) ? N : Math.fround(z); });
   for (const T of M.trees) { let i = 0; for (;;) { const k = T[i]; if (k.length === 1) { y += k[0]; break; } const z = x[k[0]]; i = Number.isNaN(z) ? (k[2] ? k[3] : k[4]) : z <= k[1] ? k[3] : k[4]; } } return y; }

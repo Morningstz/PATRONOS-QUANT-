@@ -2,7 +2,7 @@
 // Binance Demo through /api/signal (week-demo.mjs), which refuses them with real-money keys. Without strategy.learn it only trades on paper.
 // Called every 15 minutes by pg_cron (supabase/migrations/20261231_week_bot.sql). Rules and money: bot/week.mjs. Model: bot/week-model.json, made by research/weekly/train.py.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { signals, profile, usable, score, advance, settle, enter, equity, fresh, WB, RULES, M15 } from './week.mjs';
+import { signals, profile, outside, usable, score, advance, settle, enter, equity, fresh, WB, RULES, M15 } from './week.mjs';
 import { demo } from './week-demo.mjs';
 import { normSpec, trialSolo, trialHolds, learnCoins, TRIAL } from '../bot-tick/spec.mjs';
 import { pushRun, deliver } from '../bot-tick/push.mjs';
@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
   await pool(jobs, 10, async (j: any) => { try { const raw = await get(`klines?symbol=${j.c}USDT&interval=${IV[j.f]}&limit=${j.only ? 200 : 1000}`), k = raw.filter((x: any) => x[0] < slot), next = raw.find((x: any) => x[0] === slot);
     if (j.f === 15) { px[j.c] = next ? +next[1] : +k[k.length - 1]?.[4]; k15[j.c] = k.slice(-200).map((x: any) => ({ t: x[0], o: +x[1], h: +x[2], l: +x[3], c: +x[4] })); }
     if (j.only || !next || k.length < 310 || k[k.length - 1][0] !== slot - j.f * MIN) return; const b = bars(k), i = k.length - 1, z = signals(b, 5);
-    for (const r of RULES) { const dir = z.sig[r][i]; if (!dir) continue; const e = +next[1], sf = Math.max(3 * z.A[i], e * .0015) / e, f = { ...z.F(i, dir), f_m30: j.m30 == null ? null : j.m30 * dir, f_hour: slot / 36e5 % 24 | 0, f_dow: (day + 4) % 7, f_stop: sf, f_rank: j.rank, f_btc24: ch(24) * dir, f_btc4: ch(4) * dir, tf: j.f, rule: RULES.indexOf(r) }; ideas.push({ c: j.c, dir, tf: j.f, rule: r, p: score(M, f), atr: z.A[i], px: e, pos: profile(b, i, dir)?.pos ?? 0 }); }
+    for (const r of RULES) { const dir = z.sig[r][i]; if (!dir) continue; const e = +next[1], sf = Math.max(3 * z.A[i], e * .0015) / e, f = { ...z.F(i, dir), f_m30: j.m30 == null ? null : j.m30 * dir, f_hour: slot / 36e5 % 24 | 0, f_dow: (day + 4) % 7, f_stop: sf, f_rank: j.rank, f_btc24: ch(24) * dir, f_btc4: ch(4) * dir, tf: j.f, rule: RULES.indexOf(r) }; ideas.push({ c: j.c, dir, tf: j.f, rule: r, p: score(M, f), atr: z.A[i], px: e, pos: profile(b, i, dir)?.pos ?? 0, out: outside(b, i, dir) }); }
   } catch (_) { bad++; } });
   for (const row of rows) try {
     const o = own[row.user_id] || { run: true }; if (!o.run) { out.push('off'); continue; } const mode = o.demo ? 'demo' : 'paper';
