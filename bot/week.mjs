@@ -36,6 +36,18 @@ export function signals(b, last = 0) {
   const F = (i, dir) => ({ f_ext: (c[i] - e20[i]) / A[i] * dir, f_trend: (c[i] - tr[i]) / A[i] * dir, f_roc: rz[i] * dir, f_body: (c[i] - o[i]) / (h[i] - l[i]) * dir, f_flow: (tb[i] / v[i] - .5) * dir, f_rsi: (rs[i] - 50) * dir, f_adx: adx[i], f_relvol: rv[i], f_lively: aa[i], f_width: bw[i] / w200[i], f_long: dir });
   return { sig, A, F };
 }
+/* Volume profile of the n candles before candle i, in rows of price (research/weekly/vp.py): each candle's volume spread evenly from its low to its high. poc = point of control, the price where most was
+   traded; pos = where it sits in that range seen in the direction of the trade (1 = right at the line that breaks, 0 = the far end); climb = how far the newest half's POC moved towards that line. */
+export const VP = { look: 192, rows: 24, near: .6 }; // near: a breakout has the volume behind it when the POC sits in the 40% of the range next to the line it breaks
+export function profile(b, i, dir, n = VP.look, rows = VP.rows) {
+  if (i < n) return null; let hi = -Infinity, lo = Infinity; for (let j = i - n; j < i; j++) { if (b.h[j] > hi) hi = b.h[j]; if (b.l[j] < lo) lo = b.l[j]; }
+  const w = (hi - lo) / rows; if (!(w > 0)) return null; const p = new Float64Array(rows), q = new Float64Array(rows), row = x => Math.floor(Math.min(rows - 1, (x - lo) / w));
+  for (let j = i - n; j < i; j++) { const rg = b.h[j] - b.l[j]; for (let k = row(b.l[j]), z = row(b.h[j]); k <= z; k++) { const s = rg <= 0 ? 1 : Math.max(0, Math.min(b.h[j], lo + (k + 1) * w) - Math.max(b.l[j], lo + k * w)) / rg; p[k] += b.v[j] * s; if (j >= i - Math.floor(n / 2)) q[k] += b.v[j] * s; } }
+  const top = a => a.reduce((m, x, k) => (x > a[m] ? k : m), 0), x = (top(p) + .5) / rows, y = (top(q) + .5) / rows; if (!(p[top(p)] > 0)) return null;
+  return { poc: lo + x * (hi - lo), pos: dir > 0 ? x : 1 - x, climb: dir > 0 ? y - x : x - y };
+}
+/* The signals one account may use: only its coins, and with vp only breakouts that have the volume behind them. */
+export const usable = (ideas, coins, vp) => ideas.filter(x => (!coins || coins.includes(x.c)) && (!vp || x.pos > VP.near));
 /* The trained model: gradient boosted trees, exported by research/weekly/train.py. */
 export function score(M, f) { let y = M.base; const x = M.features.map(k => { const z = f[k]; return z == null || !Number.isFinite(z) ? N : Math.fround(z); });
   for (const T of M.trees) { let i = 0; for (;;) { const k = T[i]; if (k.length === 1) { y += k[0]; break; } const z = x[k[0]]; i = Number.isNaN(z) ? (k[2] ? k[3] : k[4]) : z <= k[1] ? k[3] : k[4]; } } return y; }

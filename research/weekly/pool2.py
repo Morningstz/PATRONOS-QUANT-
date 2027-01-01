@@ -3,7 +3,9 @@ import engine as E, numpy as np, pandas as pd, json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 from pool import RULES,H0
 EXS=['target 1:4','steps 3-6-8 (chase)','ATR trail 5']; KEEP=40; EXI=int(sys.argv[1]) if len(sys.argv)>1 and sys.argv[1].isdigit() else 0
-def names(): return sorted(c for c in set(json.load(open(E.D+'universe.json')))-{'MUB'} if os.path.exists(E.D+f'w15-{c}.npy'))
+def names():   # LIST=40: only fetch.py's own 40 coins, chosen with hindsight but quick to download
+    if os.environ.get('LIST')=='40': return sorted(open(os.path.join(os.path.dirname(__file__),'fetch.py')).read().split("C='")[1].split("'")[0].split())
+    return sorted(c for c in set(json.load(open(E.D+'universe.json')))-{'MUB'} if os.path.exists(E.D+f'w15-{c}.npy'))
 def ranks():
     f=E.D+'rank2.pkl'
     if os.path.exists(f): return pd.read_pickle(f)

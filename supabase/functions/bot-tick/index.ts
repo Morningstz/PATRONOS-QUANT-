@@ -18,7 +18,7 @@
 // one-time ticket. The Vercel server keeps its own rails: Binance Demo unless both live switches are set there.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stepSymbol, toCandles, DEFAULT_OPT } from './step.mjs';
-import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, trialSides, exactRisk, pxSpec, PX, goalSpec, goalState, goalRisk, GOAL, TREND, TRIAL, trialRisk, trialRule, trialOf, trialSolo, trendSpec, stepTrend, TF_MS } from './spec.mjs';
+import { stepSpec, normSpec, eventText, specCtx, specEngine, slotFree, trialSides, exactRisk, pxSpec, PX, goalSpec, goalState, goalRisk, GOAL, TREND, TRIAL, trialRisk, trialRule, trialOf, trialSolo, learnHolds, trendSpec, stepTrend, TF_MS } from './spec.mjs';
 import { stepTrial, trialBest } from './trial.mjs';
 import { limitBefore, limitAfter } from './limit.mjs';
 import { stepGold, goldRule, GOLD } from './gold.mjs';
@@ -179,6 +179,7 @@ Deno.serve(async (req) => {
       const riskUsd = Math.max(0, equity * Number(cfg.risk_pct) / 100);
       const { data: states } = await db.from('bot_state').select('symbol,state').eq('user_id', cfg.user_id);
       const spec = cfg.strategy ? normSpec(cfg.strategy) : null;
+      const { data: wk } = await db.from('week_bot').select('state').eq('user_id', cfg.user_id).maybeSingle(), learnHas = learnHolds(wk?.state); // coins the learning breakout holds (week-bot)
       const solo = trialSolo(spec); // the trial in place of the main strategy; with trial.beside both open positions
       const toEx = cfg.binance === true;
       const toSpot = toEx && (spec ? spec.spot : true);
@@ -208,7 +209,7 @@ Deno.serve(async (req) => {
         const lev = isGold ? spec!.gold.lev : isPt2 ? trialOf(spec!.trial, s).lev : set[`${s}USDT`]?.leverage || Number(cfg.leverage) || 5, marginType = set[`${s}USDT`]?.marginType || spec?.fut.margin || 'ISOLATED';
         let prev = states?.find((x) => x.symbol === key)?.state || null; const early: any[] = [], said: string[] = [], ptRule = isPt2 ? trialRule(trialOf(spec!.trial, s)) : null, sendLim = limitSend(db, cfg.user_id);
         if (isPt2 && prev?.lim) { const q = await limitBefore(prev, sendLim, ptRule!, Date.now(), !toEx); prev = q.st; early.push(...q.events.map((e: any) => ({ ...e, by: extra }))); if (q.text) said.push(q.text); }
-        const free = isGold || isTr || !spec || slotFree(spec, cfg.symbols, now, key, toEx), pxRisk = isPx ? spec!.px.usd || equity * spec!.px.pct / 100 : 0;
+        const free = (isGold || isTr || !spec || slotFree(spec, cfg.symbols, now, key, toEx)) && !(toEx && learnHas.has(s)), pxRisk = isPx ? spec!.px.usd || equity * spec!.px.pct / 100 : 0;
         if (isPx && prev?.order && !(free && spec!.px.on && !solo)) prev = { ...prev, order: null }; // the coin was taken while its limit order was waiting
         const go = isGoal ? goNow() : null, tf = isPt2 ? { m15: h, h1: candles[`${s}|1h`], h4: candles[`${s}|4h`], d1: candles[`${s}|1d`] } : null;
         if (tf && ![tf.h1, tf.h4, tf.d1].every(Array.isArray)) { notes.push(`${key}: no higher charts`); continue; }

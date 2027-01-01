@@ -2,9 +2,9 @@
 // Binance Demo through /api/signal (week-demo.mjs), which refuses them with real-money keys. Without strategy.learn it only trades on paper.
 // Called every 15 minutes by pg_cron (supabase/migrations/20261231_week_bot.sql). Rules and money: bot/week.mjs. Model: bot/week-model.json, made by research/weekly/train.py.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { signals, score, advance, settle, enter, equity, fresh, WB, RULES, M15 } from './week.mjs';
+import { signals, profile, usable, score, advance, settle, enter, equity, fresh, WB, RULES, M15 } from './week.mjs';
 import { demo } from './week-demo.mjs';
-import { normSpec, trialSolo, TRIAL } from '../bot-tick/spec.mjs';
+import { normSpec, trialSolo, trialHolds, learnCoins, TRIAL } from '../bot-tick/spec.mjs';
 import { pushRun, deliver } from '../bot-tick/push.mjs';
 const HOST = 'https://data-api.binance.vision/api/v3/', MIN = 6e4;
 const PEG = new Set('USDC BUSD TUSD USDP PAX DAI FDUSD USDS USDSB UST USTC SUSD EUR GBP AUD TRY BRL PAXG XAUT AEUR EURI USD1 BFUSD USDE XUSD WBTC WBETH BNSOL VAI RLUSD U RWUSD KGST USDSOLD MUB'.split(' '));
@@ -37,29 +37,33 @@ Deno.serve(async (req) => {
   const given = req.headers.get('x-cron-secret') || '', { data: ok } = given ? await db.rpc('bot_cron_check', { s: given }) : { data: false };
   if (ok !== true) return json({ error: 'forbidden' }, 403);
   const { data: rows, error } = await db.from('week_bot').select('*').eq('enabled', true); if (error) return json({ error: error.message }, 500); if (!rows?.length) return json({ ok: true, bots: 0 });
-  const { data: bc0 } = await db.from('bot_config').select('user_id,enabled,binance,strategy').in('user_id', rows.map((r: any) => r.user_id)), own: Record<string, any> = Object.fromEntries((bc0 || []).map((b: any) => { const spec = b.strategy ? normSpec(b.strategy) : null, learn = !!spec?.learn.on; return [b.user_id, { spec, learn, run: !learn || (b.enabled === true && !trialSolo(spec)), demo: learn && b.binance === true }]; }));
+  const { data: bc0 } = await db.from('bot_config').select('user_id,enabled,binance,strategy').in('user_id', rows.map((r: any) => r.user_id)), own: Record<string, any> = Object.fromEntries((bc0 || []).map((b: any) => { const spec = b.strategy ? normSpec(b.strategy) : null, learn = !!spec?.learn.on; return [b.user_id, { spec, learn, coins: learn ? learnCoins(spec) : null, vp: learn && spec!.learn.vp, run: !learn || (b.enabled === true && !trialSolo(spec)), demo: learn && b.binance === true }]; }));
   const { data: mr } = await db.from('week_model').select('id,model').order('id', { ascending: false }).limit(1), M = mr?.[0]?.model; if (!M) return json({ error: 'no model' }, 500);
   const now = Date.now(), slot = Math.floor(now / M15) * M15, day = Math.floor(slot / 864e5), out: unknown[] = [];
   const tfs = WB.tfs.filter((f) => slot % (f * MIN) === 0), places = M.places || WB.places;
   let list = rows[0].state?.list; if (!list || list.day !== day || list.places !== places) list = { day, places, coins: await ranks(day, places) };
-  const held = [...new Set(rows.flatMap((r: any) => (r.state?.pos || []).map((p: any) => p.c)))].filter((c) => !list.coins.some((x: any) => x.c === c)), late = now - slot > 6 * MIN;
+  // the coins read: the daily list, or only the four when every account is limited to them (strategy.learn.coins)
+  const limits = rows.map((r: any) => own[r.user_id]?.coins), four = limits.every(Boolean) ? [...new Set(limits.flat() as string[])] : null, watch = four ? four.map((c) => list.coins.find((x: any) => x.c === c) || { c, rank: places, m30: null }) : list.coins;
+  const held = [...new Set(rows.flatMap((r: any) => (r.state?.pos || []).map((p: any) => p.c)))].filter((c) => !watch.some((x: any) => x.c === c)), late = now - slot > 6 * MIN;
   // one read per coin and time frame that has just closed; 15m is always read, it also moves the stops and gives the price
-  const jobs = [...list.coins.flatMap((x: any) => tfs.map((f) => ({ ...x, f }))), ...held.map((c) => ({ c, f: 15, only: true }))], px: Record<string, number> = {}, k15: Record<string, any[]> = {}, ideas: any[] = []; let btc: any[] = [], bad = 0;
+  const jobs = [...watch.flatMap((x: any) => tfs.map((f) => ({ ...x, f }))), ...held.map((c) => ({ c, f: 15, only: true }))], px: Record<string, number> = {}, k15: Record<string, any[]> = {}, ideas: any[] = []; let btc: any[] = [], bad = 0;
   btc = await get('klines?symbol=BTCUSDT&interval=1h&limit=26'); const bc = btc.filter((x) => x[0] < Math.floor(slot / 36e5) * 36e5).map((x) => +x[4]), ch = (n: number) => bc[bc.length - 1] / bc[bc.length - 1 - n] - 1;
   await pool(jobs, 10, async (j: any) => { try { const raw = await get(`klines?symbol=${j.c}USDT&interval=${IV[j.f]}&limit=${j.only ? 200 : 1000}`), k = raw.filter((x: any) => x[0] < slot), next = raw.find((x: any) => x[0] === slot);
     if (j.f === 15) { px[j.c] = next ? +next[1] : +k[k.length - 1]?.[4]; k15[j.c] = k.slice(-200).map((x: any) => ({ t: x[0], o: +x[1], h: +x[2], l: +x[3], c: +x[4] })); }
     if (j.only || !next || k.length < 310 || k[k.length - 1][0] !== slot - j.f * MIN) return; const b = bars(k), i = k.length - 1, z = signals(b, 5);
-    for (const r of RULES) { const dir = z.sig[r][i]; if (!dir) continue; const e = +next[1], sf = Math.max(3 * z.A[i], e * .0015) / e, f = { ...z.F(i, dir), f_m30: j.m30 == null ? null : j.m30 * dir, f_hour: slot / 36e5 % 24 | 0, f_dow: (day + 4) % 7, f_stop: sf, f_rank: j.rank, f_btc24: ch(24) * dir, f_btc4: ch(4) * dir, tf: j.f, rule: RULES.indexOf(r) }; ideas.push({ c: j.c, dir, tf: j.f, rule: r, p: score(M, f), atr: z.A[i], px: e }); }
+    for (const r of RULES) { const dir = z.sig[r][i]; if (!dir) continue; const e = +next[1], sf = Math.max(3 * z.A[i], e * .0015) / e, f = { ...z.F(i, dir), f_m30: j.m30 == null ? null : j.m30 * dir, f_hour: slot / 36e5 % 24 | 0, f_dow: (day + 4) % 7, f_stop: sf, f_rank: j.rank, f_btc24: ch(24) * dir, f_btc4: ch(4) * dir, tf: j.f, rule: RULES.indexOf(r) }; ideas.push({ c: j.c, dir, tf: j.f, rule: r, p: score(M, f), atr: z.A[i], px: e, pos: profile(b, i, dir)?.pos ?? 0 }); }
   } catch (_) { bad++; } });
   for (const row of rows) try {
     const o = own[row.user_id] || { run: true }; if (!o.run) { out.push('off'); continue; } const mode = o.demo ? 'demo' : 'paper';
     const C = { ...WB.cfg, ...row.cfg, ...(o.learn ? { b: o.spec.learn.risk / 100, floor: 1 - o.spec.learn.floor / 100, day: o.spec.limits.dayPct / 100 } : {}), min: M.min };
     let S = row.state?.base && (row.state.mode || 'paper') === mode ? row.state : { ...fresh(Number(row.capital), slot), mode, ...(mode === 'demo' ? { base: 0, curve: [] } : {}) }; S.list = list; if (S.slot === slot) { out.push('already done'); continue; }
-    let ev: any[], err: string | undefined, refused: string[] | undefined;
+    const mine = usable(ideas, o.coins ?? null, !!o.vp); let ev: any[], err: string | undefined, refused: string[] | undefined;
     const save = async () => { S.slot = slot; const { error: e } = await db.from('week_bot').update({ state: S, updated_at: new Date().toISOString() }).eq('user_id', row.user_id); if (e) throw new Error(e.message); };
-    if (mode === 'demo') { const r: any = await demo(S as any, C as any, { send: sender(db, row.user_id), ideas, px, t: slot, coins: list.coins.map((x: any) => x.c), skip: new Set(o.spec.trial.on ? TRIAL.coins : []), late, keep: save }); ev = r.ev; err = r.err; refused = r.refused; if (err) { out.push(err); console.log('week-bot', err); continue; } }
-    else { ev = [...advance(S, k15), ...settle(S, C, px, slot)]; if (!late) ev.push(...enter(S, C, ideas, px, slot)); } // a late run looks after what is open but does not chase an old price
-    const q = equity(S, px, slot); for (const p of S.pos) p.now = px[p.c] ?? p.last; S.eq = +q.toFixed(2); S.slot = slot; S.note = { ideas: ideas.length, best: ideas.length ? +Math.max(...ideas.map((x) => x.p)).toFixed(3) : null, bad, refused, over: ideas.filter((x) => x.p > M.min).length, model: mr![0].id, trained: M.trained }; if (slot % 36e5 === 0) { S.curve.push([slot, Math.round(q)]); if (S.curve.length > 1500) S.curve = S.curve.slice(-1500); }
+    if (mode === 'demo') { // one position a coin: what the Trial holds or waits for is read just before the orders; when that fails its four coins stay closed
+      const q = await db.from('bot_state').select('symbol,state').eq('user_id', row.user_id).like('symbol', '%' + TRIAL.suffix), skip = q.error ? new Set(TRIAL.coins) : trialHolds(q.data as any);
+      const r: any = await demo(S as any, C as any, { send: sender(db, row.user_id), ideas: mine, px, t: slot, coins: [...new Set([...watch, ...(S.pos || [])].map((x: any) => x.c))], skip, late, keep: save }); ev = r.ev; err = r.err; refused = r.refused; if (err) { out.push(err); console.log('week-bot', err); continue; } }
+    else { ev = [...advance(S, k15), ...settle(S, C, px, slot)]; if (!late) ev.push(...enter(S, C, mine, px, slot)); } // a late run looks after what is open but does not chase an old price
+    const q = equity(S, px, slot); for (const p of S.pos) p.now = px[p.c] ?? p.last; S.eq = +q.toFixed(2); S.slot = slot; S.note = { ideas: mine.length, all: ideas.length, best: mine.length ? +Math.max(...mine.map((x: any) => x.p)).toFixed(3) : null, bad, refused, over: mine.filter((x: any) => x.p > M.min).length, model: mr![0].id, trained: M.trained }; if (slot % 36e5 === 0) { S.curve.push([slot, Math.round(q)]); if (S.curve.length > 1500) S.curve = S.curve.slice(-1500); }
     await save(); if (mode === 'demo') await phones(db, row.user_id, ev);
     out.push({ mode, refused, eq: S.eq, open: S.pos.length, ideas: ideas.length, bad, ev: ev.map((x: any) => `${x.k} ${x.c || x.n || ''}`) });
   } catch (e) { out.push('error: ' + String((e as Error)?.message || e)); }
