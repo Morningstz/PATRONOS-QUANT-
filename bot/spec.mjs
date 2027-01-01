@@ -151,8 +151,8 @@ export const TRIAL_TRAIL = { from: 0.04, keep: 0.3, days: 30, lock: [0.01, 0.002
 export const TRIAL_CHASE = [null, { r: 1, from: 8, keep: 0.3, days: 30, steps: [[3, 0.2], [6, 3], [8, 4]] }, { r: 1, from: 8, keep: 0.3, days: 30, steps: [[4, 3]] }, { r: 1, from: 8, keep: 0.3, days: 30, steps: [[1.5, 0.2], [6, 3], [8, 4]] }];
 /* The trial's settings for one coin: SOL and XRP (TRIAL.alts) can have their own leverage, strategy.trial.altLev (0 = the same as the others). */
 export const trialOf = (t, sym) => (t.altLev && TRIAL.alts.includes(sym) ? { ...t, lev: t.altLev } : t);
-/* The four coins the learning breakout may be limited to: the Trial's own, or four the Trial does not trade, so the two never wait for each other. null = no limit. */
-export const LEARN_COINS = { main: ['BTC', 'ETH', 'SOL', 'XRP'], other: ['BNB', 'DOGE', 'ADA', 'LINK'] };
+/* The coins the learning breakout may be limited to: the Trial's own four, four the Trial does not trade, so the two never wait for each other, or all eight. null = no limit. */
+export const LEARN_COINS = { main: ['BTC', 'ETH', 'SOL', 'XRP'], other: ['BNB', 'DOGE', 'ADA', 'LINK'], all8: ['BNB', 'DOGE', 'ADA', 'LINK', 'BTC', 'ETH', 'SOL', 'XRP'] }; // all8: whatever the Trial holds or waits for is skipped for the next best signal on another coin
 export const learnCoins = spec => LEARN_COINS[spec?.learn?.coins] || null;
 /* Coins the learning breakout (week_bot.state) holds on Binance: closed to every other bot until it lets go. */
 export const learnHolds = state => new Set(state?.mode === 'demo' ? (state.pos || []).map(p => p.c) : []);
