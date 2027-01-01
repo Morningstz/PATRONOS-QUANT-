@@ -4,7 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { signals, profile, outside, usable, score, advance, settle, enter, equity, fresh, WB, RULES, M15 } from './week.mjs';
 import { demo } from './week-demo.mjs';
-import { normSpec, trialSolo, trialHolds, learnCoins, TRIAL } from '../bot-tick/spec.mjs';
+import { normSpec, trialSolo, trialHolds, learnCoins, boxes, TRIAL } from '../bot-tick/spec.mjs';
 import { pushRun, deliver } from '../bot-tick/push.mjs';
 const HOST = 'https://data-api.binance.vision/api/v3/', MIN = 6e4;
 const PEG = new Set('USDC BUSD TUSD USDP PAX DAI FDUSD USDS USDSB UST USTC SUSD EUR GBP AUD TRY BRL PAXG XAUT AEUR EURI USD1 BFUSD USDE XUSD WBTC WBETH BNSOL VAI RLUSD U RWUSD KGST USDSOLD MUB'.split(' '));
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
   const given = req.headers.get('x-cron-secret') || '', { data: ok } = given ? await db.rpc('bot_cron_check', { s: given }) : { data: false };
   if (ok !== true) return json({ error: 'forbidden' }, 403);
   const { data: rows, error } = await db.from('week_bot').select('*').eq('enabled', true); if (error) return json({ error: error.message }, 500); if (!rows?.length) return json({ ok: true, bots: 0 });
-  const { data: bc0 } = await db.from('bot_config').select('user_id,enabled,binance,strategy').in('user_id', rows.map((r: any) => r.user_id)), own: Record<string, any> = Object.fromEntries((bc0 || []).map((b: any) => { const spec = b.strategy ? normSpec(b.strategy) : null, learn = !!spec?.learn.on; return [b.user_id, { spec, learn, coins: learn ? learnCoins(spec) : null, vp: learn && spec!.learn.vp, run: !learn || (b.enabled === true && !trialSolo(spec)), demo: learn && b.binance === true }]; }));
+  const { data: bc0 } = await db.from('bot_config').select('user_id,enabled,binance,strategy').in('user_id', rows.map((r: any) => r.user_id)), own: Record<string, any> = Object.fromEntries((bc0 || []).map((b: any) => { const spec = b.strategy ? normSpec(b.strategy) : null, learn = !!spec?.learn.on; return [b.user_id, { spec, learn, coins: learn ? learnCoins(spec) : null, vp: learn && spec!.learn.vp, box: learn && spec!.learn.box, run: !learn || (b.enabled === true && !trialSolo(spec)), demo: learn && b.binance === true }]; }));
   const { data: mr } = await db.from('week_model').select('id,model').order('id', { ascending: false }).limit(1), M = mr?.[0]?.model; if (!M) return json({ error: 'no model' }, 500);
   const now = Date.now(), slot = Math.floor(now / M15) * M15, day = Math.floor(slot / 864e5), out: unknown[] = [];
   const tfs = WB.tfs.filter((f) => slot % (f * MIN) === 0), places = M.places || WB.places;
@@ -50,14 +50,14 @@ Deno.serve(async (req) => {
   btc = await get('klines?symbol=BTCUSDT&interval=1h&limit=26'); const bc = btc.filter((x) => x[0] < Math.floor(slot / 36e5) * 36e5).map((x) => +x[4]), ch = (n: number) => bc[bc.length - 1] / bc[bc.length - 1 - n] - 1;
   await pool(jobs, 10, async (j: any) => { try { const raw = await get(`klines?symbol=${j.c}USDT&interval=${IV[j.f]}&limit=${j.only ? 200 : 1000}`), k = raw.filter((x: any) => x[0] < slot), next = raw.find((x: any) => x[0] === slot);
     if (j.f === 15) { px[j.c] = next ? +next[1] : +k[k.length - 1]?.[4]; k15[j.c] = k.slice(-200).map((x: any) => ({ t: x[0], o: +x[1], h: +x[2], l: +x[3], c: +x[4] })); }
-    if (j.only || !next || k.length < 310 || k[k.length - 1][0] !== slot - j.f * MIN) return; const b = bars(k), i = k.length - 1, z = signals(b, 5);
-    for (const r of RULES) { const dir = z.sig[r][i]; if (!dir) continue; const e = +next[1], sf = Math.max(3 * z.A[i], e * .0015) / e, f = { ...z.F(i, dir), f_m30: j.m30 == null ? null : j.m30 * dir, f_hour: slot / 36e5 % 24 | 0, f_dow: (day + 4) % 7, f_stop: sf, f_rank: j.rank, f_btc24: ch(24) * dir, f_btc4: ch(4) * dir, tf: j.f, rule: RULES.indexOf(r) }; ideas.push({ c: j.c, dir, tf: j.f, rule: r, p: score(M, f), atr: z.A[i], px: e, pos: profile(b, i, dir)?.pos ?? 0, out: outside(b, i, dir) }); }
+    if (j.only || !next || k.length < 310 || k[k.length - 1][0] !== slot - j.f * MIN) return; const b = bars(k), i = k.length - 1, z = signals(b, 5), hs = k.map((x: any) => ({ h: +x[2], l: +x[3], c: +x[4] })), bx: Record<number, boolean> = {}, box = (d: number) => bx[d] ??= (w => !!w && w.brk && w.gap)(boxes(hs, i, d, z.A));
+    for (const r of RULES) { const dir = z.sig[r][i]; if (!dir) continue; const e = +next[1], sf = Math.max(3 * z.A[i], e * .0015) / e, f = { ...z.F(i, dir), f_m30: j.m30 == null ? null : j.m30 * dir, f_hour: slot / 36e5 % 24 | 0, f_dow: (day + 4) % 7, f_stop: sf, f_rank: j.rank, f_btc24: ch(24) * dir, f_btc4: ch(4) * dir, tf: j.f, rule: RULES.indexOf(r) }; ideas.push({ c: j.c, dir, tf: j.f, rule: r, p: score(M, f), atr: z.A[i], px: e, pos: profile(b, i, dir)?.pos ?? 0, out: outside(b, i, dir), box: box(dir) }); }
   } catch (_) { bad++; } });
   for (const row of rows) try {
     const o = own[row.user_id] || { run: true }; if (!o.run) { out.push('off'); continue; } const mode = o.demo ? 'demo' : 'paper';
     const C = { ...WB.cfg, ...row.cfg, ...(o.learn ? { b: o.spec.learn.risk / 100, floor: 1 - o.spec.learn.floor / 100, day: o.spec.limits.dayPct / 100 } : {}), min: M.min };
     let S = row.state?.base && (row.state.mode || 'paper') === mode ? row.state : { ...fresh(Number(row.capital), slot), mode, ...(mode === 'demo' ? { base: 0, curve: [] } : {}) }; S.list = list; if (S.slot === slot) { out.push('already done'); continue; }
-    const mine = usable(ideas, o.coins ?? null, !!o.vp); let ev: any[], err: string | undefined, refused: string[] | undefined;
+    const mine = usable(ideas, o.coins ?? null, o.vp || false, !!o.box); let ev: any[], err: string | undefined, refused: string[] | undefined;
     const save = async () => { S.slot = slot; const { error: e } = await db.from('week_bot').update({ state: S, updated_at: new Date().toISOString() }).eq('user_id', row.user_id); if (e) throw new Error(e.message); };
     if (mode === 'demo') { // one position a coin: what the Trial holds or waits for is read just before the orders; when that fails its four coins stay closed
       const q = await db.from('bot_state').select('symbol,state').eq('user_id', row.user_id).like('symbol', '%' + TRIAL.suffix), skip = q.error ? new Set(TRIAL.coins) : trialHolds(q.data as any);

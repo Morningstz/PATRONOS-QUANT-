@@ -57,8 +57,8 @@ export function value(b, i, n = VA.look, rows = VA.rows) {
   return { low: lo + a * w, poc: lo + (m + .5) * w, high: lo + (z + 1) * w };
 }
 export const outside = (b, i, dir) => { const a = value(b, i); return !!a && (dir > 0 ? b.c[i] > a.high : b.c[i] < a.low); };
-/* The signals one account may use: only its coins, with vp 'poc' only breakouts that have the volume behind them, with vp 'value' only breakouts that closed outside the value area. */
-export const usable = (ideas, coins, vp) => ideas.filter(x => (!coins || coins.includes(x.c)) && (!vp || (vp === 'value' ? x.out === true : x.pos > VP.near)));
+/* The signals one account may use: only its coins, with vp 'poc' only breakouts that have the volume behind them, with vp 'value' only breakouts that closed outside the value area, with box only after a sweep, a break of structure and an open gap (boxes in spec.mjs). */
+export const usable = (ideas, coins, vp, box) => ideas.filter(x => (!box || x.box === true) && (!coins || coins.includes(x.c)) && (!vp || (vp === 'value' ? x.out === true : x.pos > VP.near)));
 /* The trained model: gradient boosted trees, exported by research/weekly/train.py. */
 export function score(M, f) { let y = M.base; const x = M.features.map(k => { const z = f[k]; return z == null || !Number.isFinite(z) ? N : Math.fround(z); });
   for (const T of M.trees) { let i = 0; for (;;) { const k = T[i]; if (k.length === 1) { y += k[0]; break; } const z = x[k[0]]; i = Number.isNaN(z) ? (k[2] ? k[3] : k[4]) : z <= k[1] ? k[3] : k[4]; } } return y; }

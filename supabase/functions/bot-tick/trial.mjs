@@ -20,7 +20,7 @@
 //   The plan is saved with the position, so one that is already open keeps the way out it was opened with.
 // Where the rules come from, and what they earned on old data: research/trial-results.md. Pure: candles + state in, new state + closed trades + events out.
 import { isPiv, pivots, htfContext, nyDay, MODES, pxStrategy } from './engine.mjs';
-import { TRIAL } from './spec.mjs';
+import { TRIAL, boxes } from './spec.mjs';
 
 const MODE = { ...MODES.percoco, fib: [.45, .72], minConf: 0, sweep: false, window: null, midEntry: true, gapStop: true, costMax: 0 };
 const M15 = 9e5, H1 = 36e5, H4 = 144e5, D1 = 864e5;
@@ -73,7 +73,8 @@ const goals = (cx, s, rr) => { const next = [...cx.fvgs.filter(g => g.dir === -s
 function gap15(h, i, now, px, cx, G, best, sym, rr, h1) {
   const d = cx.trend, a = h[i], b = h[i - 2]; if (!d || !best || best[d > 0 ? 0 : 1] !== sym || now - a.t - M15 > 12e4 || G.month && trialMonth(h1, now) !== d) return;
   const [top, bot] = d > 0 ? [a.l, b.h] : [b.l, a.h]; if (top - bot < 0.08 * cx.atr) return;
-  const entry = (top + bot) / 2, w = [b, h[i - 1], a], far = d > 0 ? Math.min(...w.map(c => c.l)) - 0.1 * cx.atr : Math.max(...w.map(c => c.h)) + 0.1 * cx.atr, sl = (entry - far) * d < G.minStop * entry ? entry * (1 - d * G.minStop) : far;
+  const x = G.box ? boxes(h, i, d) : null; if (G.box && !(x && x.brk)) return; // G.box: only after a sweep and a break of structure, with the stop behind the sweep (boxes in spec.mjs)
+  const entry = (top + bot) / 2, w = [b, h[i - 1], a], far = d > 0 ? Math.min(...w.map(c => c.l)) - 0.1 * cx.atr : Math.max(...w.map(c => c.h)) + 0.1 * cx.atr, near = (entry - far) * d < G.minStop * entry ? entry * (1 - d * G.minStop) : far, low = x ? x.lo - d * 0.1 * cx.atr : near, sl = (near - low) * d > 0 ? low : near;
   const s = { dir: d, entry, sl, R: Math.abs(entry - sl), beLevel: d > 0 ? Math.max(...w.map(c => c.h)) : Math.min(...w.map(c => c.l)), key: a.t };
   return (px - entry) * d > 0 ? { ...s, at: goals(cx, s, rr) } : undefined;
 }

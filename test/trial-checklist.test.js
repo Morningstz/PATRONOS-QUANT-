@@ -7,15 +7,15 @@ const path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '../onboard/server-bot.js'), 'utf8');
 const i = src.indexOf('const PT={at:0'), j = src.indexOf('window.__srvCheck=sym=>', i);
 assert.ok(i > 0 && j > i);
-async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, tr: -1, best: ['SOL', 'ETH'], pick: true, at: true }, held = [], on = true, sym = 'ETH', today = 0, loaded = true, losses = 3, maxOpen = 2, one = false, gap = 1 } = {}) {
+async function check({ states = {}, trades = [], read = { d1: 1, h4: -1, tr: -1, best: ['SOL', 'ETH'], pick: true, at: true }, held = [], on = true, sym = 'ETH', today = 0, loaded = true, losses = 3, maxOpen = 2, one = false, gap = 1, box = false } = {}) {
   const { TRIAL } = await import('../bot/spec.mjs');
   const { nyDay } = await import('../bot/engine.mjs');
   const rows = Object.entries(states).map(([s, state]) => ({ symbol: s + ':PT', state }));
   const q = { select: () => q, like: async () => ({ data: loaded ? rows : null }) };
   const A = { sb: { from: () => q }, user: { id: 'u' }, trades };
-  const window = { __trialRead: () => read, __trialPlan: () => 'plan', __demoOpen: () => held, __demoNav: () => ({ wallet: 5000 + today, pnl: { today } }), __obAcct: { trades: async () => {} } };
+  const window = { __trialRead: () => read, __trialPlan: () => 'plan', __boxT: r => 'box ' + !!r.box, __demoOpen: () => held, __demoNav: () => ({ wallet: 5000 + today, pnl: { today } }), __obAcct: { trades: async () => {} } };
   const f = new Function('window', 'document', 'acc', 'SB', 'T', 'pfmt', 'nyDay', 'sends', 'size', src.slice(i, j) + '\nreturn trialCheck;')(window, { hidden: false }, () => A, { TRIAL }, (id, en) => en, String, nyDay, () => 'Demo', () => '$100');
-  const B = { on, bx: true, trial: true, limits: { dayPct: 5 }, s: { trial: { losses, maxOpen, one, gap } } }; f(B, sym); await new Promise(r => setTimeout(r, 5));
+  const B = { on, bx: true, trial: true, limits: { dayPct: 5 }, s: { trial: { losses, maxOpen, one, gap, box } } }; f(B, sym); await new Promise(r => setTimeout(r, 5));
   const c = f(B, sym); return { ...c, all: c.rows.every(r => r[0] === true), ok: c.rows.map(r => r[0]) };
 }
 const idle = { BTC: { pos: null, order: null }, ETH: { pos: null, order: null } };
@@ -106,3 +106,6 @@ test('after an order was taken away the chart says so, until a later break or tw
   assert.equal(v({ st: { gone }, miss: { t: now - 6e4, short: 'later' } }).miss, 'later'); assert.equal(v({ st: { gone }, miss: { t: now - 9e5, short: 'earlier' } }).gone, 99.5);
   for (const g of [{ ...gone, t: now - 8e6 }, { ...gone, dir: -1 }]) assert.equal(v({ st: { gone: g } }).miss, undefined); assert.equal(v({ st: { gone, order: {} } }).miss, undefined);
 });
+test('four boxes: one more condition, ticked only after the sweep and the break of structure', async () => { const read = { d1: 1, h4: -1, tr: -1, best: ['SOL', 'ETH'], pick: true, at: true }, go = (box, o = {}) => check({ states: idle, gap: 15, box: true, read: { ...read, box }, ...o });
+  const plain = await check({ states: idle, gap: 15, read }); for (const [b, want] of [[null, false], [{ lo: 1, top: 2, brk: false }, false], [{ lo: 1, top: 2, brk: true }, true]]) { const c = await go(b); assert.equal(c.rows.length, plain.rows.length + 1); assert.equal(c.ok[2], want); assert.equal(c.all, false); }
+  assert.equal((await go(null, { states: { ...idle, ETH: { pos, order: null } } })).ok[2], true); });
