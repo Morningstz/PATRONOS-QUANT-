@@ -266,7 +266,7 @@
     if(S.zoom<.04&&S.form>=1){ u=use(G.man); gl.uniform4f(u.man,-.86+.05*Math.sin(S.t*.05),.135,.55-((S.t*.004)%1)*.9,1); gl.bindVertexArray(G.man.v); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); }
     for(var pass=0;pass<2;pass++){ if(pass){ gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(Math.cos(S.body-S.ex*.95+S.scr*.85)<.2) break; } u=use(G.eye); gl.bindVertexArray(G.eyeV); gl.uniform1f(u.glow,pass); gl.uniform1f(u.lid,S.lid); gl.uniform2f(u.look,-S.ex*2,-S.ey*2);
       for(i=-1;i<2;i+=2){ gl.uniform4f(u.ei,i*.165,.035,pass?.24:.092,pass?.12:.004); gl.uniform1f(u.sx,i); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); } }
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(S.mode==='swarm') glow(); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,110); gl.bindVertexArray(null); if(S.names) S.names(S);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(S.mode==='swarm') glow(); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,110); gl.bindVertexArray(null); if(S.names&&S.mode==='swarm') S.names(S);
   }
   /* ---------- the other pictures, prepared ahead ----------
      The first look at Chart, Bot or Analysis made the phone build that picture while the screen was still sliding in. Now each one is built once in the

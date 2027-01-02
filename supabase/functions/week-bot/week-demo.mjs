@@ -12,6 +12,15 @@ export function reconcile(S, chk, hist, px, t) {
     const x = { c: p.c, dir: p.dir, tf: p.tf, rule: p.rule, e: p.e, t0: p.t0, t1: l.length ? Math.max(...l.map(z => z.time)) : t, R: +R.toFixed(3), usd: +usd.toFixed(2), risk: +p.usd.toFixed(2), p: p.p, why: p.closing || (R > 3 ? 'target' : R < -.7 ? 'stop' : 'hand'), ...(l.length ? {} : { guess: true }) };
     if (!(p.unsure && !l.length)) { S.trades.unshift(x); S.trades.length = Math.min(S.trades.length, 200); ev.push({ k: 'close', ...x }); } }
   return ev; }
+/* The look between two runs, once a minute: books only what is gone on Binance, so the message does not wait for the next quarter hour. It never opens, closes or moves anything.
+   A trade whose result is not in Binance's list yet, or came in the last ten seconds (the rest may follow), waits for the next look. */
+export async function look(S, { send, t, px = {} }) {
+  if (!S.pos?.length) return { ev: [] }; const r = await send({ action: 'check', learn: true, coins: S.pos.map(p => sym(p.c)) });
+  if (!sent(r) || !r.body.ok || !Array.isArray(r.body.open)) return { ev: [], err: 'Binance not read: ' + (r?.body?.error || r?.code || 'no answer') }; if (r.body.testnet !== true) return { ev: [], err: 'not Binance Demo' };
+  const gone = S.pos.filter(p => !r.body.open.some(x => x.symbol === sym(p.c) && x.amt * p.dir > 0)); if (!gone.length) return { ev: [] };
+  const h = await send({ action: 'check', history: true }), l = (sent(h) && h.body.trades) || [], ready = gone.filter(p => { const x = l.filter(z => z.symbol === sym(p.c) && z.time >= p.at - 6e4); return x.length && Math.max(...x.map(z => z.time)) <= t - 1e4; });
+  if (!ready.length) return { ev: [] }; const rest = S.pos.filter(p => !ready.includes(p)); S.pos = ready; const ev = reconcile(S, r.body, l, px, t); S.pos = [...rest, ...S.pos]; return { ev };
+}
 export async function demo(S, C, { send, ideas, px, t, coins, skip = new Set(), late = false, keep = async () => {}, now = Date.now }) {
   const ask = () => send({ action: 'check', learn: true, coins: coins.map(sym) }), r = await ask(), ev = [];
   if (!sent(r) || !r.body.ok) return { ev, err: 'Binance not read: ' + (r?.body?.error || r?.code || 'no answer') }; if (r.body.testnet !== true) return { ev, err: 'not Binance Demo' };

@@ -49,3 +49,15 @@ test('the short way the server takes gives the same signals and facts on the new
   let seen = 0; for (let n = 1000; n <= 1100; n += 2) { const b = Object.fromEntries(Object.entries(all).map(([f, v]) => [f, v.slice(n - 1000, n)])), a = signals(b), z = signals(b, 5); for (const r of RULES) { seen += Math.abs(a.sig[r][999]); assert.equal(z.sig[r][999], a.sig[r][999], r); } for (const d of [1, -1]) assert.deepEqual(z.F(999, d), a.F(999, d)); }
   assert.ok(seen > 5, `only ${seen} signals seen`);
 });
+
+test('look: between two runs a closed trade is booked once, the others stay, and no order is sent', async () => {
+  const { S, go } = await setup(), d = await import('../bot/week-demo.mjs'), M = market(); await go(M, T, [idea(), idea({ c: 'ETH' })]); assert.equal(S.pos.length, 2); M.log.length = 0;
+  const at = T + 5 * 6e4, see = (t) => d.look(S, { send: M.send, t }); assert.deepEqual(await see(at), { ev: [] });
+  M.open = M.open.filter(x => x.symbol !== 'BTCUSDT'); assert.deepEqual((await see(at)).ev, []); assert.equal(S.pos.length, 2); assert.ok(!S.pos.some(p => p.flat)); // not in the list yet
+  M.trades = [{ symbol: 'BTCUSDT', time: at - 4e3, pnl: 20 }]; assert.deepEqual((await see(at)).ev, []); // just now: the rest of it may follow
+  const cash = S.cash, { ev } = await see(at + 6e4); assert.deepEqual(ev.map(x => [x.k, x.c, x.usd, x.t1]), [['close', 'BTC', 20, at - 4e3]]); near(S.cash, cash + 20); assert.deepEqual(S.pos.map(p => p.c), ['ETH']); assert.equal(S.trades.length, 1);
+  assert.deepEqual((await see(at + 12e4)).ev, []); assert.ok(M.log.every(q => q.action === 'check')); const r = await go(M, T + Q); assert.ok(!r.ev.some(x => x.k === 'close')); assert.equal(S.trades.length, 1);
+});
+test('look: does nothing with real-money keys or when Binance does not answer', async () => {
+  const { S, go } = await setup(), d = await import('../bot/week-demo.mjs'), M = market(); await go(M, T, [idea()]); M.open = []; M.trades = [{ symbol: 'BTCUSDT', time: T + 1e3, pnl: 5 }];
+  M.live = true; assert.match((await d.look(S, { send: M.send, t: T + 6e5 })).err, /Demo/); M.down = true; assert.ok((await d.look(S, { send: M.send, t: T + 6e5 })).err); assert.equal(S.pos.length, 1); });

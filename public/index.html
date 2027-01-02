@@ -2224,7 +2224,7 @@ window.__cnWorlds=function(K){
     if(S.zoom<.04&&S.form>=1){ u=use(G.man); gl.uniform4f(u.man,-.86+.05*Math.sin(S.t*.05),.135,.55-((S.t*.004)%1)*.9,1); gl.bindVertexArray(G.man.v); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); }
     for(var pass=0;pass<2;pass++){ if(pass){ gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(Math.cos(S.body-S.ex*.95+S.scr*.85)<.2) break; } u=use(G.eye); gl.bindVertexArray(G.eyeV); gl.uniform1f(u.glow,pass); gl.uniform1f(u.lid,S.lid); gl.uniform2f(u.look,-S.ex*2,-S.ey*2);
       for(i=-1;i<2;i+=2){ gl.uniform4f(u.ei,i*.165,.035,pass?.24:.092,pass?.12:.004); gl.uniform1f(u.sx,i); gl.drawArrays(gl.TRIANGLE_STRIP,0,4); } }
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(S.mode==='swarm') glow(); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,110); gl.bindVertexArray(null); if(S.names) S.names(S);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.disable(gl.DEPTH_TEST); if(S.mode==='swarm') glow(); use(G.du); gl.bindVertexArray(G.duV); gl.drawArrays(gl.POINTS,0,110); gl.bindVertexArray(null); if(S.names&&S.mode==='swarm') S.names(S);
   }
   /* ---------- the other pictures, prepared ahead ----------
      The first look at Chart, Bot or Analysis made the phone build that picture while the screen was still sliding in. Now each one is built once in the
@@ -10567,7 +10567,7 @@ start();
   var BOTS=[['Breakout','[data-botpick]'],['Day Trade Trial','[data-botpick]'],['Spot DCA','#pDca']];
   function bots(){ var B=safe(function(){ return window.__srvBot(); },null), d=q('#pDca .dc-st'); return {known:[!!B,!!B,!!d],on:[!!B&&B.on&&!B.trial&&B.breakout,!!B&&B.on&&(B.trial||B.both),!!d&&d.classList.contains('on')]}; }
   function city(){ var b=bots(), l=names(cl,3,function(){ var x=document.createElement('button'); x.type='button'; x.innerHTML='<b></b><span></span>'; return x; }); l.forEach(function(x,i){ x.classList.toggle('on',b.on[i]); set(q('b',x),BOTS[i][0]); set(q('span',x),b.known[i]?(b.on[i]?T('Menyala','On'):T('Mati','Off')):''); });
-    O.set({lights:b.on.map(Number),ringTo:b.on.some(Boolean)?1:.45,names:function(at){ var w=ct.clientWidth, y=1e9; at.forEach(function(p){ y=Math.min(y,p[1]); }); at.forEach(function(p,i){ if(l[i]) pin(l[i],p[0],Math.max(70,p[1]-46),w); }); }}); }
+    if(O.get('host')===ct) O.set({lights:b.on.map(Number),ringTo:b.on.some(Boolean)?1:.45,names:function(at){ var w=ct.clientWidth, y=1e9; at.forEach(function(p){ y=Math.min(y,p[1]); }); at.forEach(function(p,i){ if(l[i]) pin(l[i],p[0],Math.max(70,p[1]-46),w); }); }}); }
   cl.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; var s=q('#ltBot '+BOTS[Array.from(cl.children).indexOf(b)][1])||q(BOTS[Array.from(cl.children).indexOf(b)][1]); if(s) s.scrollIntoView({block:'center',behavior:still()?'auto':'smooth'}); });
 
   /* ---------- Analysis: a planet for every coin ---------- */
@@ -10582,7 +10582,7 @@ start();
     els.forEach(function(x,i){ var r=l[i], t=P?Math.round(r.w*100)+'%':r.ch; set(q('b',x),r.c); set(q('span',x),t); x.className=!P?(/^[-−]/.test(t)?'down':'up'):r.p>0?'up':r.p<0?'down':''; });
     set(q('.k',or),P?(P.ex?T('Contoh · ','Example · '):'')+T('Bagian terbesar','Biggest share'):T('Analisa','Analysis')); set(q('.n',or),P?l[0].c+' '+Math.round(l[0].w*100)+'%':T('Lihat isi portofolio kamu','See what you hold'));
     or.classList.toggle('own',!!P); set(q('.c',or),P?T('Makin besar planetnya, makin besar bagian koin itu. Tepi hijau untung, merah rugi.','A bigger planet is a bigger share. Green edge is winning, red is losing.'):T('Sekarang: gerak 24 jam empat koin utama. Unggah portofolio di bawah, dan tiap koinmu jadi planet di sini.','Now: the 24-hour move of four main coins. Upload your portfolio below and each coin becomes a planet here.'));
-    var wide=or.clientWidth>620; O.set({ringTo:1,planets:l.map(function(r){ return {size:(wide?.115:.105)*(P?.42+.95*Math.sqrt(r.w/max):.95),col:ground(r.c),pnl:P?Math.sign(r.p||0):/^[-−]/.test(r.ch)?-1:1}; }),
+    var wide=or.clientWidth>620; if(O.get('host')===or) O.set({ringTo:1,planets:l.map(function(r){ return {size:(wide?.115:.105)*(P?.42+.95*Math.sqrt(r.w/max):.95),col:ground(r.c),pnl:P?Math.sign(r.p||0):/^[-−]/.test(r.ch)?-1:1}; }),
       names:function(at){ var w=or.clientWidth; at.forEach(function(p,i){ if(!els[i]) return; var k=p[3]>0?1:0; els[i].style.opacity=Math.min(1,Math.abs(p[3])*14).toFixed(2); pin(els[i],p[0],p[1]+(p[2]+5)*(1-k)-(p[2]+38)*k,w); }); }}); }
 
   window.__cnPlaces={city:ct,orbit:or,
