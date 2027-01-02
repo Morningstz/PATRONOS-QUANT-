@@ -58,7 +58,7 @@ export function value(b, i, n = VA.look, rows = VA.rows) {
 }
 export const outside = (b, i, dir) => { const a = value(b, i); return !!a && (dir > 0 ? b.c[i] > a.high : b.c[i] < a.low); };
 /* The signals one account may use: only its coins, with vp 'poc' only breakouts that have the volume behind them, with vp 'value' only breakouts that closed outside the value area, with box only after a sweep, a break of structure and an open gap (boxes in spec.mjs). */
-export const usable = (ideas, coins, vp, box) => ideas.filter(x => x.rule === 'rejection' ? !coins || coins.includes(x.c) : (!box || x.box === true) && (!coins || coins.includes(x.c)) && (!vp || (vp === 'value' ? x.out === true : x.pos > VP.near)));
+export const usable = (ideas, coins, vp, box) => ideas.filter(x => x.rule === 'rejection' || x.rule === 'fakeout' ? !coins || coins.includes(x.c) : (!box || x.box === true) && (!coins || coins.includes(x.c)) && (!vp || (vp === 'value' ? x.out === true : x.pos > VP.near)));
 /* "Only on the retest, once the support is surely broken, or when price fails to break the resistance" (the owner, Jan 2 2027; research/weekly/retest.py). Seen on side dir, mirrored for shorts.
    level = the line of the 20 candles before candle i, when candle i CLOSED beyond it; else null. */
 export const RT = { n: 20, wait: 12, touch: .25, near: .1, ema: 200, tfs: [60, 240] };
@@ -77,8 +77,21 @@ export function rejects(b, A, i, dir, trend) {
 export function patient(S, ideas, bars, px, t, min, mode) {
   const out = [], left = [];
   for (const w of S.wait || []) { const b = bars[w.c + ':' + w.tf], ms = w.tf * 6e4; if (t > w.t + (RT.wait + 1) * ms) continue; if (!b) { left.push(w); continue; } const r = retest(b, b.A, w); if (r === 'wait') left.push(w); else if (r === 'go' && px[w.c] > 0) out.push({ c: w.c, dir: w.dir, tf: w.tf, rule: w.rule, p: w.p, atr: w.atr, px: px[w.c], lv: w.lv, how: 'retest' }); }
-  for (const x of ideas) if (x.rule !== 'rejection' && x.lv != null && x.p > min) { const k = left.findIndex(w => w.c === x.c && w.tf === x.tf && w.dir === x.dir && w.t === x.t), w = { c: x.c, dir: x.dir, tf: x.tf, rule: x.rule, p: +x.p.toFixed(4), atr: x.atr, lv: x.lv, t: x.t }; if (k < 0) left.push(w); else if (w.p > left[k].p) left[k] = w; }
+  for (const x of ideas) if (x.rule !== 'rejection' && x.rule !== 'fakeout' && x.lv != null && x.p > min) { const k = left.findIndex(w => w.c === x.c && w.tf === x.tf && w.dir === x.dir && w.t === x.t), w = { c: x.c, dir: x.dir, tf: x.tf, rule: x.rule, p: +x.p.toFixed(4), atr: x.atr, lv: x.lv, t: x.t }; if (k < 0) left.push(w); else if (w.p > left[k].p) left[k] = w; }
   S.wait = left; if (mode === 'both') for (const x of ideas) if (x.rule === 'rejection') out.push({ ...x, p: min + 1e-6, how: 'rejection' }); return out; }
+/* Fake breakout of the value area (the owner, Jan 2 2027; research/weekly/fakeout.py, fakeout_own.py), on 4 hour candles. Seen on side dir = the way price goes AFTER the fake: for a long a candle closes below the value area,
+   within 12 candles one closes back inside, and with wait > 0 price then comes back to that edge and a candle closes up from it before the POC is reached. Value area frozen at the break. Returns the candles on which that was complete. */
+export const FK = { tf: 240, in: 12, wait: 12, touch: .25, hold: 6, back: 72 };
+export function fakes(b, A, dir, wait, va = new Map()) {
+  const n = b.c.length, C = j => dir * b.c[j], L = j => (dir > 0 ? b.l[j] : -b.h[j]), H = j => (dir > 0 ? b.h[j] : -b.l[j]), at = i => { if (!va.has(i)) va.set(i, value(b, i)); return va.get(i); }, out = []; let i = Math.max(250, n - FK.back);
+  while (i < n) {
+    const a = at(i), V = a && (dir > 0 ? a.low : -a.high), P = a && dir * a.poc, F = a && (dir > 0 ? a.high : -a.low); if (!a || !(C(i) < V && C(i - 1) >= V && C(i - 1) <= F)) { i++; continue; }
+    let k = i + 1; while (k < n && k - i <= FK.in && C(k) < V) k++; if (k >= n || k - i > FK.in || C(k) >= P) { i++; continue; }
+    let x = k, ok = !wait; if (wait) for (x = k + 1; x < n && x <= k + wait; x++) { if (C(x) < V || H(x) >= P) break; if (L(x) <= V + FK.touch * A[x] && dir * (b.c[x] - b.o[x]) > 0) { ok = true; break; } }
+    if (ok) out.push({ i: x, lv: dir * V }); i = Math.max(Math.min(x, k + (wait || 0)), i + 1);
+  } return out; }
+/* What an account remembers of it: after a fake break no trade in the direction that failed for 24 hours. S.fake = { at: the 4h close last read, l: [{ c, dir: the direction that failed, t, lv }] }; seen[c] = the newest list of that coin. */
+export function caught(S, seen, t) { const old = S.fake?.l || [], l = [...old.filter(x => !seen[x.c]), ...Object.values(seen).flat()].filter(x => t >= x.t && t < x.t + FK.hold * FK.tf * 6e4); S.fake = { at: Math.floor(t / (FK.tf * 6e4)) * FK.tf * 6e4, l }; return x => l.some(f => f.c === x.c && f.dir === x.dir); }
 /* The trained model: gradient boosted trees, exported by research/weekly/train.py. */
 export function score(M, f) { let y = M.base; const x = M.features.map(k => { const z = f[k]; return z == null || !Number.isFinite(z) ? N : Math.fround(z); });
   for (const T of M.trees) { let i = 0; for (;;) { const k = T[i]; if (k.length === 1) { y += k[0]; break; } const z = x[k[0]]; i = Number.isNaN(z) ? (k[2] ? k[3] : k[4]) : z <= k[1] ? k[3] : k[4]; } } return y; }
