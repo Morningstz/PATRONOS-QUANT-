@@ -58,7 +58,27 @@ export function value(b, i, n = VA.look, rows = VA.rows) {
 }
 export const outside = (b, i, dir) => { const a = value(b, i); return !!a && (dir > 0 ? b.c[i] > a.high : b.c[i] < a.low); };
 /* The signals one account may use: only its coins, with vp 'poc' only breakouts that have the volume behind them, with vp 'value' only breakouts that closed outside the value area, with box only after a sweep, a break of structure and an open gap (boxes in spec.mjs). */
-export const usable = (ideas, coins, vp, box) => ideas.filter(x => (!box || x.box === true) && (!coins || coins.includes(x.c)) && (!vp || (vp === 'value' ? x.out === true : x.pos > VP.near)));
+export const usable = (ideas, coins, vp, box) => ideas.filter(x => x.rule === 'rejection' ? !coins || coins.includes(x.c) : (!box || x.box === true) && (!coins || coins.includes(x.c)) && (!vp || (vp === 'value' ? x.out === true : x.pos > VP.near)));
+/* "Only on the retest, once the support is surely broken, or when price fails to break the resistance" (the owner, Jan 2 2027; research/weekly/retest.py). Seen on side dir, mirrored for shorts.
+   level = the line of the 20 candles before candle i, when candle i CLOSED beyond it; else null. */
+export const RT = { n: 20, wait: 12, touch: .25, near: .1, ema: 200, tfs: [60, 240] };
+export function level(b, i, dir) { if (i < 60) return null; let x = -Infinity; for (let j = i - RT.n; j < i; j++) x = Math.max(x, dir > 0 ? b.h[j] : -b.l[j]); return dir * b.c[i] > x ? dir * x : null; }
+/* A breakout that waits (w = {t, dir, lv}, t = open time of its candle): 'go' when the newest candle is the first that came back to the line and closed beyond it again in the direction of the trade,
+   'gone' when a candle closed back through the line, when that moment has passed or after 12 candles; else 'wait'. */
+export function retest(b, A, w) {
+  const n = b.c.length, d = w.dir, lv = d * w.lv, i = b.t.indexOf(w.t); if (i < 0) return 'gone';
+  for (let k = i + 1; k < n; k++) { if (k > i + RT.wait || d * b.c[k] < lv) return 'gone'; if ((d > 0 ? b.l[k] : -b.h[k]) <= lv + RT.touch * A[k] && d * (b.c[k] - b.o[k]) > 0) return k === n - 1 ? 'go' : 'gone'; }
+  return n - 1 >= i + RT.wait ? 'gone' : 'wait'; }
+/* Price failed to break the line: candle i touched the 20-candle low (high for a short), closed back in front of it, for the first time in five candles, and with the trend of the 200 EMA. */
+export function rejects(b, A, i, dir, trend) {
+  if (i < 250 || !(trend > 0)) return false; const L = j => (dir > 0 ? b.l[j] : -b.h[j]), C = j => dir * b.c[j]; let lv = Infinity; for (let j = i - RT.n; j < i - 4; j++) lv = Math.min(lv, L(j));
+  for (let j = i - 4; j < i; j++) if (!(L(j) > lv)) return false; return L(i) <= lv + RT.near * A[i] && C(i) > lv && dir * (b.c[i] - b.o[i]) > 0 && C(i - 1) > lv; }
+/* The ideas of this run for an account that waits for the retest. S.wait keeps the breakouts that were good enough when they came; bars['BTC:15'] = the candles just read, with A. */
+export function patient(S, ideas, bars, px, t, min, mode) {
+  const out = [], left = [];
+  for (const w of S.wait || []) { const b = bars[w.c + ':' + w.tf], ms = w.tf * 6e4; if (t > w.t + (RT.wait + 1) * ms) continue; if (!b) { left.push(w); continue; } const r = retest(b, b.A, w); if (r === 'wait') left.push(w); else if (r === 'go' && px[w.c] > 0) out.push({ c: w.c, dir: w.dir, tf: w.tf, rule: w.rule, p: w.p, atr: w.atr, px: px[w.c], lv: w.lv, how: 'retest' }); }
+  for (const x of ideas) if (x.rule !== 'rejection' && x.lv != null && x.p > min) left.push({ c: x.c, dir: x.dir, tf: x.tf, rule: x.rule, p: +x.p.toFixed(4), atr: x.atr, lv: x.lv, t: x.t });
+  S.wait = left; if (mode === 'both') for (const x of ideas) if (x.rule === 'rejection') out.push({ ...x, p: min + 1e-6, how: 'rejection' }); return out; }
 /* The trained model: gradient boosted trees, exported by research/weekly/train.py. */
 export function score(M, f) { let y = M.base; const x = M.features.map(k => { const z = f[k]; return z == null || !Number.isFinite(z) ? N : Math.fround(z); });
   for (const T of M.trees) { let i = 0; for (;;) { const k = T[i]; if (k.length === 1) { y += k[0]; break; } const z = x[k[0]]; i = Number.isNaN(z) ? (k[2] ? k[3] : k[4]) : z <= k[1] ? k[3] : k[4]; } } return y; }
@@ -95,6 +115,6 @@ export function dayStop(S, C, px, t) { const d = Math.floor(t / 864e5), q = equi
 /* One signal -> the trade it would become, or null when there is no room or no money for it. */
 export function plan(S, C, x, px, t) { if (!(x.p > C.min) || S.pos.length >= C.mx || S.pos.some(p => p.c === x.c)) return null;
     const r = Math.max(STOP_ATR * x.atr, x.px * .0015), sf = r / x.px; if (!(sf <= .6)) return null; const q = Math.min(equity(S, px, t), S.cash) / S.base, open = risked(S) / S.base, lev = S.pos.reduce((a, p) => a + p.usd / (p.r / p.e), 0) / S.base, f = stake(C, q, open, lev, sf); if (!f) return null;
-    const p = { c: x.c, dir: x.dir, tf: x.tf, rule: x.rule, p: +x.p.toFixed(3), e: x.px, r, stop: x.px - x.dir * r, tp: C.rr ? x.px + x.dir * r * C.rr : null, best: x.px, t0: t, t: t - 1, last: x.px, usd: f * S.base }; p.stop0 = p.stop; return p; }
+    const p = { c: x.c, dir: x.dir, tf: x.tf, rule: x.rule, ...(x.how ? { how: x.how, lv: x.lv } : {}), p: +x.p.toFixed(3), e: x.px, r, stop: x.px - x.dir * r, tp: C.rr ? x.px + x.dir * r * C.rr : null, best: x.px, t0: t, t: t - 1, last: x.px, usd: f * S.base }; p.stop0 = p.stop; return p; }
 /* New signals, best score first. ideas = [{c,dir,tf,rule,p,atr,px}] where px is the open of the candle that has just begun. */
 export function enter(S, C, ideas, px, t) { const ev = []; if (S.over || dayStop(S, C, px, t)) return ev; for (const x of [...ideas].sort((a, b) => b.p - a.p)) { S.ideas++; const p = plan(S, C, x, px, t); if (!p) continue; S.pos.push(p); S.taken++; ev.push({ k: 'open', ...p }); } return ev; }
