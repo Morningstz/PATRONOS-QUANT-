@@ -77,7 +77,7 @@ export function rejects(b, A, i, dir, trend) {
 export function patient(S, ideas, bars, px, t, min, mode) {
   const out = [], left = [];
   for (const w of S.wait || []) { const b = bars[w.c + ':' + w.tf], ms = w.tf * 6e4; if (t > w.t + (RT.wait + 1) * ms) continue; if (!b) { left.push(w); continue; } const r = retest(b, b.A, w); if (r === 'wait') left.push(w); else if (r === 'go' && px[w.c] > 0) out.push({ c: w.c, dir: w.dir, tf: w.tf, rule: w.rule, p: w.p, atr: w.atr, px: px[w.c], lv: w.lv, how: 'retest' }); }
-  for (const x of ideas) if (x.rule !== 'rejection' && x.lv != null && x.p > min) left.push({ c: x.c, dir: x.dir, tf: x.tf, rule: x.rule, p: +x.p.toFixed(4), atr: x.atr, lv: x.lv, t: x.t });
+  for (const x of ideas) if (x.rule !== 'rejection' && x.lv != null && x.p > min) { const k = left.findIndex(w => w.c === x.c && w.tf === x.tf && w.dir === x.dir && w.t === x.t), w = { c: x.c, dir: x.dir, tf: x.tf, rule: x.rule, p: +x.p.toFixed(4), atr: x.atr, lv: x.lv, t: x.t }; if (k < 0) left.push(w); else if (w.p > left[k].p) left[k] = w; }
   S.wait = left; if (mode === 'both') for (const x of ideas) if (x.rule === 'rejection') out.push({ ...x, p: min + 1e-6, how: 'rejection' }); return out; }
 /* The trained model: gradient boosted trees, exported by research/weekly/train.py. */
 export function score(M, f) { let y = M.base; const x = M.features.map(k => { const z = f[k]; return z == null || !Number.isFinite(z) ? N : Math.fround(z); });

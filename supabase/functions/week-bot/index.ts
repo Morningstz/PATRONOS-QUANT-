@@ -3,7 +3,7 @@
 // Called every 15 minutes by pg_cron (supabase/migrations/20261231_week_bot.sql). Rules and money: bot/week.mjs. Model: bot/week-model.json, made by research/weekly/train.py.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { signals, profile, outside, usable, level, rejects, patient, RT, score, advance, settle, enter, equity, fresh, WB, RULES, M15 } from './week.mjs';
-import { demo } from './week-demo.mjs';
+import { demo, look } from './week-demo.mjs';
 import { normSpec, trialSolo, trialHolds, learnCoins, boxes, TRIAL } from '../bot-tick/spec.mjs';
 import { pushRun, deliver } from '../bot-tick/push.mjs';
 const HOST = 'https://data-api.binance.vision/api/v3/', MIN = 6e4;
@@ -18,6 +18,15 @@ const WHY: Record<string, string> = { target: 'Take profit', stop: 'Stop loss', 
 async function phones(db: any, user: string, evs: any[]) {
   const items = evs.map((e) => e.k === 'open' ? { ev: { k: 'fill', t: e.t0, sym: e.c, dir: e.dir, px: e.e, sl: e.stop, tp: e.tp, by: 'Breakout' }, ex: { fut: e.unsure ? 'unsure' : 'sent' } } : e.k === 'close' ? { ev: { k: 'close', t: e.t1, sym: e.c, dir: e.dir, px: null, R: e.R, pnl: e.usd, why: WHY[e.why] || '', by: 'Breakout' }, ex: { fut: 'nothing to close' } } : e.k === 'end' ? { ev: { k: 'end', t: e.to, a: e.a, b: e.b, why: e.why, by: 'Breakout' }, ex: {} } : null).filter(Boolean);
   if (items.length) await deliver(db, user, (v: any) => pushRun(items as any, v.lang, v.ev));
+}
+/* Between two runs ({"look":true}, every minute): tell the phone what closed. Written only when the row is still the one that was read, so it can never undo a full run; then the next look does it. */
+async function looks(db: any, rows: any[]) {
+  const out: string[] = [];
+  for (const row of rows) try { const S = row.state; if (S?.mode !== 'demo' || !S.pos?.length) continue; const t = Date.now(), { ev, err } = await look(S, { send: sender(db, row.user_id), t }) as any; if (err) { out.push(err); continue; } if (!ev.length) continue;
+    S.eq = +equity(S, {}, t).toFixed(2); const { data, error } = await db.from('week_bot').update({ state: S, updated_at: new Date().toISOString() }).eq('user_id', row.user_id).eq('updated_at', row.updated_at).select('user_id'); if (error) throw new Error(error.message);
+    if (!data?.length) { out.push('changed meanwhile'); continue; } await phones(db, row.user_id, ev); out.push(ev.map((x: any) => `${x.k} ${x.c}`).join(', '));
+  } catch (e) { out.push('error: ' + String((e as Error)?.message || e)); }
+  if (out.length) console.log('week-bot look', JSON.stringify(out)); return out;
 }
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 async function get(path: string) { for (let i = 0; i < 3; i++) { try { const r = await fetch(HOST + path, { signal: AbortSignal.timeout(8000) }); if (r.ok) return await r.json(); if (r.status === 400) return []; } catch (_) { /* again */ } await new Promise((z) => setTimeout(z, 400 * (i + 1))); } throw new Error('Binance ' + path.slice(0, 60)); }
@@ -37,6 +46,7 @@ Deno.serve(async (req) => {
   const given = req.headers.get('x-cron-secret') || '', { data: ok } = given ? await db.rpc('bot_cron_check', { s: given }) : { data: false };
   if (ok !== true) return json({ error: 'forbidden' }, 403);
   const { data: rows, error } = await db.from('week_bot').select('*').eq('enabled', true); if (error) return json({ error: error.message }, 500); if (!rows?.length) return json({ ok: true, bots: 0 });
+  const ask = await req.json().catch(() => ({})); if (ask?.look === true) return json({ ok: true, out: await looks(db, rows) });
   const { data: bc0 } = await db.from('bot_config').select('user_id,enabled,binance,strategy').in('user_id', rows.map((r: any) => r.user_id)), own: Record<string, any> = Object.fromEntries((bc0 || []).map((b: any) => { const spec = b.strategy ? normSpec(b.strategy) : null, learn = !!spec?.learn.on; return [b.user_id, { spec, learn, coins: learn ? learnCoins(spec) : null, vp: learn && spec!.learn.vp, box: learn && spec!.learn.box, entry: learn ? spec!.learn.entry : 'now', run: !learn || (b.enabled === true && !trialSolo(spec)), demo: learn && b.binance === true }]; }));
   const { data: mr } = await db.from('week_model').select('id,model').order('id', { ascending: false }).limit(1), M = mr?.[0]?.model; if (!M) return json({ error: 'no model' }, 500);
   const now = Date.now(), slot = Math.floor(now / M15) * M15, day = Math.floor(slot / 864e5), out: unknown[] = [];
